@@ -11,9 +11,9 @@ applies.
 | Component | License |
 |---|---|
 | Open3D 0.19.0 | MIT |
-| NumPy 2.4.4 | BSD-3-Clause (bundles code under 0BSD, MIT, Zlib, CC0-1.0) |
+| NumPy 2.4.6 | BSD-3-Clause (bundles code under 0BSD, MIT, Zlib, CC0-1.0) |
 | SciPy 1.17.1 | BSD-3-Clause |
-| opencv-python-headless 5.0.0.93 | Apache 2.0 (see bundled native libraries below) |
+| opencv-python-headless 5.1.0.95 | Apache 2.0 (see bundled native libraries below) |
 | scikit-learn, pandas, matplotlib, Pillow, Flask, Werkzeug, Jinja2, click, psutil, joblib | BSD-style, PSF (matplotlib) or MIT-CMU (Pillow) |
 | plotly, dash, pydantic, PyYAML, urllib3, attrs, jsonschema and the other small dependencies | MIT, BSD, ISC or Apache 2.0 |
 | certifi, tqdm | MPL 2.0 (tqdm: MPL 2.0 and MIT) |

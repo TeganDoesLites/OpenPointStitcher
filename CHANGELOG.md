@@ -3,6 +3,11 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## Unreleased
+
+- Libraries updated: OpenCV 5.1.0.95, NumPy 2.4.6 and Open3D's dependencies; SciPy is now listed directly. Open3D
+  stays at 0.19.0: 0.20.0 is several times faster but lands the regression pair 3.5 cm off instead of 0.4 cm.
+
 ## 0.60.0 (2026-10-29)
 
 - The browser tests run on any machine with no scans of your own: QA generates a family flat of eight room scans
