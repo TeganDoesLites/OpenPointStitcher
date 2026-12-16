@@ -941,6 +941,23 @@ def _explain_run_moves(placements: dict, pose_updates: dict, prepared: list, res
             "suggestions": {n: {k: pose_updates[n][k] for k in ("yaw_deg", "x_m", "y_m", "z_m")} for n in offered}}
 
 
+def _held_back_rows(move_report: dict, by_name: dict) -> list:
+    """One row per scan the collateral guard kept back: kept and suggested poses, and what the move would change."""
+    why = {m["scan"]: m for m in move_report["moves"]}
+    rows = []
+    for name, suggested in move_report["suggestions"].items():
+        start = by_name.get(name)
+        if start is None:
+            continue
+        m = why.get(name, {})
+        rows.append({"scan": name,
+                     "kept": {k: start.get(k, 0.0) for k in ("yaw_deg", "x_m", "y_m", "z_m")},
+                     "suggested": suggested,
+                     "moved_m": m.get("moved_m"), "turned_deg": m.get("turned_deg"),
+                     "helped": m.get("helped", []), "hurt": m.get("hurt", [])})
+    return rows
+
+
 def _run_align_auto(app: "App", job_id: str, params: dict) -> None:
     """Automatic align: solve from full-resolution geometry with the same registration as the stitch CLI, then
     carry the result so the root scan keeps its placed pose. With use_anchors set, a second stage runs
@@ -1442,6 +1459,9 @@ def _run_align_auto(app: "App", job_id: str, params: dict) -> None:
                 "layout_bound_tripped": layout_bound_tripped,
                 "layout_mean_shift_m": round(mean_shift_m, 4),
                 "bent_scans": [{"scan": f["scan"], "kind": f["kind"], "text": f["text"]} for f in bent_report["flags"]],
+                # Moves the guard kept back, so the bench can show them A/B after a reload: where the scan stayed,
+                # where the run wanted it, and the fits (other scan, before, after) the move helped and hurt.
+                "held_back": _held_back_rows(move_report, by_name),
             })
 
         marks.append(("explaining moves", time.time()))

@@ -41,6 +41,7 @@ function EditMenu() {
         <Item id="mDeselect" title="Collapses the selection back to just the one scan already focused - something must always be selected">Deselect the rest</Item>
         <Item id="mBatchVis" title="Shows or hides every selected scan together - whichever state most of them are not already in">Hide/show selected</Item>
         <Item id="mBatchLock" title="Locks or unlocks every selected scan together - whichever state most of them are not already in">Lock/unlock selected</Item>
+        <Item id="mHeldBack" title="The last run kept some scans where they were because moving them would have made a good match with a neighbour worse. Step through those moves, flip each scan between where it is (A) and where the run wanted it (B), and accept the ones you like">Review held-back moves&hellip;</Item>
         <Item id="mBatchReset" title="Puts every selected scan back exactly where you last placed it by hand, undoing anything an automatic align moved">Reset selected to my placement</Item>
         <Item id="mBatchRemove" title="Takes the selected scans out of the sidebar and viewport for the rest of this session (undoable). Does not exclude them from a Run - every scan in the folder is still stitched regardless of this">Remove selected from view</Item>
       </Pad>

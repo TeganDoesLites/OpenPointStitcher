@@ -34,20 +34,38 @@ It was built for lighting designers who survey venues, but works for any room-sc
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TD
     A[".pts scans<br/>(read only)"] --> B["Prepare<br/>level each scan, thin,<br/>normals, FPFH"]
-    B --> C["Your rough placement<br/>(bench: drag, spin, lift)"]
+    B --> K["Clean up scans (you)<br/>review view: cut out people,<br/>clutter and noise with box,<br/>lasso or brush; mark exclude<br/>regions; remove or put back a scan"]
+    K --> C["Your rough placement<br/>(bench: drag, spin, lift)"]
     C --> D["Starting poses per pair<br/>walls, gravity sweep, RANSAC;<br/>optional: corner keypoints,<br/>density grid, landmarks"]
     D --> E["Refine and judge<br/>ICP, surface agreement,<br/>tilt and overlap gates"]
-    E --> F["Pose graph<br/>every scan placed together,<br/>bounded by your placement"]
-    F --> G["Exports<br/>merged cloud, plan DXF,<br/>3D surfaces DXF, report"]
+    E --> F["Weighted placement<br/>every scan solved together;<br/>well-overlapping, crisp pairs count most;<br/>locked scans stay put;<br/>movement limits"]
+    F --> R["Check and fix (you)<br/>drag and spin, lock scans,<br/>links, landmarks, tape measurements,<br/>revert a scan to your placement"]
+    R -- "Run from my alignment<br/>(starts from your fixes)" --> D
+    R -- "happy with it" --> G["Exports<br/>merged cloud, plan DXF,<br/>3D surfaces DXF, report"]
     B -.-> H["Detectors<br/>walls, floors, ceilings,<br/>openings, slice stack"]
     H -.-> D
     H -.-> G
 ```
 
-Your placement is the backbone: every automatic step starts from it and is bounded by it. Dashed lines are the
-detectors that feed alignment and drawings.
+Your placement is the backbone: every automatic step starts from it and is bounded by it. Before aligning you can
+clean each scan in the review view: points you remove (people, stray furniture, noise) are left out of alignment
+and the export but never deleted from the scan, and exclude regions keep flawed but real areas, such as a wall that
+scanned as a thick band, out of alignment only.
+
+Alignment is a loop, not a one-shot. After a run, check the result in the bench and fix anything it got wrong by
+hand: move or spin a scan, lock the ones you trust, add links between scans, name landmarks, or enter distances you
+measured on site. **Run from my alignment** then starts again from your corrected layout and only refines near it,
+and a scan whose best answer is where you put it simply stays there. Repeat until you are happy, then export.
+
+The final placement is weighted. All scans are solved together, and each matched pair counts by how much the two
+scans overlap and how closely they fit; with "Trust thin, crisp surfaces" on (the default), pairs matched on thick,
+fuzzy surfaces count for less. The reference scan and any locked scans never move, no scan may move further than
+the movement limits, and a move that makes a good match with a neighbour worse is kept back as a suggestion instead:
+after the run a panel steps through each one, flipping the scan between where it stayed (A) and where the run
+wanted it (B), so you can accept or keep it (Edit > Review held-back moves brings it back later).
+Dashed lines are the detectors that feed alignment and drawings.
 
 ## Supported scans
 
