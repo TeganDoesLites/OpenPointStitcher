@@ -11,14 +11,10 @@ from typing import Callable, Optional
 import numpy as np
 
 from .lib.geometry import fold_between
-from .lib.groups import connected_groups
 from .placement import Placement
 from .pts_file import Scan
 
 INCH_M = 0.0254
-MAX_ANGLE_DEG = 4.0        # two detections this far from parallel are different walls
-MAX_OFFSET_M = 0.6         # ... or this far apart across the wall (scans are only roughly placed)
-MAX_GAP_M = 1.0            # ... or this far apart along it
 SLAB_M = 0.5               # points this near the wall's plane are looked at
 KEEP_M = 0.3               # the wall's own points are within this of the typical distance
 BAND_ABOVE_FLOOR_M = (0.4, 2.0)
@@ -32,7 +28,7 @@ class ScanOnWall:
     offset_in: float           # how far this scan's face of the wall sits from the typical one (+ is toward +normal)
     spread_in: float           # scatter of this scan's own points about its face
     points: int
-    side: int                  # which side of the wall the scan was standing on
+    side: int                  # which face of the wall the scan saw (+1 toward +normal), read from its floor points
 
 
 @dataclass
@@ -41,8 +37,9 @@ class WallReport:
     y_m: float
     length_m: float
     angle_deg: float
-    thickness_in: float        # how wide a band the scans' points make (5th to 95th percentile), scans on one side
-    body_in: Optional[float]   # scans on both sides: the distance between their faces, which includes the wall itself
+    thickness_in: float        # how wide a band the scans' points make on this face (5th to 95th percentile)
+    body_in: Optional[float]   # the other face was seen too (its own report): the distance between the two faces,
+                               # which includes the wall itself
     points: int
     scans: list[ScanOnWall] = field(default_factory=list)
 
@@ -67,22 +64,6 @@ def _segments(payloads: dict[str, dict], placements: dict[str, Placement]) -> li
     return out
 
 
-def _same_wall(s: dict, t: dict) -> bool:
-    if fold_between(s["u"], t["u"]) > MAX_ANGLE_DEG:
-        return False
-    mid_t, mid_s = (t["a"] + t["b"]) / 2, (s["a"] + s["b"]) / 2
-    if abs(s["n"] @ (mid_t - s["a"])) > MAX_OFFSET_M or abs(t["n"] @ (mid_s - t["a"])) > MAX_OFFSET_M:
-        return False
-    s0, s1 = sorted([(s["a"] - s["a"]) @ s["u"], (s["b"] - s["a"]) @ s["u"]])
-    t0, t1 = sorted([(t["a"] - s["a"]) @ s["u"], (t["b"] - s["a"]) @ s["u"]])
-    return max(s0, t0) - min(s1, t1) <= MAX_GAP_M
-
-
-def cluster_walls(segments: list[dict]) -> list[list[dict]]:
-    groups = connected_groups(len(segments), linked=lambda i, j: _same_wall(segments[i], segments[j]))
-    return [[segments[i] for i in g] for g in groups]
-
-
 def _consensus(cluster: list[dict]):
     """(point on the wall, direction, normal, along-span) of the length-weighted line through a cluster."""
     ref = cluster[0]["u"]
@@ -101,9 +82,10 @@ def _consensus(cluster: list[dict]):
 
 def measure_walls(scans: list[Scan], placements: dict[str, Placement], payloads: dict[str, dict],
                   progress_cb=None, should_cancel: Optional[Callable[[], bool]] = None) -> list[WallReport]:
-    """One report per wall that at least one scan detected, worst first. `should_cancel`, if given, is
-    checked once per scan (placing every point at full resolution) and once per wall cluster."""
-    clusters = cluster_walls(_segments(payloads, placements))
+    """One report per face of a wall that at least one scan detected, worst first. Detections are grouped as in
+    group_walls: the face each scan saw is read from its floor points, so a wall seen from both rooms is two reports,
+    one per face, and each of them carries body_in, the distance between the two faces. `should_cancel`, if given, is
+    checked once per scan (placing every point at full resolution) and once per wall face."""
     world: dict[str, np.ndarray] = {}
     for i, scan in enumerate(scans):
         if should_cancel and should_cancel():
@@ -112,17 +94,19 @@ def measure_walls(scans: list[Scan], placements: dict[str, Placement], payloads:
         if p is not None:
             m = p.matrix()
             world[scan.name] = (scan.points @ m[:3, :3].T + m[:3, 3]).astype(np.float32)
+    groups = group_walls(_segments(payloads, placements), placements, world)
     reports: list[WallReport] = []
-    for k, cluster in enumerate(clusters):
+    faces: dict[int, tuple[WallReport, np.ndarray]] = {}     # group -> (its report, a point on the face it measured)
+    for k, group in enumerate(groups):
         if should_cancel and should_cancel():
-            raise CancelledError(f"cancelled after measuring {k}/{len(clusters)} wall(s)")
+            raise CancelledError(f"cancelled after measuring {k}/{len(groups)} wall(s)")
         if progress_cb:
-            progress_cb("measuring walls", f"{k + 1}/{len(clusters)}")
-        origin, u, n, (s0, s1) = _consensus(cluster)
+            progress_cb("measuring walls", f"{k + 1}/{len(groups)}")
+        origin, u, n, (s0, s1) = _consensus(group)
         if s1 - s0 < 0.5:
             continue
         per_scan: dict[str, np.ndarray] = {}
-        for name in sorted({s["scan"] for s in cluster}):
+        for name in sorted({s["scan"] for s in group}):
             pts = world.get(name)
             if pts is None:
                 continue
@@ -144,25 +128,31 @@ def measure_walls(scans: list[Scan], placements: dict[str, Placement], payloads:
             continue
         typical = {name: float(np.median(d)) for name, d in kept.items()}
         centre = float(np.median(list(typical.values())))
-        rows, by_side = [], {}
+        rows = []
         for name, near in kept.items():
-            side = 1 if n @ (np.array([placements[name].tx, placements[name].ty]) - origin) >= 0 else -1
+            own = max((s for s in group if s["scan"] == name), key=lambda s: s["length"])
+            side = 1 if (own["n"] * own["side"]) @ n >= 0 else -1     # the face this scan saw, as group_walls read it
             rows.append(ScanOnWall(name, round((typical[name] - centre) / INCH_M, 2),
                                    round(1.4826 * float(np.median(np.abs(near - typical[name]))) / INCH_M, 2),
                                    int(len(near)), side))
-            by_side.setdefault(side, []).append(near)
-        biggest = max(by_side.values(), key=lambda parts: sum(len(x) for x in parts))
-        merged = np.concatenate(biggest)
+        merged = np.concatenate(list(kept.values()))
         thickness = float(np.percentile(merged, 95) - np.percentile(merged, 5)) / INCH_M
-        body = None
-        if len(by_side) == 2:
-            a, b = (float(np.median(np.concatenate(v))) for v in by_side.values())
-            body = abs(a - b) / INCH_M
         mid = origin + u * (s0 + s1) / 2
-        reports.append(WallReport(x_m=round(float(mid[0]), 2), y_m=round(float(mid[1]), 2), length_m=round(s1 - s0, 2),
-                                  angle_deg=round(float(np.degrees(np.arctan2(u[1], u[0])) % 180), 1),
-                                  thickness_in=round(thickness, 2), body_in=None if body is None else round(body, 2),
-                                  points=int(sum(r.points for r in rows)), scans=rows))
+        report = WallReport(x_m=round(float(mid[0]), 2), y_m=round(float(mid[1]), 2), length_m=round(s1 - s0, 2),
+                            angle_deg=round(float(np.degrees(np.arctan2(u[1], u[0])) % 180), 1),
+                            thickness_in=round(thickness, 2), body_in=None,
+                            points=int(sum(r.points for r in rows)), scans=rows)
+        reports.append(report)
+        faces[k] = (report, origin + n * centre)
+    # The wall's body: two face groups that are the two sides of one wall (as wall_thicknesses pairs them), measured
+    # between where their points put each face. A face paired more than once keeps the nearest.
+    for i, j, _ in _face_pairs(groups):
+        if i in faces and j in faces:
+            (ri, pi), (rj, pj) = faces[i], faces[j]
+            ni = groups[i][0]["n"]
+            body = round(abs(float((pi - pj) @ ni)) / INCH_M, 2)
+            for r in (ri, rj):
+                r.body_in = body if r.body_in is None else min(r.body_in, body)
     return sorted(reports, key=lambda r: -r.thickness_in)
 
 
@@ -244,14 +234,20 @@ def group_walls(segments: list[dict], placements: dict[str, Placement],
 
 
 def wall_thicknesses(groups: list[list[dict]]) -> list[float]:
-    """Metres between the two faces of each wall seen from both sides: two parallel groups that overlap, face away
-    from each other and sit THICK_MIN_M to THICK_MAX_M apart."""
+    """Metres between the two faces of each wall seen from both sides."""
+    return [gap for _, _, gap in _face_pairs(groups)]
+
+
+def _face_pairs(groups: list[list[dict]]) -> list[tuple[int, int, float]]:
+    """(group i, group j, metres apart) for each two groups that are the two faces of one wall: parallel, overlapping,
+    facing away from each other and THICK_MIN_M to THICK_MAX_M apart, measured between their longest detections."""
     seeds = [max(g, key=lambda s: s["length"]) for g in groups]
     out = []
     for i, a in enumerate(seeds):
         fa = a["n"] * a["side"]                                  # points from the wall towards whoever saw this face
         ma = (a["a"] + a["b"]) / 2
-        for b in seeds[i + 1:]:
+        for j in range(i + 1, len(seeds)):
+            b = seeds[j]
             fb = b["n"] * b["side"]
             if fa @ fb > -np.cos(np.radians(SAME_DEG)):
                 continue
@@ -260,7 +256,7 @@ def wall_thicknesses(groups: list[list[dict]]) -> list[float]:
             t = sorted([(b["a"] - ma) @ a["u"], (b["b"] - ma) @ a["u"]])
             half = a["length"] / 2
             if THICK_MIN_M <= gap <= THICK_MAX_M and min(t[1], half) - max(t[0], -half) > 0.3:
-                out.append(gap)
+                out.append((i, j, gap))
     return out
 
 
