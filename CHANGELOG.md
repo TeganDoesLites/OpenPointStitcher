@@ -3,6 +3,23 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## Unreleased
+
+- Points can be labelled as a person or a pet in review, and "hanging" now reads "hanging wall, beam or duct".
+- A point classifier learned from the labels drawn in review (`open_point_stitch/point_labels.py`, trained by
+  `tools/train_point_labels.py`): wall, floor, ceiling, furniture, door, cabinet, hanging, curtain and more, from
+  each point's shape, height and colour. On My Apartment, judged scan by scan on scans it was not trained on, it gets
+  78% of labelled points right (floor and ceiling 96%, walls 79%). The trainer lists labels whose points sit at an
+  unlikely height and can skip them. Nothing in alignment or export uses it yet.
+- Suggested door and cabinet labels (`tools/suggest_panels.py`): upright flat rectangles at any angle (open leaves,
+  cabinet and fridge fronts) and closed doors stepping in or out from their wall's own line, fitted beside each door
+  so a twisted wall plane cannot hide a 2.5 cm closet step. Handles are not looked for. A small forest trained on
+  review labels (`tools/train_panels.py`) judges each, using size, height below the ceiling, colour, the header
+  above and the wall beside. Candidates also come from the scans stitched together, which are denser where they
+  overlap. The bench shows suggestions paler than drawn labels, listed with keep and drop, and training only uses
+  the ones kept. On My Apartment, judged on parts of the floor plan it was not trained on, it finds about half the
+  labelled doors and most cabinets, with roughly half of what it calls a door or cabinet right.
+
 ## 0.60.0 (2026-10-29)
 
 - The browser tests run on any machine with no scans of your own: QA generates a family flat of eight room scans

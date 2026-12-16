@@ -4296,7 +4296,7 @@ def test_labels_given_in_review_colour_the_points_list_on_their_tab_and_survive_
         page.locator("#rvHideCeiling").click()
         assert page.evaluate("() => clip.z.on && clip.z.lo < clip.z.hi"), "slicing off the ceiling set no Z slice"
         kinds = page.locator("#rvLabelPick option").evaluate_all("os => os.map(o => o.value)")
-        assert len(kinds) == 14 and {"doorway", "cabinet", "sink", "tub", "toilet"} <= set(kinds), kinds
+        assert len(kinds) == 16 and {"doorway", "cabinet", "sink", "tub", "toilet", "person", "animal"} <= set(kinds), kinds
         rect = page.locator("#cv").bounding_box()
         cx0, cy0 = rect["x"] + rect["width"] / 2, rect["y"] + rect["height"] / 2
         page.evaluate("() => { clip.z.on = false; draw(); }")          # the middle of the view may be empty once sliced
@@ -4319,6 +4319,63 @@ def test_labels_given_in_review_colour_the_points_list_on_their_tab_and_survive_
         with open(placement_path) as fh:
             assert json.load(fh)["labels"][0]["cls"] == "wall", "the label is not in the project file"
         print(f"    {n_sel} points labelled wall, listed, kept through a reload and in the project file")
+    finally:
+        with open(placement_path, "wb") as fh:
+            fh.write(original)
+
+
+def test_a_suggested_label_is_drawn_paler_kept_or_dropped_and_saved_as_it_is(page):
+    """tools/suggest_panels.py writes labels with source "suggestion". The Labels tab lists them as suggested with
+    keep and drop; their points are their class colour washed out; Save keeps a suggestion a suggestion; keep makes
+    it an ordinary label. Restores the file."""
+    if not PROJECT_DIR:
+        print("    (skipped: no project)")
+        return
+    placement_path = os.path.join(PROJECT_DIR, "placement.json")
+    with open(placement_path, "rb") as fh:
+        original = fh.read()
+    try:
+        _goto(page)
+        scan = page.evaluate("() => S[0].name")
+        box = {"poly": [[-1e6, -1e6], [1e6, -1e6], [1e6, 1e6], [-1e6, 1e6]],
+               "a": [[1, 0, 0, 0], [0, 1, 0, 0]], "b": [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]]}
+        data = json.loads(original)
+        data["labels"] = [{"id": "suggest-t-0", "scan": scan, "cls": "door", "source": "suggestion", "confidence": 0.8,
+                           "shapes": [box], "n_points": 10},
+                          {"id": "suggest-t-1", "scan": scan, "cls": "cabinet", "source": "suggestion",
+                           "confidence": 0.7, "shapes": [box], "n_points": 10}]
+        with open(placement_path, "w") as fh:
+            json.dump(data, fh)
+        _goto(page)
+        _show_bottom_tab(page, "labels")
+        rows = page.locator('#labelsList [data-suggested="1"]')
+        assert rows.count() == 2 and "80% sure" in rows.nth(0).inner_text(), rows.all_inner_texts()
+        door, cab = page.evaluate("() => [LABEL_CLASSES.find(c => c[0]==='door')[2], _paler(LABEL_CLASSES.find(c => c[0]==='cabinet')[2])]")
+        assert cab != page.evaluate("() => LABEL_CLASSES.find(c => c[0]==='cabinet')[2]"), "a suggestion is not paler"
+        assert page.evaluate("() => labelIndexOf(S[0])[0]") >= page.evaluate("() => SUGGESTED"), \
+            "the last suggestion over a point does not mark it as suggested"
+        page.locator('[data-keeplabel="suggest-t-0"]').click()
+        page.locator('[data-droplabel="suggest-t-1"]').click()
+        assert page.evaluate("() => labels.length") == 1
+        assert page.evaluate("() => labelIndexOf(S[0])[0]") == page.evaluate("() => LABEL_CLASSES.findIndex(c => c[0]==='door')"), \
+            "a kept suggestion is not drawn as an ordinary label"
+        with page.expect_response(lambda r: r.url.endswith("/api/placement") and r.request.method == "POST"):
+            page.locator("#bSave").click()
+        with open(placement_path) as fh:
+            saved = json.load(fh)["labels"]
+        assert [(e["id"], e["source"]) for e in saved] == [("suggest-t-0", "label")], saved
+        assert "confidence" not in saved[0]
+        # A suggestion left alone stays a suggestion through Save.
+        data["labels"] = data["labels"][1:]
+        with open(placement_path, "w") as fh:
+            json.dump(data, fh)
+        _goto(page)
+        with page.expect_response(lambda r: r.url.endswith("/api/placement") and r.request.method == "POST"):
+            page.locator("#bSave").click()
+        with open(placement_path) as fh:
+            saved = json.load(fh)["labels"]
+        assert saved[0]["source"] == "suggestion" and saved[0]["confidence"] == 0.7, saved
+        print("    two suggestions listed paler with keep and drop; kept one saved as a label, untouched one stays a suggestion")
     finally:
         with open(placement_path, "wb") as fh:
             fh.write(original)
@@ -5081,6 +5138,7 @@ TESTS = [
     test_a_landmark_named_in_two_scans_links_them_in_a_run,    # runs and writes poses too; puts the file back
     test_review_opens_in_true_colour_and_turning_it_off_there_makes_the_scan_one_colour,
     test_labels_given_in_review_colour_the_points_list_on_their_tab_and_survive_a_reload,
+    test_a_suggested_label_is_drawn_paler_kept_or_dropped_and_saved_as_it_is,
     test_a_site_measurement_is_clicked_on_two_walls_listed_and_saved,
     test_export_from_the_file_menu_saves_then_starts_the_export_and_reports_it,
     test_export_tightened_with_links_is_off_by_default_and_reaches_the_export,
