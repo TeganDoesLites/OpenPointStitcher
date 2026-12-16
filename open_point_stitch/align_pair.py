@@ -837,6 +837,16 @@ def register_pair(
             except Exception as exc:
                 log.warning("%s -> %s: keypoint matching failed (%s)", src.name, tgt.name, exc)
 
+        if cfg.use_grid_aligner and cfg.assume_level:
+            # Off by default: compare point-density boxes band by band, coarse to fine (align_grid).
+            report("grid matching")
+            try:
+                from .align_grid import grid_candidates
+                candidates.extend(("grid", t) for t in grid_candidates(search_src.down, search_tgt.down,
+                                                                       top_k=cfg.grid_top_k))
+            except Exception as exc:
+                log.warning("%s -> %s: grid matching failed (%s)", src.name, tgt.name, exc)
+
     res.n_candidates = len(candidates)
     if not candidates:
         res.reason = "no coarse starting pose could be found"

@@ -148,6 +148,13 @@ export default function SettingsModal({ opened, onClose, onHelp }) {
               />
             </div>
             <div style={{ marginTop: 10 }}>
+              <Tg
+                id="cbGridAlign"
+                label={"Density-grid matching (experimental)"}
+                title={"Also propose starting poses by counting points in boxes, band by band up the height of each scan, and sliding one scan's boxes over the other's at every turn at once; the best few guesses are then redone with finer boxes where the scans agree. Off by default: it only adds candidates, which are judged like any other."}
+              />
+            </div>
+            <div style={{ marginTop: 10 }}>
               <Tg id="cbHeightSettle" defaultChecked label="Settle heights on shared floors and ceilings"
                 helpAnchor="cbHeightSettle" onHelp={onHelp}
                 title="Last step of every run: nudges each scan the run moved up or down so floors and ceilings it shares with overlapping scans meet. Heights only; locked scans never move." />

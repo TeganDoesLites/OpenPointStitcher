@@ -37,7 +37,7 @@ It was built for lighting designers who survey venues, but works for any room-sc
 flowchart LR
     A[".pts scans<br/>(read only)"] --> B["Prepare<br/>level each scan, thin,<br/>normals, FPFH"]
     B --> C["Your rough placement<br/>(bench: drag, spin, lift)"]
-    C --> D["Starting poses per pair<br/>walls, gravity sweep, RANSAC;<br/>optional: corner keypoints,<br/>landmarks"]
+    C --> D["Starting poses per pair<br/>walls, gravity sweep, RANSAC;<br/>optional: corner keypoints,<br/>density grid, landmarks"]
     D --> E["Refine and judge<br/>ICP, surface agreement,<br/>tilt and overlap gates"]
     E --> F["Pose graph<br/>every scan placed together,<br/>bounded by your placement"]
     F --> G["Exports<br/>merged cloud, plan DXF,<br/>3D surfaces DXF, report"]
@@ -130,7 +130,9 @@ Everything the bench does is also available without the browser:
 
 Useful `stitch` options (all off or at their defaults unless given): `--voxel-size`, `--min-fitness`, `--max-rmse`,
 `--keypoints` (also try wall-corner keypoints with a robust 4-degree-of-freedom solver, for pairs that share little
-surface), `--landmarks`. FAILURE_MODES.md has a tuning table and Docker troubleshooting.
+surface), `--grid-align` (also compare point-density boxes of the two scans band by band at every turn, then finer
+boxes where they agree), `--landmarks`. Both experimental aligners are also checkboxes in the bench's Settings.
+FAILURE_MODES.md has a tuning table and Docker troubleshooting.
 
 ## Learned models (optional, offline)
 

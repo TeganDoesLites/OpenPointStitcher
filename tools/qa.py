@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -83,7 +84,11 @@ def count_declared_tests(path: str) -> int:
 
 
 def count_reported(out: str) -> int:
-    """PASS/FAIL lines in a test file's output; a bare "PASS" counts (test_regression_real.py prints one)."""
+    """PASS/FAIL lines in a test file's output; a bare "PASS" counts (test_regression_real.py prints one).
+
+    A colour code counts as a line break: Open3D's warnings end in one with no newline, and the next PASS line
+    then lands on the end of the warning's line."""
+    out = re.sub(r"\x1b\[[0-9;]*m", "\n", out)
     return sum(1 for line in (ln.strip() for ln in out.splitlines())
                if line in ("PASS", "FAIL") or line.startswith("PASS ") or line.startswith("FAIL "))
 

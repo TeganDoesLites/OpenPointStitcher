@@ -113,6 +113,7 @@ Every knob below has a default that suits room-scale phone scans. Change one at 
 | Which floor is the floor | Review, floor bands (click a bar) | lowest large level | Split levels, stages, balconies: pick the floor the scan stands on. |
 | Starting-pose methods | `stitch --coarse ransac/gravity/walls/both` | both | Narrow it down only to compare methods. |
 | Wall-corner keypoints | `stitch --keypoints` | off | Pairs with little shared surface in rooms with clear corners. Off by default: it adds candidates, never removes them. On the theatre test set it found nothing (the house has almost no wall corners). |
+| Density-grid matching | `stitch --grid-align` | off | Pairs where feature matching picks the wrong turn. Counts points in 40 cm boxes per height band, tries every 2 degree turn with one FFT correlation each, refines the best few at 20, 10 and 5 cm inside the overlap. Off by default: it adds candidates, never removes them. |
 | Landmark matching | `stitch --landmarks` | off | Venues with distinctive equipment; right about 1 pair in 10 on the venue measured. |
 
 The slice-stack detectors (`open_point_stitch/slice_detect.py`) list their thresholds at the top of each section:
