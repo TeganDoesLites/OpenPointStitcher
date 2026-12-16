@@ -5248,6 +5248,98 @@ def test_hand_moves_are_logged_to_the_project_folder(page):
             os.remove(log)
 
 
+def test_a_held_back_move_slides_between_a_and_b_and_accepting_a_blend_is_one_undo(page):
+    """The held-back panel on a real scan with a made-up row: A at yaw 179 deg, B 10 cm away at yaw -179 deg. The
+    slider moves the scan, 50/50 lands halfway and turns the short way (through 180, not through 0), the saved view
+    keeps the pose from before the panel, and Accept this is one undo step back to it."""
+    errors = _goto(page)
+    got = page.evaluate("""() => {
+      const s = S.find(x => x.ready && !x.deleted && !x.lock); if (!s) return null;
+      const other = S.find(x => x !== s && x.ready && !x.deleted);
+      const orig = {x: s.x, y: s.y, yaw: s.yaw, dz: s.dz || 0};
+      const kept = {x_m: orig.x, y_m: orig.y, z_m: orig.dz, yaw_deg: 179};
+      const suggested = {x_m: orig.x + 0.10, y_m: orig.y, z_m: orig.dz + 0.02, yaw_deg: -179};
+      heldBack = [{scan: s.name, kept, suggested, moved_m: 0.1, turned_deg: 2, helped: other ? [[other.name, 0.3, 0.6]] : [],
+                   hurt: []}];
+      heldBackShow(0);
+      const r = {panel: !!$('hbPanel'), fits: document.querySelectorAll('[data-hb-fit]').length + ($('hbFits').textContent ? 0 : -1)};
+      const sl = $('hbT'); sl.value = 250; sl.dispatchEvent(new Event('input'));
+      r.quarter = {x: s.x - orig.x, yaw: s.yaw * 180 / Math.PI};
+      $('hbHalf').click();
+      r.half = {x: s.x - orig.x, dz: (s.dz || 0) - orig.dz, yaw: ((s.yaw * 180 / Math.PI) % 360 + 360) % 360};
+      const saved = heldBackSaveView(s);
+      r.savedSame = Math.abs(saved.x - orig.x) < 1e-9 && Math.abs(saved.yaw - orig.yaw) < 1e-9;
+      const n0 = undoStack.length;
+      $('hbAccept').click();
+      r.undoSteps = undoStack.length - n0;
+      r.accepted = {x: s.x - orig.x, panel: !!$('hbPanel'), left: heldBack.length};
+      undo();
+      r.back = {x: s.x - orig.x, yaw: s.yaw - orig.yaw, dz: (s.dz || 0) - orig.dz};
+      return r;
+    }""")
+    if got is None:
+        print("    no unlocked scan in the QA project: skipped")
+        return
+    assert got["panel"], got
+    assert abs(got["quarter"]["x"] - 0.025) < 1e-6, f"the slider did not move the scan a quarter of the way: {got}"
+    assert abs(got["half"]["x"] - 0.05) < 1e-6 and abs(got["half"]["dz"] - 0.01) < 1e-6, f"50/50 is not halfway: {got}"
+    assert abs(got["half"]["yaw"] - 180) < 1e-6, f"50/50 turned the long way round (through 0): {got}"
+    assert got["savedSame"], "the autosave would save the preview pose, not the real one"
+    assert got["undoSteps"] == 1, f"Accept this took {got['undoSteps']} undo steps"
+    assert abs(got["accepted"]["x"] - 0.05) < 1e-6 and not got["accepted"]["panel"] and got["accepted"]["left"] == 0, got
+    assert max(abs(v) for v in got["back"].values()) < 1e-9, f"one undo did not put the scan back: {got}"
+    assert not [e for e in errors if "favicon" not in e], errors
+    print(f"    1/4 -> {got['quarter']['x'] * 100:.1f} cm; 50/50 -> {got['half']['x'] * 100:.1f} cm, yaw "
+          f"{got['half']['yaw']:.1f} deg (short way); Accept this = {got['undoSteps']} undo step, undo put it back")
+
+
+def test_best_blend_leans_to_the_crisp_neighbour_and_two_crisp_ones_that_disagree_get_a_warning(page):
+    """Made-up scans: m is a 2 x 2 m wall at x = 0. Neighbour q has the same wall at x = 0 (it wants A), p at
+    x = 0.10 m (it wants B, where m sits at x = 0.10). With q crisp (5 mm) and p fuzzy (3 cm), Best blend lands near
+    A; with both equally fuzzy, near halfway. With both crisp (5 mm) the 10 cm disagreement is far over 3 sigma, so
+    the panel shows the bent-scan warning and Best blend leaves the scan where it is."""
+    errors = _goto(page)
+    got = page.evaluate("""() => {
+      const keep = {S, draw, renderProps, appendStatus, sel, selection, heldBack, heldBackAt, cam: {...cam}};
+      const grid = []; for (let i = 0; i < 40; i++) for (let j = 0; j < 40; j++) grid.push([0, i * 0.05], j * 0.05);
+      const scan = (name, i, x0) => ({name, alias: name.toUpperCase() + ' scan', i, ready: true, deleted: false, vis: true,
+        x: 0, y: 0, yaw: 0, dz: 0, pitch: 0, roll: 0, humanX: 0, humanY: 0, humanYaw: 0, walls: [], wall_edits: [],
+        xy: new Float32Array(grid.map(g => [g[0][0] + x0, g[0][1]]).flat()), h: new Float32Array(grid.map(g => g[1]))});
+      S = [scan('m', 0, 0), scan('p', 1, 0.10), scan('q', 2, 0)];
+      draw = () => {}; renderProps = () => {}; appendStatus = () => {};
+      const kept = {x_m: 0, y_m: 0, z_m: 0, yaw_deg: 0}, suggested = {x_m: 0.10, y_m: 0, z_m: 0, yaw_deg: 0};
+      const run = (sp, sq) => {
+        heldBack = [{scan: 'm', kept, suggested, moved_m: 0.1, turned_deg: 0, helped: [['p', 0.2, 0.9]], hurt: [['q', 0.9, 0.2]],
+                     sigma: {p: {sigma_m: sp}, q: {sigma_m: sq}}}];
+        S[0].x = 0;
+        heldBackShow(0);
+        const r = {adviceAtOpen: $('hbAdvice').style.display !== 'none' ? $('hbAdvice').textContent : ''};
+        $('hbBest').click();
+        r.t = hbT; r.x = S[0].x; r.advice = $('hbAdvice').style.display !== 'none' ? $('hbAdvice').textContent : '';
+        r.review = !!$('hbReview');
+        r.fits = [...document.querySelectorAll('[data-hb-fit]')].map(e => e.textContent);
+        heldBackClose();
+        return r;
+      };
+      try {
+        return {crispFuzzy: run(0.03, 0.005), even: run(0.02, 0.02), crispCrisp: run(0.005, 0.005)};
+      } finally {
+        heldBackClose();
+        ({S, draw, renderProps, appendStatus, sel, selection, heldBack, heldBackAt} = keep); Object.assign(cam, keep.cam);
+        requestDraw();
+      }
+    }""")
+    cf, ev, cc = got["crispFuzzy"], got["even"], got["crispCrisp"]
+    assert cf["t"] < 0.15 and not cf["advice"], f"Best blend did not lean to the crisp neighbour (q, at A): {cf}"
+    assert abs(ev["t"] - 0.5) < 0.1 and not ev["advice"], f"equally fuzzy neighbours should meet near halfway: {ev}"
+    assert "both crisp and still disagree" in cc["adviceAtOpen"], f"no bent-scan warning on open: {cc}"
+    assert "both crisp and still disagree by 10.0 cm" in cc["advice"] and cc["review"], cc
+    assert cc["t"] == 0 and cc["x"] == 0, f"Best blend moved the scan despite the warning: {cc}"
+    assert len(cf["fits"]) == 2, cf
+    assert not [e for e in errors if "favicon" not in e], errors
+    print(f"    crisp q / fuzzy p: t = {cf['t']:.3f}; even: t = {ev['t']:.3f}; crisp / crisp: warning, scan left at A")
+
+
 TESTS = [
     test_bookmarked_project_url_opens_that_project,
     test_bookmarked_url_for_missing_project_shows_readable_message,
@@ -5294,6 +5386,8 @@ TESTS = [
     test_run_summary_counts_kept_placements_apart_from_real_matches,
     test_a_scan_that_did_not_connect_is_pointed_at_review,
     test_a_re_check_where_no_link_held_says_so_and_moves_nothing,
+    test_a_held_back_move_slides_between_a_and_b_and_accepting_a_blend_is_one_undo,
+    test_best_blend_leans_to_the_crisp_neighbour_and_two_crisp_ones_that_disagree_get_a_warning,
     test_detector_voting_is_ticked_by_default_and_can_be_unticked,
     test_shift_drag_height_unaffected_by_the_pan_orbit_swap,
     test_undo_after_nudges,
