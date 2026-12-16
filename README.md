@@ -23,7 +23,8 @@ It was built for lighting designers who survey venues, but works for any room-sc
 - Automatic alignment from your placement, using walls, floors, ceilings, corners and shared surfaces
 - Links: mark regions two scans share and align from them
 - Wall finder and review tools: correct, label and measure walls; tag doorways and fixtures
-- Tape-measure check: enter distances measured on site and compare them with the model
+- Tape-measure check: enter distances measured on site and compare them with the model. Each scan's copy of a wall
+  is put on the side whose floor that scan saw, and Measure mode shows that side with a small arrow
 - Exports
   - merged point cloud (`.pts`, lossless; `.ply`, `.pcd`, `.xyz` also supported)
   - plan view as DXF, in metres, ready to draw a plot over

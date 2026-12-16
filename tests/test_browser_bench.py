@@ -4396,8 +4396,9 @@ def test_joined_walls_keep_a_walls_two_faces_apart_and_sit_at_the_middle_copy(pa
       const keep = S;
       // A scan at local (0,0) sees points on one side of its walls; xy of points in its own frame.
       const scan = (name, x, walls, pts) => ({name, ready: true, deleted: false, x, y: 0, yaw: 0, humanX: x, humanY: 0,
-        humanYaw: 0, walls, wall_edits: [], xy: new Float32Array(pts.flat())});
-      const cloud = (x0, x1) => { const p = []; for (let i = 0; i < 400; i++) p.push([x0 + (x1 - x0) * (i % 20) / 20, (i / 20 | 0) * 0.2]); return p; };
+        humanYaw: 0, walls, wall_edits: [], xy: new Float32Array(pts.flat()), h: new Float32Array(pts.length)});
+      // Floor points (h = 0), dense enough that the floor shows which face each scan saw.
+      const cloud = (x0, x1) => { const p = []; for (let i = 0; i < 800; i++) p.push([x0 + (x1 - x0) * (i % 40) / 40, (i / 40 | 0) * 0.2]); return p; };
       // Wall between rooms along y, faces at x = 0 (seen from x < 0) and x = 0.12 (seen from x > 0).
       const w = (x, kind) => ({x1: x, y1: 0, x2: x, y2: 4, kind: 'full'});
       S = [scan('west', 0, [w(0), w(-3)], cloud(-2.9, -0.1)),
@@ -4424,6 +4425,55 @@ def test_joined_walls_keep_a_walls_two_faces_apart_and_sit_at_the_middle_copy(pa
     assert not got["frontAway"] and abs(got["frontM"] - 3.01) < 1e-6, got
     assert got["backAway"] and abs(got["backM"] - 3.12) < 1e-6, got
     print("    a wall's two faces stay apart; one face joined at its middle copy; a wall clicked from behind is flagged")
+
+
+def test_the_floor_not_clutter_through_a_doorway_says_which_face_of_a_wall_a_scan_saw(page):
+    """wallFacing() reads only floor points, as wall_checks._face_from_points does. Two scans either side of a 12 cm
+    wall along y, faces at x = 0 (west) and 0.12 (east). The east scan also sees, through a doorway, a tall cabinet
+    and a little floor in the west room: counted at every height the cabinet would win. Signs stay right, the two faces
+    stay two joined walls, a scan whose floor cannot tell and whose centre is near the wall is unsure (sign 0) and
+    stands alone next to a sure face, and Measure mode draws without errors."""
+    errors = _goto(page)
+    got = page.evaluate("""() => {
+      const keep = S;
+      const scan = (name, x, walls, pts) => ({name, ready: true, deleted: false, x, y: 0, yaw: 0, humanX: x, humanY: 0,
+        humanYaw: 0, walls, wall_edits: [], xy: new Float32Array(pts.flatMap(p => [p[0], p[1]])),
+        h: new Float32Array(pts.map(p => p[2]))});
+      const grid = (x0, x1, y0, y1, h, nx, ny) => { const p = []; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++)
+        p.push([x0 + (x1 - x0) * (i + 0.5) / nx, y0 + (y1 - y0) * (j + 0.5) / ny, h]); return p; };
+      const w = x => ({x1: x, y1: 0, x2: x, y2: 4, kind: 'full'});
+      // West scan: its own floor. East scan: its own floor, plus through the doorway (y 1.6-2.4) a cabinet 0.15-2.2 m
+      // high at x = -0.4 and a strip of west floor.
+      const westPts = grid(-3, -0.05, 0, 4, 0, 30, 40);
+      const eastPts = [...grid(0.17, 3, 0, 4, 0, 30, 40), ...grid(-0.6, -0.2, 1.6, 2.4, 0, 4, 8)];
+      for (let z = 0.15; z < 2.2; z += 0.05) for (let y = 1.6; y < 2.4; y += 0.05) eastPts.push([-0.4, y, z]);
+      // Unsure: a scan that saw a sliver of floor on both sides, started 0.2 m east of the east face.
+      const unsurePts = [...grid(-0.9, -0.15, 0, 4, 0, 5, 20), ...grid(0.27, 0.95, 0, 4, 0, 5, 20)];
+      S = [scan('west', -2, [w(2)], westPts.map(p => [p[0] + 2, p[1], p[2]])),
+           scan('east', 2, [w(-1.88)], eastPts.map(p => [p[0] - 2, p[1], p[2]])),
+           scan('unsure', 0.32, [w(-0.2)], unsurePts.map(p => [p[0] - 0.32, p[1], p[2]]))];
+      _vwCache = null;
+      try {
+        // Every height, as the bench once counted: the east scan's far side wins.
+        const e = S[1], allH = [0, 0];
+        for (let k = 0; k < nPoints(e); k++) { const d = -(e.xy[2 * k] + 1.88); if (Math.abs(d) > 0.05 && Math.abs(d) < 0.8) allH[d > 0 ? 0 : 1]++; }
+        const vw = venueWalls(), of = k => vw.byMember.get(k);
+        const r = {west: wallFacing(S[0])[0], east: wallFacing(S[1])[0], unsure: wallFacing(S[2])[0],
+          unsureFace: wallFace(S[2])[0], apart: of('west#0') !== of('east#0'),
+          westFacesWest: of('west#0').n[0] < 0, eastFacesEast: of('east#0').n[0] > 0,
+          unsureAlone: of('unsure#0').members.length === 1 && !of('unsure#0').members[0].faceSure,
+          eastAllHeights: allH};
+        tool = 'measure'; view = 'plan'; drawMeasurements();
+        return r;
+      } finally { S = keep; _vwCache = null; tool = 'navigate'; }
+    }""")
+    # The wall runs y 0 -> 4, so +1 = points on its west (left) side.
+    assert got["west"] == 1 and got["east"] == -1, f"floor did not say which face each scan saw: {got}"
+    assert got["eastAllHeights"][0] > got["eastAllHeights"][1], f"the fixture's cabinet should win at every height: {got}"
+    assert got["apart"] and got["westFacesWest"] and got["eastFacesEast"], got
+    assert got["unsure"] == 0 and not got["unsureFace"]["sure"] and got["unsureAlone"], got
+    assert not [e for e in errors if "favicon" not in e], errors
+    print("    floor points, not a cabinet seen through the doorway, set each face; an unsure copy stands alone")
 
 
 def test_settle_to_measurements_moves_the_other_scan_until_the_tape_reads_true(page):
