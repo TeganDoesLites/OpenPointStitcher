@@ -80,14 +80,22 @@ export function LabelsList() {
   const nameOf = (cls) => (LABEL_CLASSES.find((c) => c[0] === cls) || [cls, cls, [200, 200, 200]]);
   return (
     <Stack gap={4}>
-      {labels.map((e) => {
+      {[...labels].sort((x, y) => (x.source === "suggestion") - (y.source === "suggestion")).map((e) => {
         const [, name, c] = nameOf(e.cls);
+        const suggested = e.source === "suggestion";
         return (
-          <Group key={e.id} className="projectRow" justify="space-between" wrap="nowrap" gap={8} data-label-row={e.cls}>
+          <Group key={e.id} className="projectRow" justify="space-between" wrap="nowrap" gap={8} data-label-row={e.cls}
+            data-suggested={suggested ? "1" : undefined}>
             <Text size="xs" style={{ flex: 1, minWidth: 0 }}>
+              {suggested && <span style={{ fontStyle: "italic" }}>suggested </span>}
               <span style={{ color: `rgb(${c})`, fontWeight: 600 }}>{name}</span>
               {` in ${shown(e.scan)}, ${e.n_points.toLocaleString()} preview points`}
+              {suggested && e.confidence != null && `, ${Math.round(e.confidence * 100)}% sure`}
             </Text>
+            {suggested && (
+              <Button size="compact-xs" variant="default" data-keeplabel={e.id}
+                title="Right: make it an ordinary label, which training then uses" onClick={() => keepLabel(e.id)}>keep</Button>
+            )}
             <Button size="compact-xs" variant="default" data-droplabel={e.id} title="Take this label off. Undo puts it back"
               onClick={() => removeLabel(e.id)}>drop</Button>
           </Group>

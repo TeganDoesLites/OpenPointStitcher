@@ -7,17 +7,30 @@ patch for fixes. One line per change.
 
 - Libraries updated: OpenCV 5.1.0.95, NumPy 2.4.6 and Open3D's dependencies; SciPy is now listed directly. Open3D
   stays at 0.19.0: 0.20.0 is several times faster but lands the regression pair 3.5 cm off instead of 0.4 cm.
-
-## 0.60.1 (2026-12-15)
-
-- A touchpad zooms three times faster than before: its small scroll steps moved the view far less than a hand
-  expects. A mouse-wheel click still zooms 10%.
-
 - The generated flat can be scanned the way a real phone leaves it, for training data (`synthetic_apartment.
   write_training_set`): heading, position and tilt drift that wander over the walk, small scale errors, tracking
   snaps that double a wall, bowed walls, noisier returns at grazing angles, dark surfaces returning fewer points,
   depth-smoothing ripple, ceilings reading lower with distance, and a GPS GeoData line per scan. Its sizes are measured
   on a real aligned flat, and `tests/test_phone_scanner.py` holds them there. The QA scans do not change.
+- Points can be labelled as a person or a pet in review, and "hanging" now reads "hanging wall, beam or duct".
+- A point classifier learned from the labels drawn in review (`open_point_stitch/point_labels.py`, trained by
+  `tools/train_point_labels.py`): wall, floor, ceiling, furniture, door, cabinet, hanging, curtain and more, from
+  each point's shape, height and colour. On My Apartment, judged scan by scan on scans it was not trained on, it gets
+  78% of labelled points right (floor and ceiling 96%, walls 79%). The trainer lists labels whose points sit at an
+  unlikely height and can skip them. Nothing in alignment or export uses it yet.
+- Suggested door and cabinet labels (`tools/suggest_panels.py`): upright flat rectangles at any angle (open leaves,
+  cabinet and fridge fronts) and closed doors stepping in or out from their wall's own line, fitted beside each door
+  so a twisted wall plane cannot hide a 2.5 cm closet step. Handles are not looked for. A small forest trained on
+  review labels (`tools/train_panels.py`) judges each, using size, height below the ceiling, colour, the header
+  above and the wall beside. Candidates also come from the scans stitched together, which are denser where they
+  overlap. The bench shows suggestions paler than drawn labels, listed with keep and drop, and training only uses
+  the ones kept. On My Apartment, judged on parts of the floor plan it was not trained on, it finds about half the
+  labelled doors and most cabinets, with roughly half of what it calls a door or cabinet right.
+
+## 0.60.1 (2026-12-15)
+
+- A touchpad zooms three times faster than before: its small scroll steps moved the view far less than a hand
+  expects. A mouse-wheel click still zooms 10%.
 
 ## 0.60.0 (2026-10-29)
 
