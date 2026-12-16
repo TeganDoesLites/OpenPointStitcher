@@ -4511,6 +4511,87 @@ def test_settle_to_measurements_moves_the_other_scan_until_the_tape_reads_true(p
     print(f"    layout read {got['before']:.3f} m, tape 4.000 m; settled to {got['after']:.4f} m by moving the other scan")
 
 
+def test_a_measurements_two_ends_are_pinned_to_two_different_scans_and_tab_picks_the_copy(page):
+    """Measure picking on made-up scans in one 4 m room. Scan a sees the west, north and south walls; scan b the east
+    and south walls, so only the south wall has copies from both. First end on a's west wall: a's north wall (only a
+    saw it) is refused with a plain status line; on the shared south wall the second end pins to b's copy, never a's;
+    b's east wall is accepted and the form names both scans. For a first end on the south wall, Tab steps the pinned
+    copy from one scan to the other and back. Same-scan entries already saved are flagged in the Measurements list."""
+    errors = _goto(page)
+    page.locator('[data-view="plan"]').click()
+    page.evaluate("() => fitAll()")
+    got = page.evaluate("""() => {
+      const keep = {S, measurements, tool, view, draw, appendStatus};
+      const grid = (x0, x1, y0, y1, nx, ny) => { const p = []; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++)
+        p.push([x0 + (x1 - x0) * (i + 0.5) / nx, y0 + (y1 - y0) * (j + 0.5) / ny]); return p; };
+      const floor = grid(0.1, 3.9, 0.1, 3.9, 30, 30);
+      const scan = (name, walls) => ({name, alias: name.toUpperCase() + ' scan', ready: true, deleted: false, x: 0, y: 0,
+        yaw: 0, humanX: 0, humanY: 0, humanYaw: 0, walls, wall_edits: [], xy: new Float32Array(floor.flat()),
+        h: new Float32Array(floor.length)});
+      const seg = (x1, y1, x2, y2) => ({x1, y1, x2, y2, kind: 'full'});
+      S = [scan('a', [seg(0, 0, 0, 4), seg(0, 4, 4, 4), seg(0, 0, 4, 0)]),
+           scan('b', [seg(4, 0, 4, 4), seg(0, 0.005, 4, 0.005)])];
+      _vwCache = null; measurements = []; measurePending = null; measurePin = null;
+      tool = 'measure'; view = 'plan';
+      const said = []; draw = () => {}; appendStatus = t => said.push(t);
+      const at = (x, y) => w2s([x, y]);
+      const hover = p => { measureMouse = p; measureHover = measureHit(p[0], p[1]); return measureHover; };
+      const tab = () => window.dispatchEvent(new KeyboardEvent('keydown', {key: 'Tab', bubbles: true, cancelable: true}));
+      try {
+        const r = {px: Math.hypot(at(4, 0)[0] - at(0, 0)[0], at(4, 0)[1] - at(0, 0)[1])};
+        const west = at(0, 2), north = at(2, 4), south = at(2, 0.002), east = at(4, 2);
+        measureClick(...west);
+        r.first = measurePending && measurePending.a.scan;
+        const hn = hover(north); r.northMember = hn && hn.member; r.northVw = !!hn;
+        said.length = 0; measureClick(...north);
+        r.northRefused = !measurePending.b && said.some(t => t.includes('only seen by A scan') && t.includes('another scan saw'));
+        const hs = hover(south); r.southPins = hs && hs.member && hs.member.scan; r.southChoices = hs && hs.choices.map(m => m.scan);
+        hover(east); measureClick(...east);
+        r.second = measurePending && measurePending.b && measurePending.b.scan;
+        r.form = document.getElementById('measureForm').style.display !== 'none';
+        r.between = document.getElementById('msBetween').textContent;
+        closeMeasureForm();
+        // Tab, for a first end on the shared south wall.
+        const h0 = hover(south); r.tab0 = h0.member.scan; r.n = h0.choices.length;
+        tab(); r.tab1 = measureHover.member.scan;
+        tab(); r.tab2 = measureHover.member.scan;
+        measureClick(...south); r.tabPinned = measurePending && measurePending.a.scan;
+        measurePending = null; measurePin = null; measureHover = null;
+        return r;
+      } finally {
+        ({S, measurements, tool, view, draw, appendStatus} = keep);
+        measurePending = null; measurePin = null; measureHover = null; _vwCache = null;
+        document.getElementById('measureTip').style.display = 'none';
+        document.getElementById('measureForm').style.display = 'none';
+      }
+    }""")
+    assert got["px"] > 40, f"the 4 m room is only {got['px']:.0f} px across: too small to click its walls apart"
+    assert got["first"] == "a", got
+    assert got["northVw"] and got["northMember"] is None and got["northRefused"], f"a same-scan second end was not refused: {got}"
+    assert got["southPins"] == "b" and got["southChoices"] == ["b"], f"the second end may pin to the first end's scan: {got}"
+    assert got["second"] == "b" and got["form"] and "A scan" in got["between"] and "B scan" in got["between"], got
+    assert got["n"] == 2 and got["tab1"] != got["tab0"] and got["tab2"] == got["tab0"], f"Tab did not step the copy: {got}"
+    assert got["tabPinned"] == got["tab0"], got
+    assert not [e for e in errors if "favicon" not in e], errors
+    # A saved same-scan measurement (from before the rule) stays, flagged, in the Measurements list.
+    if PROJECT_DIR:
+        kept = _keep_project_file()
+        try:
+            flagged = page.evaluate("""() => {
+              const s = S.find(x => x.ready && !x.deleted && effectiveWalls(x).length >= 2); if (!s) return false;
+              const ws = effectiveWalls(s), e = k => ({scan: s.name, wall: wallAt(ws[k]), at: [ws[k].x1, ws[k].y1]});
+              measurements.push({id: 'ms-one', a: e(0), b: e(1), site_m: 3, entered: '3 m', unit: 'm', note: ''});
+              renderAll(); return true;
+            }""")
+            if flagged:
+                _show_bottom_tab(page, "measurements")
+                page.wait_for_selector("[data-measure-one-scan]", timeout=5000)
+                assert "doesn't check placement" in page.locator("[data-measure-one-scan]").first.inner_text()
+        finally:
+            _put_back(page, kept)
+    print(f"    same-scan second end refused; the shared wall pins to b; Tab stepped {got['tab0']} -> {got['tab1']} -> {got['tab2']}")
+
+
 def test_a_site_measurement_is_clicked_on_two_walls_listed_and_saved(page):
     """Measure tool, Plan view: click a wall, click the wall across, type a distance. The Measurements tab lists it
     against the layout's reading; undo, Save and reload behave. Restores the file."""
@@ -4525,24 +4606,29 @@ def test_a_site_measurement_is_clicked_on_two_walls_listed_and_saved(page):
         page.locator('[data-view="plan"]').click()
         page.evaluate("() => fitAll()")
         page.locator('[data-tool="measure"]').click()
-        # The longest joined wall on screen and the farthest joined wall parallel to it, clicked a third of the way
-        # along the scan wall nearest each (screen coordinates, read from the page).
-        ends = page.evaluate("""() => {
+        # The longest joined wall on screen, then the farthest joined wall parallel to it that another scan saw (the
+        # two ends must be on two scans), each clicked a third of the way along its longest copy (screen coordinates).
+        pick = """(first) => {
           const r = cv.getBoundingClientRect(), on = p => p[0] > 5 && p[1] > 5 && p[0] < cv.width - 5 && p[1] < cv.height - 5;
           const ws = venueWalls().walls.filter(w => on(w2s(w.a)) && on(w2s(w.b)));
           const len = w => Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
+          const mlen = m => Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]);
           const A = ws.reduce((x, w) => len(w) > len(x) ? w : x);
-          const par = ws.filter(w => w !== A && Math.abs(w.n[0] * A.n[0] + w.n[1] * A.n[1]) > 0.999 && len(w) > 0.8);
+          const pt = (w, ok) => { const m = w.members.filter(ok).reduce((x, y) => mlen(y) > mlen(x) ? y : x);
+                                  const a = w2s(m.a), b = w2s(m.b); return [r.left + a[0] + (b[0] - a[0]) / 3, r.top + a[1] + (b[1] - a[1]) / 3]; };
+          if (!first) return pt(A, () => true);
+          const other = m => m.scan !== first.scan;
+          const par = ws.filter(w => w !== A && Math.abs(w.n[0] * A.n[0] + w.n[1] * A.n[1]) > 0.999 && len(w) > 0.8 && w.members.some(other));
           // A parallel wall's normal may point the other way, which flips the sign of its offset: compare along A's.
           const gap = w => Math.abs(Math.sign(w.n[0] * A.n[0] + w.n[1] * A.n[1]) * w.off - A.off);
-          const B = par.reduce((x, w) => gap(w) > gap(x) ? w : x);
-          const pt = w => { const m = w.members.reduce((x, y) => Math.hypot(y.b[0]-y.a[0], y.b[1]-y.a[1]) > Math.hypot(x.b[0]-x.a[0], x.b[1]-x.a[1]) ? y : x);
-                            const a = w2s(m.a), b = w2s(m.b); return [r.left + a[0] + (b[0] - a[0]) / 3, r.top + a[1] + (b[1] - a[1]) / 3]; };
-          return [pt(A), pt(B)];
-        }""")
-        for x, y in ends:
-            page.mouse.move(x, y)
-            page.mouse.click(x, y)
+          return pt(par.reduce((x, w) => gap(w) > gap(x) ? w : x), other);
+        }"""
+        x, y = page.evaluate(pick, None)
+        page.mouse.move(x, y)
+        page.mouse.click(x, y)
+        x, y = page.evaluate(pick, page.evaluate("() => measurePending && measurePending.a"))
+        page.mouse.move(x, y)
+        page.mouse.click(x, y)
         page.wait_for_selector("#measureForm", state="visible")
         page.fill("#msValue", "30' 1 1/4\"")
         page.press("#msValue", "Enter")
@@ -5272,6 +5358,7 @@ TESTS = [
     test_joined_walls_keep_a_walls_two_faces_apart_and_sit_at_the_middle_copy,
     test_the_floor_not_clutter_through_a_doorway_says_which_face_of_a_wall_a_scan_saw,
     test_settle_to_measurements_moves_the_other_scan_until_the_tape_reads_true,
+    test_a_measurements_two_ends_are_pinned_to_two_different_scans_and_tab_picks_the_copy,
     test_a_site_measurement_is_clicked_on_two_walls_listed_and_saved,
     test_export_from_the_file_menu_saves_then_starts_the_export_and_reports_it,
     test_export_tightened_with_links_is_off_by_default_and_reaches_the_export,
