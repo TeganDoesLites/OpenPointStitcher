@@ -3852,11 +3852,15 @@ function zoomTo(targetScale,mx,my){
 // One wheel notch arrives as 100 pixels in Chrome and 6 lines in Firefox, and both scale with the system scroll
 // setting the same way, so dividing by these gives notches in either. A touchpad sends fractions of a notch.
 const WHEEL_NOTCH={0:100, 1:6, 2:1};
+// A touchpad sends a few pixels at a time, a wheel click a whole notch (100 px or more): pixel steps that small zoom
+// this many times faster, or a swipe moves the view far less than a hand expects.
+const TOUCHPAD_GAIN=3;
 cv.addEventListener('wheel',e=>{
   e.preventDefault();
   const r=cv.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
   // 10% per notch, by distance scrolled, so the same gesture zooms the same however the browser batches it.
-  const notches=Math.max(-10,Math.min(10,e.deltaY/(WHEEL_NOTCH[e.deltaMode]||100)));
+  const gain=(e.deltaMode===0&&Math.abs(e.deltaY)<50)?TOUCHPAD_GAIN:1;
+  const notches=Math.max(-10,Math.min(10,gain*e.deltaY/(WHEEL_NOTCH[e.deltaMode]||100)));
   zoomTo(cam.s*Math.pow(1.1,-notches),mx,my);
 },{passive:false});
 

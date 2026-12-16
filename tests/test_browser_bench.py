@@ -1504,7 +1504,8 @@ def test_wheel_zoom_in_a_level_view_holds_the_point_under_the_cursor(page):
 
 def test_a_burst_of_wheel_events_zooms_by_distance_and_draws_once(page):
     """A touchpad sends many small wheel events per frame. The zoom follows the distance scrolled, in pixels or lines,
-    so it is the same however a browser batches them, and the view redraws once per frame, not once per event."""
+    so it is the same however a browser batches them, small pixel steps (a touchpad's) count TOUCHPAD_GAIN times a
+    wheel click's, and the view redraws once per frame, not once per event."""
     _goto(page)
     result = page.evaluate("""async () => {
         const r = cv.getBoundingClientRect(), x = r.left + 300, y = r.top + 200;
@@ -1517,17 +1518,22 @@ def test_a_burst_of_wheel_events_zooms_by_distance_and_draws_once(page):
             const s0 = cam.s;
             for (let i = 0; i < 20; i++) wheel(-5, 0);           // 20 x 5 px = one notch, in one frame
             const pixels = cam.s / s0, drawsNow = draws;
+            const s2 = cam.s; wheel(-100, 0);                     // one mouse-wheel click
+            const click = cam.s / s2;
             await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
             const s1 = cam.s;
             for (let i = 0; i < 4; i++) wheel(1.5, 1);            // 4 x 1.5 lines = one notch out
-            return {pixels, lines: cam.s / s1, drawsNow, drawsAfterFrame: draws};
+            return {pixels, click, gain: TOUCHPAD_GAIN, lines: cam.s / s1, drawsNow, drawsAfterFrame: draws};
         } finally { glDrawPoints = realGL; }
     }""")
-    assert abs(result["pixels"] - 1.1) < 1e-6, f"one notch of small pixel steps zoomed x{result['pixels']}, not x1.1"
+    want = 1.1 ** result["gain"]
+    assert abs(result["pixels"] - want) < 1e-6, f"one notch of touchpad steps zoomed x{result['pixels']}, not x{want}"
+    assert abs(result["click"] - 1.1) < 1e-6, f"a wheel click zoomed x{result['click']}, not x1.1"
     assert abs(result["lines"] - 1 / 1.1) < 1e-6, f"one notch of small line steps zoomed x{result['lines']}, not x1/1.1"
     assert result["drawsNow"] == 0, f"{result['drawsNow']} redraws ran inside the burst instead of waiting for the frame"
-    assert result["drawsAfterFrame"] == 1, f"20 wheel events in one frame drew {result['drawsAfterFrame']} times, not once"
-    print(f"    20 pixel steps zoomed x{result['pixels']:.4f}, 4 line steps x{result['lines']:.4f}, one redraw")
+    assert result["drawsAfterFrame"] == 1, f"21 wheel events in one frame drew {result['drawsAfterFrame']} times, not once"
+    print(f"    20 touchpad steps zoomed x{result['pixels']:.4f}, a wheel click x{result['click']:.4f}, "
+          f"4 line steps x{result['lines']:.4f}, one redraw")
 
 
 def test_run_status_lines_say_what_actually_ran(page):
