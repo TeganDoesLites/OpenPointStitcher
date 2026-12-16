@@ -69,3 +69,6 @@ tests/fixtures/labels/*
 
 # Claude work logs: readable here, never committed
 claude-logs/
+
+# Another agent's working folder (repository analysis): local only, never committed
+Repository Analysis/
