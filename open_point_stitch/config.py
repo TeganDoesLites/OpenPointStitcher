@@ -264,6 +264,9 @@ class PipelineConfig:
     # Scan pairs processed at once. Plane fitting always runs single-threaded (limits.single_threaded) because
     # Open3D's RANSAC races across threads; RANSAC and ICP parallelise across workers.
     concurrency: int = 1
+    # A pair that takes longer than this (seconds) is logged and named in the report, so a slow or stuck pair is easy
+    # to find. Only reported: a pair is never stopped mid-way (it may be inside a CUDA call). 0 turns it off.
+    pair_time_budget_s: float = 300.0
 
     def scaled(self) -> dict:
         """Absolute distances derived from voxel_size, for logging/reports."""

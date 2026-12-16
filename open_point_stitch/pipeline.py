@@ -84,7 +84,19 @@ def run_pairwise(
             progress_cb(done_count, len(pairs), f"{desc}: {stage}")
         return stage_cb
 
+    budget_s = float(getattr(cfg, "pair_time_budget_s", 0) or 0)
+
     def work(pair: tuple[int, int]) -> PairResult:
+        t_pair = time.time()
+        result = _work(pair)
+        took = time.time() - t_pair
+        result.elapsed_s = round(took, 1)            # the per-pair time report reads this
+        if budget_s > 0 and took > budget_s:
+            log.warning("pair %s <-> %s took %.0f s, over the %.0f s budget (pair_time_budget_s)",
+                        prepared[pair[0]].name, prepared[pair[1]].name, took, budget_s)
+        return result
+
+    def _work(pair: tuple[int, int]) -> PairResult:
         i, j = pair
         a, b = prepared[i], prepared[j]
         stage_cb = make_stage_cb(f"{a.name} <-> {b.name}")
@@ -163,6 +175,26 @@ def run_pairwise(
     return results
 
 
+def slow_pairs(results: list[PairResult], budget_s: float) -> list[dict]:
+    """Pairs that ran past `budget_s` seconds, slowest first, as {"pair", "elapsed_s"}. Empty when the budget is off."""
+    if not budget_s or budget_s <= 0:
+        return []
+    slow = [r for r in results if (getattr(r, "elapsed_s", None) or 0) > budget_s]
+    slow.sort(key=lambda r: r.elapsed_s, reverse=True)
+    return [{"pair": f"{r.source_name} <-> {r.target_name}", "elapsed_s": r.elapsed_s} for r in slow]
+
+
+def pair_time_summary(results: list[PairResult], budget_s: float) -> dict:
+    """The per-pair time report: total, slowest pairs, and those over budget."""
+    timed = [r for r in results if getattr(r, "elapsed_s", None) is not None]
+    timed.sort(key=lambda r: r.elapsed_s, reverse=True)
+    return {"budget_s": budget_s, "n_pairs": len(timed),
+            "total_s": round(sum(r.elapsed_s for r in timed), 1),
+            "slowest": [{"pair": f"{r.source_name} <-> {r.target_name}", "elapsed_s": r.elapsed_s}
+                        for r in timed[:5]],
+            "over_budget": slow_pairs(results, budget_s)}
+
+
 def stitch_folder(
     folder: str,
     cfg: PipelineConfig,
@@ -231,6 +263,14 @@ def stitch_folder(
         output_path=output_path if merged else None,
         elapsed_s=time.time() - t0,
     )
+    times = pair_time_summary(results, cfg.pair_time_budget_s)
+    report["pair_times"] = times
+    if times["over_budget"]:
+        names = ", ".join(f"{s['pair']} ({s['elapsed_s']:.0f} s)" for s in times["over_budget"][:5])
+        more = len(times["over_budget"]) - 5
+        report.setdefault("warnings", []).append(
+            f"{len(times['over_budget'])} pair(s) took longer than {cfg.pair_time_budget_s:.0f} s: {names}"
+            + (f" and {more} more" if more > 0 else ""))
     if error:
         report["error"] = error
         report.setdefault("warnings", []).insert(0, f"RUN FAILED: {error}")
