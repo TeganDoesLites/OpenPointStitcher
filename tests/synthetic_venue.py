@@ -175,6 +175,7 @@ class _Walk:
     full_density_m: float = 0.8    # points thin out with distance beyond this
     texture: float = 0.03          # point-to-point colour variation (0..1): paint is near 0, carpet and wood more
     blocked: object = None         # optional: (scanner position, points) -> which are hidden; else this venue's walls
+    phone: object = None           # optional phone_scanner.PhoneNoise: real-phone drift and surface effects on top
 
 
 def _drift(points: np.ndarray, u: np.ndarray, walk: _Walk) -> np.ndarray:
@@ -198,11 +199,16 @@ def _capture_weights(p: np.ndarray, walk: _Walk) -> tuple[np.ndarray, np.ndarray
     return np.where(seen, 1.0 / np.maximum(dist, 0.3) ** 2, 0.0), dist
 
 
-def _scan(surfaces, walk: _Walk, frame, n_target, rng) -> tuple[np.ndarray, np.ndarray]:
-    """Points and colours (0..1) of one scan, in its own raw frame."""
+def _scan(surfaces, walk: _Walk, frame, n_target, rng, track=None) -> tuple[np.ndarray, np.ndarray]:
+    """Points and colours (0..1) of one scan, in its own raw frame. track: the walk's phone_scanner.Trajectory when
+    the caller wants to know it (walks with a phone only); else one is drawn here."""
     areas = np.array([np.linalg.norm(np.cross(s.e1, s.e2)) for s in surfaces])
     per_m2 = 5.95 * n_target / areas.sum()     # n_target: candidates; about a quarter (hall) or less survive
     k = len(walk.path)
+    phone = walk.phone
+    if phone is not None:
+        import phone_scanner
+        track = track or phone_scanner.trajectory(walk, phone, rng)
     pts, cols = [], []
     for s, area in zip(surfaces, areas):
         n = int(round(per_m2 * area))
@@ -214,6 +220,8 @@ def _scan(surfaces, walk: _Walk, frame, n_target, rng) -> tuple[np.ndarray, np.n
         if s.cut_corner_m:
             keep &= p[:, 0] + p[:, 1] >= s.cut_corner_m
         p, ab = p[keep], ab[keep]
+        if phone is not None:
+            p = phone_scanner.bow(s, ab, p, phone)
         w, dist = _capture_weights(p, walk)
         total = w.sum(axis=1)
         ok = total > 0
@@ -222,6 +230,10 @@ def _scan(surfaces, walk: _Walk, frame, n_target, rng) -> tuple[np.ndarray, np.n
         keep = rng.random(len(p)) < np.minimum(1.0, (walk.full_density_m / r_near) ** 1.3)
         p, ab, w, total = p[keep], ab[keep], w[keep], total[keep]
         base = s.pattern(p) if s.pattern is not None else np.asarray(s.colour)
+        if phone is not None:
+            back = phone_scanner.returns(base, len(p), phone, rng)
+            p, ab, w, total = p[back], ab[back], w[back], total[back]
+            base = base[back] if base.ndim == 2 else base
         pick = (np.cumsum(w, axis=1) / total[:, None] < rng.random(len(p))[:, None]).sum(axis=1)
         eye = walk.path[pick]
         ray = p - eye
@@ -232,9 +244,18 @@ def _scan(surfaces, walk: _Walk, frame, n_target, rng) -> tuple[np.ndarray, np.n
                               np.minimum(ab[:, 1], 1 - ab[:, 1]) * np.linalg.norm(s.e2)) < 0.02
             smear = edge & (rng.random(len(p)) < 0.12)
             p[smear] += ray[smear] * rng.uniform(0.02, 0.3, smear.sum())[:, None]
-        p = p + ray * rng.normal(0.0, 1.0, len(p))[:, None] * (0.005 + 0.0025 * r)[:, None]
+        sd = 0.005 + 0.0025 * r
+        if phone is not None:
+            sd = sd * phone_scanner.grazing_factor(s, ray, phone)
+        p = p + ray * rng.normal(0.0, 1.0, len(p))[:, None] * sd[:, None]
         p = p + rng.normal(0.0, 0.0025, p.shape)
-        p = _drift(p, pick / max(k - 1, 1), walk)
+        if phone is None:
+            p = _drift(p, pick / max(k - 1, 1), walk)
+        else:
+            p = p + phone_scanner.ripple(s, ab, pick, k, phone, rng)
+            p = phone_scanner.height_bend(s, p, eye, track.start, phone)
+            seen_at = (pick + rng.uniform(-0.5, 0.5, len(p))) / max(k - 1, 1)    # any moment near that position
+            p = track.place(p, seen_at)
         light = 0.75 + 0.25 * np.cos(p[:, 0] * 0.9) * np.cos(p[:, 1] * 0.7)
         c = base * walk.exposure * light[:, None]
         if walk.stage_light:

@@ -10,6 +10,7 @@ opening, as a real one does, and neighbouring scans overlap where a walk steps t
 (density, noise, drift, strays) is synthetic_venue's. Same seed, same files."""
 from __future__ import annotations
 
+import math
 import os
 
 import numpy as np
@@ -436,3 +437,53 @@ def write_qa_set(folder: str, seed: int = 20261029, per_m2: float = 1100.0) -> l
         write_pts(path, pts, cols, precision=4)
         paths.append(path)
     return paths
+
+
+def write_training_set(folder: str, seed: int = 1, per_m2: float = 1100.0, phone=None) -> dict:
+    """Writes the flat's scans as a real phone would leave them (phone_scanner: drift, snaps, bowed walls, dark
+    dropouts, grazing noise, the ceiling bend, GPS) into folder, one .pts per QA_WALKS entry, each opening with its
+    GeoData line, and "truth.json": every scan's true frame and the noise it was given. Each seed is a different
+    session: other frames, other drift, other GPS. Returns the truth."""
+    import dataclasses
+    import json
+
+    import phone_scanner
+    from open_point_stitch.pts_file import write_pts
+
+    phone = phone or phone_scanner.PhoneNoise()
+    rng = np.random.default_rng(seed)
+    surfaces = _surfaces()
+    os.makedirs(folder, exist_ok=True)
+    walks = [(name, dataclasses.replace(walk, phone=phone)) for name, (walk, _) in QA_WALKS.items()]
+    lat_lon, gps_err = phone_scanner.gps_fixes(np.array([w.path[0][:2] for _, w in walks]), phone, rng)
+    truth = {"seed": seed, "phone": dataclasses.asdict(phone), "scans": {}}
+    for (name, walk), (lat, lon), err in zip(walks, lat_lon, gps_err):
+        pitch, roll = phone_scanner.level_error(phone, rng)       # each scan starts at its own origin and heading
+        frame = _transform(rng.uniform(-180, 180), pitch, roll, (*rng.uniform(-15, 15, 2), -walk.path[0][2]))
+        near = _within_reach(surfaces, walk)
+        area = sum(float(np.linalg.norm(np.cross(s.e1, s.e2))) for s in near)
+        track = phone_scanner.trajectory(walk, phone, rng)
+        pts, cols = _scan(near, walk, frame, int(per_m2 * area / 5.95), rng, track)
+        path = os.path.join(folder, f"{name}.pts")
+        write_pts(path, pts, cols, precision=4)
+        with open(path) as fh:
+            body = fh.read()
+        with open(path, "w", newline="\n") as fh:
+            fh.write(phone_scanner.geodata_line(lat, lon) + body)
+        end = track.end_error()
+        truth["scans"][name] = {
+            "venue_to_raw": frame.tolist(),             # where the scan really is: raw = this applied to venue
+            "start_venue_m": walk.path[0].tolist(),
+            "level_error_deg": [pitch, roll],
+            "walked_m": float(track.waypoint_s[-1]),
+            "end_drift": {"yaw_deg": math.degrees(end[0]), "pitch_deg": math.degrees(end[1]),
+                          "roll_deg": math.degrees(end[2]), "shift_m": end[3:].tolist()},
+            "scale": track.scale,
+            "snap": None if track.snap_s is None else {"at_m": track.snap_s, "yaw_deg": math.degrees(track.snap[0]),
+                                                       "shift_m": track.snap[3:].tolist()},
+            "gps_error_m": err.tolist(),
+            "points": int(len(pts)),
+        }
+    with open(os.path.join(folder, "truth.json"), "w") as fh:
+        json.dump(truth, fh, indent=2)
+    return truth

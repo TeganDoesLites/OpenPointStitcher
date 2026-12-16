@@ -3,6 +3,14 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## Unreleased
+
+- The generated flat can be scanned the way a real phone leaves it, for training data (`synthetic_apartment.
+  write_training_set`): heading, position and tilt drift that wander over the walk, small scale errors, tracking
+  snaps that double a wall, bowed walls, noisier returns at grazing angles, dark surfaces returning fewer points,
+  depth-smoothing ripple, ceilings reading lower with distance, and a GPS GeoData line per scan. Its sizes are measured
+  on a real aligned flat, and `tests/test_phone_scanner.py` holds them there. The QA scans do not change.
+
 ## 0.60.0 (2026-10-29)
 
 - The browser tests run on any machine with no scans of your own: QA generates a family flat of eight room scans
