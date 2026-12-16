@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 from open_point_stitch.align_grid import screen_pairs, screen_points, screen_score  # noqa: E402
 from open_point_stitch.config import PipelineConfig  # noqa: E402
+from open_point_stitch.lib.groups import connected_groups  # noqa: E402
 from open_point_stitch.pipeline import screen_candidate_pairs  # noqa: E402
 
 
@@ -77,15 +78,7 @@ def test_keeps_best_partners_connected_and_deterministic():
     pairs = [(i, j) for i in range(len(s)) for j in range(i + 1, len(s))]
     kept, scores = screen_pairs(s, pairs, k=1)
     assert len(kept) < len(pairs) and set(scores) == set(pairs)
-    parent = list(range(len(s)))
-
-    def find(x):
-        while parent[x] != x:
-            x = parent[x]
-        return x
-    for i, j in kept:
-        parent[find(i)] = find(j)
-    assert len({find(i) for i in range(len(s))}) == 1, kept
+    assert len(connected_groups(len(s), kept)) == 1, kept
     assert screen_pairs(s, pairs, k=1) == (kept, scores), "same input, same answer"
     assert kept == [p for p in pairs if p in set(kept)], "kept pairs stay in the input's order"
 

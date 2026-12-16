@@ -27,6 +27,8 @@ import numpy as np
 
 from .align_gravity import estimate_level
 from .align_keypoints import _compose
+from .lib.groups import connected_groups
+from .prepare import thin_rng
 
 log = logging.getLogger(__name__)
 
@@ -203,15 +205,19 @@ def grid_guesses(sp: np.ndarray, tp: np.ndarray, top_k: int = 3, seed: int = 0) 
     return out
 
 
+def _levelled(down):
+    """(level, points): an open3d cloud's points turned level with the floor at 0."""
+    lv = estimate_level(down)
+    p = np.asarray(down.points) @ lv.rotation.T
+    p[:, 2] -= lv.floor_z
+    return lv, p
+
+
 def grid_candidates(src_down, tgt_down, top_k: int = 3, seed: int = 0) -> list[np.ndarray]:
     """Up to top_k 4x4 transforms taking the source's raw frame into the target's, best first.
 
     src_down / tgt_down: open3d clouds in their raw frames (normals not needed)."""
-    sl, tl = estimate_level(src_down), estimate_level(tgt_down)
-    sp = np.asarray(src_down.points) @ sl.rotation.T
-    sp[:, 2] -= sl.floor_z
-    tp = np.asarray(tgt_down.points) @ tl.rotation.T
-    tp[:, 2] -= tl.floor_z
+    (sl, sp), (tl, tp) = _levelled(src_down), _levelled(tgt_down)
     guesses = grid_guesses(sp, tp, top_k=top_k, seed=seed)
     log.info("grid align: %d guesses, scores %s", len(guesses), [round(g.score, 3) for g in guesses])
     return [_compose(sl, tl, g.yaw, np.array([g.shift[0], g.shift[1], 0.0])) for g in guesses]
@@ -229,12 +235,7 @@ SCREEN_MAX_POINTS = 30000
 def screen_points(down, name: str = "") -> np.ndarray:
     """A scan's downsampled cloud levelled with its floor at 0 and thinned, ready for screen_score. Deterministic:
     the thinning is seeded by the scan's name."""
-    import hashlib
-    lv = estimate_level(down)
-    p = np.asarray(down.points) @ lv.rotation.T
-    p[:, 2] -= lv.floor_z
-    seed = int.from_bytes(hashlib.sha256(name.encode("utf-8")).digest()[:8], "little")
-    return _thin(p, SCREEN_MAX_POINTS, np.random.default_rng(seed))
+    return _thin(_levelled(down)[1], SCREEN_MAX_POINTS, thin_rng(name))
 
 
 def screen_score(sp: np.ndarray, tp: np.ndarray) -> float:
@@ -272,21 +273,18 @@ def screen_pairs(points: list[np.ndarray], pairs: list[tuple[int, int]], k: int,
     for s, ps in per_scan.items():
         keep.update(ps[:k])
 
-    parent = {s: s for s in per_scan}
-
-    def find(x: int) -> int:
-        while parent[x] != x:
-            parent[x] = parent[parent[x]]
-            x = parent[x]
-        return x
-
-    for i, j in keep:
-        parent[find(i)] = find(j)
-    for p in ranked:                                           # Kruskal: best bridging pair first
-        a, b = find(p[0]), find(p[1])
-        if a != b:
-            keep.add(p)
-            parent[a] = b
+    # Best bridging pair first, until the kept pairs join everything the full list joins.
+    scans = sorted(per_scan)
+    pos = {sc: n for n, sc in enumerate(scans)}
+    while True:
+        groups = connected_groups(len(scans), ((pos[i], pos[j]) for i, j in keep))
+        if len(groups) == 1:
+            break
+        group_of = {scans[m]: g for g, members in enumerate(groups) for m in members}
+        bridge = next((p for p in ranked if group_of[p[0]] != group_of[p[1]]), None)
+        if bridge is None:                                     # the full list itself is in pieces
+            break
+        keep.add(bridge)
     return [p for p in pairs if p in keep], scores
 
 
