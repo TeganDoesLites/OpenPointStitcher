@@ -121,6 +121,11 @@ export function MeasurementsList() {
   const groups = [["across scans", ok.filter((r) => !r.oneScan)], ["inside one scan", ok.filter((r) => r.oneScan)]];
   return (
     <Stack gap={4}>
+      <Group gap={8} wrap="nowrap">
+        <Button size="compact-xs" variant="default" data-settle-measurements onClick={() => settleToMeasurements()}
+          title="Move scans (turn and x, y) so these measurements read as taped, keeping each wall's copies from different scans together. The reference scan and locked scans stay still. Undo puts them back; nothing is saved until Save">
+          settle to measurements</Button>
+      </Group>
       <Text size="xs" c="dimmed" data-measure-summary>
         {groups.filter(([, g]) => g.length).map(([name, g]) =>
           `${name}: ${g.length}, typically ${(typical(g) * 1000).toFixed(0)} mm off`).join(";  ")}
@@ -154,7 +159,9 @@ export function MeasurementsList() {
                     style={{ color: r.parallel ? undefined : "var(--warn)" }}>
                     {mm(r.diff_m)} ({inch(r.diff_m)}, {((r.diff_m / m.site_m) * 100).toFixed(1)}%){r.parallel ? "" : ` walls ${r.angle.toFixed(0)}° apart`}
                   </Table.Td>
-                  <Table.Td style={{ fontFamily: "var(--sans)" }}>{r.oneScan ? "one scan sees both" : "different scans"}</Table.Td>
+                  <Table.Td style={{ fontFamily: "var(--sans)" }}>{r.oneScan ? "one scan sees both" : "different scans"}
+                    {r.facesAway && <span title="A clicked wall was seen from the room behind it: a tape across the room meets its other face, a wall's thickness away"
+                      data-faces-away="1">, a wall seen from behind</span>}</Table.Td>
                 </>
               )}
               <Table.Td style={{ fontFamily: "var(--sans)" }}>{m.note}</Table.Td>
