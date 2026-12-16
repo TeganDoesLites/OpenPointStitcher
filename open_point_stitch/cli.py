@@ -59,6 +59,10 @@ def build_parser() -> argparse.ArgumentParser:
                      help="Also propose starting poses from crease keypoints (wall corners and edges on walls, floor and "
                           "ceiling) matched with a robust 4-DOF solver, for pairs that share little surface. Off by "
                           "default; results without it are unchanged")
+    reg.add_argument("--grid-align", action="store_true",
+                     help="Also propose starting poses by comparing point-density boxes of the two scans band by band, "
+                          "every turn at once, then finer boxes where they agree. Off by default; results without it "
+                          "are unchanged")
     reg.add_argument("--adaptive-voxel", action="store_true",
                      help="Search for starting poses at a coarser size for a pair whose scans are sparse "
                           "(never finer than the default); dense pairs are unchanged")
@@ -301,6 +305,7 @@ def main(argv: list[str] | None = None) -> int:
             adaptive_search_voxel=args.adaptive_voxel,
             use_landmarks=args.landmarks,
             use_keypoint_solver=args.keypoints,
+            use_grid_aligner=args.grid_align,
             icp_method=args.icp_method,
             use_colored_icp=args.colored_icp,
             min_fitness=args.min_fitness,

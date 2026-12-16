@@ -24,7 +24,7 @@ QUICK = [
     "tests/test_reprocess.py", "tests/test_job_process.py", "tests/test_floors_ceilings.py",
     "tests/test_export_3d.py", "tests/test_named_landmarks.py",
     "tests/test_score_walls.py", "tests/test_export_job.py", "tests/test_no_undefined_names.py",
-    "tests/test_find_edges.py", "tests/test_align_keypoints.py", "tests/test_ml_fallback.py", "tests/test_slice_detect.py",
+    "tests/test_find_edges.py", "tests/test_align_keypoints.py", "tests/test_ml_fallback.py", "tests/test_slice_detect.py", "tests/test_grid_align.py",
 ]
 # Quick files that share something and so keep a lane of their own, never side by side with each other.
 OWN_LANE = {"tests/test_gpu_icp.py": "the graphics card"}
