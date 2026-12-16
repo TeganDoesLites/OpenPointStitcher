@@ -5270,6 +5270,7 @@ TESTS = [
     test_labels_given_in_review_colour_the_points_list_on_their_tab_and_survive_a_reload,
     test_a_suggested_label_is_drawn_paler_kept_or_dropped_and_saved_as_it_is,
     test_joined_walls_keep_a_walls_two_faces_apart_and_sit_at_the_middle_copy,
+    test_the_floor_not_clutter_through_a_doorway_says_which_face_of_a_wall_a_scan_saw,
     test_settle_to_measurements_moves_the_other_scan_until_the_tape_reads_true,
     test_a_site_measurement_is_clicked_on_two_walls_listed_and_saved,
     test_export_from_the_file_menu_saves_then_starts_the_export_and_reports_it,
