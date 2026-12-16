@@ -24,7 +24,9 @@ It was built for lighting designers who survey venues, but works for any room-sc
 - Links: mark regions two scans share and align from them
 - Wall finder and review tools: correct, label and measure walls; tag doorways and fixtures
 - Tape-measure check: enter distances measured on site and compare them with the model. Each scan's copy of a wall
-  is put on the side whose floor that scan saw, and Measure mode shows that side with a small arrow
+  is put on the side whose floor that scan saw, and Measure mode shows that side with a small arrow.
+  A measurement's two ends must be walls of two different scans, since it checks how the scans were put together;
+  the pinned scan shows beside the mouse and Tab steps to another scan's copy
 - Exports
   - merged point cloud (`.pts`, lossless; `.ply`, `.pcd`, `.xyz` also supported)
   - plan view as DXF, in metres, ready to draw a plot over

@@ -116,9 +116,11 @@ export function MeasurementsList() {
   useBenchChanges();
   if (!benchReady()) return null;
   if (!measurements.length) return <Text size="xs" c="dimmed" py={4}>none yet</Text>;
-  const rows = measurements.map((m) => ({ m, r: measureReading(m) }));
-  const ok = rows.filter(({ r }) => !r.gone && !r.sameWall).map(({ r }) => r);
-  const groups = [["across scans", ok.filter((r) => !r.oneScan)], ["inside one scan", ok.filter((r) => r.oneScan)]];
+  // Both ends pinned to one scan: saved before the two-scan rule. Kept, but it checks only that scan, not how the
+  // scans were put together, and settling leaves it out.
+  const rows = measurements.map((m) => ({ m, r: measureReading(m), one: m.a.scan === m.b.scan }));
+  const ok = rows.filter(({ r }) => !r.gone && !r.sameWall);
+  const groups = [["across scans", ok.filter((x) => !x.one).map((x) => x.r)], ["one scan", ok.filter((x) => x.one).map((x) => x.r)]];
   return (
     <Stack gap={4}>
       <Group gap={8} wrap="nowrap">
@@ -134,11 +136,11 @@ export function MeasurementsList() {
         <Table.Thead>
           <Table.Tr>
             <Table.Th>#</Table.Th><Table.Th>between</Table.Th><Table.Th>on site</Table.Th><Table.Th>layout</Table.Th>
-            <Table.Th>difference</Table.Th><Table.Th>walls seen by</Table.Th><Table.Th>note</Table.Th><Table.Th />
+            <Table.Th>difference</Table.Th><Table.Th>pinned to</Table.Th><Table.Th>note</Table.Th><Table.Th />
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
-          {rows.map(({ m, r }, i) => (
+          {rows.map(({ m, r, one }, i) => (
             <Table.Tr key={m.id} data-measure-row={i}>
               <Table.Td>M{i + 1}</Table.Td>
               <Table.Td style={{ fontFamily: "var(--sans)" }} title="The scans that saw each wall">
@@ -159,7 +161,10 @@ export function MeasurementsList() {
                     style={{ color: r.parallel ? undefined : "var(--warn)" }}>
                     {mm(r.diff_m)} ({inch(r.diff_m)}, {((r.diff_m / m.site_m) * 100).toFixed(1)}%){r.parallel ? "" : ` walls ${r.angle.toFixed(0)}° apart`}
                   </Table.Td>
-                  <Table.Td style={{ fontFamily: "var(--sans)" }}>{r.oneScan ? "one scan sees both" : "different scans"}
+                  <Table.Td style={{ fontFamily: "var(--sans)" }}>
+                    {one ? <span data-measure-one-scan="1" style={{ color: "var(--warn)" }}
+                      title="Both ends are on walls of one scan, so this checks only that scan, not how the scans were put together. Settle leaves it out. Measure it again between walls of two scans">
+                      one scan: doesn't check placement</span> : `${shownScan(m.a.scan)} and ${shownScan(m.b.scan)}`}
                     {r.facesAway && <span title="A clicked wall was seen from the room behind it: a tape across the room meets its other face, a wall's thickness away"
                       data-faces-away="1">, a wall seen from behind</span>}</Table.Td>
                 </>
