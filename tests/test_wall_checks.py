@@ -245,6 +245,52 @@ def test_a_real_bend_one_wall_thick_stays_bent_when_the_floor_shows_the_faces():
     assert "13 cm off on its east wall (compared with A, B)" in v["C"].text, v["C"].text
 
 
+# --- which face a scan saw: two rooms, a 12 cm partition with a doorway ---------------------------------------------
+
+
+def _doorway_rooms():
+    """Rooms A (x < 0) and B (x > 0) either side of a 12 cm partition along y = 0..4 at x = 0, with a doorway at
+    y 1.6..2.4. Each scan sees its own floor and wall face, and through the doorway the other room's floor and a tall
+    cabinet (on a 15 cm plinth) standing just behind the partition. Faces at x = -0.06 (A's side) and +0.06 (B's side). World = local."""
+    rng = np.random.default_rng(7)
+
+    def through_door(scan_xy, p):                   # the line from the scanner to p crosses x = 0 inside the doorway
+        t = (0.0 - scan_xy[0]) / (p[:, 0] - scan_xy[0])
+        y = scan_xy[1] + t * (p[:, 1] - scan_xy[1])
+        return (y > 1.6) & (y < 2.4)
+
+    def room(side: int, scan_xy):
+        n = 12000                                     # ~400 floor points per m^2, as a 5 cm preview keeps
+        own_floor = np.column_stack([side * rng.uniform(0.06, 4.0, n), rng.uniform(0, 4, n), rng.normal(0, 0.01, n)])
+        face = np.column_stack([np.full(4000, side * 0.06) + rng.normal(0, 0.005, 4000), rng.uniform(0, 4, 4000),
+                                rng.uniform(0, 2.6, 4000)])
+        face = face[~((face[:, 1] > 1.6) & (face[:, 1] < 2.4) & (face[:, 2] < 2.1))]
+        far_floor = np.column_stack([-side * rng.uniform(0.06, 4.0, n), rng.uniform(0, 4, n), rng.normal(0, 0.01, n)])
+        cabinet = np.column_stack([np.full(8000, -side * 0.45), rng.uniform(1.2, 2.7, 8000), rng.uniform(0.15, 2.2, 8000)])
+        seen = [p[through_door(np.array(scan_xy), p)] for p in (far_floor, cabinet)]
+        return np.vstack([own_floor, face, *seen])
+
+    def seg(scan, x):
+        a, b = np.array([x, 0.0]), np.array([x, 4.0])
+        return {"scan": scan, "a": a, "b": b, "u": np.array([0.0, 1.0]), "n": np.array([-1.0, 0.0]), "length": 4.0}
+
+    return {"A": (seg("A", -0.06), room(-1, (-2.0, 2.0))), "B": (seg("B", 0.06), room(1, (2.0, 2.0)))}
+
+
+def test_the_floor_shows_which_face_each_scan_saw_through_a_doorway_with_a_cabinet_behind_it():
+    from open_point_stitch.wall_checks import _face_from_points
+    rooms = _doorway_rooms()
+    seg_a, pts_a = rooms["A"]
+    seg_b, pts_b = rooms["B"]
+    assert _face_from_points(seg_a, pts_a, 0.0) == 1, "scan A (west, n points west) saw the west face"
+    assert _face_from_points(seg_b, pts_b, 0.0) == -1, "scan B (east) saw the east face"
+    # The fixture bites: counting every height, as the bench once did, the cabinet behind the doorway outvotes B's
+    # own room.
+    off = pts_b[:, :2] @ seg_b["n"] - seg_b["n"] @ seg_b["a"]
+    band = (np.abs(off) > 0.1) & (np.abs(off) < 0.8)
+    assert int((band & (off > 0)).sum()) > int((band & (off < 0)).sum()), "the cabinet should outvote at every height"
+
+
 # --- walls corrected by hand in review -----------------------------------------------------------------------------
 
 
