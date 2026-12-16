@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from open_point_stitch.placement import Placement  # noqa: E402
 from open_point_stitch.pts_file import Scan  # noqa: E402
 from open_point_stitch.wall_checks import (  # noqa: E402
-    _segments, apply_wall_edits, as_report, cluster_walls, edits_by_scan, find_bent_scans, find_wall, frozen,
+    _segments, apply_wall_edits, as_report, edits_by_scan, find_bent_scans, find_wall, frozen, group_walls,
     measure_walls, summarise, with_wall_edits)
 
 
@@ -80,18 +80,55 @@ def test_scans_that_disagree_read_as_a_band_and_the_report_says_by_how_much_each
     assert r.body_in is None and abs(r.length_m - 9.6) < 0.2
 
 
-def test_scans_on_opposite_sides_report_the_wall_body_not_a_thick_sheet():
-    scans, placements, payloads = _scene([("A", 0.0, -1), ("B", 0.0, -1), ("C", 0.15, 1)])
-    r = measure_walls(scans, placements, payloads)[0]
-    assert r.thickness_in < 1.0, f"the two scans on the same side agree: {r.thickness_in}"
-    assert r.body_in is not None and abs(r.body_in - 0.15 / INCH) < 1.0, r.body_in
+def test_scans_on_opposite_sides_report_each_face_and_the_wall_body_not_a_thick_sheet():
+    # A and B stand on the +y side and see the face at y = 0; C stands on the -y side and sees the face 15 cm behind it.
+    scans, placements, payloads = _scene([("A", 0.0, -1), ("B", 0.0, -1), ("C", -0.15, 1)])
+    reports = measure_walls(scans, placements, payloads)
+    assert len(reports) == 2, [(r.thickness_in, [s.scan for s in r.scans]) for r in reports]
+    by_scans = {tuple(sorted(s.scan for s in r.scans)): r for r in reports}
+    assert set(by_scans) == {("A", "B"), ("C",)}, by_scans.keys()
+    for r in reports:
+        assert r.thickness_in < 1.0, f"each face is a thin sheet: {r.thickness_in}"
+        assert r.body_in is not None and abs(r.body_in - 0.15 / INCH) < 0.5, r.body_in
+
+
+def _partition(thick=0.12, b_started_in_a=False):
+    """A partition `thick` metres thick along x, room A on its -y side (face at y = 0) and room B on its +y side.
+    Scan A saw room A, scan B saw room B. With b_started_in_a, scan B STARTED in room A and walked through the door,
+    so where it started says the wrong face; its floor points say the right one."""
+    rng = np.random.default_rng(3)
+    scans, placements, payloads = [], {}, {}
+    for name, face, floor_y, stand in (("A", 0.0, (-3.0, 0.0), -2.0),
+                                       ("B", thick, (thick, 3.0 + thick), -1.0 if b_started_in_a else 2.0)):
+        wall = np.column_stack([rng.uniform(0, 8, 30000), face + rng.normal(0, 0.004, 30000), rng.uniform(0, 2.6, 30000)])
+        floor = np.column_stack([rng.uniform(0, 8, 20000), rng.uniform(*floor_y, 20000), rng.normal(0, 0.003, 20000)])
+        pts = np.vstack([wall, floor]) - [0.0, stand, 0.0]
+        scans.append(Scan(name=name, path=f"{name}.pts", points=pts))
+        placements[name] = Placement(name=name, ty=stand)
+        payloads[name] = {"walls": [{"x1": 0.0, "y1": face - stand, "x2": 8.0, "y2": face - stand}]}
+    return measure_walls(scans, placements, payloads)
+
+
+def test_a_partition_seen_from_both_rooms_is_two_thin_faces_and_a_body():
+    # Before OPS-04 the scan that started in the other room was put on the same side as scan A, and the two faces
+    # read as one wall about 5" thick.
+    for started_in_a in (False, True):
+        reports = _partition(b_started_in_a=started_in_a)
+        assert len(reports) == 2, [(r.thickness_in, [s.scan for s in r.scans]) for r in reports]
+        assert sorted(s.scan for r in reports for s in r.scans) == ["A", "B"]
+        for r in reports:
+            assert r.thickness_in < 1.0, (started_in_a, r.thickness_in)
+            assert r.body_in is not None and abs(r.body_in - 0.12 / INCH) < 0.3, (started_in_a, r.body_in)
+        assert {r.scans[0].side for r in reports} == {-1, 1}, "the two scans saw opposite faces"
+        assert summarise(reports)["over_2_in"] == 0
 
 
 def test_a_wall_across_the_first_is_a_different_wall():
     a = {"scan": "A", "a": np.array([0.0, 0.0]), "b": np.array([10.0, 0.0]), "u": np.array([1.0, 0.0]), "n": np.array([0.0, 1.0]), "length": 10.0}
     b = {"scan": "B", "a": np.array([5.0, -2.0]), "b": np.array([5.0, 2.0]), "u": np.array([0.0, 1.0]), "n": np.array([-1.0, 0.0]), "length": 4.0}
     c = {"scan": "C", "a": np.array([0.0, 0.1]), "b": np.array([10.0, 0.1]), "u": np.array([1.0, 0.0]), "n": np.array([0.0, 1.0]), "length": 10.0}
-    groups = sorted(len(g) for g in cluster_walls([a, b, c]))
+    placements = {k: Placement(name=k, tx=2.0, ty=-2.0) for k in "ABC"}
+    groups = sorted(len(g) for g in group_walls([a, b, c], placements))
     assert groups == [1, 2], groups
 
 
