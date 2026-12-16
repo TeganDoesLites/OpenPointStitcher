@@ -4511,6 +4511,14 @@ def test_settle_to_measurements_moves_the_other_scan_until_the_tape_reads_true(p
     print(f"    layout read {got['before']:.3f} m, tape 4.000 m; settled to {got['after']:.4f} m by moving the other scan")
 
 
+# A made-up scan for page.evaluate tests that swap S out: plan points [x, y], their heights, and its walls, at the
+# origin and visible. Prepend to the evaluated function's body.
+_MADE_UP_SCAN_JS = """
+      const madeUpScan = (name, pts, h, walls) => ({name, alias: name.toUpperCase() + ' scan', ready: true, deleted: false,
+        vis: true, x: 0, y: 0, yaw: 0, dz: 0, pitch: 0, roll: 0, humanX: 0, humanY: 0, humanYaw: 0, walls, wall_edits: [],
+        xy: new Float32Array(pts.flat()), h: new Float32Array(h)});"""
+
+
 def test_a_measurements_two_ends_are_pinned_to_two_different_scans_and_tab_picks_the_copy(page):
     """Measure picking on made-up scans in one 4 m room. Scan a sees the west, north and south walls; scan b the east
     and south walls, so only the south wall has copies from both. First end on a's west wall: a's north wall (only a
@@ -4520,14 +4528,12 @@ def test_a_measurements_two_ends_are_pinned_to_two_different_scans_and_tab_picks
     errors = _goto(page)
     page.locator('[data-view="plan"]').click()
     page.evaluate("() => fitAll()")
-    got = page.evaluate("""() => {
+    got = page.evaluate("""() => {""" + _MADE_UP_SCAN_JS + """
       const keep = {S, measurements, tool, view, draw, appendStatus};
       const grid = (x0, x1, y0, y1, nx, ny) => { const p = []; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++)
         p.push([x0 + (x1 - x0) * (i + 0.5) / nx, y0 + (y1 - y0) * (j + 0.5) / ny]); return p; };
       const floor = grid(0.1, 3.9, 0.1, 3.9, 30, 30);
-      const scan = (name, walls) => ({name, alias: name.toUpperCase() + ' scan', ready: true, deleted: false, x: 0, y: 0,
-        yaw: 0, humanX: 0, humanY: 0, humanYaw: 0, walls, wall_edits: [], xy: new Float32Array(floor.flat()),
-        h: new Float32Array(floor.length)});
+      const scan = (name, walls) => madeUpScan(name, floor, new Array(floor.length).fill(0), walls);
       const seg = (x1, y1, x2, y2) => ({x1, y1, x2, y2, kind: 'full'});
       S = [scan('a', [seg(0, 0, 0, 4), seg(0, 4, 4, 4), seg(0, 0, 4, 0)]),
            scan('b', [seg(4, 0, 4, 4), seg(0, 0.005, 4, 0.005)])];
@@ -5299,12 +5305,10 @@ def test_best_blend_leans_to_the_crisp_neighbour_and_two_crisp_ones_that_disagre
     A; with both equally fuzzy, near halfway. With both crisp (5 mm) the 10 cm disagreement is far over 3 sigma, so
     the panel shows the bent-scan warning and Best blend leaves the scan where it is."""
     errors = _goto(page)
-    got = page.evaluate("""() => {
+    got = page.evaluate("""() => {""" + _MADE_UP_SCAN_JS + """
       const keep = {S, draw, renderProps, appendStatus, sel, selection, heldBack, heldBackAt, cam: {...cam}};
-      const grid = []; for (let i = 0; i < 40; i++) for (let j = 0; j < 40; j++) grid.push([0, i * 0.05], j * 0.05);
-      const scan = (name, i, x0) => ({name, alias: name.toUpperCase() + ' scan', i, ready: true, deleted: false, vis: true,
-        x: 0, y: 0, yaw: 0, dz: 0, pitch: 0, roll: 0, humanX: 0, humanY: 0, humanYaw: 0, walls: [], wall_edits: [],
-        xy: new Float32Array(grid.map(g => [g[0][0] + x0, g[0][1]]).flat()), h: new Float32Array(grid.map(g => g[1]))});
+      const ys = [], hs = []; for (let i = 0; i < 40; i++) for (let j = 0; j < 40; j++) { ys.push(i * 0.05); hs.push(j * 0.05); }
+      const scan = (name, i, x0) => ({...madeUpScan(name, ys.map(y => [x0, y]), hs, []), i});
       S = [scan('m', 0, 0), scan('p', 1, 0.10), scan('q', 2, 0)];
       draw = () => {}; renderProps = () => {}; appendStatus = () => {};
       const kept = {x_m: 0, y_m: 0, z_m: 0, yaw_deg: 0}, suggested = {x_m: 0.10, y_m: 0, z_m: 0, yaw_deg: 0};

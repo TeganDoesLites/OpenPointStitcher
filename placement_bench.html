@@ -2078,8 +2078,10 @@ let hbT=0, hbFit=null, _hbFitFrame=0;
 const HB_SAME_M=0.002, HB_SAME_DEG=0.05;
 const HB_SAMPLES=21, HB_SEARCH_N=1500, HB_SIGMA_MIN_M=0.005, HB_CRISP_M=0.015, HB_CLASH_SIGMAS=3;
 function _hbScan(row){ return S.find(x=>x.name===row.scan); }
+// b - a in degrees, the short way round: in [-180, 180).
+function turnDeg(a,b){ return (((b-a)+180)%360+360)%360-180; }
 function _hbAt(s,p){
-  const dyaw=Math.abs((((s.yaw*180/Math.PI-p.yaw_deg)+180)%360+360)%360-180);
+  const dyaw=Math.abs(turnDeg(p.yaw_deg,s.yaw*180/Math.PI));
   return Math.hypot(s.x-p.x_m,s.y-p.y_m)<=HB_SAME_M && Math.abs((s.dz||0)-p.z_m)<=HB_SAME_M && dyaw<=HB_SAME_DEG;
 }
 function heldBackLoad(lastRun){
@@ -2100,7 +2102,7 @@ function _hbPlace(s,p){ s.x=p.x_m; s.y=p.y_m; s.yaw=p.yaw_deg*Math.PI/180; s.dz=
 function _hbPose(s,p){ _hbPlace(s,p); invalidateHeatmap(); }
 // The pose t of the way from a to b: x, y, z in a straight line, the turn the short way round (never across 180°).
 function heldBackBlend(a,b,t){
-  const dyaw=(((b.yaw_deg-a.yaw_deg)+180)%360+360)%360-180;
+  const dyaw=turnDeg(a.yaw_deg,b.yaw_deg);
   return {x_m:a.x_m+(b.x_m-a.x_m)*t, y_m:a.y_m+(b.y_m-a.y_m)*t, z_m:a.z_m+(b.z_m-a.z_m)*t, yaw_deg:a.yaw_deg+dyaw*t};
 }
 function _hbFrame(row){
@@ -5679,7 +5681,7 @@ function _describeBackupDiff(backupScans){
     const s=byName[bs.name]; if(!s)continue;
     const dx=bs.x_m-s.x, dy=bs.y_m-s.y, dz=bs.z_m-s.dz;
     const m=Math.sqrt(dx*dx+dy*dy+dz*dz);
-    const dYawDeg=Math.abs((((bs.yaw_deg-s.yaw*180/Math.PI)+180)%360)-180);
+    const dYawDeg=Math.abs(turnDeg(s.yaw*180/Math.PI,bs.yaw_deg));
     if(m>0.01||dYawDeg>0.1){ moved++; maxM=Math.max(maxM,m); }
   }
   return moved ? `This would move ${moved} of ${backupScans.length} scan(s), up to ${maxM.toFixed(2)} m.`

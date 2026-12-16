@@ -250,9 +250,8 @@ def overlap_thickness(a_pts: np.ndarray, a_thick: np.ndarray, b_pts: np.ndarray,
     points. None when they don't overlap."""
     if not len(a_pts) or not len(b_pts):
         return None
-    da = cKDTree(b_pts).query(a_pts, distance_upper_bound=reach)[0]
-    db = cKDTree(a_pts).query(b_pts, distance_upper_bound=reach)[0]
-    ta, tb = a_thick[np.isfinite(da)], b_thick[np.isfinite(db)]
+    from .overlap import nearest_distances
+    ta, tb = a_thick[nearest_distances(a_pts, b_pts) <= reach], b_thick[nearest_distances(b_pts, a_pts) <= reach]
     if not len(ta) or not len(tb):
         return None
     sa, sb = float(np.median(ta)), float(np.median(tb))
