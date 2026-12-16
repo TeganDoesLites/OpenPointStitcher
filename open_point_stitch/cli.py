@@ -63,6 +63,10 @@ def build_parser() -> argparse.ArgumentParser:
                      help="Also propose starting poses by comparing point-density boxes of the two scans band by band, "
                           "every turn at once, then finer boxes where they agree. Off by default; results without it "
                           "are unchanged")
+    reg.add_argument("--pairs-per-scan", type=int, default=4, metavar="K",
+                     help="Before registering, score every pair in about a second with the density-grid screen and "
+                          "try only each scan's K best partners, plus any pair needed to keep every scan connected "
+                          "(default 4; 0 tries every pair, as before)")
     reg.add_argument("--adaptive-voxel", action="store_true",
                      help="Search for starting poses at a coarser size for a pair whose scans are sparse "
                           "(never finer than the default); dense pairs are unchanged")
@@ -306,6 +310,7 @@ def main(argv: list[str] | None = None) -> int:
             use_landmarks=args.landmarks,
             use_keypoint_solver=args.keypoints,
             use_grid_aligner=args.grid_align,
+            pair_screen_k=max(0, args.pairs_per_scan),
             icp_method=args.icp_method,
             use_colored_icp=args.colored_icp,
             min_fitness=args.min_fitness,

@@ -217,4 +217,77 @@ def grid_candidates(src_down, tgt_down, top_k: int = 3, seed: int = 0) -> list[n
     return [_compose(sl, tl, g.yaw, np.array([g.shift[0], g.shift[1], 0.0])) for g in guesses]
 
 
-__all__ = ["GridGuess", "grid_guesses", "grid_candidates"]
+# --- Pair screen (OPS-09): which pairs are worth a full registration ----------------------------------------------
+# Registering one pair takes minutes; this takes a second or two. The coarse search's best few guesses are refined at
+# finer boxes and the best refined score is the pair's score. Coarse scores alone barely rank pairs: at 40 cm boxes,
+# with every turn and shift tried, two unrelated rooms line up about as well as two halves of one room. At 5 cm a
+# chance match falls apart and a true one holds.
+SCREEN_REFINE = 4                         # coarse guesses refined per pair
+SCREEN_MAX_POINTS = 30000
+
+
+def screen_points(down, name: str = "") -> np.ndarray:
+    """A scan's downsampled cloud levelled with its floor at 0 and thinned, ready for screen_score. Deterministic:
+    the thinning is seeded by the scan's name."""
+    import hashlib
+    lv = estimate_level(down)
+    p = np.asarray(down.points) @ lv.rotation.T
+    p[:, 2] -= lv.floor_z
+    seed = int.from_bytes(hashlib.sha256(name.encode("utf-8")).digest()[:8], "little")
+    return _thin(p, SCREEN_MAX_POINTS, np.random.default_rng(seed))
+
+
+def screen_score(sp: np.ndarray, tp: np.ndarray) -> float:
+    """How well the best turn and shift line up two levelled scans: the normalised cross-correlation (0 to 1) of the
+    best of SCREEN_REFINE coarse guesses after refinement. The smaller scan is the one turned, so the score does not
+    depend on the order of the two."""
+    if len(sp) < MIN_POINTS or len(tp) < MIN_POINTS:
+        return 0.0
+    if (len(sp), sp[:, :2].sum()) > (len(tp), tp[:, :2].sum()):
+        sp, tp = tp, sp
+    sb, tb = _bands(sp[:, 2]), _bands(tp[:, 2])
+    coarse = _coarse(sp, sb, tp, tb, COARSE_CELL_M)[:SCREEN_REFINE]
+    best = max((_refine(g, sp, sb, tp, tb, COARSE_YAW_STEP_DEG).score for g in coarse), default=0.0)
+    return round(float(best), 4)
+
+
+def screen_pairs(points: list[np.ndarray], pairs: list[tuple[int, int]], k: int,
+                 progress_cb=None) -> tuple[list[tuple[int, int]], dict[tuple[int, int], float]]:
+    """Keep, for each scan, its k best-scoring partners among `pairs`, then add the best pairs that join any
+    separate groups, so every scan the full pair list connects stays connected. Returns (kept pairs in the input's
+    order, score of every screened pair). k <= 0 keeps every pair unscored."""
+    if k <= 0 or not pairs:
+        return list(pairs), {}
+    scores: dict[tuple[int, int], float] = {}
+    for n, (i, j) in enumerate(pairs, 1):
+        scores[(i, j)] = screen_score(points[i], points[j])
+        if progress_cb:
+            progress_cb(n, len(pairs))
+    ranked = sorted(pairs, key=lambda p: (-scores[p], p))       # ties broken by index: deterministic
+    keep: set[tuple[int, int]] = set()
+    per_scan: dict[int, list[tuple[int, int]]] = {}
+    for p in ranked:
+        for s in p:
+            per_scan.setdefault(s, []).append(p)
+    for s, ps in per_scan.items():
+        keep.update(ps[:k])
+
+    parent = {s: s for s in per_scan}
+
+    def find(x: int) -> int:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for i, j in keep:
+        parent[find(i)] = find(j)
+    for p in ranked:                                           # Kruskal: best bridging pair first
+        a, b = find(p[0]), find(p[1])
+        if a != b:
+            keep.add(p)
+            parent[a] = b
+    return [p for p in pairs if p in keep], scores
+
+
+__all__ = ["GridGuess", "grid_guesses", "grid_candidates", "screen_points", "screen_score", "screen_pairs"]

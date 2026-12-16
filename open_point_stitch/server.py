@@ -58,7 +58,7 @@ from open_point_stitch.align_points import seed_key
 from open_point_stitch.pair_filter import candidate_pairs
 from open_point_stitch import pair_filter
 from open_point_stitch import find_corners, find_openings, find_landmarks
-from open_point_stitch.pipeline import run_pairwise
+from open_point_stitch.pipeline import run_pairwise, screen_candidate_pairs
 from open_point_stitch.align_graph import build_and_optimize
 from open_point_stitch.prepare import preprocess_all_offloaded
 from open_point_stitch.pts_file import load_folder, quick_point_count
@@ -1065,6 +1065,10 @@ def _run_align_auto(app: "App", job_id: str, params: dict) -> None:
         cfg_kwargs["use_landmarks"] = bool(params.get("use_landmarks", PipelineConfig.use_landmarks))
         cfg_kwargs["use_keypoint_solver"] = bool(params.get("use_keypoint_solver", PipelineConfig.use_keypoint_solver))
         cfg_kwargs["use_grid_aligner"] = bool(params.get("use_grid_aligner", PipelineConfig.use_grid_aligner))
+        # Pairs per scan to try (OPS-09): the request's value, else the project's saved setting, else the default.
+        screen_k = params.get("pair_screen_k", (data.get("settings") or {}).get("pair_screen_k"))
+        if screen_k is not None:
+            cfg_kwargs["pair_screen_k"] = max(0, int(screen_k))
         # Unseeded runs use the CUDA pipeline (two pairs at once at most, since they share one card); seeded runs
         # screen their candidates on the GPU and keep the best, or let the CPU confirm it with gpu_cpu_check.
         seeded_job = bool(params.get("seed_from_placement", False))
@@ -1131,6 +1135,7 @@ def _run_align_auto(app: "App", job_id: str, params: dict) -> None:
             padding_m = float(params.get("adjacency_padding_m", 3.0))
             adjacency_fraction_rows: list[dict] = []
             features = None
+            pair_screen_info: dict = {"used": False}
             if seed_from_placement:
                 # Attempt pairs matched by static surfaces, plus those found by the raw-point measure.
                 surf, fractions, features = pair_filter.feature_surface_pairs(
@@ -1170,6 +1175,12 @@ def _run_align_auto(app: "App", job_id: str, params: dict) -> None:
                 adjacency_method = "bbox"
                 log.info("automatic align: %d candidate pair(s) (all), %d after placed-position "
                          "filtering at %.1fm padding", len(all_pairs), len(pairs), padding_m)
+                # Unseeded pairs take minutes each: try only each scan's best few partners (OPS-09).
+                if not focus_scan:
+                    pairs, pair_screen_info = screen_candidate_pairs(
+                        prepared, pairs, cfg,
+                        progress_cb=lambda done, total: app.jobs.set_progress(
+                            job_id, "screening pairs", f"{done}/{total}"))
 
             if focus_scan:
                 pairs = [p for p in pairs if focus_scan in (scans[p[0]].name, scans[p[1]].name)]
@@ -1527,6 +1538,7 @@ def _run_align_auto(app: "App", job_id: str, params: dict) -> None:
             "adjacency_padding_m": padding_m,
             "use_gpu_pipeline": cfg.use_gpu_pipeline, "use_gpu_ladder": cfg.use_gpu_ladder, "gpu_cpu_check": cfg.gpu_cpu_check, "detector_vote_enabled": cfg.detector_vote_enabled,  # handoff 2026-09-14 item G
             "adjacency_fractions": adjacency_fraction_rows,
+            "pair_screen": pair_screen_info,
             "pairwise_elapsed_s": pairwise_elapsed_s,
             "total_elapsed_s": round(time.time() - t_align_start, 1),
             "stage_seconds": {name: round(t - marks[k][1], 1) for k, (name, t) in enumerate(marks[1:])},

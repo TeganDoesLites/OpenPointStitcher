@@ -127,6 +127,10 @@ class PipelineConfig:
     # Coarse-to-fine density-grid aligner (align_grid): off by default, adds candidates only.
     use_grid_aligner: bool = False
     grid_top_k: int = 3
+    # Pair screen (align_grid.screen_pairs): before the slow per-pair registration, score every unseeded pair in a
+    # second or so and try only each scan's best pair_screen_k partners, plus whatever keeps every scan connected.
+    # 0 tries every pair. With pair_screen_k + 1 scans or fewer nothing is dropped.
+    pair_screen_k: int = 4
     # Weight a wall's fitted position by how tightly its points scatter locally, instead of a plain average.
     wall_tightness_weighting: bool = False
     # Thick surfaces count for less in refinement and the pose graph. Weights only.
