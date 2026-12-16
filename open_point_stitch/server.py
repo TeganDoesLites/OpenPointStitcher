@@ -941,8 +941,42 @@ def _explain_run_moves(placements: dict, pose_updates: dict, prepared: list, res
             "suggestions": {n: {k: pose_updates[n][k] for k in ("yaw_deg", "x_m", "y_m", "z_m")} for n in offered}}
 
 
-def _held_back_rows(move_report: dict, by_name: dict) -> list:
-    """One row per scan the collateral guard kept back: kept and suggested poses, and what the move would change."""
+def _held_back_sigma(move_report: dict, prepared: list, poses: dict, cfg: PipelineConfig) -> dict:
+    """Per held-back scan, per neighbour in its helped and hurt fits: how thick the two scans' surfaces are where they
+    overlap (point_trust.overlap_thickness), with every scan at `poses`. The bench weighs each neighbour's vote by
+    it when it looks for a pose between A and B. Thickness only, so it never fails the run: {} on any error."""
+    try:
+        from open_point_stitch import point_trust
+        by = {pr.name: pr for pr in prepared}
+
+        def world(name):
+            pr, pl = by.get(name), poses.get(name)
+            if pr is None or pl is None:
+                return None
+            m, pts = pl.matrix(), np.asarray(pr.down.points)
+            return pts @ m[:3, :3].T + m[:3, 3], point_trust.surface_thickness(pr, cfg)
+
+        why = {m["scan"]: m for m in move_report["moves"]}
+        out: dict = {}
+        for name in move_report["suggestions"]:
+            me = world(name)
+            if me is None:
+                continue
+            m = why.get(name, {})
+            for other in {o[0] for o in m.get("helped", []) + m.get("hurt", [])}:
+                them = world(other)
+                got = them and point_trust.overlap_thickness(me[0], me[1], them[0], them[1])
+                if got:
+                    out.setdefault(name, {})[other] = got
+        return out
+    except Exception:                                   # noqa: BLE001 - a missing sigma only means equal weights
+        log.warning("held-back surface thickness failed", exc_info=True)
+        return {}
+
+
+def _held_back_rows(move_report: dict, by_name: dict, sigma: Optional[dict] = None) -> list:
+    """One row per scan the collateral guard kept back: kept and suggested poses, and what the move would change.
+    sigma (from _held_back_sigma), when given, adds each neighbour's surface thickness in the overlap."""
     why = {m["scan"]: m for m in move_report["moves"]}
     rows = []
     for name, suggested in move_report["suggestions"].items():
@@ -955,6 +989,8 @@ def _held_back_rows(move_report: dict, by_name: dict) -> list:
                      "suggested": suggested,
                      "moved_m": m.get("moved_m"), "turned_deg": m.get("turned_deg"),
                      "helped": m.get("helped", []), "hurt": m.get("hurt", [])})
+        if sigma and sigma.get(name):
+            rows[-1]["sigma"] = sigma[name]
     return rows
 
 
@@ -1419,6 +1455,9 @@ def _run_align_auto(app: "App", job_id: str, params: dict) -> None:
             s = by_name[name]
             pose_updates[name] = {**pose_updates[name], "yaw_deg": s["yaw_deg"], "x_m": s["x_m"],
                                   "y_m": s["y_m"], "z_m": s["z_m"]}
+        # Surface thickness where each held-back scan meets the neighbours involved, for the bench's best blend.
+        held_sigma = (_held_back_sigma(move_report, prepared, _final_placements(placements, pose_updates), cfg)
+                      if move_report["kept_back"] else {})
 
         def _apply(fresh: dict) -> None:
             # Merge onto the current on-disk placement, including the links stage above, if any.
@@ -1461,7 +1500,7 @@ def _run_align_auto(app: "App", job_id: str, params: dict) -> None:
                 "bent_scans": [{"scan": f["scan"], "kind": f["kind"], "text": f["text"]} for f in bent_report["flags"]],
                 # Moves the guard kept back, so the bench can show them A/B after a reload: where the scan stayed,
                 # where the run wanted it, and the fits (other scan, before, after) the move helped and hurt.
-                "held_back": _held_back_rows(move_report, by_name),
+                "held_back": _held_back_rows(move_report, by_name, held_sigma),
             })
 
         marks.append(("explaining moves", time.time()))

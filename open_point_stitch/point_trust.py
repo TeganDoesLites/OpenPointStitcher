@@ -237,3 +237,23 @@ def pair_weight(noise_a: float | None, noise_b: float | None) -> float:
         return 1.0
     sigma = float(np.hypot(noise_a, noise_b) / np.sqrt(2.0))
     return float(np.clip((NOISE_REF_M / sigma) ** 2, *WEIGHT_RANGE))
+
+
+OVERLAP_REACH_M = 0.10      # a point counts as overlap when the other scan has a point this close
+
+
+def overlap_thickness(a_pts: np.ndarray, a_thick: np.ndarray, b_pts: np.ndarray, b_thick: np.ndarray,
+                      reach: float = OVERLAP_REACH_M) -> Optional[dict]:
+    """Typical surface thickness (m) where two scans overlap, both given in one frame with per-point thickness from
+    surface_thickness: the median over a's overlapping points (scan_m), over b's (other_m), and the two combined as
+    sqrt((scan_m^2 + other_m^2) / 2) (sigma_m). Not a pooled median: that would just pick whichever side has more
+    points. None when they don't overlap."""
+    if not len(a_pts) or not len(b_pts):
+        return None
+    da = cKDTree(b_pts).query(a_pts, distance_upper_bound=reach)[0]
+    db = cKDTree(a_pts).query(b_pts, distance_upper_bound=reach)[0]
+    ta, tb = a_thick[np.isfinite(da)], b_thick[np.isfinite(db)]
+    if not len(ta) or not len(tb):
+        return None
+    sa, sb = float(np.median(ta)), float(np.median(tb))
+    return {"sigma_m": round(float(np.hypot(sa, sb) / np.sqrt(2.0)), 5), "scan_m": round(sa, 5), "other_m": round(sb, 5)}
