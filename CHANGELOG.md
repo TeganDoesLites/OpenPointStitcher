@@ -5,6 +5,18 @@ patch for fixes. One line per change.
 
 ## Unreleased
 
+- Site measurements read the right walls. Each scan's copy of a wall now knows the side it was seen from, so a
+  wall's two faces are no longer joined into one (copies used to be turned one way round and joined within 5 cm,
+  averaging across a thin wall, trim or a door face). Copies of one face are joined within 7 cm of the group's
+  middle copy, and the joined wall sits at that middle copy instead of the average, so one scan's stray copy no
+  longer drags it. The Measurements tab marks a measurement whose clicked wall was seen from the room behind it.
+  On My Apartment the typical error against the tape went from 21 to 18 mm and the worst from 56 to 38 mm.
+- Settle to measurements (Measurements tab): moves scans in plan, turn and x, y, so the site measurements read as
+  taped while each wall's copies from different scans stay together. The reference scan and locked scans stay
+  still, Undo puts everything back, and nothing is saved until Save. Only measurements between walls of two
+  different scans pull: an error inside one scan cannot be fixed by moving scans. On My Apartment it moved scans
+  up to 45 mm and 0.8 degrees; judged on each measurement left out of the settle in turn, the typical error went
+  from 18 to 15 mm and the worst from 38 to 27 mm, and copies of one wall face agree more closely (48 to 28 mm).
 - Libraries updated: OpenCV 5.1.0.95, NumPy 2.4.6 and Open3D's dependencies; SciPy is now listed directly. Open3D
   stays at 0.19.0: 0.20.0 is several times faster but lands the regression pair 3.5 cm off instead of 0.4 cm.
 - The generated flat can be scanned the way a real phone leaves it, for training data (`synthetic_apartment.

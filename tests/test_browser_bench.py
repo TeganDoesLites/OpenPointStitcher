@@ -4387,6 +4387,80 @@ def test_a_suggested_label_is_drawn_paler_kept_or_dropped_and_saved_as_it_is(pag
             fh.write(original)
 
 
+def test_joined_walls_keep_a_walls_two_faces_apart_and_sit_at_the_middle_copy(page):
+    """venueWalls() on made-up scans: a 12 cm wall seen from each side stays two faces (one-way-round copies used to
+    be joined); three copies of one face, 0, 1 and 6 cm, are joined at the middle copy (the average would be 2.3 cm);
+    and a measurement across the room flags a wall clicked from behind."""
+    _goto(page)
+    got = page.evaluate("""() => {
+      const keep = S;
+      // A scan at local (0,0) sees points on one side of its walls; xy of points in its own frame.
+      const scan = (name, x, walls, pts) => ({name, ready: true, deleted: false, x, y: 0, yaw: 0, humanX: x, humanY: 0,
+        humanYaw: 0, walls, wall_edits: [], xy: new Float32Array(pts.flat())});
+      const cloud = (x0, x1) => { const p = []; for (let i = 0; i < 400; i++) p.push([x0 + (x1 - x0) * (i % 20) / 20, (i / 20 | 0) * 0.2]); return p; };
+      // Wall between rooms along y, faces at x = 0 (seen from x < 0) and x = 0.12 (seen from x > 0).
+      const w = (x, kind) => ({x1: x, y1: 0, x2: x, y2: 4, kind: 'full'});
+      S = [scan('west', 0, [w(0), w(-3)], cloud(-2.9, -0.1)),
+           scan('east', 0, [w(0.12)], cloud(0.2, 2.9)),
+           scan('west2', 0, [w(0.01)], cloud(-2.9, -0.1)),
+           scan('west3', 0, [w(0.06)], cloud(-2.9, -0.1))];
+      _vwCache = null;
+      try {
+      const vw = venueWalls(), of = k => vw.byMember.get(k);
+      const west = of('west#0'), east = of('east#0');
+      var r = {apart: west !== east, westMembers: west.members.length, westOff: Math.abs(west.off),
+                 eastFacesEast: east.n[0] > 0, westFacesWest: west.n[0] < 0};
+      // Across the west room: wall at x=-3 to the west face (fine), and to the east scan's copy (seen from behind).
+      const m = (scanB) => measureReading({a: {scan: 'west', wall: [-3, 0, -3, 4], at: [-3, 2]},
+                                            b: {scan: scanB, wall: scanB === 'east' ? [0.12, 0, 0.12, 4] : [0, 0, 0, 4], at: [0, 2]}, site_m: 3});
+      r.front = m('west'); r.back = m('east');
+      } finally { S = keep; _vwCache = null; }
+      return {apart: r.apart, westMembers: r.westMembers, westOff: r.westOff, eastFacesEast: r.eastFacesEast,
+              westFacesWest: r.westFacesWest, frontAway: r.front.facesAway, frontM: r.front.layout_m,
+              backAway: r.back.facesAway, backM: r.back.layout_m};
+    }""")
+    assert got["apart"] and got["eastFacesEast"] and got["westFacesWest"], got
+    assert got["westMembers"] == 3 and abs(got["westOff"] - 0.01) < 1e-6, f"west face not joined at its middle copy: {got}"
+    assert not got["frontAway"] and abs(got["frontM"] - 3.01) < 1e-6, got
+    assert got["backAway"] and abs(got["backM"] - 3.12) < 1e-6, got
+    print("    a wall's two faces stay apart; one face joined at its middle copy; a wall clicked from behind is flagged")
+
+
+def test_settle_to_measurements_moves_the_other_scan_until_the_tape_reads_true(page):
+    """settlePoses() on made-up scans: a 4 m room, scan a (the reference) sees its west wall, scan b its east wall
+    and both see the south wall. b sits 30 mm too far east, so the layout reads 4.03 m where the tape read 4.00 m.
+    Settling moves b, not a, until the reading is within 2 mm, and leaves the poses as they were (the bench applies
+    them with one undo step)."""
+    _goto(page)
+    got = page.evaluate("""() => {
+      const keepS = S, keepM = measurements, keepO = drawOrder;
+      const pts = []; for (let i = 0; i < 400; i++) pts.push([0.1 + 3.8 * (i % 20) / 20, 0.1 + 3.8 * (i / 20 | 0) / 20]);
+      const seg = (x1, y1, x2, y2) => ({x1, y1, x2, y2, kind: 'full'});
+      const scan = (name, x, walls) => ({name, ready: true, deleted: false, lock: false, x, y: 0, yaw: 0, humanX: x,
+        humanY: 0, humanYaw: 0, walls, wall_edits: [], xy: new Float32Array(pts.flat())});
+      S = [scan('a', 0, [seg(0, 0, 0, 4), seg(0, 0, 4, 0)]), scan('b', 0.03, [seg(4, 0, 4, 4), seg(0, 0, 4, 0)])];
+      drawOrder = [0, 1];
+      measurements = [{id: 'm', a: {scan: 'a', wall: [0, 0, 0, 4], at: [0, 2]}, b: {scan: 'b', wall: [4, 0, 4, 4], at: [4, 2]},
+                       site_m: 4.0}];
+      _vwCache = null;
+      try {
+        const before = measureReading(measurements[0]).layout_m;
+        const got = settlePoses(null);
+        const pb = got.poses.get(S[1]);
+        const bx = S[1].x;
+        S[1].x = pb.x; S[1].y = pb.y; S[1].yaw = pb.yaw; _vwCache = null;
+        const after = measureReading(measurements[0]).layout_m;
+        return {before, after, pulled: got.pulled, aMoved: got.poses.has(S[0]), bLeftAlone: bx === 0.03, dy: pb.y, yaw: pb.yaw};
+      } finally { S = keepS; measurements = keepM; drawOrder = keepO; _vwCache = null; }
+    }""")
+    assert abs(got["before"] - 4.03) < 1e-6 and got["pulled"] == 1, got
+    assert not got["aMoved"] and got["bLeftAlone"], f"the reference moved, or settlePoses left a pose changed: {got}"
+    # One measurement and one shared wall leave a little turn free: some of the fix may come as a small turn of b
+    # with the matching sideways shift that keeps the shared south wall in place.
+    assert abs(got["after"] - 4.0) < 0.002 and abs(got["dy"]) < 0.005 and abs(got["yaw"]) < 0.0035, got
+    print(f"    layout read {got['before']:.3f} m, tape 4.000 m; settled to {got['after']:.4f} m by moving the other scan")
+
+
 def test_a_site_measurement_is_clicked_on_two_walls_listed_and_saved(page):
     """Measure tool, Plan view: click a wall, click the wall across, type a distance. The Measurements tab lists it
     against the layout's reading; undo, Save and reload behave. Restores the file."""
@@ -5145,6 +5219,8 @@ TESTS = [
     test_review_opens_in_true_colour_and_turning_it_off_there_makes_the_scan_one_colour,
     test_labels_given_in_review_colour_the_points_list_on_their_tab_and_survive_a_reload,
     test_a_suggested_label_is_drawn_paler_kept_or_dropped_and_saved_as_it_is,
+    test_joined_walls_keep_a_walls_two_faces_apart_and_sit_at_the_middle_copy,
+    test_settle_to_measurements_moves_the_other_scan_until_the_tape_reads_true,
     test_a_site_measurement_is_clicked_on_two_walls_listed_and_saved,
     test_export_from_the_file_menu_saves_then_starts_the_export_and_reports_it,
     test_export_tightened_with_links_is_off_by_default_and_reaches_the_export,
