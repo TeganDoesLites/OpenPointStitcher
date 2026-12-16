@@ -1010,6 +1010,7 @@ def _run_align_auto(app: "App", job_id: str, params: dict) -> None:
         cfg_kwargs["adaptive_search_voxel"] = bool(
             params.get("adaptive_search_voxel", PipelineConfig.adaptive_search_voxel))
         cfg_kwargs["use_landmarks"] = bool(params.get("use_landmarks", PipelineConfig.use_landmarks))
+        cfg_kwargs["use_keypoint_solver"] = bool(params.get("use_keypoint_solver", PipelineConfig.use_keypoint_solver))
         # Unseeded runs use the CUDA pipeline (two pairs at once at most, since they share one card); seeded runs
         # screen their candidates on the GPU and keep the best, or let the CPU confirm it with gpu_cpu_check.
         seeded_job = bool(params.get("seed_from_placement", False))

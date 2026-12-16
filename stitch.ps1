@@ -15,6 +15,8 @@
     .\stitch.ps1 bench-update
     .\stitch.ps1 bench-stop
     .\stitch.ps1 bench-logs
+    .\stitch.ps1 gpu-info
+    .\stitch.ps1 ml-status       which trained models would be used; never downloads anything
 
   Reads .\scans and writes .\out unless you set $env:SCANS / $env:OUT.
 #>

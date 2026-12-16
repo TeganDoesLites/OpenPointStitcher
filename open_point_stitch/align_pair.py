@@ -823,6 +823,20 @@ def register_pair(
             except Exception as exc:
                 log.warning("%s -> %s: landmark matching failed (%s)", src.name, tgt.name, exc)
 
+        if cfg.use_keypoint_solver and cfg.assume_level:
+            # Off by default: crease keypoints and a robust 4-DOF solve, for pairs with little shared surface.
+            report("keypoint matching")
+            try:
+                from .align_keypoints import keypoint_candidates
+                kp_cands = keypoint_candidates(
+                    search_src.down, search_tgt.down, np.asarray(search_src.fpfh.data),
+                    np.asarray(search_tgt.fpfh.data), noise=search_cfg.voxel_size * cfg.keypoint_noise_mult,
+                    max_keypoints=cfg.keypoint_max, structure_only=cfg.keypoint_structure_only,
+                    top_k=cfg.keypoint_top_k)
+                candidates.extend(("keypoints", t) for t in kp_cands)
+            except Exception as exc:
+                log.warning("%s -> %s: keypoint matching failed (%s)", src.name, tgt.name, exc)
+
     res.n_candidates = len(candidates)
     if not candidates:
         res.reason = "no coarse starting pose could be found"

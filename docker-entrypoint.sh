@@ -42,6 +42,8 @@ OpenPointStitcher
   stitch       run the full pipeline over /scans, write to /out
   inspect      load every scan and print its stats, change nothing
   gpu-info     report what this build of Open3D can actually do
+  ml-status    which trained models would be used (TFLite, JSON, or the classical
+               fallback); never downloads anything
   test         run the quick and real-scan test layers
   hunt         run the same alignment in many processes and compare the results
   build-bench  build a standalone placement_bench.html from /scans, write to /out
@@ -66,6 +68,7 @@ TXT
   stitch)   shift; exec python -m open_point_stitch.cli stitch /scans -o /out/merged.pts --report /out/report.json "$@" ;;
   inspect)  shift; exec python -m open_point_stitch.cli inspect /scans "$@" ;;
   gpu-info) shift; exec python -m open_point_stitch.cli gpu-info "$@" ;;
+  ml-status) shift; exec python -m open_point_stitch.cli ml-status "$@" ;;
   # quick + slow layers from the one list in tools/qa_layers.py; no browser in this image
   test)     shift; exec python tools/qa.py --quick --slow --no-canaries --out /out "$@" ;;
   hunt)     shift; exec python tools/hunt_nondeterminism.py --scans /scans --log /out/hunt_log.jsonl "$@" ;;

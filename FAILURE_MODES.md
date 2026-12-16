@@ -96,3 +96,61 @@ is correct but worth knowing before opening it in a CAD program.
 
 Scans are arranged around the origin on import, but chains of scans can still grow large coordinates. Check your
 CAD program is happy with the range.
+
+## Tuning
+
+Every knob below has a default that suits room-scale phone scans. Change one at a time and compare the report.
+
+| what | where | default | turn it when |
+|---|---|---|---|
+| Registration voxel | `stitch --voxel-size` | 0.05 m | Smaller (0.03) for small, dense rooms; larger (0.08) for big halls or sparse scans. The log warns when a scan's points are coarser than the voxel. |
+| Search voxel | Settings, or `stitch --adaptive-voxel` | same as the voxel | Sparse scans that find no starting pose: search coarser, refine at the voxel. |
+| Pair acceptance: fit | `stitch --min-fitness` | 0.08 | Lower only for pairs that genuinely share little; it lets wrong answers through too. |
+| Pair acceptance: error | `stitch --max-rmse` | 0.10 m | Lower to refuse loose fits; raise for noisy older devices. |
+| Pair acceptance: matches | `stitch --min-correspondences` | 500 | Lower for small or sparse overlaps. |
+| Tilt allowed in a result | `stitch --max-tilt` | 6 degrees | Raise only for input that is not gravity-levelled. |
+| Levelling tilt limit | Settings, Preparing scans | 15 degrees | Lower for raked floors, so a rake does not tip a whole scan. |
+| Which floor is the floor | Review, floor bands (click a bar) | lowest large level | Split levels, stages, balconies: pick the floor the scan stands on. |
+| Starting-pose methods | `stitch --coarse ransac/gravity/walls/both` | both | Narrow it down only to compare methods. |
+| Wall-corner keypoints | `stitch --keypoints` | off | Pairs with little shared surface in rooms with clear corners. Off by default: it adds candidates, never removes them. On the theatre test set it found nothing (the house has almost no wall corners). |
+| Landmark matching | `stitch --landmarks` | off | Venues with distinctive equipment; right about 1 pair in 10 on the venue measured. |
+
+The slice-stack detectors (`open_point_stitch/slice_detect.py`) list their thresholds at the top of each section:
+drop depth, soffit shape, hanging gap, slope angle, curved-wall fit, door and window sizes, closet depth.
+
+## Docker
+
+### "failed to connect to the docker API ... dockerDesktopLinuxEngine"
+
+Docker Desktop is not running. Start it, wait until it says it is running, and try again.
+
+### The bench does not open at http://localhost:8080
+
+- Another program may already use port 8080: check `.\stitch.ps1 bench-logs`. Stop the other program, or stop an
+  older bench with `.\stitch.ps1 bench-stop`.
+- The bench only listens on your own machine (127.0.0.1). Another computer on your network cannot reach it, by
+  design.
+
+### Runs stop or the machine crawls on big venues
+
+Docker Desktop's Linux VM gets half your RAM by default. Raise it in `%UserProfile%\.wslconfig` (see the README),
+then `wsl --shutdown` and start Docker Desktop again. Lower `THREADS` in `.env` to leave cores for other programs.
+
+### "could not select device driver" or the GPU is not used
+
+No NVIDIA card, or no NVIDIA container support. Set `OPENPOINT_NO_GPU=1` and everything runs on the CPU, with the
+same results. `.\stitch.ps1 gpu-info` reports what the container can see.
+
+### "No scans folder at ..."
+
+The launchers refuse to start rather than let Docker create an empty folder that looks like your scans vanished.
+Create the folder, or point `SCANS` at the right one in `.env`.
+
+### Files written by the container are owned by root (Linux)
+
+The container drops to UID 1000. If your user is not 1000, run with `--user $(id -u):$(id -g)`.
+
+### The container exits at once with "no such file or directory"
+
+A Windows checkout turned a shell script's line endings into CRLF. The image fixes the entrypoint on build;
+rebuild with `.\stitch.ps1 build`. `.gitattributes` keeps `*.sh` files LF.

@@ -8,6 +8,7 @@
 #   ./stitch.sh hunt --runs 40
 #   ./stitch.sh bench | bench-update | bench-stop | bench-logs   (add -Dev for dev mode)
 #   ./stitch.sh gpu-info
+#   ./stitch.sh ml-status
 #
 # Reads ./scans and writes ./out unless SCANS / OUT are set.
 # OPENPOINT_NO_GPU=1 runs without --gpus all, for a machine with no usable NVIDIA card.
@@ -46,7 +47,7 @@ without_flag() { local f="$1"; shift; for a in "$@"; do [ "$a" != "$f" ] && prin
 
 if [ "$cmd" = "build" ]; then do_build; exit 0; fi
 
-if [ "$cmd" = "help" ]; then sed -n '2,14p' "$0"; exit 0; fi
+if [ "$cmd" = "help" ]; then sed -n '2,15p' "$0"; exit 0; fi
 
 # A missing mount source becomes an empty root-owned folder, which looks like "my scans vanished". QA needs no scans
 # of yours (the browser layer generates its own), so it mounts an empty folder of its own instead.
