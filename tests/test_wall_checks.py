@@ -80,6 +80,72 @@ def test_scans_that_disagree_read_as_a_band_and_the_report_says_by_how_much_each
     assert r.body_in is None and abs(r.length_m - 9.6) < 0.2
 
 
+# --- the face itself is measured, not what stands near it -------------------------------------------------------
+
+
+def _box_face(rng, y: float, x, z, n: int) -> np.ndarray:
+    return np.column_stack([rng.uniform(*x, n), y + rng.normal(0, 0.004, n), rng.uniform(*z, n)])
+
+
+def _wall_with_furniture(furniture_y: float, furniture_points: int):
+    """A 12 cm wall (faces at y = 0 and 0.12), scan A on its -y side, with a 0.9 m tall sofa `furniture_y` metres in
+    front of the face it sees."""
+    rng = np.random.default_rng(11)
+    wall = _box_face(rng, 0.0, (0, 8), (0, 2.6), 30000)
+    wall = wall[~((wall[:, 0] > 3) & (wall[:, 0] < 6) & (wall[:, 2] < 0.9))]           # hidden behind the sofa
+    sofa = _box_face(rng, -furniture_y, (3, 6), (0.0, 0.9), furniture_points)
+    seat = np.column_stack([rng.uniform(3, 6, 8000), rng.uniform(-furniture_y - 0.6, -furniture_y, 8000),
+                            np.full(8000, 0.45)])
+    floor = np.column_stack([rng.uniform(0, 8, 20000), rng.uniform(-3, 0, 20000), rng.normal(0, 0.003, 20000)])
+    scans = [Scan(name="A", path="A.pts", points=np.vstack([wall, sofa, seat, floor]) + [0.0, 2.0, 0.0])]
+    placements = {"A": Placement(name="A", ty=-2.0)}
+    payloads = {"A": {"walls": [{"x1": 0.0, "y1": 2.0, "x2": 8.0, "y2": 2.0}]}}
+    return measure_walls(scans, placements, payloads)
+
+
+def test_a_sofa_in_front_of_a_wall_does_not_make_the_face_thick():
+    # Before OPS-18 every point within 30 cm counted, and the sofa set the number (about 8").
+    reports = _wall_with_furniture(0.20, 12000)
+    assert len(reports) == 1 and reports[0].thickness_in < 1.0, [r.thickness_in for r in reports]
+    assert reports[0].thickness_in == reports[0].surface_scatter_in, "one scan: the thickness is its own scatter"
+
+
+def test_furniture_denser_than_the_wall_and_close_to_it_is_not_taken_for_the_face():
+    reports = _wall_with_furniture(0.10, 40000)
+    assert len(reports) == 1 and reports[0].thickness_in < 1.0, [r.thickness_in for r in reports]
+    assert reports[0].scans[0].points > 15000, "the wall itself was measured, not the 10 cm layer in front of it"
+    assert reports[0].scans[0].spread_in < 0.3, reports[0].scans[0]
+
+
+def test_two_scans_2_cm_apart_read_about_2_cm():
+    scans, placements, payloads = _scene([("A", 0.0, -1), ("B", 0.02, -1)])
+    r = measure_walls(scans, placements, payloads)[0]
+    apart = abs(r.scans[0].offset_in - r.scans[1].offset_in)
+    assert abs(apart - 0.02 / INCH) < 0.1, r.scans
+    assert abs(r.thickness_in - r.surface_scatter_in - 0.02 / INCH) < 0.1, (r.thickness_in, r.surface_scatter_in)
+
+
+def test_scans_that_saw_different_ends_of_a_slightly_skew_wall_still_agree():
+    # The wall runs 0.3 deg off the detected lines, and the two scans overlap by 1 m in the middle. Comparing each
+    # scan's whole-wall position would put them over 2 cm apart; comparing the stretch both saw puts them together.
+    scans, placements, payloads = _scene([("A", 0.0, -1), ("B", 0.0, -1)])
+    for scan, along in zip(scans, ((0.0, 5.5), (4.5, 10.0))):
+        rng = np.random.default_rng(5)
+        x = rng.uniform(*along, 30000)
+        wall = np.column_stack([x, -3.0 + np.tan(np.radians(0.3)) * (x - 5) + rng.normal(0, 0.005, len(x)),
+                                rng.uniform(0.0, 3.0, len(x))])
+        scan.points = np.vstack([wall, scan.points[30000:]])
+    r = measure_walls(scans, placements, payloads)[0]
+    assert len(r.scans) == 2 and r.thickness_in - r.surface_scatter_in < 0.15, (r.thickness_in, r.scans)
+
+
+def test_a_low_wall_the_clutter_filter_drops_is_still_reported():
+    scans, placements, payloads = _scene([("A", 0.0, -1)])
+    scans[0].points = scans[0].points[scans[0].points[:, 2] < 1.1]
+    reports = measure_walls(scans, placements, payloads)
+    assert len(reports) == 1 and reports[0].thickness_in < 1.0, reports
+
+
 def test_scans_on_opposite_sides_report_each_face_and_the_wall_body_not_a_thick_sheet():
     # A and B stand on the +y side and see the face at y = 0; C stands on the -y side and sees the face 15 cm behind it.
     scans, placements, payloads = _scene([("A", 0.0, -1), ("B", 0.0, -1), ("C", -0.15, 1)])

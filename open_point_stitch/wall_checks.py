@@ -1,6 +1,6 @@
 """Checks on walls the scans found, once they are placed: wall thickness per wall (scans that agree read as one
-sheet), bent scans (one wall off while the others agree), and walls corrected by hand in review, applied over what
-was detected."""
+sheet; only the wall's own surface is measured, not what stands near it), bent scans (one wall off while the others
+agree), and walls corrected by hand in review, applied over what was detected."""
 from __future__ import annotations
 
 import math
@@ -10,13 +10,18 @@ from typing import Callable, Optional
 
 import numpy as np
 
+from .align_tilt import robust_plane
 from .lib.geometry import fold_between
+from .ml.clutter import structure_mask
 from .placement import Placement
+from .point_labels import thin
 from .pts_file import Scan
 
 INCH_M = 0.0254
-SLAB_M = 0.5               # points this near the wall's plane are looked at
-KEEP_M = 0.3               # the wall's own points are within this of the typical distance
+SEARCH_M = 0.15            # a scan's face of a wall is looked for this far either side of its own detected line
+LAYER_M = 0.03             # ... and its points are those this close to the fitted surface
+CELL_ALONG_M, CELL_UP_M = 0.5, 0.4   # scans are compared patch by patch, so only where they saw the same stretch
+CELL_MIN_POINTS = 30
 BAND_ABOVE_FLOOR_M = (0.4, 2.0)
 END_MARGIN_M = 0.2
 MIN_POINTS = 200           # a scan needs this many points on the wall before it is quoted
@@ -26,8 +31,8 @@ MIN_POINTS = 200           # a scan needs this many points on the wall before it
 class ScanOnWall:
     scan: str
     offset_in: float           # how far this scan's face of the wall sits from the typical one (+ is toward +normal)
-    spread_in: float           # scatter of this scan's own points about its face
-    points: int
+    spread_in: float           # scatter of this scan's own points about its face (1.4826 x the median distance)
+    points: int                # points on the surface itself
     side: int                  # which face of the wall the scan saw (+1 toward +normal), read from its floor points
 
 
@@ -37,11 +42,72 @@ class WallReport:
     y_m: float
     length_m: float
     angle_deg: float
-    thickness_in: float        # how wide a band the scans' points make on this face (5th to 95th percentile)
+    thickness_in: float        # how far apart the scans put this face, plus surface_scatter_in
     body_in: Optional[float]   # the other face was seen too (its own report): the distance between the two faces,
                                # which includes the wall itself
     points: int
     scans: list[ScanOnWall] = field(default_factory=list)
+    surface_scatter_in: float = 0.0   # scatter of every scan's points about its own surface, pooled; all of
+                                      # thickness_in when one scan saw the face
+
+
+def _structure(levelled: np.ndarray) -> np.ndarray:
+    """(n,) bool: walls, floor and ceiling rather than furniture, decided on a thinned copy and handed back to every
+    point. Geometric only: on real rooms the learned classifier read no better here and took three times as long."""
+    keep, owner = thin(levelled)
+    return structure_mask(levelled[keep], use_learned=False)[0][owner]
+
+
+def _densest(off: np.ndarray, half_m: float) -> float:
+    """The middle of the fullest 1 cm bin of the distances within half_m of 0: where the points are densest."""
+    hist, edges = np.histogram(off, bins=np.arange(-half_m, half_m + 0.01, 0.01))
+    return float(edges[int(np.argmax(hist))] + 0.005)
+
+
+def _sigma(r: np.ndarray) -> float:
+    """Robust scatter (1.4826 x MAD) of distances."""
+    return 1.4826 * float(np.median(np.abs(r - np.median(r))))
+
+
+def _surface(off: np.ndarray, plan: np.ndarray):
+    """(mask of the points on the wall's surface, their distances from the fitted plane), or None with too few.
+    `off` is each point's distance from the scan's own detected line, `plan` its (along, up) on the wall. Starting at
+    the densest thin layer, a plane (offset, and tilt along and up the wall) is fitted to the points within LAYER_M of
+    the last one, so what stands off the face never pulls it."""
+    near = np.abs(off) <= SEARCH_M
+    if near.sum() < MIN_POINTS:
+        return None
+    res = off - _densest(off, SEARCH_M)
+    for _ in range(3):
+        sel = near & (np.abs(res) <= LAYER_M)
+        if sel.sum() < MIN_POINTS:
+            return None
+        coef = robust_plane(plan[sel], off[sel], min_span_m=0.0)[0]
+        res = off - coef[0] - plan @ coef[1:]
+    sel = near & (np.abs(res) <= LAYER_M)
+    return (sel, res[sel]) if sel.sum() >= MIN_POINTS else None
+
+
+def _disagreement(layers: dict[str, tuple]) -> tuple[dict[str, float], float]:
+    """({scan: metres from the typical face}, metres between the scans) from {scan: (dist, along, up)} surface points.
+    Patches of wall seen by two or more scans are compared with each other, so a wall a little off the fitted direction
+    does not read as disagreement between scans that saw different ends of it. A scan that shares no patch reads 0."""
+    cells: dict[tuple, dict[str, float]] = {}
+    for name, (dist, along, up) in layers.items():
+        key = np.column_stack([np.floor(along / CELL_ALONG_M), np.floor(up / CELL_UP_M)])
+        found, inv = np.unique(key, axis=0, return_inverse=True)
+        for k, cell in enumerate(found):
+            here = dist[inv.reshape(-1) == k]
+            if len(here) >= CELL_MIN_POINTS:
+                cells.setdefault(tuple(cell), {})[name] = float(np.median(here))
+    shared = [c for c in cells.values() if len(c) >= 2]
+    offsets: dict[str, list] = {name: [] for name in layers}
+    for c in shared:
+        middle = float(np.median(list(c.values())))
+        for name, v in c.items():
+            offsets[name].append(v - middle)
+    between = float(np.median([max(c.values()) - min(c.values()) for c in shared])) if shared else 0.0
+    return {name: float(np.mean(v)) if v else 0.0 for name, v in offsets.items()}, between
 
 
 def _segments(payloads: dict[str, dict], placements: dict[str, Placement]) -> list[dict]:
@@ -85,8 +151,13 @@ def measure_walls(scans: list[Scan], placements: dict[str, Placement], payloads:
     """One report per face of a wall that at least one scan detected, worst first. Detections are grouped as in
     group_walls: the face each scan saw is read from its floor points, so a wall seen from both rooms is two reports,
     one per face, and each of them carries body_in, the distance between the two faces. `should_cancel`, if given, is
-    checked once per scan (placing every point at full resolution) and once per wall face."""
+    checked once per scan (placing every point at full resolution) and once per wall face.
+
+    Only the face itself is measured: clutter is dropped first (ml.clutter), then each scan's surface is found
+    (_surface) and the scans' surfaces are compared (_disagreement). A scan whose wall that leaves nothing of is
+    measured with all its points."""
     world: dict[str, np.ndarray] = {}
+    solid: dict[str, np.ndarray] = {}
     for i, scan in enumerate(scans):
         if should_cancel and should_cancel():
             raise CancelledError(f"cancelled after placing {i}/{len(scans)} scan(s)")
@@ -94,6 +165,7 @@ def measure_walls(scans: list[Scan], placements: dict[str, Placement], payloads:
         if p is not None:
             m = p.matrix()
             world[scan.name] = (scan.points @ m[:3, :3].T + m[:3, 3]).astype(np.float32)
+            solid[scan.name] = _structure(world[scan.name] - np.array([0.0, 0.0, p.tz], np.float32))
     groups = group_walls(_segments(payloads, placements), placements, world)
     reports: list[WallReport] = []
     faces: dict[int, tuple[WallReport, np.ndarray]] = {}     # group -> (its report, a point on the face it measured)
@@ -105,43 +177,45 @@ def measure_walls(scans: list[Scan], placements: dict[str, Placement], payloads:
         origin, u, n, (s0, s1) = _consensus(group)
         if s1 - s0 < 0.5:
             continue
-        per_scan: dict[str, np.ndarray] = {}
-        for name in sorted({s["scan"] for s in group}):
+        layers: dict[str, tuple] = {}            # scan -> (distance from the group's line, along, height)
+        spread: dict[str, np.ndarray] = {}       # scan -> distances from its own fitted surface
+        longest = {s["scan"]: s for s in sorted(group, key=lambda s: s["length"])}
+        for name, own in sorted(longest.items()):
             pts = world.get(name)
             if pts is None:
                 continue
-            floor = placements[name].tz
-            rel = pts[:, :2] - origin
-            dist, along = rel @ n, rel @ u
-            keep = ((np.abs(dist) <= SLAB_M) & (along >= s0) & (along <= s1)
-                    & (pts[:, 2] >= floor + BAND_ABOVE_FLOOR_M[0]) & (pts[:, 2] <= floor + BAND_ABOVE_FLOOR_M[1]))
-            if keep.sum() >= MIN_POINTS:
-                per_scan[name] = dist[keep].astype(float)
-        if not per_scan:
+            up = pts[:, 2] - placements[name].tz
+            along = (pts[:, :2] - origin) @ u
+            band = np.flatnonzero((along >= s0) & (along <= s1) & (up >= BAND_ABOVE_FLOOR_M[0])
+                                  & (up <= BAND_ABOVE_FLOOR_M[1]))
+            off = (pts[band, :2] - own["a"]) @ own["n"]
+            found = None
+            for use in (solid[name][band], np.ones(len(band), bool)):
+                found = _surface(off[use], np.column_stack([along[band][use], up[band][use]]))
+                if found:
+                    idx = band[use][found[0]]
+                    layers[name] = ((pts[idx, :2] - origin) @ n, along[idx], up[idx])
+                    spread[name] = found[1]
+                    break
+        if not layers:
             continue
-        # The reference is the middle of where the scans put the wall, not of the pooled points: with two scans of equal
-        # weight the pooled median sits at the edge of one of them.
-        first = float(np.median([np.median(d) for d in per_scan.values()]))
-        kept = {name: dist[np.abs(dist - first) <= KEEP_M] for name, dist in per_scan.items()}
-        kept = {name: d for name, d in kept.items() if len(d) >= MIN_POINTS}
-        if not kept:
-            continue
-        typical = {name: float(np.median(d)) for name, d in kept.items()}
-        centre = float(np.median(list(typical.values())))
+        offsets, between = _disagreement(layers)
+        centre = float(np.median([np.median(d) for d, _, _ in layers.values()]))
         rows = []
-        for name, near in kept.items():
-            own = max((s for s in group if s["scan"] == name), key=lambda s: s["length"])
+        for name, res in spread.items():
+            own = longest[name]
             side = 1 if (own["n"] * own["side"]) @ n >= 0 else -1     # the face this scan saw, as group_walls read it
-            rows.append(ScanOnWall(name, round((typical[name] - centre) / INCH_M, 2),
-                                   round(1.4826 * float(np.median(np.abs(near - typical[name]))) / INCH_M, 2),
-                                   int(len(near)), side))
-        merged = np.concatenate(list(kept.values()))
-        thickness = float(np.percentile(merged, 95) - np.percentile(merged, 5)) / INCH_M
+            rows.append(ScanOnWall(name, round(offsets[name] / INCH_M, 2),
+                                   round(_sigma(res) / INCH_M, 2), int(len(res)), side))
+        every = np.concatenate([res - np.median(res) for res in spread.values()])
+        scatter = _sigma(every) / INCH_M
+        thickness = between / INCH_M + scatter
         mid = origin + u * (s0 + s1) / 2
         report = WallReport(x_m=round(float(mid[0]), 2), y_m=round(float(mid[1]), 2), length_m=round(s1 - s0, 2),
                             angle_deg=round(float(np.degrees(np.arctan2(u[1], u[0])) % 180), 1),
                             thickness_in=round(thickness, 2), body_in=None,
-                            points=int(sum(r.points for r in rows)), scans=rows)
+                            points=int(sum(r.points for r in rows)), scans=rows,
+                            surface_scatter_in=round(scatter, 2))
         reports.append(report)
         faces[k] = (report, origin + n * centre)
     # The wall's body: two face groups that are the two sides of one wall (as wall_thicknesses pairs them), measured
@@ -301,9 +375,7 @@ def _band_offsets(world: np.ndarray, floor_z: float, n, c, u, span) -> list[floa
         b = sel & (h > lo) & (h < hi)
         if b.sum() < MIN_BAND_POINTS:
             continue
-        hist, edges = np.histogram(off[b], bins=np.arange(-BAND_WINDOW_M, BAND_WINDOW_M + 0.01, 0.01))
-        k = int(np.argmax(hist))
-        out.append(float(edges[k] + 0.005))
+        out.append(_densest(off[b], BAND_WINDOW_M))
     return out
 
 
