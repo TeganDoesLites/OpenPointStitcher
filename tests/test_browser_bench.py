@@ -5321,6 +5321,7 @@ def test_best_blend_leans_to_the_crisp_neighbour_and_two_crisp_ones_that_disagre
         $('hbBest').click();
         r.t = hbT; r.x = S[0].x; r.advice = $('hbAdvice').style.display !== 'none' ? $('hbAdvice').textContent : '';
         r.review = !!$('hbReview');
+        _hbShowFits();                   // the rows redraw on the next frame; draw them now to read them
         r.fits = [...document.querySelectorAll('[data-hb-fit]')].map(e => e.textContent);
         heldBackClose();
         return r;
