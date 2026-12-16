@@ -32,11 +32,7 @@ projects-devtest/
 projects-labels/
 
 # Folders created by a mistyped Windows path
-open_point_stitch;C/
-out;C/
-scans;C/
-scans-regression;C/
-tools;C/
+*;C
 
 # UI build: node_modules is reinstalled by npm; dist/ is spliced into placement_bench.html, which is tracked
 ui-src/node_modules/

@@ -19,6 +19,15 @@ cmd="${1:-help}"
 [ $# -gt 0 ] && shift
 rest=("$@")
 
+# Git Bash / MSYS rewrites the -v mount paths, so QA would silently test the baked image, not the working tree.
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*)
+    if [[ "$cmd" == qa* ]]; then
+      echo "On Windows run: powershell.exe -File stitch.ps1 $cmd (Git Bash cannot mount the working tree)" >&2
+      exit 2
+    fi ;;
+esac
+
 scans="${SCANS:-$root/scans}"
 out="${OUT:-$root/out}"
 scans_regression="${SCANS_REGRESSION:-$root/scans-regression}"
