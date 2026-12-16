@@ -85,6 +85,24 @@ other's data in and out, and all of them slow to a crawl. While another program 
 matches its pairs on the processor instead, goes back to the card once it frees up, and says in the log how many
 pairs moved. It still finishes, more slowly.
 
+### A run seems stuck
+
+A run can hang in one step (a graphics card call that never returns, a pair that never settles) and keep the card
+busy without moving on. The job's process checks in every 5 seconds, so the bench can tell "alive but stuck in one
+step" from "not answering at all".
+
+- **Notice it:** after 10 minutes with no progress, the job status reads "no progress for 10 min in <step>; it may be
+  stuck. Cancel to stop it" (or "its process has stopped answering"). The server log says the same. It clears as soon
+  as the run moves again.
+- **Fix it:** press Cancel; it stops the run and its workers at once and frees the graphics card.
+- **Change the limit:** set `OPENPOINT_STALL_S` (seconds; default 600, `0` turns the check off) in the container's
+  environment. A run that has not reported anything yet gets at least a minute to start.
+- **Stop stuck runs on their own:** set `OPENPOINT_STALL_KILL=1`. A stuck run is then stopped as Cancel would, and
+  ends as failed with that message. A run that is already saving its results is never stopped.
+- **Slow pairs:** a pair that takes longer than `pair_time_budget_s` (default 300 s; `0` turns it off) is named in
+  the log, and in the command-line report under warnings and `pair_times` (with the five slowest pairs). Nothing is
+  stopped: a pair is never cut off mid-way.
+
 ## Output
 
 ### File size

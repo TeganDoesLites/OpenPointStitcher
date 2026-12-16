@@ -156,6 +156,12 @@ class JobStore:
             if job_id in self._jobs:
                 self._jobs[job_id]["committing"] = True
 
+    def set_stalled(self, job_id: str, info: Optional[dict]) -> None:
+        """The watchdog's view: a dict while the job has gone quiet for too long, None once it moves again."""
+        with self._lock:
+            if job_id in self._jobs:
+                self._jobs[job_id]["stalled"] = info
+
     def finish(self, job_id: str, result) -> None:
         self._end(job_id, "done", result=result)
 
@@ -213,6 +219,34 @@ class JobStore:
 
 RUNNING, COMMITTING, STOPPED = 0, 1, 2
 POLL_S = 0.2
+BEAT_S = 5.0                 # the job process says "still alive" this often, whatever it is doing
+STALL_S_DEFAULT = 600.0      # no progress for this long: the job may be stuck
+STARTUP_GRACE_S = 60.0       # before its first progress a job is still loading (a fresh process imports Open3D)
+KILL_RETRY_S = 1.0           # how long Cancel keeps trying to stop the job's group before stopping the process alone
+
+
+def stall_settings() -> tuple[float, bool]:
+    """OPENPOINT_STALL_S (seconds without progress before a job is called stuck; 0 turns the check off) and
+    OPENPOINT_STALL_KILL=1 (stop a stuck job as Cancel does). Read at each job's start, so a test can set them."""
+    try:
+        stall_s = float(os.environ.get("OPENPOINT_STALL_S", STALL_S_DEFAULT))
+    except ValueError:
+        log.warning("OPENPOINT_STALL_S=%r is not a number; using %.0f s", os.environ.get("OPENPOINT_STALL_S"),
+                    STALL_S_DEFAULT)
+        stall_s = STALL_S_DEFAULT
+    kill = os.environ.get("OPENPOINT_STALL_KILL", "").strip().lower() in ("1", "true", "yes", "on")
+    return stall_s, kill
+
+
+def _for_how_long(seconds: float) -> str:
+    return f"{seconds:.0f} s" if seconds < 120 else f"{seconds / 60:.0f} min"
+
+
+def stall_message(quiet_s: float, phase: str, beating: bool) -> str:
+    """What the page shows for a job that has gone quiet. `beating`: the process still answers (stuck in one step)
+    rather than not answering at all (wedged)."""
+    what = "it may be stuck" if beating else "its process has stopped answering"
+    return f"no progress for {_for_how_long(quiet_s)} in {phase}; {what}. Cancel to stop it"
 
 
 class _ChildJobs:
@@ -259,11 +293,24 @@ class _ChildApp:
         pass                                          # the server waited before starting this process
 
 
+def _heartbeat(q, stop: threading.Event, every_s: float) -> None:
+    """Runs beside the job: a beat with no progress means "alive but stuck in one step"; no beat means wedged."""
+    while not stop.is_set():
+        try:
+            q.put(("beat", time.time()))
+        except (ValueError, OSError):                 # the queue is closed: the job is ending
+            return
+        stop.wait(every_s)
+
+
 def _child_main(fn_name: str, job_id: str, params: dict, snapshot: dict, q, state, lock) -> None:
     try:
         os.setpgid(0, 0)                              # its own group, so stopping it stops its workers too
     except (AttributeError, OSError):
         pass
+    beat_stop = threading.Event()
+    threading.Thread(target=_heartbeat, args=(q, beat_stop, snapshot.get("beat_s", BEAT_S)),
+                     name="job-heartbeat", daemon=True).start()
     logging.basicConfig(level=snapshot.get("log_level", logging.INFO), format="%(levelname)-7s %(message)s")
     if snapshot.get("level_tilt_deg") is not None:     # a fresh process: the project's levelling setting, as the server has it
         from . import align_gravity
@@ -274,16 +321,28 @@ def _child_main(fn_name: str, job_id: str, params: dict, snapshot: dict, q, stat
         fn(_ChildApp(snapshot, _ChildJobs(q, state, lock)), job_id, params)
     except BaseException as exc:  # noqa: BLE001 - whatever happens, the server must hear about it
         q.put(("fail", f"{type(exc).__name__}: {exc}"))
+    beat_stop.set()
     q.put(("exit",))
     q.close()
     q.join_thread()
 
 
-def _stop_group(proc) -> None:
-    try:
-        os.killpg(proc.pid, signal.SIGKILL)
-    except (AttributeError, OSError):
+def _stop_group(proc, retry_s: float = KILL_RETRY_S) -> None:
+    """Stop the job's whole process group. Pressed in the first moments, the job may not have made its group yet
+    (setpgid), so keep trying for up to `retry_s` before stopping the process alone."""
+    if not hasattr(os, "killpg"):
         proc.kill()
+        return
+    give_up = time.time() + retry_s
+    while True:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+            return
+        except OSError:
+            if not proc.is_alive() or time.time() >= give_up:
+                break
+            time.sleep(0.05)
+    proc.kill()
 
 
 def remove_partial_files(out_dir: str) -> list[str]:
@@ -313,12 +372,15 @@ def run_job_in_process(app, job_id: str, fn_name: str, params: dict) -> None:
         from . import align_gravity
         snapshot = {"scans_dir": app.scans_dir, "out_dir": app.out_dir, "payloads": dict(app.payloads),
                     "build_errors": dict(app.build_errors), "log_level": logging.getLogger().level,
-                    "level_tilt_deg": align_gravity.DEFAULT_MAX_TILT_DEG}
+                    "level_tilt_deg": align_gravity.DEFAULT_MAX_TILT_DEG, "beat_s": BEAT_S}
+    stall_s, stall_kill = stall_settings()
     ctx = multiprocessing.get_context("spawn")
     q, state, lock = ctx.Queue(), ctx.Value("i", RUNNING), ctx.Lock()
     proc = ctx.Process(target=_child_main, args=(fn_name, job_id, params, snapshot, q, state, lock), daemon=False)
     proc.start()
     phase, ended, said_saving = "starting", False, False
+    committing, stalled, heard = False, False, False
+    last_progress = last_beat = time.time()
     while True:
         try:
             msg = q.get(timeout=POLL_S)
@@ -326,10 +388,20 @@ def run_job_in_process(app, job_id: str, fn_name: str, params: dict) -> None:
             msg = None
         if msg:
             kind = msg[0]
-            if kind == "progress":
+            if kind == "beat":
+                last_beat = time.time()
+            elif kind == "progress":
                 phase = msg[1]
+                heard = True
+                last_progress = time.time()
+                if stalled:
+                    stalled = False
+                    app.jobs.set_stalled(job_id, None)
+                    log.info("job %s is moving again (%r)", job_id, phase)
                 app.jobs.set_progress(job_id, msg[1], msg[2])
             elif kind == "commit":
+                committing = True
+                last_progress = time.time()
                 app.jobs.set_committing(job_id)
             elif kind in ("finish", "fail", "cancelled"):
                 {"finish": app.jobs.finish, "fail": app.jobs.fail, "cancelled": app.jobs.finish_cancelled}[kind](
@@ -353,6 +425,30 @@ def run_job_in_process(app, job_id: str, fn_name: str, params: dict) -> None:
             if not said_saving:
                 said_saving = True
                 app.jobs.set_progress(job_id, phase, "saving the results now; this part cannot be stopped")
+        now = time.time()
+        limit = stall_s if heard else max(stall_s, STARTUP_GRACE_S)
+        if not ended and stall_s > 0 and now - last_progress >= limit:
+            beating = now - last_beat < max(3 * BEAT_S, 2 * POLL_S)
+            text = stall_message(now - last_progress, phase, beating)
+            if not stalled:
+                stalled = True
+                log.warning("job %s: %s", job_id, text)
+                app.jobs.set_stalled(job_id, {"since": last_progress, "phase": phase, "beating": beating})
+                app.jobs.set_progress(job_id, phase, text)
+            if stall_kill and not committing:         # never stop a job that is writing its results
+                with lock:
+                    stop = state.value == RUNNING
+                    if stop:
+                        state.value = STOPPED
+                        _stop_group(proc)
+                if stop:
+                    proc.join(10)
+                    gone = remove_partial_files(app.out_dir)
+                    log.warning("job %s stopped by the stall watchdog during %r (%d half-written file(s) removed)",
+                                job_id, phase, len(gone))
+                    app.jobs.fail(job_id, f"stopped automatically: {text.split('; ')[0]} "
+                                          f"(OPENPOINT_STALL_KILL is on)")
+                    return
         if not proc.is_alive():
             if q.empty():
                 break
