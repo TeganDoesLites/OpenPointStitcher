@@ -36,6 +36,9 @@ def build_parser() -> argparse.ArgumentParser:
     gpu = sub.add_parser("gpu-info", help="Report what the installed Open3D can do")
     gpu.add_argument("-v", "--verbose", action="store_true")
 
+    sub.add_parser("ml-status", help="Which trained models this machine would use (TFLite, JSON or the classical "
+                                     "fallback); never downloads anything")
+
     st = sub.add_parser("stitch", help="Run the full pipeline")
     _add_common(st)
     st.add_argument("-o", "--output", default="merged.pts",
@@ -52,6 +55,10 @@ def build_parser() -> argparse.ArgumentParser:
                      help="Also propose starting poses by matching things that are not walls, floor or ceiling "
                           "(seating, equipment) between scans; found the right placement for about 1 pair in 10 on the "
                           "one real venue measured, so off by default")
+    reg.add_argument("--keypoints", action="store_true",
+                     help="Also propose starting poses from crease keypoints (wall corners and edges on walls, floor and "
+                          "ceiling) matched with a robust 4-DOF solver, for pairs that share little surface. Off by "
+                          "default; results without it are unchanged")
     reg.add_argument("--adaptive-voxel", action="store_true",
                      help="Search for starting poses at a coarser size for a pair whose scans are sparse "
                           "(never finer than the default); dense pairs are unchanged")
@@ -174,6 +181,11 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(gpu_status(), indent=2))
         return 0
 
+    if args.command == "ml-status":
+        from .ml.backend import status
+        print(json.dumps(status(), indent=2))
+        return 0
+
     configure_open3d_threads(getattr(args, "threads", None))
 
     from .config import PipelineConfig
@@ -288,6 +300,7 @@ def main(argv: list[str] | None = None) -> int:
             voxel_size=args.voxel_size,
             adaptive_search_voxel=args.adaptive_voxel,
             use_landmarks=args.landmarks,
+            use_keypoint_solver=args.keypoints,
             icp_method=args.icp_method,
             use_colored_icp=args.colored_icp,
             min_fitness=args.min_fitness,

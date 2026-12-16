@@ -141,6 +141,13 @@ export default function SettingsModal({ opened, onClose, onHelp }) {
               />
             </div>
             <div style={{ marginTop: 10 }}>
+              <Tg
+                id="cbKeypoints"
+                label={"Wall-corner keypoints (experimental)"}
+                title={"Also propose starting poses from wall corners matched with a robust 4-degree-of-freedom solver, for pairs that share little surface. Off by default: it only adds candidates, which are judged like any other. In testing it rarely found the right answer on real scans (theatre houses have almost no wall corners), so leave it off unless you are comparing."}
+              />
+            </div>
+            <div style={{ marginTop: 10 }}>
               <Tg id="cbHeightSettle" defaultChecked label="Settle heights on shared floors and ceilings"
                 helpAnchor="cbHeightSettle" onHelp={onHelp}
                 title="Last step of every run: nudges each scan the run moved up or down so floors and ceilings it shares with overlapping scans meet. Heights only; locked scans never move." />

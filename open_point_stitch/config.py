@@ -117,6 +117,13 @@ class PipelineConfig:
     # Starting poses from matched landmarks (find_landmarks).
     use_landmarks: bool = False
     landmark_top_k: int = 8
+    # Starting poses from crease keypoints matched by FPFH and a robust 4-DOF solver (align_keypoints), for pairs
+    # that share little surface. Off: results are exactly as without it.
+    use_keypoint_solver: bool = False
+    keypoint_max: int = 800
+    keypoint_structure_only: bool = True   # keypoints on walls, floor and ceiling only, not furniture
+    keypoint_noise_mult: float = 1.0       # noise bound for the solver, as a multiple of the search voxel
+    keypoint_top_k: int = 3
     # Weight a wall's fitted position by how tightly its points scatter locally, instead of a plain average.
     wall_tightness_weighting: bool = False
     # Thick surfaces count for less in refinement and the pose graph. Weights only.

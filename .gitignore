@@ -66,3 +66,6 @@ tests/test_score_walls.py
 tests/fixtures/end_user_14scan_placement.json
 tests/fixtures/labels/*
 !tests/fixtures/labels/wedding_venue_1_walls.json
+
+# Claude work logs: readable here, never committed
+claude-logs/

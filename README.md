@@ -31,6 +31,24 @@ It was built for lighting designers who survey venues, but works for any room-sc
   - a full report of every alignment, with quality numbers for each pair of scans
 - Optional NVIDIA GPU acceleration, with the CPU always confirming the final answer
 
+## How it works
+
+```mermaid
+flowchart LR
+    A[".pts scans<br/>(read only)"] --> B["Prepare<br/>level each scan, thin,<br/>normals, FPFH"]
+    B --> C["Your rough placement<br/>(bench: drag, spin, lift)"]
+    C --> D["Starting poses per pair<br/>walls, gravity sweep, RANSAC;<br/>optional: corner keypoints,<br/>landmarks"]
+    D --> E["Refine and judge<br/>ICP, surface agreement,<br/>tilt and overlap gates"]
+    E --> F["Pose graph<br/>every scan placed together,<br/>bounded by your placement"]
+    F --> G["Exports<br/>merged cloud, plan DXF,<br/>3D surfaces DXF, report"]
+    B -.-> H["Detectors<br/>walls, floors, ceilings,<br/>openings, slice stack"]
+    H -.-> D
+    H -.-> G
+```
+
+Your placement is the backbone: every automatic step starts from it and is bounded by it. Dashed lines are the
+detectors that feed alignment and drawings.
+
 ## Supported scans
 
 Today: `.pts` text point clouds (`X Y Z [I] [R G B]`, one point per line). Most LiDAR apps and scanner software
@@ -48,23 +66,17 @@ with 4 degrees of freedom (position plus turn) instead of 6, which is a big part
 
 ## Quick start
 
-### Windows
+The launchers (`stitch.ps1` on Windows, `stitch.sh` on Linux) build the image, check your folders and mount them.
+Docker Compose runs the same image if you prefer it; set your folders in a `.env` file first (copy `.env.example`).
 
-```powershell
-git clone https://github.com/<you>/OpenPointStitcher.git
-cd OpenPointStitcher
-.\stitch.ps1 build
-.\stitch.ps1 bench
-```
-
-### Linux
-
-```bash
-git clone https://github.com/<you>/OpenPointStitcher.git
-cd OpenPointStitcher
-./stitch.sh build
-./stitch.sh bench
-```
+| step | Windows launcher | Linux launcher | Docker Compose |
+|---|---|---|---|
+| get the code | `git clone https://github.com/TeganDoesLites/OpenPointStitcher.git` | same | same |
+| build | `.\stitch.ps1 build` | `./stitch.sh build` | `docker compose build` |
+| open the bench | `.\stitch.ps1 bench` | `./stitch.sh bench` | `docker compose up bench` |
+| stop the bench | `.\stitch.ps1 bench-stop` | `./stitch.sh bench-stop` | `docker compose down` |
+| stitch from the command line | `.\stitch.ps1 stitch` | `./stitch.sh stitch` | `docker compose run --rm stitcher stitch` |
+| GPU check | `.\stitch.ps1 gpu-info` | `./stitch.sh gpu-info` | `docker compose run --rm gpu gpu-info` |
 
 Then open <http://localhost:8080>, create a project and import your scans. The bench only listens on your own
 machine, never your network.
@@ -116,6 +128,39 @@ Everything the bench does is also available without the browser:
 
 `stitch.sh` takes the same commands on Linux.
 
+Useful `stitch` options (all off or at their defaults unless given): `--voxel-size`, `--min-fitness`, `--max-rmse`,
+`--keypoints` (also try wall-corner keypoints with a robust 4-degree-of-freedom solver, for pairs that share little
+surface), `--landmarks`. FAILURE_MODES.md has a tuning table and Docker troubleshooting.
+
+## Learned models (optional, offline)
+
+Some steps can use a small trained model: the point classifier (wall, floor, ceiling, furniture, door and more),
+the door and cabinet judge, and the trust map. The repo ships them as JSON networks trained on labels drawn in the
+bench's review view, run with numpy. Nothing is ever downloaded.
+
+- `python -m open_point_stitch.cli ml-status` says which model each step would use on this machine: a quantized
+  TensorFlow Lite file if one is present and a TFLite runtime is installed, otherwise the JSON network, otherwise
+  the classical geometric path (plane fits, RANSAC and ICP), which always works.
+- `tools/train_point_labels.py` retrains the point classifier from your own review labels and reports how it does
+  on scans it was not trained on.
+- Self-training (`open_point_stitch/ml/self_train.py`) adds scans nobody labelled: a point is used only where the
+  classifier is sure and a geometric test agrees, and a new model is kept only if it does at least as well on your
+  hand-drawn labels.
+
+## Comparing detectors
+
+The slice stack reads a scan like a CT scan: horizontal bands 5 cm thick, so each 10 cm plan cell has a height
+profile. New detectors built on it find ceiling drops (soffits, duct runs, things hanging below the ceiling), sloped
+and vaulted ceilings, curved walls, and doors, doorways and windows, including whether a door stands open or closed
+and whether it leads to a closet, outside or another room. They sit beside the existing detectors, so the two can be
+compared on the same scans:
+
+```bash
+python tools/compare_detectors.py "/projects/My Project" --out /out/compare
+```
+
+It reads the project only, and writes a report plus a plan picture of each scan.
+
 ## Testing
 
 ```powershell
@@ -136,7 +181,7 @@ test (`tests/test_regression_real.py`) needs a pair of real scans kept in their 
 without them. Clone it as `scans-regression` inside this checkout and the launchers mount it:
 
 ```powershell
-git clone https://github.com/TeganLovesUnicorns/OpenPointStitcher-regression-scans.git scans-regression
+git clone https://github.com/TeganDoesLites/OpenPointStitcher-regression-scans.git scans-regression
 ```
 
 The real pair catches alignment mistakes that the generated pair does not, so run with it before changing anything
@@ -147,6 +192,7 @@ in registration.
 | path | contents |
 |---|---|
 | `open_point_stitch/` | the Python package: loading, alignment, wall finding, export, and the bench server |
+| `open_point_stitch/ml/` | optional learned helpers: model loading with fallback, structure vs clutter, self-training |
 | `placement_bench.html` | the browser bench |
 | `ui-src/` | source for the bench's React panels (built into `placement_bench.html`) |
 | `tests/` | the test suite |
