@@ -3,6 +3,11 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## 0.60.1 (2026-12-15)
+
+- A touchpad zooms three times faster than before: its small scroll steps moved the view far less than a hand
+  expects. A mouse-wheel click still zooms 10%.
+
 ## 0.60.0 (2026-10-29)
 
 - The browser tests run on any machine with no scans of your own: QA generates a family flat of eight room scans
