@@ -6190,9 +6190,16 @@ function renderStartScreen(data){
   }
   $('startImportExisting').style.display=(data.legacy&&data.legacy.available)?'block':'none';
 
-  $('startRecentList').innerHTML = list.length ? list.map(p=>`
-    <div class="projectRow" data-open="${escHtml(p.name)}">
-      <div>
+  renderProjectList('startRecentList',list,false);
+}
+// Projects to open, one row each: name, scan count, when last used, any error. The whole row is the click target.
+// withThumb (the Open existing dialog) adds each project's cached picture.
+function renderProjectList(boxId,list,withThumb){
+  $(boxId).innerHTML = list.length ? list.map(p=>`
+    <div class="${withThumb?'modalRow':'projectRow'}" data-open="${escHtml(p.name)}">`+(withThumb?`
+      <div class="modalThumb"><img src="/api/projects/${encodeURIComponent(p.name)}/thumbnail.png"
+        alt="" loading="lazy" onerror="this.remove()"></div>`:'')+`
+      <div${withThumb?' class="pinfo"':''}>
         <div class="pname">${escHtml(p.name)}</div>
         <div class="pmeta">${_scanCountText(p)}`
           +`${p.last_opened?', last opened '+escHtml(_fmtWhen(p.last_opened)):
@@ -6200,8 +6207,7 @@ function renderStartScreen(data){
           +`${p.error?' - <span style="color:var(--bad)">'+escHtml(p.error)+'</span>':''}</div>
       </div>
     </div>`).join('') : '<div class="gateEmpty">No projects yet - start a new one.</div>';
-  // The whole row is the click target.
-  $('startRecentList').querySelectorAll('[data-open]').forEach(el=>
+  $(boxId).querySelectorAll('[data-open]').forEach(el=>
     el.onclick=()=>gateOpenProject(el.dataset.open));
 }
 async function gateLoadProjects(){
@@ -6516,20 +6522,7 @@ $('gateLegacyGo').onclick=gateLegacyImport;
 function _renderOpenExistingList(data){
   const list=(data.projects||[]).slice().sort((a,b)=>
     ((b.last_opened||b.last_modified||'')).localeCompare(a.last_opened||a.last_modified||''));
-  $('openExistingList').innerHTML = list.length ? list.map(p=>`
-    <div class="modalRow" data-open="${escHtml(p.name)}">
-      <div class="modalThumb"><img src="/api/projects/${encodeURIComponent(p.name)}/thumbnail.png"
-        alt="" loading="lazy" onerror="this.remove()"></div>
-      <div class="pinfo">
-        <div class="pname">${escHtml(p.name)}</div>
-        <div class="pmeta">${_scanCountText(p)}`
-          +`${p.last_opened?', last opened '+escHtml(_fmtWhen(p.last_opened)):
-              p.last_modified?', last saved '+escHtml(_fmtWhen(p.last_modified)):', never opened'}`
-          +`${p.error?' - <span style="color:var(--bad)">'+escHtml(p.error)+'</span>':''}</div>
-      </div>
-    </div>`).join('') : '<div class="gateEmpty">No projects yet - start a new one.</div>';
-  $('openExistingList').querySelectorAll('[data-open]').forEach(el=>
-    el.onclick=()=>gateOpenProject(el.dataset.open));
+  renderProjectList('openExistingList',list,true);
 }
 $('startOpenExisting').onclick=async ()=>{
   gateShowError('');
