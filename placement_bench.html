@@ -6578,26 +6578,31 @@ $('openExistingCancel').onclick=()=>{ $('openExistingModal').style.display='none
 
 // ---- per-project settings (threads, pairs at once, GPU, search voxel): the Settings controls that change what a
 // run does. Loaded when a project opens and saved (debounced) on change, in the project file. -------------------
+// Every saved run setting but threads, pairs at once and GPU: [setting key, control id, kind]. 'on' is a checkbox,
+// 'num' a field saved as a number, 'text' a field saved as typed. Keypoints and grid align may be missing.
+const RUN_SETTINGS=[
+  ['gpu_cpu_check','cbGpuCpuCheck','on'], ['search_voxel','searchVoxel','text'], ['detector_vote','cbDetectorVote','on'],
+  ['height_settle','cbHeightSettle','on'], ['keypoints','cbKeypoints','on'], ['grid_align','cbGridAlign','on'],
+  ['settle_on_pieces','cbSettlePieces','on'], ['thickness_trust','cbThicknessTrust','on'],
+  ['limits_relative','cbLimitsRelative','on'], ['collateral_guard','cbCollateralGuard','on'],
+  ['move_limits','moveLimits','text'], ['links_max_shift_m','linksMaxShift','num'], ['level_tilt_deg','levelTilt','num'],
+  ['wall_search','wallSearch','text'], ['range_limit_m','rangeLimit','text'], ['stray_std_ratio','strayRemoval','text'],
+  ['backup_auto_tidy','cbAutoTidy','on'], ['backup_keep_all_hours','backupKeepAll','num'],
+  ['backup_hourly_days','backupHourlyDays','num'], ['hand_log','cbHandLog','on'],
+  ['export_keeps_excluded','cbExportKeepsExcluded','on'], ['export_refine','cbExportRefine','on'],
+  ['landmarks_in_drawings','cbLandmarksInDrawings','on'], ['clip_min_gap_cm','clipMinGap','num'],
+  ['clip_step','clipStep','text'],
+];
 let settingsSaveTimer=null;
 function saveSettingsDebounced(){
   clearTimeout(settingsSaveTimer);
   settingsSaveTimer=setTimeout(()=>{
-    fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-      threads:+$('threads').value, conc:+$('conc').value,
-      gpu:$('cbGpu').checked, gpu_cpu_check:$('cbGpuCpuCheck').checked, search_voxel:$('searchVoxel').value,
-      detector_vote:$('cbDetectorVote').checked, height_settle:$('cbHeightSettle').checked,
-      keypoints:!!($('cbKeypoints')&&$('cbKeypoints').checked), grid_align:!!($('cbGridAlign')&&$('cbGridAlign').checked),
-      settle_on_pieces:$('cbSettlePieces').checked, thickness_trust:$('cbThicknessTrust').checked,
-      limits_relative:$('cbLimitsRelative').checked,
-      collateral_guard:$('cbCollateralGuard').checked, move_limits:$('moveLimits').value, links_max_shift_m:+$('linksMaxShift').value,
-      level_tilt_deg:+$('levelTilt').value, wall_search:$('wallSearch').value, range_limit_m:$('rangeLimit').value, stray_std_ratio:$('strayRemoval').value,
-      backup_auto_tidy:$('cbAutoTidy').checked, backup_keep_all_hours:+$('backupKeepAll').value,
-      backup_hourly_days:+$('backupHourlyDays').value,
-      hand_log:$('cbHandLog').checked, export_keeps_excluded:$('cbExportKeepsExcluded').checked,
-      export_refine:$('cbExportRefine').checked,
-      landmarks_in_drawings:$('cbLandmarksInDrawings').checked,
-      clip_min_gap_cm:+$('clipMinGap').value, clip_step:$('clipStep').value,
-    })}).catch(()=>{});
+    const body={threads:+$('threads').value, conc:+$('conc').value, gpu:$('cbGpu').checked};
+    for(const [key,id,kind] of RUN_SETTINGS){
+      const el=$(id);
+      body[key]=kind==='on' ? !!(el&&el.checked) : kind==='num' ? +el.value : el.value;
+    }
+    api('/api/settings',body).catch(()=>{});
   },500);
 }
 async function loadSettingsAndWireSave(){
@@ -6606,36 +6611,14 @@ async function loadSettingsAndWireSave(){
     if(s.threads!=null){ $('threads').value=s.threads; $('thLab').textContent=s.threads; }
     if(s.conc!=null){ $('conc').value=s.conc; $('ccLab').textContent=s.conc; }
     if(s.gpu!=null){ $('cbGpu').checked=!!s.gpu; gpuChoiceFromProject=true; }
-    if(s.gpu_cpu_check!=null) $('cbGpuCpuCheck').checked=!!s.gpu_cpu_check;
-    if(s.search_voxel!=null) $('searchVoxel').value=s.search_voxel;
-    if(s.detector_vote!=null) $('cbDetectorVote').checked=!!s.detector_vote;
-    if(s.keypoints!=null&&$('cbKeypoints')) $('cbKeypoints').checked=!!s.keypoints;
-    if(s.grid_align!=null&&$('cbGridAlign')) $('cbGridAlign').checked=!!s.grid_align;
-    if(s.height_settle!=null) $('cbHeightSettle').checked=!!s.height_settle;
-    if(s.settle_on_pieces!=null) $('cbSettlePieces').checked=!!s.settle_on_pieces;
-    if(s.thickness_trust!=null) $('cbThicknessTrust').checked=!!s.thickness_trust;
-    if(s.limits_relative!=null) $('cbLimitsRelative').checked=!!s.limits_relative;
-    if(s.collateral_guard!=null) $('cbCollateralGuard').checked=!!s.collateral_guard;
-    if(s.move_limits!=null) $('moveLimits').value=String(s.move_limits);
-    if(s.links_max_shift_m!=null) $('linksMaxShift').value=String(s.links_max_shift_m);
-    if(s.level_tilt_deg!=null) $('levelTilt').value=String(s.level_tilt_deg);
-    if(s.wall_search!=null) $('wallSearch').value=String(s.wall_search);
-    if(s.range_limit_m!=null) $('rangeLimit').value=String(s.range_limit_m);
-    if(s.stray_std_ratio!=null) $('strayRemoval').value=String(s.stray_std_ratio);
-    if(s.backup_auto_tidy!=null) $('cbAutoTidy').checked=!!s.backup_auto_tidy;
-    if(s.backup_keep_all_hours!=null) $('backupKeepAll').value=String(s.backup_keep_all_hours);
-    if(s.backup_hourly_days!=null) $('backupHourlyDays').value=String(s.backup_hourly_days);
-    if(s.hand_log!=null) $('cbHandLog').checked=!!s.hand_log;
-    if(s.export_keeps_excluded!=null) $('cbExportKeepsExcluded').checked=!!s.export_keeps_excluded;
-    if(s.export_refine!=null) $('cbExportRefine').checked=!!s.export_refine;
-    if(s.landmarks_in_drawings!=null) $('cbLandmarksInDrawings').checked=!!s.landmarks_in_drawings;
-    if(s.clip_min_gap_cm!=null) $('clipMinGap').value=String(s.clip_min_gap_cm);
-    if(s.clip_step!=null) $('clipStep').value=String(s.clip_step);
+    for(const [key,id,kind] of RUN_SETTINGS){
+      const el=$(id);
+      if(s[key]==null || !el) continue;
+      if(kind==='on') el.checked=!!s[key]; else el.value=String(s[key]);
+    }
   }catch(e){ /* nothing saved yet, or server unreachable - keep the defaults */ }
   ['threads','conc'].forEach(id=>$(id).addEventListener('input',saveSettingsDebounced));
-  ['cbGpu','cbGpuCpuCheck','searchVoxel','cbDetectorVote','cbKeypoints','cbGridAlign','cbHeightSettle','cbSettlePieces','cbThicknessTrust','cbLimitsRelative','moveLimits','cbCollateralGuard','linksMaxShift','levelTilt','wallSearch','rangeLimit',
-   'strayRemoval','cbAutoTidy','backupKeepAll','backupHourlyDays','cbHandLog','cbExportKeepsExcluded','cbExportRefine',
-   'cbLandmarksInDrawings','clipMinGap','clipStep'].forEach(id=>$(id).addEventListener('change',saveSettingsDebounced));
+  ['cbGpu',...RUN_SETTINGS.map(r=>r[1])].forEach(id=>$(id).addEventListener('change',saveSettingsDebounced));
   // The clip sliders read these when used (ClipRangeTrack.jsx).
   const applySlicing=()=>{ window.clipMinGapCm=+$('clipMinGap').value||5; window.clipStepCm=$('clipStep').value||'slice'; };
   applySlicing(); ['clipMinGap','clipStep'].forEach(id=>$(id).addEventListener('change',applySlicing));
