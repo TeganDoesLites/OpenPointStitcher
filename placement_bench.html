@@ -1392,8 +1392,7 @@ function handMoveTouch(){
 function handSend(moves){
   const box=$('cbHandLog');
   if(!moves.length || (box && !box.checked)) return;
-  fetch('/api/hand-moves',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({moves})}).catch(()=>{});
+  api('/api/hand-moves',{moves}).catch(()=>{});
 }
 function handMoveFlush(){
   clearTimeout(handTimer); handTimer=null;
@@ -3896,22 +3895,24 @@ $('rvReviewed').onchange=()=>{ if(!review) return; pushUndo(); S[review.i].revie
 $('rvDone').onclick=exitReview;
 $('rvFloor').onchange=()=>{ if(review) setMark(S[review.i],'floor_h_m',parseFloat($('rvFloor').value)); };
 $('rvCeil').onchange=()=>{ if(review) setMark(S[review.i],'ceiling_h_m',parseFloat($('rvCeil').value)); };
-// Re-process (save first, so the server works from what is on screen), then show what changed.
+// Save (so the server works from what is on screen), POST one scan action, then reload that scan. onReply sees the
+// reply before the reload. Resolves to the reply.
+async function saveThenScanAction(s, action, onReply){
+  await savePlacement();
+  const j=await api('/api/scans/'+encodeURIComponent(s.name)+'/'+action, undefined, 'POST');
+  if(onReply) onReply(j);
+  const p=await fetch('/api/scans/'+encodeURIComponent(s.name));
+  if(p.ok) mergeScanPayload(s, await p.json());
+  s.fcState=undefined; s.fc=null;                 // its floors and ceilings are found again on next draw
+  return j;
+}
+// Re-process, then show what changed.
 async function reviewReprocess(){
   if(!review) return;
   const s=S[review.i];
   $('rvReprocess').disabled=true; reviewInfo(`re-processing ${displayName(s)}: finding its level, floor heights and walls again...`);
   try{
-    let r=await fetch('/api/placement',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(buildPlacementPayload())});
-    if(!r.ok) throw new Error((await r.json()).error||r.statusText);
-    markPlacementSaved();
-    r=await fetch('/api/scans/'+encodeURIComponent(s.name)+'/reprocess',{method:'POST'});
-    const j=await r.json();
-    if(!r.ok) throw new Error(j.error||r.statusText);
-    s.reprocessed_with=j.reprocessed_with;
-    const p=await fetch('/api/scans/'+encodeURIComponent(s.name));
-    if(p.ok) mergeScanPayload(s, await p.json());
-    s.fcState=undefined; s.fc=null;                 // its floors and ceilings are found again on next draw
+    const j=await saveThenScanAction(s, 'reprocess', j=>{ s.reprocessed_with=j.reprocessed_with; });
     s._lastReprocess=j.changes;
     appendStatus(`re-processed ${displayName(s)}:`);
     for(const line of j.changes.lines) appendStatus('  '+line);
@@ -3930,15 +3931,7 @@ async function reviewKeepLevel(){
   $('rvKeepLevel').disabled=true;
   reviewInfo(`${s.keep_scanner_level?"keeping the iPhone's level for":'levelling to its floor again:'} ${displayName(s)}, rebuilding its preview...`);
   try{
-    let r=await fetch('/api/placement',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(buildPlacementPayload())});
-    if(!r.ok) throw new Error((await r.json()).error||r.statusText);
-    markPlacementSaved();
-    r=await fetch('/api/scans/'+encodeURIComponent(s.name)+'/rebuild',{method:'POST'});
-    const j=await r.json();
-    if(!r.ok) throw new Error(j.error||r.statusText);
-    const p=await fetch('/api/scans/'+encodeURIComponent(s.name));
-    if(p.ok) mergeScanPayload(s, await p.json());
-    s.fcState=undefined; s.fc=null;
+    await saveThenScanAction(s, 'rebuild');
     const line=s.keep_scanner_level
       ?`${displayName(s)} now keeps the iPhone's level; its floor was ${before}° off level and is left that way.`
       :`${displayName(s)} is levelled to its floor again (it was ${before}° off).`;
@@ -5555,8 +5548,9 @@ async function api(path,body,method){
   return j;
 }
 async function savePlacement(){
-  await api('/api/placement',buildPlacementPayload());
+  const j=await api('/api/placement',buildPlacementPayload());
   markPlacementSaved();
+  return j;
 }
 // A job started from the page: save first (the server works from the saved placement), start it and log its
 // progress. Resolves to the finished job, or null when it was cancelled (already reported).
@@ -5602,12 +5596,8 @@ async function runTiltSuggest(){
   if(jobRunning){ setStatus('a job is running; wait for it to finish before asking for a tilt suggestion.'); return; }
   setStatus('measuring floors and ceilings where scans overlap...');
   let j;
-  try{
-    const r=await fetch('/api/tilt-suggestion',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({scans:buildPlacementPayload().scans})});
-    j=await r.json();
-    if(!r.ok) throw new Error(j.error||r.statusText);
-  }catch(err){ setStatus('TILT SUGGESTION FAILED: '+err.message); return; }
+  try{ j=await api('/api/tilt-suggestion',{scans:buildPlacementPayload().scans}); }
+  catch(err){ setStatus('TILT SUGGESTION FAILED: '+err.message); return; }
   if(!j.ready){ setStatus(j.reason); return; }
   showTiltModal(j);
 }
@@ -5680,9 +5670,7 @@ function _renderBackupsList(backups){
 // Pin, and a tidy that always shows what it would remove first.
 async function pinBackup(id, pinned){
   try{
-    const r=await fetch('/api/placement/backups/'+encodeURIComponent(id)+'/pin',{method:'POST',
-      headers:{'Content-Type':'application/json'},body:JSON.stringify({pinned})});
-    if(!r.ok) throw new Error((await r.json()).error||r.statusText);
+    await api('/api/placement/backups/'+encodeURIComponent(id)+'/pin',{pinned});
     _renderBackupsList((await (await fetch('/api/placement/backups')).json()).backups||[]);
   }catch(err){ setStatus('could not pin that saved version: '+err.message); }
 }
@@ -5761,13 +5749,7 @@ $('bClearLinks').onclick=async()=>{
   anchors=[]; pendingAnchor=null;
   renderAll();
   try{
-    const r=await fetch('/api/placement',{method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify(buildPlacementPayload())});
-    const j=await r.json();
-    if(!r.ok) throw new Error(j.error||r.statusText);
-    markPlacementSaved();
-    setStatus('all links cleared and saved to '+j.path);
+    setStatus('all links cleared and saved to '+(await savePlacement()).path);
   }catch(err){ setStatus('links cleared here, but SAVE FAILED: '+err.message); }
 };
 
@@ -5777,13 +5759,7 @@ $('bSave').onclick=async()=>{
   if(viewAsImported){ setStatus('turn off "show as imported" before saving - it is a read-only view.'); return; }
   setStatus('saving...');
   try{
-    const r=await fetch('/api/placement',{method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify(buildPlacementPayload())});
-    const j=await r.json();
-    if(!r.ok) throw new Error(j.error||r.statusText);
-    markPlacementSaved();
-    setStatus('saved to '+j.path);
+    setStatus('saved to '+(await savePlacement()).path);
   }catch(err){ setStatus('SAVE FAILED: '+err.message); }
 };
 
