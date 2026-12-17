@@ -9,6 +9,10 @@ import tempfile
 
 import numpy as np
 
+import pytest
+
+pytestmark = pytest.mark.slow
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 
@@ -217,8 +221,3 @@ def test_confirmed_pair_direct_overlap_matches_the_stated_band():
         f"either the confirmed transform, the scan files, or direct_overlap() "
         f"itself changed - a real correctness question, not noise."
     )
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

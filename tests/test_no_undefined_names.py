@@ -6,6 +6,10 @@ import os
 import subprocess
 import sys
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 
@@ -20,8 +24,3 @@ def test_no_python_file_uses_an_undefined_name():
     bad = [line for line in out.splitlines() if "undefined name" in line or "undefined local" in line]
     assert not bad, "names used but never defined:\n" + "\n".join(bad)
     print(f"    no undefined names ({len(out.splitlines())} other pyflakes notes, not checked here)")
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

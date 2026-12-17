@@ -1,0 +1,14 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "tests", "tools"]
+addopts = "-ra --strict-markers"
+markers = [
+    "quick: pure checks on synthetic data: no real scans, no browser, no port, no shared folder",
+    "medium: needs a running workspace server",
+    "slow: whole registrations on real or generated venues",
+    "browser: drives the page in a real browser",
+    "gpu: uses the graphics card, so these files run one after another",
+    "split(n): a long file whose tests are shared between n processes",
+    "isolated: runs in its own browser process",
+    "run_late(n): runs after the unmarked tests, in ascending n",
+]

@@ -16,6 +16,10 @@ from open_point_stitch.placement import (  # noqa: E402
 )
 from open_point_stitch.lib.poses import pitch_matrix3, roll_matrix3, yaw_matrix3  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def test_zero_pitch_roll_matches_old_behaviour():
     """With pitch and roll at zero, matrix() is yaw_matrix3(yaw) @ level_rotation, as before tilt was stored, so old
@@ -134,8 +138,3 @@ def test_a_placement_places_points_as_the_bench_draws_them():
     local = np.array([[1.0, 2.0, 0.3], [0.0, 0.0, 0.0]])
     level_identity = p.matrix()                     # floor_z 0 and no levelling: the same move as pose.place
     assert np.allclose(p.pose.place(local), local @ level_identity[:3, :3].T + level_identity[:3, 3])
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

@@ -14,6 +14,10 @@ from open_point_stitch.placement import Placement  # noqa: E402
 from open_point_stitch.pair_filter import feature_surface_pairs, surface_pairs  # noqa: E402
 from test_surfaces import _room_points  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def _scan(name, pts, rgb):
     return Scan(name=name, path=f"/fake/{name}.pts", points=pts, colors=rgb)
@@ -128,8 +132,3 @@ def test_feature_surface_pairs_reports_progress_per_placed_scan():
     feature_surface_pairs(scans, [], placements, cfg, progress_cb=stages.append)
 
     assert stages == ["finding walls: 1/2: a", "finding walls: 2/2: b"], stages
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

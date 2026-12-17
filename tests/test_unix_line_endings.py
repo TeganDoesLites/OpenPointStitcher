@@ -4,6 +4,10 @@ from __future__ import annotations
 
 import os
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.dirname(HERE)
 SHEBANG_SHELLS = (b"#!/bin/sh", b"#!/bin/bash", b"#!/usr/bin/env sh", b"#!/usr/bin/env bash")
@@ -66,8 +70,3 @@ def test_the_check_finds_a_windows_ending():
             fh.write(b"#!/bin/sh\r\necho ok\r\n")
         assert sorted(shell_scripts([d])) == sorted([good, bad])
         assert windows_endings([good, bad]) == [bad]
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

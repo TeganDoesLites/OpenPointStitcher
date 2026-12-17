@@ -14,6 +14,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 from open_point_stitch.lib.poses import solve_yaw_translation, tilt_of, yaw_transform  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def _random_yaw_transform(rng):
     yaw = rng.uniform(-180, 180)
@@ -111,8 +115,3 @@ def test_negative_weight_rejected():
         assert "non-negative" in str(exc)
     else:
         raise AssertionError("expected a ValueError for a negative weight")
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

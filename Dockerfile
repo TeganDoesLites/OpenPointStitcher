@@ -21,12 +21,13 @@ RUN useradd --create-home --uid 1000 stitch
 
 WORKDIR /app
 
-COPY requirements-lock.txt ./
-RUN pip install --no-cache-dir -r requirements-lock.txt
+COPY requirements-lock.txt requirements-dev.txt ./
+RUN pip install --no-cache-dir -r requirements-lock.txt -r requirements-dev.txt
 
 COPY open_point_stitch/ ./open_point_stitch/
 COPY tools/ ./tools/
 COPY tests/ ./tests/
+COPY pyproject.toml ./
 COPY placement_bench.html splash.png ./
 COPY README.md CHANGELOG.md FIELD_GUIDE.md FAILURE_MODES.md LICENSE THIRD_PARTY_LICENSES.md ./
 COPY docker-entrypoint.sh /usr/local/bin/

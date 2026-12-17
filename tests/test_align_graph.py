@@ -13,6 +13,10 @@ from open_point_stitch.align_graph import _detector_weighted_information  # noqa
 from open_point_stitch.align_pair import PairResult  # noqa: E402
 from open_point_stitch.config import PipelineConfig  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 INFO = np.eye(6) * 4.0
 
 
@@ -76,8 +80,3 @@ def test_evidence_is_summed_across_every_detector_kind():
     r = _result(vote_detector_score=0.0, n_planes=1, n_edges=1, n_landmarks=1)   # 1 each, 3 total - just clears it
     out = _detector_weighted_information(r.information, r, cfg)
     assert not np.array_equal(out, INFO), "3 total across different detectors should count as enough evidence"
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

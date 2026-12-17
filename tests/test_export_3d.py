@@ -13,6 +13,10 @@ from open_point_stitch.export_3d import dxf_text, scan_surfaces, venue_surfaces 
 from open_point_stitch.find_walls import drop_crossing, wall_runs  # noqa: E402
 from open_point_stitch.placement import Placement  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def _square(x0, x1, y0, y1):
     return [[[x0, y0], [x1, y0], [x1, y1], [x0, y1]]]
@@ -133,8 +137,3 @@ def test_the_dxf_has_closed_3d_outlines_on_layers_by_kind():
         assert name in layers, (name, set(layers))
     flags = [body[k + 1] for k in range(len(body) - 1) if body[k].strip() == "70"]
     assert flags.count("9") == 4 and flags.count("32") >= 16, flags
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

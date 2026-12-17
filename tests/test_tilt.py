@@ -13,6 +13,10 @@ from open_point_stitch.lib.poses import ScanPose  # noqa: E402
 from open_point_stitch.align_tilt import robust_plane, suggest_tilt, surface_map  # noqa: E402
 from open_point_stitch.lib.poses import tilt_matrix3  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 CEILING_Z = 4.0
 
 
@@ -186,8 +190,3 @@ def test_settling_after_a_few_rounds_keeps_a_clean_answer_and_shrinks_later_step
     hard = suggest_tilt(payloads, start, locked={"A": True}, settle_after=0)
     moved = lambda r: sum(abs(r.suggestions[n].d_pitch_deg) + abs(r.suggestions[n].d_roll_deg) for n in ("B", "C"))
     assert moved(hard) < moved(plain), (moved(hard), moved(plain))
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

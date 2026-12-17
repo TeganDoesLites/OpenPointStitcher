@@ -3,7 +3,8 @@
 #
 #   ./stitch.sh build
 #   ./stitch.sh inspect
-#   ./stitch.sh qa | qa-quick | qa-medium | qa-slow
+#   ./stitch.sh qa                 list the test suites (tests/suites.toml)
+#   ./stitch.sh qa <suite> [-KeepGoing] [-Changed] [-FreshImage]
 #   ./stitch.sh stitch
 #   ./stitch.sh hunt --runs 40
 #   ./stitch.sh bench | bench-update | bench-stop | bench-logs   (add -Dev for dev mode)
@@ -22,8 +23,8 @@ rest=("$@")
 # Git Bash / MSYS rewrites the -v mount paths, so QA would silently test the baked image, not the working tree.
 case "$(uname -s)" in
   MINGW*|MSYS*|CYGWIN*)
-    if [[ "$cmd" == qa* ]]; then
-      echo "On Windows run: powershell.exe -File stitch.ps1 $cmd (Git Bash cannot mount the working tree)" >&2
+    if [[ "$cmd" == qa* ]] && ! { [ "$cmd" = qa ] && [ $# -eq 0 ]; }; then
+      echo "On Windows run: powershell.exe -File stitch.ps1 $cmd $* (Git Bash cannot mount the working tree)" >&2
       exit 2
     fi ;;
 esac
@@ -52,11 +53,31 @@ do_build() {
 }
 
 has_flag() { local f="$1"; shift; for a in "$@"; do [ "$a" = "$f" ] && return 0; done; return 1; }
-without_flag() { local f="$1"; shift; for a in "$@"; do [ "$a" != "$f" ] && printf '%s\n' "$a"; done; return 0; }
 
 if [ "$cmd" = "build" ]; then do_build; exit 0; fi
 
-if [ "$cmd" = "help" ]; then sed -n '2,15p' "$0"; exit 0; fi
+if [ "$cmd" = "help" ]; then sed -n '2,16p' "$0"; exit 0; fi
+
+# The suites are defined once, in tests/suites.toml.
+list_suites() {
+  awk -F' *= *' '
+    function row() { if (n != "") printf "  %-9s %-42s %-13s %s\n", n, v["about"], v["time"], v["steps"]; n = "" }
+    /^\[/ { row(); if ($0 ~ /^\[suite\./) { n = $0; sub(/^\[suite\./, "", n); sub(/\].*/, "", n) } next }
+    n != "" && /^(about|time|steps)/ { x = $2; gsub(/[]["\r]/, "", x); if ($1 == "steps") gsub(/, */, " > ", x); v[$1] = x }
+    END { row() }' "$root/tests/suites.toml"
+}
+
+suite=""
+if [ "$cmd" = "qa" ]; then
+  first="${rest[0]:-}"
+  if [ -z "$first" ] || ! grep -q "^\[suite\.$first\]" "$root/tests/suites.toml"; then
+    echo "Test suites (./stitch.sh qa <suite>):"; list_suites
+    [ -z "$first" ] && exit 0
+    echo "There is no suite '$first'." >&2; exit 2
+  fi
+  suite="$first"
+  shift; rest=("$@")
+fi
 
 # A missing mount source becomes an empty root-owned folder, which looks like "my scans vanished". QA needs no scans
 # of yours (the browser layer generates its own), so it mounts an empty folder of its own instead.
@@ -133,12 +154,20 @@ qa_mounts() {
 
 # Same hash as stitch.ps1's Get-ImageInputsHash, so both scripts share the cached QA images.
 inputs_hash() {
-  (cd "$root" && cat Dockerfile Dockerfile.qa requirements-lock.txt docker-entrypoint.sh) | sha256sum | cut -c1-12
+  (cd "$root" && cat Dockerfile Dockerfile.qa requirements-lock.txt requirements-dev.txt docker-entrypoint.sh) | sha256sum | cut -c1-12
 }
 
-case "$cmd" in
-  qa-quick|qa-medium|qa-slow)
-    speed="${cmd#qa-}"
+extra=()
+for a in "${rest[@]+"${rest[@]}"}"; do
+  case "$a" in -Changed|-FreshImage) ;; -KeepGoing) extra+=(--keep-going) ;; *) extra+=("$a") ;; esac
+done
+fresh=0; has_flag -FreshImage "${rest[@]+"${rest[@]}"}" && fresh=1
+action="$cmd"
+[ -n "$suite" ] && [ "$fresh" = 0 ] && action=qa-run
+
+case "$action" in
+  qa-quick|qa-medium|qa-slow|qa-run)
+    if [ -n "$suite" ]; then speed="$suite"; else speed="${cmd#qa-}"; fi
     tag="inputs-$(inputs_hash)"
     qa_image="open-point-stitcher-qa:$tag"
     if [ -z "$(docker images -q "$qa_image")" ]; then
@@ -147,15 +176,17 @@ case "$cmd" in
       docker build -t "$qa_image" --build-arg "STITCH_VERSION=$tag" -f "$root/Dockerfile.qa" "$root"
     fi
     src=(-v "$root/open_point_stitch:/app/open_point_stitch:ro" -v "$root/tools:/app/tools:ro"
-         -v "$root/tests:/app/tests:ro" -v "$root/placement_bench.html:/app/placement_bench.html:ro")
-    mapfile -t qa_args < <(without_flag -Changed "${rest[@]+"${rest[@]}"}")
-    qa_args=("--$speed" "${qa_args[@]+"${qa_args[@]}"}")
+         -v "$root/tests:/app/tests:ro" -v "$root/pyproject.toml:/app/pyproject.toml:ro"
+         -v "$root/placement_bench.html:/app/placement_bench.html:ro")
+    if [ -n "$suite" ]; then qa_args=(--suite "$suite"); else qa_args=("--$speed"); fi
+    qa_args+=("${extra[@]+"${extra[@]}"}")
     if has_flag -Changed "${rest[@]+"${rest[@]}"}"; then
       changed="$( { git -C "$root" diff --name-only HEAD; git -C "$root" ls-files --others --exclude-standard; } | paste -sd, -)"
       qa_args+=(--touched "$changed")
     fi
     echo "QA $speed on the working tree ($qa_image)..."
     venues=0; [ "$speed" = "slow" ] && venues=1
+    [ -n "$suite" ] && list_suites | grep -q "^  $suite .*slow" && venues=1
     qa_mounts "$venues"
     exec docker run --rm "${gpu_args[@]+"${gpu_args[@]}"}" --shm-size=1g "${qa_m[@]}" "${src[@]}" "$qa_image" python tools/qa.py "${qa_args[@]}" ;;
   qa)
@@ -172,9 +203,9 @@ case "$cmd" in
     echo "Building $qa_image on top of $image..."
     docker build -t "$qa_image" --build-arg "STITCH_VERSION=$version" -f "$root/Dockerfile.qa" "$root"
     qa_mounts 1
-    echo "Running qa: all three speeds on the image just built (scans and venues read only)..."
+    echo "Running qa $suite on the image just built (scans and venues read only)..."
     set +e
-    docker run --rm "${gpu_args[@]+"${gpu_args[@]}"}" --shm-size=1g "${qa_m[@]}" "$qa_image" qa "${rest[@]+"${rest[@]}"}"
+    docker run --rm "${gpu_args[@]+"${gpu_args[@]}"}" --shm-size=1g "${qa_m[@]}" "$qa_image" qa --suite "$suite" "${extra[@]+"${extra[@]}"}"
     qa_exit=$?
     set -e
     exit "$qa_exit" ;;

@@ -6,7 +6,7 @@ a tall venue room through a doorway; the big room's scan sees the small room onl
 tens of metres from its own origin and is turned most of the way round, like the real pair. Like the real pair, only
 wall matching finds it (gravity alone lands 8 m off); tests/test_regression_synth.py is won by gravity instead, so the
 two guard different routes. Built from a fixed seed,
-so no scan files are stored. Run with: python tests/test_synthetic_hard_pair.py"""
+so no scan files are stored."""
 
 from __future__ import annotations
 
@@ -24,6 +24,10 @@ from open_point_stitch.limits import apply_seed  # noqa: E402
 from open_point_stitch.prepare import preprocess_all  # noqa: E402
 from open_point_stitch.pts_file import Scan  # noqa: E402
 from open_point_stitch.report import transform_error_against  # noqa: E402
+
+import pytest
+
+pytestmark = pytest.mark.slow
 
 # The real test's tolerances: a few centimetres of wobble is fine, metres is not.
 MAX_TRANSLATION_ERROR_M = 0.10
@@ -212,8 +216,3 @@ def test_the_small_room_lands_where_it_really_is():
     assert t_err <= MAX_TRANSLATION_ERROR_M and r_err <= MAX_ROTATION_ERROR_DEG, (
         f"landed {t_err * 100:.1f} cm and {r_err:.2f} degrees from the true place "
         f"(fitness {result.fitness:.3f}, from {result.seeded_from})")
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

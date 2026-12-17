@@ -14,6 +14,10 @@ from open_point_stitch.config import PipelineConfig  # noqa: E402
 from open_point_stitch.merge import place_merge  # noqa: E402
 from open_point_stitch.placement import SCHEMA  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIXTURE_DIR = os.path.join(HERE, "fixtures", "acceptance_synth")
 NAMES = ["scan_00", "scan_01", "scan_02"]  # the three real .pts files that fixture holds
@@ -44,8 +48,3 @@ def test_should_cancel_stops_between_scan_loads_and_writes_nothing():
             assert "1/3" in str(exc), f"should say how far it got: {exc}"
         assert not os.path.exists(out_path), (
             "a lossless export must write nothing at all on cancel, not a partial file")
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

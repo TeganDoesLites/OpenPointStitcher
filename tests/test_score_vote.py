@@ -18,6 +18,10 @@ from open_point_stitch.score import (  # noqa: E402
     apply_detector_vote,
 )
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 CFG = PipelineConfig()
 
 
@@ -402,8 +406,3 @@ def test_apply_detector_vote_edges_add_a_bonus_and_never_veto():
                         cfg=CFG, edge_agreement=0.0, edge_colour_agreement=0.0, n_edges=3)
     assert worst.rejected_by == ""
     assert worst.vote_score < v.vote_score, "total edge disagreement must still rank lower"
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

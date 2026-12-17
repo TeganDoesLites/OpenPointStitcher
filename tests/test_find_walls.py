@@ -15,6 +15,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from open_point_stitch.find_walls import (  # noqa: E402
     _tightness_weights, drawn_walls, drop_doubles, extract_walls, find_true_wall, share_on, walls_from_above)
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 # --- the plane search: tightness-weighted wall position ------------------------------------------------------------
 
@@ -301,8 +305,3 @@ def test_a_second_line_just_in_front_of_a_wall_is_dropped_and_the_better_support
     assert len(drop_doubles([wall, apart], xy)) == 2
     behind = {**_line((0, 0.2), (6, 0.2)), "behind_m": 0.2}             # behind a curtain: never dropped
     assert behind in drop_doubles([wall, behind], xy)
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

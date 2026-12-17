@@ -22,6 +22,10 @@ from open_point_stitch.pts_file import read_pts  # noqa: E402
 from open_point_stitch.server import _run_export  # noqa: E402
 from test_acceptance import FIXTURE_DIR, _fixture_files, _validate_output  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def _project(tmp: str, keep_excluded: bool | None) -> tuple[SimpleNamespace, int, int]:
     """A project on the fixture scans, identity placement, one exclude region over part of the first scan.
@@ -89,8 +93,3 @@ def test_export_job_with_no_saved_placement_fails_in_plain_words():
         assert job["state"] == "error" and "Save a placement" in job["error"], job
         assert not os.path.exists(os.path.join(tmp, "exports")) or not os.listdir(os.path.join(tmp, "exports"))
         print("    no placement: the job fails and says to save one first")
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

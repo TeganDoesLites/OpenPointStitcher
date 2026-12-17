@@ -10,6 +10,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 from open_point_stitch.jobs import JobStore  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def test_only_one_job_runs_at_a_time_and_a_finished_one_frees_the_slot():
     jobs = JobStore()
@@ -97,8 +101,3 @@ def test_an_unwritable_folder_does_not_fail_the_job():
         job = jobs.try_start("export")
         jobs.finish(job, {"ok": 1})
         assert jobs.get(job)["state"] == "done"
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

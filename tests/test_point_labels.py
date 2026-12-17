@@ -14,6 +14,10 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 
 from open_point_stitch import point_labels as pl  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def _room(rng, n=60000):
     """A 4 x 5 m room 2.5 m high with a 0.8 x 1.6 x 0.45 m bed, in its own levelled frame; (points, colours, kind)."""
@@ -77,16 +81,3 @@ def test_the_bench_offers_person_and_animal_labels():
     listed = re.search(r"const LABEL_CLASSES=\[(.*?)\];", page, re.S).group(1)
     for cls in ("person", "animal"):
         assert f"['{cls}'," in listed, cls
-
-
-if __name__ == "__main__":
-    failed = 0
-    for name, fn in list(globals().items()):
-        if name.startswith("test_") and callable(fn):
-            try:
-                fn()
-                print(f"PASS {name}")
-            except AssertionError as exc:
-                failed += 1
-                print(f"FAIL {name}: {exc}")
-    sys.exit(1 if failed else 0)

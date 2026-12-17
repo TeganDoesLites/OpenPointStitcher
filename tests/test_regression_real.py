@@ -11,6 +11,10 @@ import sys
 
 import numpy as np
 
+import pytest
+
+pytestmark = pytest.mark.slow
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 
@@ -130,7 +134,3 @@ def main() -> int:
 def test_regression():
     """Thin pytest wrapper around main()."""
     assert main() == 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

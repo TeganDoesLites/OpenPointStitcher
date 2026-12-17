@@ -15,6 +15,10 @@ import time
 
 import numpy as np
 
+import pytest
+
+pytestmark = pytest.mark.slow
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, HERE)
@@ -103,4 +107,3 @@ if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "--worker":
         print(json.dumps(_register(sys.argv[2])))
         raise SystemExit(0)
-    raise SystemExit(main())

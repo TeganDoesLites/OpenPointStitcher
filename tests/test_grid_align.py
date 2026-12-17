@@ -12,6 +12,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from open_point_stitch.align_grid import grid_candidates, grid_guesses  # noqa: E402
 from open_point_stitch.config import PipelineConfig  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def _yaw(deg):
     r = np.radians(deg)
@@ -77,8 +81,3 @@ def test_candidates_are_raw_frame_transforms():
 
 def test_off_by_default():
     assert PipelineConfig().use_grid_aligner is False
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

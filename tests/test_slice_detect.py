@@ -12,6 +12,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from open_point_stitch import slice_stack  # noqa: E402
 from open_point_stitch.slice_detect import ceiling_features, curved_walls, openings  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 S = 0.03   # point spacing
 
 
@@ -130,8 +134,3 @@ def test_pitched_vault():
     v = [f for f in feats if f.kind == "vault (pitched)"]
     assert len(v) == 2, [(f.kind, round(f.slope_deg)) for f in feats]
     assert all(abs(f.slope_deg - np.degrees(np.arctan(0.5))) < 3 for f in v)
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

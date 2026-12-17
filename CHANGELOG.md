@@ -5,6 +5,7 @@ patch for fixes. One line per change.
 
 ## Unreleased
 
+- Tests run under pytest, with named suites: `stitch.ps1 qa` lists them, `stitch.ps1 qa <suite>` runs one.
 - Site measurements read the right walls. Each scan's copy of a wall now knows the side it was seen from, so a
   wall's two faces are no longer joined into one (copies used to be turned one way round and joined within 5 cm,
   averaging across a thin wall, trim or a door face). Copies of one face are joined within 7 cm of the group's

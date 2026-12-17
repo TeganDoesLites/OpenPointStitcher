@@ -12,6 +12,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from open_point_stitch.lib.poses import ScanPose, carry_pose, common_motion, world_cloud_points, yaw_matrix2  # noqa: E402
 from open_point_stitch.server import MoveCheck, _limit_moves  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def _payload(seed: int, centre=(0.0, 0.0)) -> dict:
     rng = np.random.default_rng(seed)
@@ -99,8 +103,3 @@ def test_measured_from_the_start_matches_the_old_rules():
     tight = _limit_moves(_checks(proposed, locked=("a",)), 0.5, 5.0, 0.10, relative=False)
     assert tight.layout_tripped and tight.final["b"] == START["b"]
     assert any(r["limit"] == "whole layout" for r in tight.rejected)
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

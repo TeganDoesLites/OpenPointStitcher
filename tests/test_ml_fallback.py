@@ -17,6 +17,10 @@ from open_point_stitch.ml import backend  # noqa: E402
 from open_point_stitch.ml.clutter import geometric_structure, structure_mask  # noqa: E402
 from open_point_stitch.ml.self_train import keep_new_model, pseudo_labels  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 @contextlib.contextmanager
 def _models_dir():
@@ -100,8 +104,3 @@ def test_new_model_kept_only_if_no_worse_on_hand_labels():
     assert keep_new_model(base, {"accuracy": 0.80, "mean_iou": 0.379})[0]
     assert not keep_new_model(base, {"accuracy": 0.77, "mean_iou": 0.50})[0]
     assert not keep_new_model(base, {"accuracy": 0.80, "mean_iou": 0.30})[0]
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

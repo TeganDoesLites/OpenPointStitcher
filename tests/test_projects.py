@@ -14,6 +14,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from open_point_stitch import project as pj  # noqa: E402
 from open_point_stitch.project import BackupInfo, backups_to_remove, dry_run_summary  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 # --- project folders, imports and uploads --------------------------------------------------------------------------
 
@@ -849,8 +853,3 @@ def test_the_remove_and_restore_routes():
             if s.app is not None:
                 s.app.wait_for_all()
                 s.app.shutdown()
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

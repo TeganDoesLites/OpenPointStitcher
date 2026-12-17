@@ -15,6 +15,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 import build_bench  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def _write_room(path: str, seed: int) -> None:
     rng = np.random.default_rng(seed)
@@ -141,8 +145,3 @@ def test_the_levelling_setting_reaches_the_worker_and_its_saved_preview_is_found
         assert p_strict["tilt"] < 1.0, p_strict["tilt"]                    # 3 allowed: left as it is
         assert build_bench.load_cached_payload(path, os.path.join(tmp, "a"), options=strict) == p_strict
         assert build_bench.load_cached_payload(path, os.path.join(tmp, "a"), options=loose) is None
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

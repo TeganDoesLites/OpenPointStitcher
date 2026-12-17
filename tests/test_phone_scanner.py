@@ -17,6 +17,10 @@ import phone_scanner  # noqa: E402
 import synthetic_apartment as flat  # noqa: E402
 from synthetic_venue import _capture_weights  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 # Measured on the real flat: (value, lowest and highest the generated median may be).
 REAL = {
     "level tilt, median deg": (0.22, 0.17, 0.28),
@@ -128,22 +132,3 @@ def test_without_phone_scans_are_unchanged():
 
 
 PINNED_COUNT, PINNED_SUM = 8063, 26357.755916421655
-
-
-if __name__ == "__main__":
-    got = measure()
-    print(f"{'':34} {'generated':>10} {'real':>8}   allowed")
-    for key, (real, lo, hi) in REAL.items():
-        flag = "" if lo <= got[key] <= hi else "   <-- outside"
-        print(f"{key:34} {got[key]:>10.3f} {real:>8.2f}   {lo}..{hi}{flag}")
-    for key in ("_shift direction consistency", "_mean signed turn deg", "_pairs"):
-        print(f"{key[1:]:34} {got[key]:>10.3f}")
-    failed = 0
-    for test in (test_phone_noise_matches_real_scans, test_without_phone_scans_are_unchanged):
-        try:
-            test()
-            print(f"PASS {test.__name__}")
-        except AssertionError as exc:
-            failed += 1
-            print(f"FAIL {test.__name__}: {exc}")
-    sys.exit(1 if failed else 0)

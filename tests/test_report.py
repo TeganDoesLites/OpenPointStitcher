@@ -11,6 +11,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from open_point_stitch.report import transform_error_against  # noqa: E402
 from open_point_stitch.lib.poses import yaw_transform  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def test_same_direction_matches_exactly():
     T = yaw_transform(12.0, [1.0, -0.5, 0.0])
@@ -46,8 +50,3 @@ def test_mismatched_pair_names_raise_rather_than_silently_compare():
         assert False, "expected a ValueError for comparing unrelated pairs"
     except ValueError:
         pass
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))
