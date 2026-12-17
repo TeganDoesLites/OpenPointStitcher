@@ -1826,18 +1826,12 @@ function applySidebarWidths(){
 $('leftCollapseTab').onclick=()=>{leftCollapsed=!leftCollapsed;applySidebarWidths();};
 $('rightCollapseTab').onclick=()=>{rightCollapsed=!rightCollapsed;applySidebarWidths();};
 $('bottomCollapseTab').onclick=()=>{bottomCollapsed=!bottomCollapsed;applySidebarWidths();};
-function wireResizeHandle(handleId,side){
-  const handle=$(handleId);
+// A draggable divider: on mousedown, start(e) returns the mousemove handler; the divider shows active until mouseup.
+function wireDivider(handle,start,stopPropagation){
   handle.addEventListener('mousedown',e=>{
-    e.preventDefault();
+    e.preventDefault(); if(stopPropagation) e.stopPropagation();
     handle.classList.add('active');
-    const startX=e.clientX, startLeftW=leftW, startRightW=rightW;
-    function onMove(ev){
-      const dx=ev.clientX-startX;
-      if(side==='left'){ leftCollapsed=false; leftW=Math.max(MIN_SIDE,Math.min(MAX_SIDE,startLeftW+dx)); }
-      else { rightCollapsed=false; rightW=Math.max(MIN_SIDE,Math.min(MAX_SIDE,startRightW-dx)); }
-      applySidebarWidths();
-    }
+    const onMove=start(e);
     function onUp(){
       handle.classList.remove('active');
       removeEventListener('mousemove',onMove);
@@ -1845,6 +1839,17 @@ function wireResizeHandle(handleId,side){
     }
     addEventListener('mousemove',onMove);
     addEventListener('mouseup',onUp);
+  });
+}
+function wireResizeHandle(handleId,side){
+  wireDivider($(handleId),e=>{
+    const startX=e.clientX, startLeftW=leftW, startRightW=rightW;
+    return ev=>{
+      const dx=ev.clientX-startX;
+      if(side==='left'){ leftCollapsed=false; leftW=Math.max(MIN_SIDE,Math.min(MAX_SIDE,startLeftW+dx)); }
+      else { rightCollapsed=false; rightW=Math.max(MIN_SIDE,Math.min(MAX_SIDE,startRightW-dx)); }
+      applySidebarWidths();
+    };
   });
 }
 wireResizeHandle('leftResize','left');
@@ -1855,19 +1860,10 @@ function setBottomHeight(h){
 }
 (function wireBottomResize(){
   const handle=$('bottomResize');
-  handle.addEventListener('mousedown',e=>{
-    e.preventDefault(); e.stopPropagation();
-    handle.classList.add('active');
+  wireDivider(handle,e=>{
     const startY=e.clientY, startH=bottomH;
-    function onMove(ev){ setBottomHeight(startH-(ev.clientY-startY)); }
-    function onUp(){
-      handle.classList.remove('active');
-      removeEventListener('mousemove',onMove);
-      removeEventListener('mouseup',onUp);
-    }
-    addEventListener('mousemove',onMove);
-    addEventListener('mouseup',onUp);
-  });
+    return ev=>setBottomHeight(startH-(ev.clientY-startY));
+  },true);
   // Up makes the table taller (the divider moves up); Shift takes bigger steps.
   handle.addEventListener('keydown',e=>{
     const step=e.shiftKey?60:20;
