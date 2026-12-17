@@ -278,6 +278,16 @@ def start_bench(args, root: str, port: int, log_path: str):
     return bench, log_fh
 
 
+def _stop(server: subprocess.Popen, log_fh) -> None:
+    """Stop a QA server started here and close its log."""
+    server.terminate()
+    try:
+        server.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        server.kill()
+    log_fh.close()
+
+
 def save_start_layout(args, start: str) -> None:
     """The first run on a new scan set imports it once, saves the page's own layout of it and puts every scan where it
     belongs, so every test starts from a placed project, as a real one is. Kept at start, reused after."""
@@ -301,12 +311,7 @@ def save_start_layout(args, start: str) -> None:
             page.evaluate("() => savePlacement()")
             browser.close()
     finally:
-        bench.terminate()
-        try:
-            bench.wait(timeout=10)
-        except subprocess.TimeoutExpired:
-            bench.kill()
-        log_fh.close()
+        _stop(bench, log_fh)
     with open(os.path.join(root, QA_PROJECT_NAME, "placement.json"), encoding="utf-8") as fh:
         placement = json.load(fh)
     if not placement.get("scans"):
@@ -365,12 +370,7 @@ def run_browser_shard(args, files: list[str], k: int, n: int, port: int, results
                 checks.append(c)
         results[k] = (checks, out, rc, timing)
     finally:
-        bench.terminate()
-        try:
-            bench.wait(timeout=10)
-        except subprocess.TimeoutExpired:
-            bench.kill()
-        log_fh.close()
+        _stop(bench, log_fh)
 
 
 def run_browser_layer(args, files: dict[str, list[dict]]) -> tuple[list[Check], dict]:
