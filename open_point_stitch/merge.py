@@ -42,6 +42,11 @@ class MergeResult:
         return self.to_o3d()
 
 
+def _take(idx: np.ndarray, *arrays):
+    """Each array (or None) cut down to the rows in idx."""
+    return tuple(None if a is None else a[idx] for a in arrays)
+
+
 def merge_scans(
     scans: list[Scan],
     poses: list[np.ndarray],
@@ -90,12 +95,7 @@ def merge_scans(
         lo = points.min(axis=0)
         key = np.floor((points - lo) / cfg.merge_voxel_size).astype(np.int64)
         _, first = np.unique(key, axis=0, return_index=True)
-        keep = np.sort(first)
-        points = points[keep]
-        if colors is not None:
-            colors = colors[keep]
-        if intensity is not None:
-            intensity = intensity[keep]
+        points, colors, intensity = _take(np.sort(first), points, colors, intensity)
 
     if cfg.outlier_nb_neighbors:
         log.warning("Removing statistical outliers. Points will be lost.")
@@ -104,12 +104,7 @@ def merge_scans(
             nb_neighbors=cfg.outlier_nb_neighbors,
             std_ratio=cfg.outlier_std_ratio,
         )
-        kept = np.asarray(kept)
-        points = points[kept]
-        if colors is not None:
-            colors = colors[kept]
-        if intensity is not None:
-            intensity = intensity[kept]
+        points, colors, intensity = _take(np.asarray(kept), points, colors, intensity)
 
     n_after = int(points.shape[0])
     if n_after == n_before:
