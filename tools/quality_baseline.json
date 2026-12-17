@@ -1,10 +1,10 @@
 {
   "window_lines": 6,
   "near_copy_percent": {
-    "package": 3.7,
+    "package": 2.3,
     "page": 2.9,
     "ui-src": 11.0,
     "tests": 7.1,
-    "tools": 3.3
+    "tools": 0.9
   }
 }
