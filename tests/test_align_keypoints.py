@@ -13,6 +13,10 @@ from open_point_stitch.align_keypoints import (consistency_graph, greedy_clique,
                                                solve_4dof)
 from open_point_stitch.config import PipelineConfig  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def _yaw(deg):
     r = np.radians(deg)
@@ -105,8 +109,3 @@ def test_keypoint_candidates_recover_a_turned_and_shifted_scan():
 
 def test_off_by_default():
     assert PipelineConfig().use_keypoint_solver is False
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

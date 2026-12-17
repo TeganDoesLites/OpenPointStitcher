@@ -17,6 +17,10 @@ from open_point_stitch.find_surfaces import extract_scan_features  # noqa: E402
 from open_point_stitch.prepare import preprocess_scan  # noqa: E402
 from open_point_stitch.pts_file import Scan  # noqa: E402
 
+import pytest
+
+pytestmark = [pytest.mark.quick, pytest.mark.split(4)]
+
 
 def _room_points(rng, n=2000):
     floor = np.column_stack([rng.uniform(-3, 3, n), rng.uniform(-3, 3, n), np.zeros(n)])
@@ -611,8 +615,3 @@ def test_a_full_resolution_refine_that_nests_one_cloud_inside_the_other_is_not_k
     result, nested = _refine_stage_keeps("full")
     assert not np.allclose(result.transform, nested), "kept a nested pose because raw fitness preferred it"
     assert not result.method.endswith("+full_res"), result.method
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

@@ -16,6 +16,10 @@ from open_point_stitch.align_gravity import estimate_level, set_default_max_tilt
 from open_point_stitch.config import PipelineConfig  # noqa: E402
 from open_point_stitch.prepare import _compute_prepared  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def _tilted_floor(deg: float, seed: int = 0) -> o3d.geometry.PointCloud:
     """A large floor tipped `deg` about x, with a wall, so it is the dominant horizontal-ish surface."""
@@ -111,8 +115,3 @@ def test_a_range_limit_that_would_leave_nothing_is_ignored_rather_than_emptying_
     pts = _two_clusters()[4000:]                       # only the far cluster
     down, _, _, _ = _compute_prepared("t", pts, None, PipelineConfig(max_range_m=2.0))
     assert len(down.points) > 100
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

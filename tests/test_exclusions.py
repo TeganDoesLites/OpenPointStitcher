@@ -17,6 +17,10 @@ from open_point_stitch.lib.poses import levelled_points, tilt_matrix3  # noqa: E
 from open_point_stitch.placement import Exclusion  # noqa: E402
 from open_point_stitch.pts_file import Scan  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def _scan(name, points, colors=None, intensity=None):
     return Scan(name=name, path=f"/fake/{name}.pts", points=np.asarray(points, dtype=float),
@@ -169,8 +173,3 @@ def test_preview_points_lose_exactly_the_raw_points_a_region_holds():
     kept_stairs = [i for i in payload["stairs"] if not inside[i]]
     assert [int(got["rgb"][j]) for j in got["stairs"]] == kept_stairs, "stairs point at the wrong points"
     assert payload_without_excluded(payload, [_region("B", (0, 0, 0), (9, 9, 9))]) is payload
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

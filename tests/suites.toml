@@ -1,0 +1,47 @@
+# The one list of QA suites. `stitch.ps1 qa` / `stitch.sh qa` print it; `qa <name>` runs it.
+# A suite is an ordered list of steps; a run stops at the first failing step unless -KeepGoing.
+# The launchers read the [suite.*] tables line by line: keep about, time and steps on one line each.
+
+[suite.fast]
+about = "pure checks"
+time = "about 1.5 min"
+steps = ["backend-quick"]
+
+[suite.backend]
+about = "everything without a browser"
+time = "about 7 min"
+steps = ["backend-quick", "backend-slow"]
+
+[suite.frontend]
+about = "the browser tests only"
+time = "about 6 min"
+steps = ["browser"]
+
+[suite.medium]
+about = "pure checks, then the browser"
+time = "about 7 min"
+steps = ["backend-quick", "browser"]
+
+[suite.slow]
+about = "real scans and venue canaries"
+time = "about 5 min"
+steps = ["backend-slow"]
+
+[suite.all]
+about = "everything, before updating the workspace"
+time = "about 13 min"
+steps = ["backend-quick", "browser", "backend-slow"]
+
+# What each step runs. layer is the pytest marker; lanes is how many test files, shards how many workspace servers.
+[step.backend-quick]
+layer = "quick"
+lanes = 12
+
+[step.browser]
+layer = "medium"
+shards = 2
+needs = "browser"
+
+[step.backend-slow]
+layer = "slow"
+needs = "scans"

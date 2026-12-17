@@ -15,6 +15,10 @@ from open_point_stitch.wall_checks import (  # noqa: E402
     _segments, apply_wall_edits, as_report, edits_by_scan, find_bent_scans, find_wall, frozen, group_walls,
     measure_walls, summarise, with_wall_edits)
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 # --- wall thickness: scans that agree read as a sheet, scans that do not as a band ---------------------------------
 
@@ -503,8 +507,3 @@ def test_opening_a_project_freezes_edits_made_on_an_older_wall_finder_and_writes
         assert glob.glob(os.path.join(tmp, "backups", "*")), "the file before freezing was not kept"
         again = _freeze_wall_edits(tmp, written, paths, cache)
         assert again is written, "a second open froze again"
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

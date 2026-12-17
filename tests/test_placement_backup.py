@@ -13,6 +13,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from open_point_stitch.server import (_backup_file_path, _list_backups, _placement_path,  # noqa: E402
                                  _write_placement)
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def _backups(out_dir):
     return sorted(glob.glob(os.path.join(out_dir, "backups", "placement.backup-*.json")))
@@ -165,8 +169,3 @@ def test_region_coordinates_are_rounded_on_disk_and_scan_poses_are_not():
         assert got["scans"][0]["x_m"] == 1.23456789 and got["scans"][0]["level_rotation"][0][0] == 0.123456789
         assert "\n" not in text, "the file should be written compact"
         assert data["anchors"][0]["members"][0]["points"][0] == pt, "the caller's data must not be changed"
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

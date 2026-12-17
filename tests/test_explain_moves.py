@@ -10,6 +10,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 from open_point_stitch import explain as em  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def wall(x0: float, n: int = 20000, seed: int = 0) -> np.ndarray:
     """A 4 m by 2.5 m wall facing x, standing at x = x0, as a scan's raw points."""
@@ -79,8 +83,3 @@ def test_locked_scans_are_never_explained_as_moved():
     links = em.measure_links(pts, start, final, [outcome("A", "C")])
     assert em.explain(pts, start, final, links, locked={"C"}) == []
     print("    a locked scan is left out of the move accounts")
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

@@ -10,6 +10,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 from open_point_stitch import limits  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 class _FakeGetMaxThreads:
     """A plain callable, not a bound method: single_threaded() sets `.restype` on it."""
@@ -96,8 +100,3 @@ def test_no_op_when_libgomp_unreachable():
             pass
     finally:
         _unpatch(holder)
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

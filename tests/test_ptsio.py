@@ -1,4 +1,4 @@
-"""Round-trip and tolerance tests for the .pts reader and writer. Run with: python tests/test_ptsio.py"""
+"""Round-trip and tolerance tests for the .pts reader and writer."""
 
 from __future__ import annotations
 
@@ -11,6 +11,10 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 from open_point_stitch.pts_file import read_pts, write_pts  # noqa: E402
+
+import pytest
+
+pytestmark = pytest.mark.quick
 
 
 def _tmp(name: str) -> str:
@@ -85,8 +89,3 @@ def test_non_finite_rows_dropped():
         fh.write("3\n0 0 0\nnan 1 2\n1 2 3\n")
     scan = read_pts(p)
     assert scan.n_points == 2
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

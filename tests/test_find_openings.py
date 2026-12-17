@@ -16,6 +16,10 @@ from open_point_stitch.find_surfaces import ScanFeatures  # noqa: E402
 from open_point_stitch.find_walls import Wall  # noqa: E402
 from open_point_stitch.score import Verdict, apply_detector_vote, opening_agreement  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 CFG = PipelineConfig()
 
 
@@ -194,8 +198,3 @@ def test_with_no_openings_the_vote_is_exactly_what_it_was():
     apply_detector_vote(with_zero, 0.6, 0.2, 3, CFG, corner_agreement=0.7, n_corners=2, edge_agreement=0.5, n_edges=3,
                         opening_agreement=0.0, n_openings=0)
     assert plain.vote_score == with_zero.vote_score and plain.detector_score == with_zero.detector_score
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

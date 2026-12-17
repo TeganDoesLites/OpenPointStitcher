@@ -1,4 +1,4 @@
-"""One command that answers "is the tool working", at three speeds:
+"""One command that answers "is the tool working", at three speeds (the named suites in tests/suites.toml):
   --quick   pure checks, run side by side; no real scans, no browser
   --medium  the browser suite, split across two benches on two copies of the QA project
   --slow    the real scans: regression, acceptance and (when present) the venue canaries
@@ -14,6 +14,7 @@ import subprocess
 import sys
 import threading
 import time
+import tomllib
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -77,47 +78,43 @@ class Check:
         self.seconds = 0.0
 
 
-def count_declared_tests(path: str) -> int:
-    """How many `test_` functions the file DEFINES, read as text rather than imported - importing it would run it."""
-    with open(os.path.join(HERE, path) if not os.path.isabs(path) else path, encoding="utf-8") as fh:
-        return sum(1 for line in fh if line.startswith("def test_"))
-
-
-def count_reported(out: str) -> int:
-    """PASS/FAIL lines in a test file's output; a bare "PASS" counts (test_regression_real.py prints one).
+def result_lines(out: str) -> list[str]:
+    """The "PASS test_x" / "FAIL test_x: why" lines tests/conftest.py prints.
 
     A colour code counts as a line break: Open3D's warnings end in one with no newline, and the next PASS line
     then lands on the end of the warning's line."""
     out = re.sub(r"\x1b\[[0-9;]*m", "\n", out)
-    return sum(1 for line in (ln.strip() for ln in out.splitlines())
-               if line in ("PASS", "FAIL") or line.startswith("PASS ") or line.startswith("FAIL "))
+    return [ln for ln in (line.strip() for line in out.splitlines()) if ln.startswith(("PASS test_", "FAIL test_"))]
 
 
-def run_python_test_file(path: str, layer: str, stream: bool = True) -> Check:
-    """Run one test file in its own process. Fails unless every test it declares reported a result."""
+def result_name(line: str) -> str:
+    return line.split(" ", 1)[1].split(":")[0].replace(" (isolated)", "")
+
+
+def run_python_test_file(path: str, layer: str, tests: list[dict], stream: bool = True) -> Check:
+    """Run one test file in its own process. Fails unless every test pytest collected in it reported a result."""
     c = Check(path, layer)
     if stream:
         print(f"--- {path} (running) ---", flush=True)
     t0 = time.time()
-    parts = qa_layers.SPLIT.get(path, 1)
+    parts = min(tests[0]["split"], len(tests))
+    cmd = qa_layers.PYTEST + [path, "-m", layer, "-q", "-s", "--tb=short"]
     if parts == 1:
-        rc, out = _run([sys.executable, path], stream=stream)
+        rc, out = _run(cmd, stream=stream)
     else:                                       # every n-th test per process; the count below adds the parts up
         with ThreadPoolExecutor(max_workers=parts) as pool:
-            got = list(pool.map(lambda k: _run([sys.executable, "tools/qa_run_part.py", path, str(k), str(parts)],
-                                               stream=False), range(parts)))
+            got = list(pool.map(lambda k: _run(cmd + ["--part", f"{k}/{parts}"], stream=False), range(parts)))
         rc, out = max(r for r, _ in got), "".join(o for _, o in got)
         if stream:
             print(out, end="", flush=True)
     c.seconds = time.time() - t0
     c.ok = rc == 0
     first_fail = next((ln.strip() for ln in out.splitlines() if ln.strip().startswith("FAIL")), "")
-    c.detail = first_fail or _last_meaningful_line(out)
-    declared, reported = count_declared_tests(path), count_reported(out)
-    if declared == 0:
-        c.ok = False
-        c.detail = "no `def test_` found in this file, so QA cannot tell whether anything in it ran\n" + c.detail
-    elif reported < declared:
+    lines = result_lines(out)
+    c.detail = first_fail or (lines[-1] if lines else _last_meaningful_line(out))
+    declared = len(tests)
+    reported = len({result_name(ln) for ln in lines} & {t["name"] for t in tests})
+    if reported < declared:
         c.ok = False
         c.detail = (f"{reported} of {declared} declared test(s) actually ran - "
                     f"{declared - reported} never executed\n" + c.detail)
@@ -131,17 +128,17 @@ def run_python_test_file(path: str, layer: str, stream: bool = True) -> Check:
     return c
 
 
-def run_files_side_by_side(files: list[str], layer: str, lanes: int) -> list[Check]:
-    """Shared-nothing files on `lanes` workers at once; the OWN_LANE files one after another on one more lane, so
-    two of them never share what they share (the graphics card)."""
-    shared = [f for f in files if f not in qa_layers.OWN_LANE]
-    own = [f for f in files if f in qa_layers.OWN_LANE]
+def run_files_side_by_side(files: dict[str, list[dict]], layer: str, lanes: int) -> list[Check]:
+    """Shared-nothing files on `lanes` workers at once; the files marked gpu one after another on one more lane, so
+    two of them never share the graphics card."""
+    own = [f for f in files if "gpu" in files[f][0]["marks"]]
+    shared = [f for f in files if f not in own]
     print(f"{len(shared)} file(s) side by side on {lanes} lanes; {len(own)} on a lane of their own "
-          f"({', '.join(f'{f}: {qa_layers.OWN_LANE[f]}' for f in own) or 'none'})", flush=True)
+          f"({', '.join(f'{f}: the graphics card' for f in own) or 'none'})", flush=True)
     longest_first = sorted(shared, key=lambda f: -_last_seconds().get(f, 0.0))
     with ThreadPoolExecutor(max_workers=max(1, lanes) + 1) as pool:
-        own_f = pool.submit(lambda: [run_python_test_file(f, layer, stream=False) for f in own])
-        shared_f = [pool.submit(run_python_test_file, f, layer, False) for f in longest_first]
+        own_f = pool.submit(lambda: [run_python_test_file(f, layer, files[f], stream=False) for f in own])
+        shared_f = [pool.submit(run_python_test_file, f, layer, files[f], False) for f in longest_first]
         done = [f.result() for f in shared_f] + own_f.result()
     order = {f: i for i, f in enumerate(files)}
     return sorted(done, key=lambda c: order[c.name])
@@ -254,9 +251,8 @@ def seed_shard_project(args, root: str) -> None:
         shutil.copytree(src, dst)
 
 
-def declared_browser_tests(only: str, skip: str) -> list[str]:
-    with open(os.path.join(HERE, qa_layers.MEDIUM[0]), encoding="utf-8") as fh:
-        names = [ln[4:ln.index("(")] for ln in fh if ln.startswith("def test_")]
+def declared_browser_tests(files: dict[str, list[dict]], only: str, skip: str) -> list[str]:
+    names = [t["name"] for tests in files.values() for t in tests]
     only_set = {n for n in only.split(",") if n}
     skip_set = {n for n in skip.split(",") if n}
     return [n for n in names if (not only_set or n in only_set) and n not in skip_set]
@@ -312,7 +308,7 @@ def save_start_layout(args, start: str) -> None:
     print(f"saved the browser QA starting layout: {len(placement['scans'])} scans", flush=True)
 
 
-def run_browser_shard(args, k: int, n: int, port: int, results: dict) -> None:
+def run_browser_shard(args, files: list[str], k: int, n: int, port: int, results: dict) -> None:
     """Start a bench on this shard's copy of the QA project, wait for its previews, run this shard's tests on it."""
     root = shard_projects_root(args, k)
     project = QA_PROJECT_NAME
@@ -343,13 +339,14 @@ def run_browser_shard(args, k: int, n: int, port: int, results: dict) -> None:
                "BENCH_PROJECT": project, "PROJECT_DIR": os.path.join(root, project)}
         if n > 1:
             env["BROWSER_SHARD"] = f"{k}/{n}"
-        rc, out = _run([sys.executable, qa_layers.MEDIUM[0]], env=env, prefix=f"[shard {k + 1}] " if n > 1 else "")
+        rc, out = _run(qa_layers.PYTEST + files + ["-m", "medium", "-q", "-s", "--tb=short"], env=env,
+                       prefix=f"[shard {k + 1}] " if n > 1 else "")
+        if rc == 5 and args.only:           # --only left this shard nothing to run
+            rc = 0
         timing["browser tests"] = time.time() - t0
         checks = []
-        for line in out.splitlines():
-            line = line.strip()
-            if line.startswith("PASS ") or line.startswith("FAIL "):
-                c = Check(line.split(" ", 1)[1].split(":")[0].replace(" (isolated)", ""), "medium")
+        for line in result_lines(out):
+                c = Check(result_name(line), "medium")
                 c.ok = line.startswith("PASS ")
                 c.detail = line
                 try:
@@ -367,7 +364,7 @@ def run_browser_shard(args, k: int, n: int, port: int, results: dict) -> None:
         log_fh.close()
 
 
-def run_browser_layer(args) -> tuple[list[Check], dict]:
+def run_browser_layer(args, files: dict[str, list[dict]]) -> tuple[list[Check], dict]:
     """Every selected browser test must report exactly once across the shards, and each shard must exit cleanly."""
     n = max(1, args.browser_shards)
     # Every bench starts from the same saved layout, so whatever one run leaves behind cannot reach the next.
@@ -380,7 +377,7 @@ def run_browser_layer(args) -> tuple[list[Check], dict]:
         os.makedirs(pdir, exist_ok=True)
         shutil.copyfile(start, os.path.join(pdir, "placement.json"))
     results: dict = {}
-    threads = [threading.Thread(target=run_browser_shard, args=(args, k, n, args.port + k, results))
+    threads = [threading.Thread(target=run_browser_shard, args=(args, list(files), k, n, args.port + k, results))
                for k in range(n)]
     for t in threads:
         t.start()
@@ -397,7 +394,7 @@ def run_browser_layer(args) -> tuple[list[Check], dict]:
             c.detail = f"exited {rc} with no failing test line: it crashed or stopped early\n" + "\n".join(
                 l for l in out.strip().splitlines()[-15:])
             checks.append(c)
-    expected = declared_browser_tests(args.only, args.skip)
+    expected = declared_browser_tests(files, args.only, args.skip)
     seen = [c.name for c in checks if c.name.startswith("test_")]
     missing = sorted(set(expected) - set(seen))
     twice = sorted({s for s in seen if seen.count(s) > 1})
@@ -467,7 +464,7 @@ def verdict(checks: list[Check], ran: dict, partial_reasons: list[str], elapsed:
     elif partial_reasons or not all(ran.get(k) for k in ("quick", "medium", "slow")):
         lines.append("NOT A FULL CHECK: everything that ran passed, but " +
                      "; ".join(partial_reasons or ["not every layer ran"]) +
-                     ". Run `.\\stitch.ps1 qa` before updating the bench.")
+                     ". Run `.\\stitch.ps1 qa all` before updating the bench.")
         lines.append("QA PARTIAL")
         code = 0
     else:
@@ -500,7 +497,20 @@ def main() -> int:
     ap.add_argument("--only", default="", help="comma-separated browser test names to run (PARTIAL)")
     ap.add_argument("--skip", default="", help="comma-separated browser test names to skip (PARTIAL)")
     ap.add_argument("--coverage", action="store_true", help="also record which code no test reaches (slower)")
+    ap.add_argument("--suite", default="", help="a suite from tests/suites.toml: its steps in order")
+    ap.add_argument("--keep-going", action="store_true", help="with --suite, run the later steps after a failing one")
     args = ap.parse_args()
+    steps = []
+    if args.suite:
+        with open(os.path.join(HERE, "tests", "suites.toml"), "rb") as fh:
+            toml = tomllib.load(fh)
+        if args.suite not in toml["suite"]:
+            ap.error(f"no suite {args.suite!r}; pick one of: {', '.join(toml['suite'])}")
+        steps = [toml["step"][name] for name in toml["suite"][args.suite]["steps"]]
+        args.quick, args.medium, args.slow = (any(s["layer"] == n for s in steps) for n in qa_layers.LAYERS)
+        for step in steps:
+            args.lanes = step.get("lanes", args.lanes)
+            args.browser_shards = step.get("shards", args.browser_shards)
     _TIMINGS_PATH = os.path.join(args.out, "qa_timings.json")
     if args.browser_only:
         args.medium = True
@@ -523,32 +533,35 @@ def main() -> int:
     checks: list[Check] = []
 
     c = Check("every test file is in a QA layer", "quick" if run["quick"] else ("medium" if run["medium"] else "slow"))
-    gaps = qa_layers.unlisted()
+    rows, collect_error = qa_layers.collect()
+    gaps = qa_layers.unlisted(rows, collect_error)
     c.ok = not gaps
     c.detail = "all listed" if not gaps else "never run by any layer: " + ", ".join(gaps)
     checks.append(c)
 
-    if run["quick"]:
+    def quick_layer() -> list[Check]:
         print("=" * 70 + "\nQA QUICK: pure checks\n" + "=" * 70, flush=True)
-        files = qa_layers.QUICK
+        files = quick = qa_layers.layer_files(rows, "quick")
         if args.touched:
-            reach = qa_layers.touched_tests([f for f in args.touched.split(",") if f])
+            reach = qa_layers.touched_tests([f for f in args.touched.split(",") if f], list(quick))
             if reach is None:
                 print("a change outside Python source: running every quick test", flush=True)
             else:
-                files = reach
-                print(f"--touched: {len(files)} of {len(qa_layers.QUICK)} quick files reach the change", flush=True)
+                files = {f: quick[f] for f in reach}
+                print(f"--touched: {len(files)} of {len(quick)} quick files reach the change", flush=True)
         t0 = time.time()
-        checks += run_files_side_by_side(files, "quick", args.lanes)
+        out = run_files_side_by_side(files, "quick", args.lanes)
         print(f"quick layer: {time.time() - t0:.1f}s wall clock", flush=True)
+        return out
 
     # Slow and medium share nothing (own processes, own folders, the benches on their own ports): run together.
     def slow_layer() -> list[Check]:
         print("=" * 70 + "\nQA SLOW: real scans (each test its own process)\n" + "=" * 70, flush=True)
-        slow = [f for f in qa_layers.SLOW if not (args.fast and f.endswith("test_regression_real.py"))]
+        files = qa_layers.layer_files(rows, "slow")
+        slow = [f for f in files if not (args.fast and f.endswith("test_regression_real.py"))]
         t0 = time.time()
         with ThreadPoolExecutor(max_workers=len(slow) + 1) as pool:
-            parts = [pool.submit(run_python_test_file, f, "slow", False) for f in slow]
+            parts = [pool.submit(run_python_test_file, f, "slow", files[f], False) for f in slow]
             canary = pool.submit(run_canaries, args) if not args.no_canaries else None
             out = [p.result() for p in parts] + (canary.result() if canary else [])
         print(f"slow layer: {time.time() - t0:.1f}s wall clock", flush=True)
@@ -558,15 +571,27 @@ def main() -> int:
         print("=" * 70 + f"\nQA MEDIUM: browser tests on {args.browser_shards} bench(es), each on its own project "
               "copy\n" + "=" * 70, flush=True)
         t0 = time.time()
-        out, timings = run_browser_layer(args)
+        out, timings = run_browser_layer(args, qa_layers.layer_files(rows, "medium"))
         print(f"medium layer: {time.time() - t0:.1f}s wall clock; "
               f"{json.dumps(timings, default=lambda x: round(x, 1))}", flush=True)
         return out
 
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        slow_f = pool.submit(slow_layer) if run["slow"] else None
-        medium_f = pool.submit(medium_layer) if run["medium"] else None
-        checks += (slow_f.result() if slow_f else []) + (medium_f.result() if medium_f else [])
+    layers = {"quick": quick_layer, "medium": medium_layer, "slow": slow_layer}
+    if steps:                               # a suite: one step at a time, in its order, stopping at a failure
+        run = dict.fromkeys(qa_layers.LAYERS, False)
+        for step in steps:
+            if not args.keep_going and any(not c.ok for c in checks):
+                print(f"stopping: an earlier step failed (-KeepGoing runs the rest)", flush=True)
+                break
+            run[step["layer"]] = True
+            checks += layers[step["layer"]]()
+    else:
+        if run["quick"]:
+            checks += quick_layer()
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            slow_f = pool.submit(slow_layer) if run["slow"] else None
+            medium_f = pool.submit(medium_layer) if run["medium"] else None
+            checks += (slow_f.result() if slow_f else []) + (medium_f.result() if medium_f else [])
 
     elapsed = time.time() - t_start
     print("=" * 70 + "\nQA SUMMARY\n" + "=" * 70)

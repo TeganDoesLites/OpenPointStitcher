@@ -16,6 +16,10 @@ from open_point_stitch.export_plan import PlanCut, dxf_text as dxf_plan  # noqa:
 from open_point_stitch.placement import world_boxes  # noqa: E402
 from open_point_stitch.placement import SCHEMA, Placement, anchors_from_landmarks, load_placements  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def _mark(scan, name, centre, size=(0.4, 0.4, 2.0), kind="column"):
     return {"id": f"{scan}-{name}-{centre[0]}", "scan": scan, "name": name, "kind": kind,
@@ -64,8 +68,3 @@ def test_both_drawings_show_each_landmark_box_and_its_name_once():
     body = dxf_3d([], landmarks=boxes).splitlines()
     on_layer = [body[k + 1] for k in range(len(body) - 1) if body[k].strip() == "8" and body[k + 1] == "LANDMARKS"]
     assert len(on_layer) >= 4 * 2 and sum("column (column)" in l for l in body) == 1
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

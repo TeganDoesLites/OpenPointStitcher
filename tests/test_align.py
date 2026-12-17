@@ -16,6 +16,10 @@ from open_point_stitch.lib.poses import ScanPose, pose_shift_m  # noqa: E402
 from open_point_stitch.placement import Anchor, AnchorMember  # noqa: E402
 from open_point_stitch.lib.poses import yaw_matrix2  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def _room_points(rng, n=800):
     """A crude room: floor, two walls, so ICP has real geometry to lock onto."""
@@ -761,8 +765,3 @@ def test_points_in_box_is_inclusive_and_never_narrower_than_the_floor():
     pts = np.array([[0.5, 0.0, 0.0], [0.5001, 0.0, 0.0], [MIN_HALF_EXTENT_M, 0.0, 0.0], [MIN_HALF_EXTENT_M + 0.01, 0.0, 0.0]])
     assert points_in_box(pts, (0, 0, 0), (1.0, 1.0, 1.0)).tolist() == [True, False, True, True]
     assert points_in_box(pts, (0, 0, 0), (0.0, 0.0, 0.0)).tolist() == [False, False, True, False]   # a click still gets a margin
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

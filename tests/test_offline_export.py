@@ -14,6 +14,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 import build_bench  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def _write_room(path: str, seed: int) -> int:
     rng = np.random.default_rng(seed)
@@ -47,8 +51,3 @@ def test_the_offline_file_carries_flat_finite_coordinates_the_page_reads():
         assert np.isfinite(xy).all() and np.isfinite(h).all()
         assert s["ready"] is True and s["points"] == n, (s["points"], n)
     assert "standalone (offline export" in html, "the build badge should say this is an offline export"
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

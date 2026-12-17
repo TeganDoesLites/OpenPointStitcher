@@ -17,6 +17,10 @@ from open_point_stitch.config import PipelineConfig  # noqa: E402
 from open_point_stitch.prepare import preprocess_scan  # noqa: E402
 from open_point_stitch.pts_file import Scan  # noqa: E402
 
+import pytest
+
+pytestmark = [pytest.mark.quick, pytest.mark.gpu]
+
 
 def _card() -> bool:
     try:
@@ -298,8 +302,3 @@ def test_a_real_visible_card_passes_the_kernel_check():
         print("    SKIP: no CUDA device visible here")
         return
     assert st["cuda_kernel_runs"] is True and st["gpu_usable"] is True, st
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

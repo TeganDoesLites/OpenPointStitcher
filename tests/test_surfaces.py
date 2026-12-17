@@ -16,6 +16,10 @@ from open_point_stitch.find_surfaces import (  # noqa: E402
     extract_scan_features, feature_pair_score, ScanFeatures,
 )
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def _room_points(rng, n_per_surface=3000, grey=False):
     """Floor (z=0) and two walls at 90 degrees (x=-3, y=-3): three independent normals. The floor is deliberately not
@@ -243,8 +247,3 @@ def test_feature_pair_score_zero_with_no_surfaces_either_side():
     real = extract_scan_features(_pcd(pts, rgb), min_support=200)
     frac, n_matches, matches = feature_pair_score(empty, real, np.eye(4), position_bound_m=2.0)
     assert frac == 0.0 and n_matches == 0 and matches == []
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

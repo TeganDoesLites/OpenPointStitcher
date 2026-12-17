@@ -1,65 +1,51 @@
-"""Which test file runs at which QA speed, and which can run side by side. The one list tools/qa.py and
-docker-entrypoint.sh test both read. A test file in tests/ that is in no layer fails QA."""
+"""What each QA layer runs, asked of pytest rather than listed by hand: a test is in a layer because of its
+`pytestmark`. Also which quick test files a change can reach (--touched)."""
 from __future__ import annotations
 
 import ast
+import json
 import os
+import subprocess
+import sys
+import tempfile
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-
-# QUICK: pure checks on synthetic data. No real scans, no browser, no port, no shared folder: safe side by side.
-QUICK = [
-    "tests/test_ptsio.py", "tests/test_manual.py", "tests/test_placement.py", "tests/test_placement_backup.py",
-    "tests/test_projects.py", "tests/test_exclusions.py", "tests/test_explain_link.py", "tests/test_overlap.py", "tests/test_resources.py",
-    "tests/test_align.py", "tests/test_pairwise.py", "tests/test_server.py", "tests/test_surfaces.py",
-    "tests/test_corners.py", "tests/test_colour.py", "tests/test_score_vote.py", "tests/test_pair_filter.py",
-    "tests/test_report.py", "tests/test_tilt.py", "tests/test_prepare_offload.py", "tests/test_build_bench_offload.py",
-    "tests/test_align_graph_4dof.py", "tests/test_align_graph.py", "tests/test_plan_export.py", "tests/test_jobs.py",
-    "tests/test_wall_checks.py", "tests/test_find_walls.py", "tests/test_merge_placed.py", "tests/test_settings.py",
-    "tests/test_find_openings.py", "tests/test_adaptive_voxel.py", "tests/test_find_landmarks.py",
-    "tests/test_find_elevations.py", "tests/test_offline_export.py", "tests/test_gpu_icp.py", "tests/test_check_docs.py",
-    "tests/test_layout_error.py", "tests/test_explain_moves.py", "tests/test_measure_noise.py", "tests/test_move_limits.py",
-    "tests/test_unix_line_endings.py", "tests/test_bug_library.py", "tests/test_phone_scanner.py",
-    "tests/test_point_labels.py", "tests/test_find_panels.py",
-    "tests/test_reprocess.py", "tests/test_job_process.py", "tests/test_floors_ceilings.py",
-    "tests/test_export_3d.py", "tests/test_named_landmarks.py",
-    "tests/test_score_walls.py", "tests/test_export_job.py", "tests/test_no_undefined_names.py",
-    "tests/test_find_edges.py", "tests/test_align_keypoints.py", "tests/test_ml_fallback.py", "tests/test_slice_detect.py", "tests/test_grid_align.py", "tests/test_held_back.py",
-    "tests/test_jobs_watchdog.py",
-]
-# Quick files that share something and so keep a lane of their own, never side by side with each other.
-OWN_LANE = {"tests/test_gpu_icp.py": "the graphics card"}
-# Long quick files split into this many processes (every n-th test each; tools/qa_run_part.py).
-SPLIT = {"tests/test_pairwise.py": 4, "tests/test_adaptive_voxel.py": 2, "tests/test_find_landmarks.py": 2,
-         "tests/test_prepare_offload.py": 2}
-
-# MEDIUM: the browser suite, against a bench on a copy of a project.
-MEDIUM = ["tests/test_browser_bench.py"]
-
-# SLOW: whole registrations, each in its own process (cross-process differences are invisible otherwise).
-# The two generated venues guard different routes: test_regression_synth.py is won by gravity matching (walls alone
-# fail it), test_synthetic_hard_pair.py by wall matching (gravity alone fails it), as the real pair is.
-SLOW = ["tests/test_regression_synth.py", "tests/test_regression_real.py", "tests/test_synthetic_hard_pair.py",
-        "tests/test_acceptance.py", "tests/test_cancel_stages.py"]
-
-# Tests that need the developer's own venue data or docs; they are not in the public repository and are skipped
-# when absent.
-LOCAL_ONLY = {"tests/test_check_docs.py", "tests/test_bug_library.py", "tests/test_cancel_stages.py",
-              "tests/test_score_walls.py"}
+LAYERS = ("quick", "medium", "slow")
+PYTEST = [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "-p", "no:warnings", "-p", "no:logging"]
 
 
-def _present(files: list[str]) -> list[str]:
-    return [f for f in files if f not in LOCAL_ONLY or os.path.exists(os.path.join(ROOT, f))]
+def collect() -> tuple[list[dict], str]:
+    """Every test pytest finds (file, name, marks, split), and what it printed while finding them."""
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "tests.json")
+        proc = subprocess.run(PYTEST + ["--collect-only", "-q", "--qa-manifest", path], cwd=ROOT,
+                              capture_output=True, text=True)
+        try:
+            with open(path, encoding="utf-8") as fh:
+                rows = json.load(fh)
+        except (OSError, ValueError):
+            rows = []
+    return rows, "" if proc.returncode == 0 else (proc.stdout + proc.stderr)
 
 
-QUICK, SLOW = _present(QUICK), _present(SLOW)
+def layer_files(rows: list[dict], layer: str) -> dict[str, list[dict]]:
+    """The layer's test files, each with its collected tests."""
+    files: dict[str, list[dict]] = {}
+    for row in rows:
+        if layer in row["marks"]:
+            files.setdefault(row["file"], []).append(row)
+    return files
 
 
-def unlisted() -> list[str]:
-    """Test files in tests/ that no layer runs, and listed files that do not exist."""
-    on_disk = {f"tests/{f}" for f in os.listdir(os.path.join(ROOT, "tests")) if f.startswith("test_") and f.endswith(".py")}
-    listed = set(QUICK) | set(MEDIUM) | set(SLOW)
-    return sorted(on_disk - listed) + [f"{f} (listed, but no such file)" for f in sorted(listed - on_disk)]
+def unlisted(rows: list[dict], error: str) -> list[str]:
+    """What no layer would run: a test without exactly one layer mark, a test file pytest found nothing in."""
+    bad = [f"{r['file']}::{r['name']}" for r in rows if sum(m in LAYERS for m in r["marks"]) != 1]
+    found = {r["file"] for r in rows}
+    bad += [f"tests/{f} (no tests collected)" for f in sorted(os.listdir(os.path.join(ROOT, "tests")))
+            if f.startswith("test_") and f.endswith(".py") and f"tests/{f}" not in found]
+    if error:
+        bad.append("pytest could not collect:\n" + error[-3000:])
+    return bad
 
 
 def _imports(path: str) -> set[str]:
@@ -84,7 +70,7 @@ def _imports(path: str) -> set[str]:
     return out
 
 
-def touched_tests(changed: list[str]) -> list[str] | None:
+def touched_tests(changed: list[str], quick: list[str]) -> list[str] | None:
     """The quick test files a change can reach, following imports through the repo. None means "cannot tell, run
     everything" (a change outside Python source, such as the Dockerfile or the requirements)."""
     reach: dict[str, set[str]] = {}
@@ -99,12 +85,12 @@ def touched_tests(changed: list[str]) -> list[str] | None:
     out = set()
     for c in changed:
         c = c.replace("\\", "/")
-        if c in QUICK:
+        if c in quick:
             out.add(c)
         elif c.endswith(".py") and (c.startswith("open_point_stitch/") or c.startswith("tools/")):
-            out.update(t for t in QUICK if c in closure(t))
+            out.update(t for t in quick if c in closure(t))
         elif c.startswith(("notes/", "runs/", "golden/")) or c.endswith(".md"):
             continue                                        # records, not code; check_docs still runs
         else:
             return None
-    return sorted(out | set(_present(["tests/test_check_docs.py", "tests/test_bug_library.py"])))
+    return sorted(out | ({"tests/test_check_docs.py", "tests/test_bug_library.py"} & set(quick)))

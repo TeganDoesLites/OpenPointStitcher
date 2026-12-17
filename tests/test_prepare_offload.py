@@ -13,6 +13,10 @@ from open_point_stitch.config import PipelineConfig  # noqa: E402
 from open_point_stitch.prepare import preprocess_all, preprocess_all_offloaded  # noqa: E402
 from open_point_stitch.pts_file import Scan  # noqa: E402
 
+import pytest
+
+pytestmark = [pytest.mark.quick, pytest.mark.split(2)]
+
 
 def _room(seed: int, n: int = 6000, colour: bool = True) -> Scan:
     rng = np.random.default_rng(seed)
@@ -77,8 +81,3 @@ def test_progress_is_reported():
     seen = []
     preprocess_all_offloaded([_room(30), _room(31)], cfg, workers=2, progress_cb=lambda d, t: seen.append((d, t)))
     assert seen and seen[-1][1] == 2, seen
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

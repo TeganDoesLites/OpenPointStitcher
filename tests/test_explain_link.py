@@ -8,6 +8,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 from open_point_stitch import explain as w  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def test_numbers_read_as_people_say_them():
     assert w.pct(0.027) == "2.7%" and w.pct(0.31) == "31%"
@@ -29,8 +33,3 @@ def test_no_sentence_uses_the_word_fitness():
              w.matched("a", "b", 0.3, 0.01), w.kept_no_better(0.1, 0.1, 0.05), w.all_tilted(4, 5),
              w.all_disagreed(3), w.tips_off_level(6.2), w.KEPT_NO_EVIDENCE, w.NO_START]
     assert not [t for t in texts if "fitness" in t.lower() or "rmse" in t.lower()], texts
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

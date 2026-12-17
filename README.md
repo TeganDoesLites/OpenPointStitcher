@@ -190,11 +190,29 @@ It reads the project only, and writes a report plus a plan picture of each scan.
 ## Testing
 
 ```powershell
-.\stitch.ps1 qa-quick     # unit and synthetic tests, about a minute
-.\stitch.ps1 qa-medium    # the browser test suite
-.\stitch.ps1 qa-slow      # whole-registration regression tests, a few minutes
-.\stitch.ps1 qa           # all of the above on a freshly built image
+.\stitch.ps1 qa                   # list the suites
+.\stitch.ps1 qa fast              # run one, on the working tree
+.\stitch.ps1 qa all -FreshImage   # everything, on a freshly built image
 ```
+
+On Linux and Mac use `./stitch.sh qa <suite>`. The suites are defined in `tests/suites.toml`:
+
+| suite | what it runs, in order | rough time |
+|---|---|---|
+| `fast` | quick checks | 1.5 min |
+| `backend` | quick checks, then the slow registrations | 7 min |
+| `frontend` | the browser tests | 6 min |
+| `medium` | quick checks, then the browser tests | 7 min |
+| `slow` | the slow registrations (real scans and venues) | 5 min |
+| `all` | quick checks, browser tests, slow registrations | 13 min |
+
+Times are from a 32-core machine with an NVIDIA card and no real scans or venue projects; with those, `slow` takes longer.
+
+A run stops at the first step that fails; add `-KeepGoing` to run the rest too. `-Changed` limits the quick checks to
+those your edits can reach. `qa-quick`, `qa-medium` and `qa-slow` still work as before.
+
+The tests run under pytest. A new `test_*` function is picked up without being registered anywhere; a new test file
+needs one line, `pytestmark = pytest.mark.quick` (or `medium`, `slow`).
 
 None of the layers needs scans of your own. The browser layer runs on a generated family flat
 (`tests/synthetic_apartment.py`): eight phone-style scans of its rooms, terrace and garden, each with its own paint,
@@ -227,7 +245,7 @@ in registration.
 
 ## Contributing
 
-Issues and pull requests are welcome. Please run `qa-quick` before sending a change, and `qa` for anything that
+Issues and pull requests are welcome. Please run `qa fast` before sending a change, and `qa all` for anything that
 touches alignment.
 
 By submitting a contribution you agree that it may be distributed under the AGPL and under any other license the

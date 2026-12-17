@@ -12,6 +12,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from open_point_stitch.find_floors_ceilings import find_floors_and_ceilings, settle, solve_heights  # noqa: E402
 from open_point_stitch.lib.poses import ScanPose  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 # --- floor and ceiling pieces --------------------------------------------------------------------------------------
 
@@ -195,8 +199,3 @@ def test_with_found_pieces_a_table_is_not_a_floor_but_a_second_floor_level_is():
     assert dz == {"B": 0.0} and not gaps, (dz, gaps)                  # a found table does not
     dz, _ = settle(payloads, placed, fixed={"A"}, marks={"B": [0.0]}, pieces={"B": [floor, level2]})
     assert dz == {"B": 0.0}, dz                                       # hand marks come before found pieces
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

@@ -11,6 +11,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 from open_point_stitch.find_edges import edge_features, edge_keypoints, room_corners  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def _corner(noise: float = 0.003, step: float = 0.03, seed: int = 0) -> np.ndarray:
     """Two walls meeting at x = y = 0 (wall A on y = 0 for x in 0..2, wall B on x = 0 for y in 0..2), 2.4 m tall,
@@ -80,8 +84,3 @@ def test_keypoints_are_creases_and_spread_out():
     d = np.linalg.norm(pts[kp][:, None] - pts[kp][None], axis=2)
     np.fill_diagonal(d, np.inf)
     assert d.min() > 0.02
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

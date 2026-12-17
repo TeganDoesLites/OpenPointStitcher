@@ -16,6 +16,10 @@ from open_point_stitch.placement import Placement  # noqa: E402
 from open_point_stitch.lib.poses import yaw_matrix2  # noqa: E402
 from open_point_stitch.pts_file import Scan  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 ROOM = (6.0, 4.0)        # metres, x by y, in the scan's own frame
 FLOOR_Z = -1.4           # where this scan's floor sits in its own levelled frame
 CEILING_GAP = 2.5        # floor to ceiling
@@ -155,8 +159,3 @@ def test_specks_are_dropped_and_a_huge_area_coarsens_the_cell_instead_of_running
     xy = np.vstack([rng.normal(0, 0.02, (50, 2)), [[900.0, 900.0]] * 30 + rng.normal(0, 0.02, (30, 2))]).astype(np.float32)
     outlines, _, _, cell = trace_outlines(xy)
     assert cell > 0.02 and len(outlines) == 0
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

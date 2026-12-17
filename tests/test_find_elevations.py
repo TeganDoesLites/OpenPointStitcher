@@ -11,6 +11,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 from open_point_stitch.find_elevations import Elevation, match_elevations, render_elevation  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 NORMAL, OFFSET = np.array([1.0, 0.0]), 0.0          # the wall is the plane x = 0; along it runs y
 A_RANGE, H_RANGE = (-1.0, 9.0), (-0.5, 4.0)
 
@@ -89,8 +93,3 @@ def test_too_little_wall_seen_is_not_drawn_and_mixed_pixel_sizes_are_refused():
     except ValueError:
         return
     raise AssertionError("two pixel sizes must be refused")
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

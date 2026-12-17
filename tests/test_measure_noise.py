@@ -10,6 +10,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 from open_point_stitch import point_trust as mn  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def room(noise_m: float, seed: int = 0) -> np.ndarray:
     """A 6 x 4 m floor and one 6 x 2.5 m wall, dense, with Gaussian scatter of `noise_m` across each surface."""
@@ -40,8 +44,3 @@ def test_pair_weight_trusts_quiet_scans_more():
     assert mn.pair_weight(None, 0.01) == 1.0
     assert mn.pair_weight(0.0001, 0.0001) == mn.WEIGHT_RANGE[1]
     print("    a quiet pair counts more, a noisy pair less, unknown noise changes nothing, and the weight is capped")
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

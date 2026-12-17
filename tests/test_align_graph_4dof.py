@@ -11,6 +11,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 from open_point_stitch.align_graph import Constraint, edge_information, robust_edge, solve_4dof  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 ORIGIN = np.zeros(3)
 
 
@@ -84,8 +88,3 @@ def test_a_wall_matched_to_a_floor_does_not_bias_the_step():
     up = np.tile([0.0, 0.0, 1.0], (n + 600, 1))
     step, _ = robust_edge(np.vstack([b, stray_b]), np.vstack([a, stray_a]), up, np.ones(n + 600), ORIGIN, ORIGIN)
     assert abs(step[3] - 0.07) < 0.01, f"step {step[3]:.3f} m instead of 0.07"
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

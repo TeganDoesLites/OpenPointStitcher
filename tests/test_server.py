@@ -14,6 +14,10 @@ from open_point_stitch.server import (  # noqa: E402
     _decompose_pose, _yaw_and_translation_only, _layout_bound_check, _IdleStoppingPool,
 )
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def test_uncorrected_correction_leaks_the_root_tilt_into_the_child():
     """Applying the full correction (root's tilt included) to a child with zero relative tilt leaves the root's tilt
@@ -234,8 +238,3 @@ def test_preview_workers_stop_when_idle_and_start_again_for_new_work():
         raise AssertionError("a closed pool accepted work")
     except RuntimeError:
         pass
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

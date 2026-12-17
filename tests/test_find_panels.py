@@ -15,6 +15,10 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 from open_point_stitch import find_panels as fp  # noqa: E402
 from open_point_stitch.exclusions import shape_mask  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def _sheet(rng, n, origin, u, v, lu, lv):
     a = rng.random((n, 2))
@@ -95,19 +99,3 @@ def test_the_forest_runs_as_stored_and_the_shipped_one_matches_the_code():
     assert shipped["features"] == list(fp.PANEL_FEATURES) and {"door", "cabinet"} <= set(shipped["classes"])
     print(f"    forest by hand right; shipped one has {len(shipped['trees'])} trees, held out: "
           + ", ".join(f"{c} {v['found']:.0%} found" for c, v in shipped["held_out"].items() if c in ("door", "cabinet")))
-
-
-TESTS = [test_a_closet_door_set_into_a_twisted_wall_is_found_by_its_step, test_an_open_door_leaf_at_an_angle_is_proposed,
-         test_a_suggested_label_outline_selects_the_panel_in_raw_coordinates,
-         test_the_forest_runs_as_stored_and_the_shipped_one_matches_the_code]
-
-if __name__ == "__main__":
-    failed = 0
-    for t in TESTS:
-        try:
-            t()
-            print(f"PASS {t.__name__}")
-        except Exception as exc:  # noqa: BLE001
-            failed += 1
-            print(f"FAIL {t.__name__}: {exc!r}")
-    sys.exit(1 if failed else 0)

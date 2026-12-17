@@ -14,6 +14,10 @@ from open_point_stitch.score import (  # noqa: E402
     hue_family, composition, composition_similarity, hue_agreement,
 )
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 CFG = PipelineConfig()
 
 
@@ -94,8 +98,3 @@ def test_hue_agreement_near_the_tolerance_edge_is_partial_not_a_cliff():
     half_tol = CFG.colour_hue_tolerance_deg / 2.0
     score = hue_agreement(10.0, 0.6, 10.0 + half_tol, 0.6, CFG)
     assert 0.3 < score < 0.7, f"expected a partial score near the tolerance midpoint, got {score}"
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

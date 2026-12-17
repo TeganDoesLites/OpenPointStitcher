@@ -17,6 +17,10 @@ from open_point_stitch.config import PipelineConfig  # noqa: E402
 from open_point_stitch.prepare import Prepared, preprocess_scan  # noqa: E402
 from open_point_stitch.pts_file import Scan  # noqa: E402
 
+import pytest
+
+pytestmark = [pytest.mark.quick, pytest.mark.split(2)]
+
 
 def _prep(spacing_m: float) -> Prepared:
     return Prepared(name="s", index=0, down=o3d.geometry.PointCloud(), fpfh=None, n_full=1, spacing_m=spacing_m)
@@ -79,8 +83,3 @@ def test_a_sparse_pair_really_searches_at_the_coarser_voxel_and_a_dense_one_does
         align_pair._search_prepared = real
     assert dense == [], f"a dense pair should not have needed a coarser copy, saw {dense}"
     assert sparse == [0.10, 0.10], f"a 4 cm spacing should search at 10 cm, saw {sparse}"
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

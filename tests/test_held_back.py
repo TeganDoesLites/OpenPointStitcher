@@ -10,6 +10,10 @@ import numpy as np  # noqa: E402
 
 from open_point_stitch.server import _held_back_rows, _held_back_sigma  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def _report():
     return {"moves": [{"scan": "a", "moved_m": 0.06, "turned_deg": 0.4, "helped": [["b", 0.11, 0.52]],
@@ -82,8 +86,3 @@ def test_sigma_is_left_out_when_not_measured():
     assert "sigma" not in _held_back_rows(_report(), by_name)[0]
     assert "sigma" not in _held_back_rows(_report(), by_name, {})[0]
     assert _held_back_sigma(_report(), [], {}, None) == {}
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

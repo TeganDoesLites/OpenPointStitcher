@@ -1,8 +1,7 @@
 """Browser tests for the placement bench, driven with real Chromium.
 
-Run against a running bench (tools/qa.py starts one) at BENCH_URL (default http://127.0.0.1:8080):
-    python tests/test_browser_bench.py
-Tests take a Playwright page, supplied by the run loop at the bottom. Each test starts from a fresh page load and
+Run against a running workspace server (tools/qa.py starts one) at BENCH_URL: `stitch.ps1 qa frontend`.
+Tests take a Playwright page, supplied by the `page` fixture at the bottom. Each test starts from a fresh page load and
 compares a before/after it records itself, so tests do not depend on what an earlier one saved.
 """
 from __future__ import annotations
@@ -14,17 +13,17 @@ import math
 import os
 import re
 import shutil
-import signal
-import subprocess
 import sys
 import tempfile
 import time
 import urllib.parse
 
-from playwright.sync_api import sync_playwright
-
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 from bench_api import call  # noqa: E402
+
+import pytest
+
+pytestmark = [pytest.mark.medium, pytest.mark.browser, pytest.mark.timeout(60)]
 
 BENCH_URL = os.environ.get("BENCH_URL", "http://127.0.0.1:8080")
 # The QA project's folder: every save lands inside the open project. _goto opens it with ?project=. Checks that need
@@ -371,6 +370,7 @@ def _small_room_pts(path: str, seed: int, n: int = 20000) -> None:
         fh.write("\n".join(lines) + "\n")
 
 
+@pytest.mark.timeout(240)
 def test_scans_from_anywhere_import_into_a_new_project_and_an_open_one(page):
     """Scans from outside any scans folder go in by the file picker and by drag and drop; a duplicate is refused and can
     be kept under a new name; a broken file is named; File > Import scans adds more to an open project. Makes its own
@@ -778,6 +778,7 @@ def _overlap_findings(page):
     return res["items"], lines
 
 
+@pytest.mark.timeout(240)
 def test_no_text_or_controls_overlap_at_common_window_sizes(page):
     """No text or controls on top of each other, in the states a person sees, at four window sizes: nothing drawn over
     anything else, no control covered, nothing cut off. Read only."""
@@ -813,6 +814,7 @@ def test_no_text_or_controls_overlap_at_common_window_sizes(page):
     print(f"    {checked} size and state combinations checked, nothing overlapping, covered or cut off")
 
 
+@pytest.mark.timeout(480)
 def test_cancel_running_job_stops_at_once_keeps_poses_and_looks_live(page):
     """While a job runs Cancel looks live; pressed, the banner says Cancelling then Cancelled, the job stops within
     3 s whatever it was doing, nothing is kept, poses are unchanged, and a second job starts and cancels the same way."""
@@ -871,6 +873,7 @@ def test_cancel_running_job_stops_at_once_keeps_poses_and_looks_live(page):
           f"poses unchanged; a second job stopped in {job2['stop_s']:.1f} s")
 
 
+@pytest.mark.timeout(240)
 def test_job_running_confirm_modal_stops_and_opens(page):
     """Opening a project while a job runs shows a confirm modal naming the job; "Stop it and open" stops the job and
     opens the project."""
@@ -2976,6 +2979,7 @@ def test_an_exclude_box_started_on_the_spin_handle_is_a_box_not_a_spin(page):
     print("    exclude box from the spin handle: scan did not turn, one exclusion made (not saved)")
 
 
+@pytest.mark.timeout(180)
 def test_review_view_removes_points_by_box_lasso_and_brush_and_the_server_cuts_the_same(page):
     """Edit > Review shows one scan alone; box, lasso and brush select; Delete removes; Undo and Redo; Save and reload
     keep it; the server's full-resolution cut matches what the page hid. Restores the file."""
@@ -3253,6 +3257,7 @@ def _restore_and_rebuild_plain(placement_path: str, original: bytes, name: str) 
             fh.write(original)
 
 
+@pytest.mark.timeout(900)
 def test_reprocess_a_scan_says_what_changed_and_rechecks_only_its_links(page):
     """After removing points, Re-process rebuilds the scan without them and says what changed; a reload keeps the
     re-processed scan; Re-check its links runs only pairs with this scan. Restores the file."""
@@ -3320,6 +3325,7 @@ def test_reprocess_a_scan_says_what_changed_and_rechecks_only_its_links(page):
                 fh.write(original)
 
 
+@pytest.mark.timeout(300)
 def test_stairs_marked_in_review_survive_a_reload_and_re_processing_flags_the_same_points(page):
     """Points marked as stairs show purple, stay in the scan and survive Save and reload; re-processed, the server flags
     the same preview points the page shows purple. Restores the file."""
@@ -3473,6 +3479,8 @@ def test_review_selected_walks_through_exactly_the_picked_scans(page):
     print(f"    all {len(order)} scans in list order, then a picked pair of 2 and a stop after it")
 
 
+@pytest.mark.isolated
+@pytest.mark.timeout(120)
 def test_context_menu_right_click(page):
     """Right-clicking empty space shows the view-level menu; right-clicking a scan in the 3D view selects it and shows the
     scan menu; its items (hide/show, lock/unlock, reset rotation, revert) have their documented effect."""
@@ -3690,6 +3698,7 @@ def _open_tilt_dialog(page):
         raise AssertionError(f"the tilt dialog did not open; the page's status line says: {page.locator('#out').input_value()!r}") from exc
 
 
+@pytest.mark.timeout(400)
 def test_tilt_suggestion_can_be_cancelled_applied_and_undone(page):
     """Run > Suggest tilt and height: nothing moves until Apply, Undo restores it, hand tilt stays part of the placement,
     and applying leaves nothing more to suggest."""
@@ -3821,6 +3830,7 @@ def test_saved_versions_settings_survive_a_save_and_a_reload(page):
     print("    auto tidy off and 3 hours reached the server, survived a Save and a reload, then put back")
 
 
+@pytest.mark.timeout(320)
 def test_plan_view_export_from_the_file_menu_writes_a_dxf(page):
     """File > Export plan view (DXF) cuts the placed scans and writes a DXF and a picture into the project. The band is
     the Z clip when it is on."""
@@ -3848,6 +3858,7 @@ def test_plan_view_export_from_the_file_menu_writes_a_dxf(page):
     print("    " + [l for l in text.splitlines() if "PLAN VIEW EXPORTED" in l][0].strip())
 
 
+@pytest.mark.timeout(320)
 def test_floors_ceilings_and_walls_export_in_3d_from_the_run_window(page):
     """Run > Export floors, ceilings and walls in 3D writes a DXF whose surfaces are closed 3D polylines on layers by
     kind, and a picture, into exports/, and the log says what it holds. Read from the file written."""
@@ -3979,6 +3990,7 @@ def test_one_end_of_an_anchor_can_be_redrawn_without_dropping_it(page):
         _put_back(page, kept)
 
 
+@pytest.mark.timeout(320)
 def test_wall_thickness_report_from_the_file_menu(page):
     """File > Check wall thickness (inches): a plain summary and a line per wall naming the scans and how far each is
     off, in inches."""
@@ -4092,6 +4104,7 @@ def test_depth_cue_dims_far_points_in_the_angled_view_without_moving_anything(pa
     print(f"    brightness {plain} -> {cued} with depth cue on ({(1 - cued / plain) * 100:.0f}% dimmer), back to normal when off")
 
 
+@pytest.mark.timeout(120)
 def test_floors_and_ceilings_show_as_pieces_from_the_view_menu(page):
     """View > Floors and ceilings asks the server for the selected scan's pieces, draws each on its own plane with its
     height, lists them in the log, and a second ask is served from the cache."""
@@ -4123,6 +4136,7 @@ def test_floors_and_ceilings_show_as_pieces_from_the_view_menu(page):
     print(f"    {len(pieces)} pieces on {name}: " + "; ".join(p["label"] for p in pieces[:6]))
 
 
+@pytest.mark.timeout(320)
 def test_align_from_links_says_what_each_scan_was_matched_on(page):
     """Align from links matches the points inside the boxes, and the status log says so per scan (or why it fell back
     to the whole scan). Builds a real two-scan link by mouse, presses Run, and reads the log. Align writes poses."""
@@ -4152,6 +4166,7 @@ def test_align_from_links_says_what_each_scan_was_matched_on(page):
     print(f"    {found.group(0)[:160]}")
 
 
+@pytest.mark.timeout(320)
 def test_a_landmark_named_in_two_scans_links_them_in_a_run(page):
     """In review, name selected points; the same name (any case) in a second scan shows as "links 2 scans" on the
     Landmarks tab, survives Save and reload, and "Align from my anchors only" runs on it with no drawn link: the
@@ -4808,6 +4823,8 @@ def test_drop_buttons_on_the_landmarks_labels_and_measurements_tabs(page):
         _put_back(page, kept)
 
 
+@pytest.mark.timeout(180)
+@pytest.mark.run_late(2)
 def test_run_from_alignment_using_links_too_starts_with_the_right_params(page):
     """The fourth Run option seeds from the placement and applies drawn links as a second pass. On a large project this
     is a long job, so the test checks the option exists, the request carries seed_from_placement and use_anchors, and
@@ -4847,6 +4864,8 @@ def test_run_from_alignment_using_links_too_starts_with_the_right_params(page):
           f"use_anchors={body.get('use_anchors')}; job started, locked controls, cancelled cleanly")
 
 
+@pytest.mark.timeout(180)
+@pytest.mark.run_late(2)
 def test_height_settle_setting_is_on_by_default_and_reaches_the_run(page):
     """Settings > Aligning > Settle heights: on by default, saved, and sent with a run. Cancelled at once, like the test
     above."""
@@ -4881,6 +4900,8 @@ def test_height_settle_setting_is_on_by_default_and_reaches_the_run(page):
     print("    on by default, unticking reached the server and the run's request, put back on")
 
 
+@pytest.mark.timeout(180)
+@pytest.mark.run_late(2)
 def test_relative_movement_limits_are_off_by_default_and_reach_the_run(page):
     """Settings > Aligning > Movement limits ignore the whole layout moving together: off by default, saved, and sent
     with a run; with no scan dragged to the top, no reference scan is sent. Cancelled at once."""
@@ -4911,6 +4932,8 @@ def test_relative_movement_limits_are_off_by_default_and_reach_the_run(page):
     print("    off by default, ticking reached the server and the run (no reference chosen, none sent), put back off")
 
 
+@pytest.mark.timeout(180)
+@pytest.mark.run_late(2)
 def test_the_processor_double_check_is_off_by_default_has_help_and_reaches_the_run(page):
     """Settings > Resources > double-check on the processor: off by default, hover text, its "?" opens its Help entry,
     saved, and sent with a run. Cancelled at once."""
@@ -4948,6 +4971,7 @@ def test_the_processor_double_check_is_off_by_default_has_help_and_reaches_the_r
     print("    off by default, hover text, ticking reached the server and the run, put back off, '?' opened its Help")
 
 
+@pytest.mark.run_late(2)
 def test_a_run_that_moved_off_a_full_graphics_card_says_so_in_the_log(page):
     """A run that used the processor because the graphics card was full says why in the run log. Server answer faked."""
     _goto(page)
@@ -4971,6 +4995,7 @@ def test_a_run_that_moved_off_a_full_graphics_card_says_so_in_the_log(page):
     print("    the full-card note is in the run log")
 
 
+@pytest.mark.run_late(2)
 def test_movement_limits_guard_and_link_distance_have_their_defaults_save_and_reach_both_runs(page):
     """Settings > Aligning: Movement limits (1.5 m / 15 deg / 1 m), the guard (on) and the largest link move (1.5 m)
     are the defaults; changed, they are saved and sent with Run from my alignment and with the Links button. The
@@ -5085,6 +5110,7 @@ def test_a_scan_dragged_to_the_top_is_the_reference_after_a_reload(page):
     print(f"    dragged {second!r} to the top, star moved, saved and sent as reference_scan, back on top after a reload")
 
 
+@pytest.mark.timeout(300)
 def test_keep_the_iphones_level_rebuilds_that_scan_saves_it_and_unticking_levels_it_again(page):
     """Review bar > keep the iPhone's level: off by default; ticking saves the choice and rebuilds that scan's preview
     with no levelling turn; unticking levels it to its floor again. Restores the file."""
@@ -5119,6 +5145,7 @@ def test_keep_the_iphones_level_rebuilds_that_scan_saves_it_and_unticking_levels
     print("    off by default; ticking rebuilt the scan with no levelling turn and saved it; unticking levelled it again")
 
 
+@pytest.mark.run_late(3)
 def test_automatic_align_starts(page):
     """Automatic align can be started from the page: choosing it and pressing Run starts a real server job and locks the
     resource controls. Kept last: the job keeps running after this test returns, so nothing after it may rely on
@@ -5204,6 +5231,7 @@ def test_sidebar_selection_controls_icons_and_majority_rule(page):
           "with names, and lock by majority rule")
 
 
+@pytest.mark.run_late(1)
 def test_hand_moves_are_logged_to_the_project_folder(page):
     """Arrow-key nudges write one line to hand-moves.jsonl in the project folder, an undo writes a line marked as an
     undo, and with the setting off nothing is written."""
@@ -5345,180 +5373,9 @@ def test_best_blend_leans_to_the_crisp_neighbour_and_two_crisp_ones_that_disagre
     print(f"    crisp q / fuzzy p: t = {cf['t']:.3f}; even: t = {ev['t']:.3f}; crisp / crisp: warning, scan left at A")
 
 
-TESTS = [
-    test_bookmarked_project_url_opens_that_project,
-    test_bookmarked_url_for_missing_project_shows_readable_message,
-    test_start_screen_no_silent_resume_and_actions_present,
-    test_start_new_project_overlay_opens_and_cancels,
-    test_scans_from_anywhere_import_into_a_new_project_and_an_open_one,
-    test_open_existing_modal_opens_a_project,
-    test_switch_project_returns_to_start_screen,
-    # Run the cancel test early so a later failure cannot stop it from running.
-    test_cancel_running_job_stops_at_once_keeps_poses_and_looks_live,
-    test_job_running_confirm_modal_stops_and_opens,
-    test_escape_leaves_tool_and_shows_active_tool_label,
-    test_sidebar_row_selects_on_the_name_text,
-    test_sidebar_selection_controls_icons_and_majority_rule,
-    test_seed_summary_shown_up_front_and_persists_on_reload,
-    test_bent_scan_flags_show_in_the_links_panel_and_log_after_reload,
-    test_links_table_divider_drags_and_keys_and_is_remembered,
-    test_each_panel_folds_from_a_tab_on_the_view_that_covers_nothing,
-    test_run_cancel_and_save_are_on_the_top_bar_and_the_lists_are_bottom_tabs,
-    test_badges_never_cover_the_toolbar_at_any_width,
-    test_no_text_or_controls_overlap_at_common_window_sizes,
-    test_console_clean,
-    test_react_scale_bar_renders_and_tracks_zoom,
-    test_react_zoom_slider_drags_the_view_and_tracks_the_wheel,
-    test_react_clip_sliders_all_visible_and_independent,
-    test_scan_list_matches_api,
-    test_fresh_load_preserves_saved_pose,
-    test_webgl_renderer,
-    test_build_info_matches_server,
-    test_gpu_status_matches_reality,
-    test_canvas_draws_something,
-    test_drag_moves_scan,
-    test_navigate_never_moves_scan,
-    test_left_drag_pans_outside_plan_view,
-    test_middle_and_right_drag_always_orbit,
-    test_side_view_is_exactly_level_and_left_drag_pans_it,
-    test_every_way_into_side_view_is_exactly_level,
-    test_side_view_boxes_and_walls_draw_flat,
-    test_projection_is_orthographic,
-    test_wheel_zoom_in_a_level_view_holds_the_point_under_the_cursor,
-    test_a_burst_of_wheel_events_zooms_by_distance_and_draws_once,
-    test_run_status_lines_say_what_actually_ran,
-    test_links_table_shows_a_refined_seed_pair_as_moved_not_kept,
-    test_run_summary_counts_kept_placements_apart_from_real_matches,
-    test_a_scan_that_did_not_connect_is_pointed_at_review,
-    test_a_re_check_where_no_link_held_says_so_and_moves_nothing,
-    test_a_held_back_move_slides_between_a_and_b_and_accepting_a_blend_is_one_undo,
-    test_best_blend_leans_to_the_crisp_neighbour_and_two_crisp_ones_that_disagree_get_a_warning,
-    test_detector_voting_is_ticked_by_default_and_can_be_unticked,
-    test_shift_drag_height_unaffected_by_the_pan_orbit_swap,
-    test_undo_after_nudges,
-    test_multiselect_move_same_delta,
-    test_plain_arrows_move_xy,
-    test_ctrl_arrows_yaw_and_height,
-    test_alt_arrows_tilt_pitch_and_roll,
-    test_a_and_s_cycle_scan_list_not_wasd_move,
-    test_numpad_5_jumps_to_plan_view,
-    test_letter_hotkeys_match_their_buttons,
-    test_clip_range_reaches_below_zero_on_the_real_venue,
-    test_clip_vertical_thumbs_cannot_cross,
-    test_clip_sliders_are_long_keep_a_thin_slice_and_step_like_a_ct_scan,
-    test_clip_bounded_region_works_outside_plan_view,
-    test_clip_bounded_hits_report_world_height_even_when_the_scan_is_lifted,
-    test_markers_and_region_boxes_follow_a_tilted_scan,
-    test_link_and_exclusion_markers_hide_with_x_y_slices_and_a_hidden_scan,
-    test_run_result_says_each_height_change_in_plain_words,
-    test_clip_state_survives_a_reload,
-    test_clip_all_three_axes_together_form_a_box,
-    test_clear_links_zero_anchors,
-    test_save_reload_same_pose,
-    test_links_table_shows_real_pair_results,
-    test_persisted_links_survive_reload_and_show_declined_and_stale,
-    test_pose_row_status_line_does_not_call_a_capped_row_moved,
-    test_note_toggles_hide_explanations_by_default_and_remember_state,
-    test_settings_explanations_moved_to_hover_and_the_help_menu,
-    test_settings_help_link_opens_help_at_that_settings_own_entry,
-    test_exclusions_and_removals_list_apart_and_the_export_setting_saves_with_its_help,
-    test_menu_bar_opens_and_closes,
-    test_scan_alias_persists,
-    test_scan_display_colour_persists_and_stays_out_of_export,
-    test_exclude_region_roundtrip,
-    test_an_exclude_box_started_on_the_spin_handle_is_a_box_not_a_spin,
-    test_review_view_removes_points_by_box_lasso_and_brush_and_the_server_cuts_the_same,
-    test_floor_and_ceiling_marks_drag_type_select_and_survive_a_reload,
-    test_walls_move_delete_and_add_in_review_and_the_server_applies_the_same,
-    test_reprocess_a_scan_says_what_changed_and_rechecks_only_its_links,
-    test_stairs_marked_in_review_survive_a_reload_and_re_processing_flags_the_same_points,
-    test_review_count_next_scan_and_the_prompt_before_a_first_run,
-    test_review_selected_walks_through_exactly_the_picked_scans,
-    test_context_menu_right_click,
-    test_as_imported_view_round_trip,
-    test_revert_to_as_imported,
-    test_tilt_suggestion_can_be_cancelled_applied_and_undone,
-    test_backup_list_and_restore_work_from_the_file_menu,
-    test_saved_versions_can_be_pinned_and_tidied_from_the_restore_list,
-    test_saved_versions_settings_survive_a_save_and_a_reload,
-    test_plan_view_export_from_the_file_menu_writes_a_dxf,
-    test_floors_ceilings_and_walls_export_in_3d_from_the_run_window,
-    test_settings_by_stage_save_reload_and_reach_the_server,
-    test_one_end_of_an_anchor_can_be_redrawn_without_dropping_it,
-    test_wall_thickness_report_from_the_file_menu,
-    test_a_theme_can_be_chosen_stays_readable_persists_and_dark_comes_back,
-    test_depth_cue_dims_far_points_in_the_angled_view_without_moving_anything,
-    test_floors_and_ceilings_show_as_pieces_from_the_view_menu,
-    test_align_from_links_says_what_each_scan_was_matched_on,  # writes poses: keep next to the LAST test
-    test_a_landmark_named_in_two_scans_links_them_in_a_run,    # runs and writes poses too; puts the file back
-    test_review_opens_in_true_colour_and_turning_it_off_there_makes_the_scan_one_colour,
-    test_labels_given_in_review_colour_the_points_list_on_their_tab_and_survive_a_reload,
-    test_a_suggested_label_is_drawn_paler_kept_or_dropped_and_saved_as_it_is,
-    test_joined_walls_keep_a_walls_two_faces_apart_and_sit_at_the_middle_copy,
-    test_the_floor_not_clutter_through_a_doorway_says_which_face_of_a_wall_a_scan_saw,
-    test_settle_to_measurements_moves_the_other_scan_until_the_tape_reads_true,
-    test_a_measurements_two_ends_are_pinned_to_two_different_scans_and_tab_picks_the_copy,
-    test_a_site_measurement_is_clicked_on_two_walls_listed_and_saved,
-    test_export_from_the_file_menu_saves_then_starts_the_export_and_reports_it,
-    test_export_tightened_with_links_is_off_by_default_and_reaches_the_export,
-    test_a_scan_dragged_to_the_top_is_the_reference_after_a_reload,     # puts the file back
-    test_keep_the_iphones_level_rebuilds_that_scan_saves_it_and_unticking_levels_it_again,  # puts the file back
-    test_enter_commits_an_anchor_drawn_with_the_tool_and_its_drop_button_removes_it,
-    test_unlink_and_link_buttons_in_the_links_table,
-    test_turn_buttons_and_revert_to_my_placement_in_the_selected_panel,
-    test_drop_buttons_on_the_landmarks_labels_and_measurements_tabs,
-    test_hand_moves_are_logged_to_the_project_folder,  # before the job tests: a running job refuses every move
-    test_run_from_alignment_using_links_too_starts_with_the_right_params,  # cancels its own job; must not leave one running before the next test
-    test_height_settle_setting_is_on_by_default_and_reaches_the_run,  # cancels its own job too
-    test_relative_movement_limits_are_off_by_default_and_reach_the_run,  # cancels its own job
-    test_the_processor_double_check_is_off_by_default_has_help_and_reaches_the_run,  # cancels its own job
-    test_movement_limits_guard_and_link_distance_have_their_defaults_save_and_reach_both_runs,
-    test_a_run_that_moved_off_a_full_graphics_card_says_so_in_the_log,
-    test_automatic_align_starts,  # LAST: leaves a real job running server-side, see its own docstring
-]
-
-
-# Every test runs under a hard wall-clock cap: SIGALRM on the main thread, since Playwright's sync API cannot be
-# touched from a watchdog thread.
-TEST_TIMEOUT_S = 60  # slowest observed real PASS so far is ~8s; generous, still 20x tighter than the hang this replaces
-# Longer caps only for tests slow by design (real registrations), so the default stays tight.
-TEST_TIMEOUT_OVERRIDES_S = {
-    "test_cancel_running_job_stops_at_once_keeps_poses_and_looks_live": 480,
-    "test_job_running_confirm_modal_stops_and_opens": 240,
-    "test_tilt_suggestion_can_be_cancelled_applied_and_undone": 400,  # three real solves at one thread
-    "test_plan_view_export_from_the_file_menu_writes_a_dxf": 320,     # reads every raw scan at one thread
-    "test_floors_ceilings_and_walls_export_in_3d_from_the_run_window": 320,  # every raw scan, twice when not cached
-    "test_floors_and_ceilings_show_as_pieces_from_the_view_menu": 120,       # one raw scan, first time
-    "test_wall_thickness_report_from_the_file_menu": 320,             # the same, then measures every wall
-    "test_align_from_links_says_what_each_scan_was_matched_on": 320,  # reads the linked scans' full-resolution files at one thread
-    "test_a_landmark_named_in_two_scans_links_them_in_a_run": 320,    # a real anchors-only run on two scans
-    "test_run_from_alignment_using_links_too_starts_with_the_right_params": 180,  # loads 14 real scans' full-res data before the first cancel check point
-    "test_height_settle_setting_is_on_by_default_and_reaches_the_run": 180,  # same reason
-    "test_relative_movement_limits_are_off_by_default_and_reach_the_run": 180,  # same reason
-    "test_the_processor_double_check_is_off_by_default_has_help_and_reaches_the_run": 180,  # same reason
-    "test_keep_the_iphones_level_rebuilds_that_scan_saves_it_and_unticking_levels_it_again": 300,  # two preview rebuilds
-    "test_no_text_or_controls_overlap_at_common_window_sizes": 240,   # 20 full-page scans of every text box, at one thread
-    "test_scans_from_anywhere_import_into_a_new_project_and_an_open_one": 240,  # opens a new project twice, previews built
-    "test_review_view_removes_points_by_box_lasso_and_brush_and_the_server_cuts_the_same": 180,  # reads one full scan
-    "test_reprocess_a_scan_says_what_changed_and_rechecks_only_its_links": 900,  # rebuilds a preview, then a real run
-    "test_stairs_marked_in_review_survive_a_reload_and_re_processing_flags_the_same_points": 300,  # rebuilds a preview
-}
-
-# Runs in its own browser subprocess, so a wedged Chromium (its native right-click menu) cannot take the rest of the
-# suite with it.
-ISOLATED_TESTS = {"test_context_menu_right_click"}
-ISOLATED_TIMEOUT_S = 90  # own browser launch adds a few seconds over the normal 60s cap
-
-
-class _TestTimedOut(Exception):
-    pass
-
-
-def _alarm_handler(signum, frame):
-    raise _TestTimedOut()
-
-
-# Shared by main() and _run_one_in_new_browser so an isolated test gets the identical browser.
+# --------------------------------------------------------------------------
+# One fresh page per test. BENCH_BROWSER=firefox runs the suite in Firefox (its Playwright build must be installed).
+BENCH_BROWSER = os.environ.get("BENCH_BROWSER", "chromium")
 _CHROMIUM_LAUNCH_ARGS = [
     "--use-gl=angle",
     "--use-angle=swiftshader",
@@ -5528,143 +5385,33 @@ _CHROMIUM_LAUNCH_ARGS = [
 ]
 
 
-# BENCH_BROWSER=firefox runs the suite in Firefox (its Playwright build must be installed); Chromium otherwise.
-BENCH_BROWSER = os.environ.get("BENCH_BROWSER", "chromium")
-
-
-def _launch(pw):
-    if BENCH_BROWSER == "chromium":
-        return pw.chromium.launch(headless=True, args=_CHROMIUM_LAUNCH_ARGS)
-    return getattr(pw, BENCH_BROWSER).launch(headless=True)
-
-
-def _run_one_in_new_browser(name: str) -> int:
-    """Run one named test in its own fresh browser. Only entered via --run-isolated NAME."""
-    # No "PASS "/"FAIL " lines printed here: the parent process (below) prints
-    # the one canonical line qa.py's parser matches, so this can't double it.
-    fn = globals().get(name)
-    if fn is None or fn not in TESTS:
-        print(f"error: {name!r} not a known test in TESTS", file=sys.stderr)
-        return 1
+@pytest.fixture(scope="session")
+def browser():
+    if "BENCH_URL" not in os.environ:
+        pytest.skip("needs a running workspace server: use stitch.ps1 qa frontend")
+    from playwright.sync_api import sync_playwright
     with sync_playwright() as pw:
-        browser = _launch(pw)
-        page = browser.new_page(viewport={"width": 1400, "height": 900})
-        _js_coverage_start(page)
-        try:
-            fn(page)
-            _js_coverage_save(page, name)
-            return 0
-        except Exception as exc:  # noqa: BLE001 - relayed to the parent's own FAIL line
-            print(f"error: {exc}", file=sys.stderr)
-            return 1
-        # No browser.close() on a hang: this process is disposable, the
-        # parent kills it on timeout rather than waiting for a clean exit.
-
-
-def _run_isolated_test(name: str) -> tuple[bool, str]:
-    """Run one ISOLATED_TESTS test via --run-isolated in its own subprocess. Returns (passed, output)."""
-    try:
-        proc = subprocess.run(
-            [sys.executable, __file__, "--run-isolated", name],
-            timeout=ISOLATED_TIMEOUT_S,
-            capture_output=True,
-            text=True,
-        )
-        return proc.returncode == 0, (proc.stdout + proc.stderr)
-    except subprocess.TimeoutExpired as exc:
-        out = (exc.stdout or "") + (exc.stderr or "")
-        return False, (
-            out + f"\ntimed out after {ISOLATED_TIMEOUT_S}s in its own browser process"
-        )
-
-
-def _selected_tests():
-    """TESTS narrowed by ONLY_TESTS / SKIP_TESTS (comma-separated names). A narrowed run prints a banner and is never a
-    full pass."""
-    only = {n for n in os.environ.get("ONLY_TESTS", "").split(",") if n}
-    skip = {n for n in os.environ.get("SKIP_TESTS", "").split(",") if n}
-    unknown = (only | skip) - {fn.__name__ for fn in TESTS}
-    if unknown:
-        raise SystemExit(f"ONLY_TESTS/SKIP_TESTS name test(s) that do not exist: {sorted(unknown)}")
-    picked = [fn for fn in TESTS if (not only or fn.__name__ in only) and fn.__name__ not in skip]
-    shard = os.environ.get("BROWSER_SHARD", "")   # "k/n": this bench runs its share; tools/qa.py checks the shares add up
-    if shard:
-        k, n = (int(x) for x in shard.split("/"))
-        heavy = [fn for fn in picked if fn.__name__ in TEST_TIMEOUT_OVERRIDES_S]
-        light = [fn for fn in picked if fn.__name__ not in TEST_TIMEOUT_OVERRIDES_S]
-        mine = set(heavy[k::n]) | set(light[(k + len(heavy)) % n::n])
-        picked = [fn for fn in picked if fn in mine]
-        print(f"BROWSER SHARD {k + 1} of {n}: {len(picked)} test(s)", flush=True)
-    if only or skip:
-        left_out = [fn.__name__ for fn in TESTS if fn not in picked]
-        print(f"FILTERED RUN: {len(picked)} of {len(TESTS)} browser tests selected, NOT a full pass. "
-              f"Not run: {', '.join(left_out)}", flush=True)
-    return picked
-
-
-def main() -> int:
-    failures = 0
-    timed_out = False
-    old_handler = signal.signal(signal.SIGALRM, _alarm_handler)
-    try:
-        with sync_playwright() as pw:
-            browser = _launch(pw)
-            for fn in _selected_tests():
-                if fn.__name__ in ISOLATED_TESTS:
-                    t0 = time.time()
-                    passed, output = _run_isolated_test(fn.__name__)
-                    if output.strip():
-                        print(output, end="" if output.endswith("\n") else "\n")
-                    if passed:
-                        print(f"PASS {fn.__name__} (isolated): {time.time()-t0:.1f}s")
-                    else:
-                        failures += 1
-                        print(f"FAIL {fn.__name__} (isolated)")
-                    continue
-                page = browser.new_page(viewport={"width": 1400, "height": 900})
-                _js_coverage_start(page)
-                t0 = time.time()
-                this_timeout_s = TEST_TIMEOUT_OVERRIDES_S.get(fn.__name__, TEST_TIMEOUT_S)
-                signal.alarm(this_timeout_s)
-                try:
-                    fn(page)
-                    print(f"PASS {fn.__name__}: {time.time()-t0:.1f}s")
-                    _js_coverage_save(page, fn.__name__)
-                except _TestTimedOut:
-                    failures += 1
-                    timed_out = True
-                    print(f"FAIL {fn.__name__}: timed out after {this_timeout_s}s - the browser "
-                          f"driver is presumably dead; stopping the suite here "
-                          f"rather than letting every remaining test hang the same way")
-                except Exception as exc:  # noqa: BLE001 - a test failure must not stop the rest
-                    failures += 1
-                    print(f"FAIL {fn.__name__}: {exc}")
-                finally:
-                    signal.alarm(0)
-                if timed_out:
-                    break
-                try:
-                    page.close()
-                except Exception:  # noqa: BLE001 - closing a page must not itself hang the suite
-                    pass
-            if not timed_out:
-                browser.close()
-    finally:
-        signal.signal(signal.SIGALRM, old_handler)
-
+        args = _CHROMIUM_LAUNCH_ARGS if BENCH_BROWSER == "chromium" else []
+        launched = getattr(pw, BENCH_BROWSER).launch(headless=True, args=args)
+        yield launched
+        launched.close()
     if PAGE_LOADS:
         page_s, scans_s = sum(p for p, _ in PAGE_LOADS), sum(s for _, s in PAGE_LOADS)
         print(f"TIMING page loads: {len(PAGE_LOADS)}, {page_s:.1f}s for the page, {scans_s:.1f}s for the scan "
               f"previews, median {sorted(p + s for p, s in PAGE_LOADS)[len(PAGE_LOADS) // 2]:.1f}s each", flush=True)
-    if timed_out:
-        # Exit directly: a driver that died once cannot be trusted to close cleanly.
-        print(f"{failures} failure(s), suite stopped early by the timeout")
-        os._exit(1)
-    return 1 if failures else 0
 
 
-if __name__ == "__main__":
-    # A re-invocation of this file for one test in a disposable browser process.
-    if len(sys.argv) == 3 and sys.argv[1] == "--run-isolated":
-        raise SystemExit(_run_one_in_new_browser(sys.argv[2]))
-    raise SystemExit(main())
+@pytest.fixture
+def page(request):
+    # An isolated test's page lives in its own process (tests/conftest.py).
+    if request.node.get_closest_marker("isolated") and not os.environ.get("QA_ISOLATED_CHILD"):
+        yield None
+        return
+    opened = request.getfixturevalue("browser").new_page(viewport={"width": 1400, "height": 900})
+    _js_coverage_start(opened)
+    yield opened
+    _js_coverage_save(opened, request.node.name)
+    try:
+        opened.close()
+    except Exception:  # noqa: BLE001 - closing a page must not itself fail the test
+        pass

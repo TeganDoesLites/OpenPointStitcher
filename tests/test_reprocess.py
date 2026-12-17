@@ -15,6 +15,10 @@ import build_bench  # noqa: E402
 from open_point_stitch.placement import Exclusion  # noqa: E402
 from open_point_stitch.server import _describe_reprocess, _reprocessed_exclusions  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 # A plan view at 100 px per metre (as in test_exclusions.py): raw (x, y, z) -> screen px, raw -> world.
 PLAN_A = [[100, 0, 0, 0], [0, -100, 0, 1000]]
 PLAN_B = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]]
@@ -126,8 +130,3 @@ def test_a_scan_is_rebuilt_with_the_removals_it_was_re_processed_with_only():
     got = _reprocessed_exclusions(saved, "room")
     assert [e.id for e in got] == ["review-1"] and got[0].shapes, got
     assert _reprocessed_exclusions(saved, "other") is None
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

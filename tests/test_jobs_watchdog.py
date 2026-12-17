@@ -18,6 +18,10 @@ from open_point_stitch import pipeline  # noqa: E402
 from open_point_stitch.config import PipelineConfig  # noqa: E402
 from open_point_stitch.jobs import JobStore, run_job_in_process  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 ME = "test_jobs_watchdog"            # this file, as the job processes import it
 
 
@@ -235,8 +239,3 @@ def test_pairs_over_the_time_budget_are_logged_and_reported():
 
 def test_the_default_budget_is_five_minutes():
     assert PipelineConfig().pair_time_budget_s == 300.0
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

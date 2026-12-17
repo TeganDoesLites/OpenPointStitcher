@@ -11,6 +11,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 from open_point_stitch.overlap import direct_overlap, nearest_distances  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def test_identical_clouds_fully_overlap():
     rng = np.random.default_rng(0)
@@ -94,8 +98,3 @@ def test_nearest_distances_empty_target_is_infinite():
     d = nearest_distances(src, tgt)
     assert len(d) == 5
     assert np.all(np.isinf(d))
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

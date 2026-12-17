@@ -16,6 +16,10 @@ from open_point_stitch.find_surfaces import (  # noqa: E402
 )
 from open_point_stitch.find_corners import find_corners, find_edges  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def _room_points(rng, n_per_surface=3000):
     """Floor (z=0) and two walls at 90 degrees meeting at (-3, -3, 0). The floor is not square (6.5 x 6)."""
@@ -248,8 +252,3 @@ def test_find_edges_rejects_a_coplanar_pair():
     a = _flat_surface(0, [0, 1, 0], -3.0, [-2.0, -3.0, 1.5], [1, 0, 0], [0, 0, 1])
     b = _flat_surface(1, [0, 1, 0], -3.0, [2.0, -3.0, 1.5], [1, 0, 0], [0, 0, 1])
     assert find_edges([a, b]) == []
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

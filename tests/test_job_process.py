@@ -14,6 +14,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from open_point_stitch.jobs import run_job_in_process  # noqa: E402
 from open_point_stitch.jobs import JobStore  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 ME = "test_job_process"            # this file, as the job processes import it
 
 
@@ -148,8 +152,3 @@ def test_cancel_while_previews_are_still_building_stops_before_any_process():
         j = app.jobs.get(job)
         assert j["state"] == "cancelled" and j["result"]["stopped_during"] == "waiting for scan previews", j
         assert not os.path.exists(os.path.join(tmp, "worker.pid"))
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

@@ -9,6 +9,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 from open_point_stitch.layout_error import per_scan_error, summarise  # noqa: E402
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def _layout():
     """Five scans spread over a venue-sized area, each with its own turn and height."""
@@ -69,8 +73,3 @@ def test_scans_missing_from_either_side_are_skipped():
     partial = {n: s for n, s in gold.items() if n != "s4"}
     assert [r["scan"] for r in per_scan_error(partial, gold)] == ["s0", "s1", "s2", "s3"]
     assert summarise([]) == {"n_scans": 0}
-
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))

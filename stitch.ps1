@@ -4,7 +4,10 @@
     .\stitch.ps1 build
     .\stitch.ps1 inspect
     .\stitch.ps1 test
-    .\stitch.ps1 qa               all three speeds on a fresh image: the one to run before bench-update
+    .\stitch.ps1 qa               list the test suites (tests\suites.toml)
+    .\stitch.ps1 qa <suite>       run one on the working tree: fast, backend, frontend, medium, slow, all
+                                  (-KeepGoing: run on past a failing step; -Changed: quick tests the change reaches)
+    .\stitch.ps1 qa all -FreshImage   everything on a freshly built image: the one to run before bench-update
     .\stitch.ps1 qa-quick         pure checks on the working tree, a minute or two (-Changed: only what changed reaches)
     .\stitch.ps1 qa-medium        the browser suite on the working tree
     .\stitch.ps1 qa-slow          the real scans and both venue canaries on the working tree
@@ -176,14 +179,51 @@ function Get-QaMounts([bool]$withVenues) {
 function Get-ImageInputsHash {
   $sha = [System.Security.Cryptography.SHA256]::Create()
   $bytes = @()
-  foreach ($f in @('Dockerfile', 'Dockerfile.qa', 'requirements-lock.txt', 'docker-entrypoint.sh')) {
+  foreach ($f in @('Dockerfile', 'Dockerfile.qa', 'requirements-lock.txt', 'requirements-dev.txt', 'docker-entrypoint.sh')) {
     $bytes += [System.IO.File]::ReadAllBytes((Join-Path $root $f))
   }
   return ([System.BitConverter]::ToString($sha.ComputeHash([byte[]]$bytes)) -replace '-', '').Substring(0, 12).ToLower()
 }
 
-if ($Command -in @('qa-quick', 'qa-medium', 'qa-slow')) {
-  $speed = $Command.Substring(3)
+# The suites are defined once, in tests\suites.toml.
+function Get-Suites {
+  $suites = [ordered]@{}
+  $name = $null
+  foreach ($line in Get-Content (Join-Path $root 'tests\suites.toml')) {
+    if ($line -match '^\[suite\.(\w+)\]') { $name = $Matches[1]; $suites[$name] = @{} }
+    elseif ($line -match '^\[') { $name = $null }
+    elseif ($name -and $line -match '^(about|time|steps)\s*=\s*(.*)$') {
+      $key = $Matches[1]
+      $suites[$name][$key] = if ($key -eq 'steps') { ($Matches[2] -replace '[\[\]"]', '') -replace ',\s*', ' > ' }
+                             else { $Matches[2].Trim('"') }
+    }
+  }
+  return $suites
+}
+
+$suite = $null
+if ($Command -eq 'qa') {
+  $suites = Get-Suites
+  $first = if ($Rest) { $Rest[0] } else { '' }
+  if (-not $first -or -not $suites.Contains($first)) {
+    Write-Host "Test suites (.\stitch.ps1 qa <suite>):"
+    foreach ($n in $suites.Keys) {
+      $s = $suites[$n]
+      Write-Host ("  {0,-9} {1,-42} {2,-13} {3}" -f $n, $s['about'], $s['time'], $s['steps'])
+    }
+    if ($first) { Write-Host "There is no suite '$first'."; exit 2 }
+    exit 0
+  }
+  $suite = $first
+  $Rest = @($Rest | Select-Object -Skip 1)
+}
+$fresh = $Rest -contains '-FreshImage'
+$extra = @($Rest | Where-Object { $_ -and $_ -notin @('-Changed', '-KeepGoing', '-FreshImage') })
+if ($Rest -contains '-KeepGoing') { $extra += '--keep-going' }
+
+if ($Command -in @('qa-quick', 'qa-medium', 'qa-slow') -or ($suite -and -not $fresh)) {
+  $speed = if ($suite) { $suite } else { $Command.Substring(3) }
+  $withVenues = if ($suite) { $suites[$suite]['steps'] -match 'slow' } else { $speed -eq 'slow' }
   $tag = "inputs-$(Get-ImageInputsHash)"
   $qaImage = "open-point-stitcher-qa:$tag"
   # `docker images -q` prints nothing for a missing image; `inspect` writes to stderr, fatal under 'Stop' in 5.1
@@ -197,20 +237,22 @@ if ($Command -in @('qa-quick', 'qa-medium', 'qa-slow')) {
   # The working tree, read only, over the image's copy: no rebuild for a code change.
   $src = @('-v', "$(Join-Path $root 'open_point_stitch'):/app/open_point_stitch:ro", '-v', "$(Join-Path $root 'tools'):/app/tools:ro",
            '-v', "$(Join-Path $root 'tests'):/app/tests:ro",
+           '-v', "$(Join-Path $root 'pyproject.toml'):/app/pyproject.toml:ro",
            '-v', "$(Join-Path $root 'placement_bench.html'):/app/placement_bench.html:ro")
-  $qaArgs = @("--$speed") + @($Rest | Where-Object { $_ -ne '-Changed' })
+  # The outer @() matters: a one-item result would otherwise be a string, splatted letter by letter.
+  $qaArgs = @(if ($suite) { '--suite'; $suite } else { "--$speed" }) + $extra
   if ($Rest -contains '-Changed') {
     $changed = @(git -C $root diff --name-only HEAD) + @(git -C $root ls-files --others --exclude-standard)
     $qaArgs += @('--touched', ($changed -join ','))
   }
   Write-Host "QA $speed on the working tree ($qaImage)..."
-  $qaMounts = Get-QaMounts ($speed -eq 'slow')
+  $qaMounts = Get-QaMounts $withVenues
   docker run --rm @gpuArgs --shm-size=1g @qaMounts @src $qaImage python tools/qa.py @qaArgs
   exit $LASTEXITCODE
 }
 
-if ($Command -eq 'qa') {
-  # Build a fresh image and run every test layer on it.
+if ($suite) {
+  # -FreshImage: build the image from scratch inputs and run the suite on what is baked into it.
   # The developer's docs check runs first when present (it is not part of the public repository).
   $checkDocs = Join-Path $root 'tools\check_docs.py'
   if (-not (Test-Path $checkDocs)) {
@@ -231,9 +273,9 @@ if ($Command -eq 'qa') {
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   $qaMounts = Get-QaMounts $true
-  Write-Host "Running qa: all three speeds on the image just built (scans and venues read only)..."
+  Write-Host "Running qa $suite on the image just built (scans and venues read only)..."
   # --shm-size=1g: headless Chromium crashes on Docker's default 64 MB /dev/shm.
-  docker run --rm @gpuArgs --shm-size=1g @qaMounts $qaImage qa @Rest
+  docker run --rm @gpuArgs --shm-size=1g @qaMounts $qaImage qa --suite $suite @extra
   $qaExit = $LASTEXITCODE
 
   $toolSize = docker image inspect $image --format '{{.Size}}'
