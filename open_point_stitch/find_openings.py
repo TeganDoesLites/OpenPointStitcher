@@ -11,6 +11,7 @@ from collections.abc import Callable
 import numpy as np
 
 from .find_walls import Wall
+from .lib.geometry import true_runs
 
 log = logging.getLogger(__name__)
 
@@ -47,12 +48,6 @@ DETECTORS: dict[str, Detector] = {}
 
 def register_detector(name: str, fn: Detector) -> None:
     DETECTORS[name] = fn
-
-
-def _runs(mask: np.ndarray):
-    """(first, last) index of every run of True in a 1-D boolean array."""
-    idx = np.flatnonzero(np.diff(np.concatenate([[0], mask.astype(np.int8), [0]])))
-    return list(zip(idx[0::2], idx[1::2] - 1))
 
 
 def find_wall_openings(
@@ -109,7 +104,8 @@ def find_wall_openings(
             clear_cols = inside < 0.10
             above = band(top, top + 0.40)
             below = band(max(sill - 0.40, 0.0), sill) if sill > 0.0 else np.ones(n_cols)
-            for i, j in _runs(clear_cols):
+            for i, stop in true_runs(clear_cols):
+                j = stop - 1
                 width = (j - i + 1) * cell
                 # A run touching either end is where the wall stops, not an opening in it.
                 if not (min_width <= width <= max_width and i > first and j < last):

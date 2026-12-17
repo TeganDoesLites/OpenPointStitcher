@@ -42,3 +42,9 @@ def points_in_box(points: np.ndarray, centroid, extent) -> np.ndarray:
     and the box are both in. The one definition behind exclusions and anchor regions."""
     half = np.maximum(np.asarray(extent, dtype=float) / 2.0, MIN_HALF_EXTENT_M)
     return np.all(np.abs(points - np.asarray(centroid, dtype=float)) <= half, axis=1)
+
+
+def true_runs(mask: np.ndarray) -> list[tuple[int, int]]:
+    """(start, stop) of each run of True in a 1-D boolean array, stop exclusive."""
+    edges = np.flatnonzero(np.diff(np.r_[0, mask.astype(np.int8), 0]))
+    return list(zip(edges[::2], edges[1::2]))

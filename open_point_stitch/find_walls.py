@@ -13,7 +13,7 @@ import open3d as o3d
 
 from .lib.clouds import memo_by_cloud
 from .align_gravity import estimate_level
-from .lib.geometry import fold_between
+from .lib.geometry import fold_between, true_runs
 from .lib.poses import rot2, tilt_of
 from .limits import single_threaded
 
@@ -586,7 +586,7 @@ def wall_runs(points_levelled: np.ndarray, walls: list[dict], min_level_pts: int
         occ = np.zeros((nb, nl), bool)
         occ[filled // nl, filled % nl] = True
         solid = occ.sum(axis=1) * RUN_LEVEL_M >= RUN_MIN_TALL_M
-        for start, stop in _runs(_close(solid, int(round(RUN_CLOSE_M / BIN_M)))):
+        for start, stop in true_runs(_close(solid, int(round(RUN_CLOSE_M / BIN_M)))):
             if (stop - start) * BIN_M < MIN_RUN_M:
                 continue
             lo_l, hi_l = _body(occ[start:stop].mean(axis=0) >= STACK_SHARE)
@@ -690,16 +690,10 @@ def drop_crossing(runs: list[dict]) -> list[dict]:
 def _close(solid: np.ndarray, gap: int) -> np.ndarray:
     """Fill runs of False no longer than `gap` that sit between two True steps."""
     out = solid.copy()
-    for start, stop in _runs(~solid):
+    for start, stop in true_runs(~solid):
         if stop - start <= gap and start > 0 and stop < len(solid):
             out[start:stop] = True
     return out
-
-
-def _runs(mask: np.ndarray) -> list[tuple[int, int]]:
-    """(start, stop) of each run of True, stop exclusive."""
-    edges = np.flatnonzero(np.diff(np.r_[0, mask.astype(np.int8), 0]))
-    return list(zip(edges[::2], edges[1::2]))
 
 
 # -------------------------------------------------------------------------------------------------------------------
