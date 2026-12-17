@@ -1,10 +1,16 @@
-"""Talking to a running bench over HTTP, for QA, the tests and the measurement scripts."""
+"""Talking to a running workspace over HTTP, for QA, the tests and the measurement scripts."""
 from __future__ import annotations
 
 import json
+import os
 import time
 import urllib.error
 import urllib.request
+
+
+def env(name: str, default=None):
+    """An environment setting by its WORKSPACE_* name; the old BENCH_* name still works."""
+    return os.environ.get(name) or os.environ.get(name.replace("WORKSPACE", "BENCH", 1)) or default
 
 
 def _url(base, path: str) -> str:

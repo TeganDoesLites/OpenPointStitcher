@@ -7,7 +7,7 @@ import tempfile
 
 import numpy as np
 
-import build_bench  # noqa: E402
+import build_workspace  # noqa: E402
 from rooms import box_room_parts
 from open_point_stitch.placement import Exclusion  # noqa: E402
 from open_point_stitch.pts_file import write_pts
@@ -45,17 +45,17 @@ def _walls_near_y2(payload) -> int:
 
 def test_re_processing_finds_the_walls_again_without_the_removed_points():
     with tempfile.TemporaryDirectory() as tmp:
-        path, cache = os.path.join(tmp, "room.pts"), os.path.join(tmp, ".bench_cache")
+        path, cache = os.path.join(tmp, "room.pts"), os.path.join(tmp, ".workspace_cache")
         _write_room_with_sofa(path)
-        plain, _ = build_bench.build_scan_payload_cached(path, cache)
+        plain, _ = build_workspace.build_scan_payload_cached(path, cache)
         assert _walls_near_y2(plain) == 1, f"the sofa back should be found as a wall first: {plain['walls']}"
-        edited, cached = build_bench.build_scan_payload_cached(path, cache, [_sofa_removal()])
+        edited, cached = build_workspace.build_scan_payload_cached(path, cache, [_sofa_removal()])
         assert not cached and _walls_near_y2(edited) == 0, edited["walls"]
         removed = plain["points"] - edited["points"]                  # the sofa, and the floor under it (plan lasso)
         assert 6000 < removed < 6000 + 400, (plain["points"], edited["points"])
-        again, cached = build_bench.build_scan_payload_cached(path, cache, [_sofa_removal()])
+        again, cached = build_workspace.build_scan_payload_cached(path, cache, [_sofa_removal()])
         assert cached and again == edited, "the re-processed preview was not served from its own cache"
-        plain_again, cached = build_bench.build_scan_payload_cached(path, cache)
+        plain_again, cached = build_workspace.build_scan_payload_cached(path, cache)
         assert cached and plain_again == plain, "re-processing disturbed the plain preview's cache"
         assert sorted(os.listdir(cache)) == ["edited", "room.json"], os.listdir(cache)
 
@@ -88,11 +88,11 @@ def _stairs_mark() -> Exclusion:
 def test_marked_stairs_stay_in_the_scan_but_are_not_taken_for_floors():
     from open_point_stitch.find_floors_ceilings import without_stairs
     with tempfile.TemporaryDirectory() as tmp:
-        path, cache = os.path.join(tmp, "room.pts"), os.path.join(tmp, ".bench_cache")
+        path, cache = os.path.join(tmp, "room.pts"), os.path.join(tmp, ".workspace_cache")
         _write_room_with_stairs(path)
-        plain, _ = build_bench.build_scan_payload_cached(path, cache)
+        plain, _ = build_workspace.build_scan_payload_cached(path, cache)
         assert plain["floor_z"] < -0.5, f"unmarked, the stair down should drag the floor down: {plain['floor_z']}"
-        marked, _ = build_bench.build_scan_payload_cached(path, cache, stairs=[_stairs_mark()])
+        marked, _ = build_workspace.build_scan_payload_cached(path, cache, stairs=[_stairs_mark()])
         assert marked["points"] == plain["points"] and marked["preview_points"] == plain["preview_points"]
         assert abs(marked["floor_z"]) < 0.05, f"marked, the floor should be the room's own: {marked['floor_z']}"
         assert marked["zRange"][0] < -1.4, "the stairs should still be inside the scan's height range"

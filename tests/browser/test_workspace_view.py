@@ -6,7 +6,7 @@ import urllib.parse
 import pytest
 
 from helpers import (
-    BENCH_URL,
+    WORKSPACE_URL,
     LOAD_TIMEOUT_MS,
     _assert_finite,
     _canvas_rect,
@@ -554,7 +554,7 @@ def test_floors_and_ceilings_show_as_pieces_from_the_view_menu(page):
         assert after > before + 500, f"no pieces drawn ({before} -> {after} inked pixels)"
         t0 = time.time()
         name = page.evaluate("() => S[0].name")
-        again = call(f"{BENCH_URL}/api/scans/{urllib.parse.quote(name)}/floors-ceilings", "GET", timeout=30)["pieces"]
+        again = call(f"{WORKSPACE_URL}/api/scans/{urllib.parse.quote(name)}/floors-ceilings", "GET", timeout=30)["pieces"]
         assert again == pieces and time.time() - t0 < 3, "the second ask was not the cached answer"
     finally:
         if page.evaluate("() => $('cbFloorsCeil').checked"):

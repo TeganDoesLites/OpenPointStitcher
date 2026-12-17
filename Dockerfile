@@ -1,6 +1,6 @@
 # OpenPointStitcher
 #
-# One container carrying the whole tool: Python, Open3D, the pipeline and the placement bench. Every package is
+# One container carrying the whole tool: Python, Open3D, the pipeline and the workspace. Every package is
 # pinned (requirements-lock.txt) so a rebuild gives the same results.
 FROM python:3.11.15-slim-bookworm
 
@@ -28,7 +28,7 @@ COPY open_point_stitch/ ./open_point_stitch/
 COPY tools/ ./tools/
 COPY tests/ ./tests/
 COPY pyproject.toml ./
-COPY placement_bench.html splash.png ./
+COPY workspace.html splash.png ./
 COPY README.md CHANGELOG.md FIELD_GUIDE.md FAILURE_MODES.md LICENSE THIRD_PARTY_LICENSES.md ./
 COPY docker-entrypoint.sh /usr/local/bin/
 # A Windows checkout or editor can give the script CRLF endings, which breaks its first line.
@@ -41,7 +41,7 @@ ENV OPENPOINT_BUILD_TIME=${BUILD_TIME}
 RUN echo "${BUILD_TIME}" > /app/BUILD_TIME
 
 # /scans: your scans, read only. /out: results. /scans-regression: the pair the regression test checks.
-# /projects: where bench keeps every project, read-write.
+# /projects: where workspace keeps every project, read-write.
 RUN mkdir -p /scans /scans-regression /out /projects && chown stitch:stitch /out /projects
 VOLUME ["/scans", "/scans-regression", "/out", "/projects"]
 

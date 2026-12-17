@@ -12,7 +12,7 @@ function emit() {
   listeners.forEach((l) => l());
 }
 
-window.addEventListener("bench:changed", (e) => {
+window.addEventListener("workspace:changed", (e) => {
   if (e.detail && e.detail.soft) {
     if (softPending) return;
     softPending = true;
@@ -31,17 +31,17 @@ function subscribe(listener) {
 }
 const getVersion = () => version;
 
-// True once the page script has defined its globals (it sets window.benchReady just before boot()). Before that a
+// True once the page script has defined its globals (it sets window.workspaceReady just before boot()). Before that a
 // component could read a let still in its temporal dead zone, which throws even for typeof, so components render
 // defaults until this is true.
-export const benchReady = () => window.benchReady === true;
+export const workspaceReady = () => window.workspaceReady === true;
 
-export function useBenchChanges() {
+export function useWorkspaceChanges() {
   useSyncExternalStore(subscribe, getVersion);
 }
 
 // Runs fn once per animation frame while mounted (restarting when deps change): how a component follows page state
-// that changes without a "bench:changed" event, such as the camera or a slider the page script moves.
+// that changes without a "workspace:changed" event, such as the camera or a slider the page script moves.
 export function useEveryFrame(fn, deps = []) {
   useEffect(() => {
     let raf;

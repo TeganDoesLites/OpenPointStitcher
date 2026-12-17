@@ -1,6 +1,6 @@
 """Walls in a levelled scan: the plane search (vertical planes, a curtain moved back to the real wall behind it),
 wall-pair matching for coarse registration, where along each wall the scan really has wall (breaks at doorways,
-half walls, bulkheads), walls found from above, and the walls the bench draws, which combine the two finders."""
+half walls, bulkheads), walls found from above, and the walls the workspace draws, which combine the two finders."""
 
 from __future__ import annotations
 
@@ -512,7 +512,7 @@ def find_true_wall(pts: np.ndarray, nz: np.ndarray, normal: np.ndarray, offset: 
 # -------------------------------------------------------------------------------------------------------------------
 # Where along each detected wall line a scan really has wall, and how tall it is there, found from every point.
 # A drawn wall stops where the wall stops, breaks at a doorway and keeps its real bottom and top, so a half wall or a
-# bulkhead face is drawn as what it is. Used by the 3D export and the bench's walls.
+# bulkhead face is drawn as what it is. Used by the 3D export and the workspace's walls.
 # -------------------------------------------------------------------------------------------------------------------
 
 NEAR_M = 0.04          # a point this close to the wall line, seen from above, is on the wall
@@ -829,7 +829,7 @@ def _lines(points: np.ndarray, normals: np.ndarray) -> list[dict]:
 
 
 # -------------------------------------------------------------------------------------------------------------------
-# The walls the bench shows and the drawings start from: the plane search's walls cut to where the scan really
+# The walls the workspace shows and the drawings start from: the plane search's walls cut to where the scan really
 # has wall, plus short pieces only the from-above finder sees, with doubles (a second line just in front of a wall)
 # removed.
 # -------------------------------------------------------------------------------------------------------------------

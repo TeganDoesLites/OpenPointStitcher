@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button, Group, NumberInput, Slider, Stack, Text } from "@mantine/core";
-import { useBenchChanges, benchReady } from "./bridge.js";
+import { useWorkspaceChanges, workspaceReady } from "./bridge.js";
 
 // The right sidebar's "Selected" panel. Reads S/sel/selection/AXES; every edit goes through the page's functions
 // (applyAxisDelta, nudgeSelected, ...) so the multi-select and lock guards live in one place.
@@ -82,8 +82,8 @@ function AxisRow({ a, s, dis }) {
 }
 
 export default function PropsPanel() {
-  useBenchChanges();
-  if (!benchReady() || !S.length || !S[sel]) return null;
+  useWorkspaceChanges();
+  if (!workspaceReady() || !S.length || !S[sel]) return null;
   const s = S[sel];
   // Greyed out while the as-imported view is showing, like a locked scan: setPose() refuses edits then.
   const dis = !!(s.lock || viewAsImported);

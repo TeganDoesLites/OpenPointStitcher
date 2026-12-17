@@ -6,7 +6,7 @@ import json
 from helpers import (
     _save,
     _reload,
-    BENCH_URL,
+    WORKSPACE_URL,
     _goto,
     _pick_run,
     _press_run,
@@ -50,7 +50,7 @@ def test_scan_alias_persists(page):
     page.locator("#bSave").click()
     page.wait_for_function("() => $('out').value.includes('saved to')", timeout=10_000)
 
-    saved = call(f"{BENCH_URL}/api/placement", "GET", timeout=10)
+    saved = call(f"{WORKSPACE_URL}/api/placement", "GET", timeout=10)
     saved_scan = next(s for s in saved["scans"] if s["name"] == real_name)
     assert saved_scan.get("alias") == alias, (
         f"server saved alias={saved_scan.get('alias')!r}, expected {alias!r}"
@@ -86,7 +86,7 @@ def test_scan_display_colour_persists_and_stays_out_of_export(page):
     page.locator("#bSave").click()
     page.wait_for_function("() => $('out').value.includes('saved to')", timeout=10_000)
 
-    saved = call(f"{BENCH_URL}/api/placement", "GET", timeout=10)
+    saved = call(f"{WORKSPACE_URL}/api/placement", "GET", timeout=10)
     saved_scan = next(s for s in saved["scans"] if s["name"] == real_name)
     assert saved_scan.get("display_color") == [0x33, 0x99, 0xFF], (
         f"server saved display_color={saved_scan.get('display_color')!r}, expected [51, 153, 255]"

@@ -38,7 +38,7 @@ The full third-party license texts for OpenCV's bundled libraries are in the ima
 as separate shared libraries, which is the arrangement the LGPL permits; include their license texts and make their
 source available on request. Publishing this repository's source does not redistribute any of them.
 
-## Browser bench (bundled into `placement_bench.html`)
+## Browser workspace (bundled into `workspace.html`)
 
 | Component | License |
 |---|---|

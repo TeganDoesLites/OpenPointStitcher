@@ -254,7 +254,7 @@ def test_the_floor_not_clutter_through_a_doorway_says_which_face_of_a_wall_a_sca
            scan('unsure', 0.32, [w(-0.2)], unsurePts.map(p => [p[0] - 0.32, p[1], p[2]]))];
       _vwCache = null;
       try {
-        // Every height, as the bench once counted: the east scan's far side wins.
+        // Every height, as the workspace once counted: the east scan's far side wins.
         const e = S[1], allH = [0, 0];
         for (let k = 0; k < nPoints(e); k++) { const d = -(e.xy[2 * k] + 1.88); if (Math.abs(d) > 0.05 && Math.abs(d) < 0.8) allH[d > 0 ? 0 : 1]++; }
         const vw = venueWalls(), of = k => vw.byMember.get(k);

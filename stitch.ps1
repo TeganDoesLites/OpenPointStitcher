@@ -7,17 +7,17 @@
     .\stitch.ps1 qa               list the test suites (tests\suites.toml)
     .\stitch.ps1 qa <suite>       run one on the working tree: fast, backend, frontend, medium, slow, all
                                   (-KeepGoing: run on past a failing step; -Changed: quick tests the change reaches)
-    .\stitch.ps1 qa all -FreshImage   everything on a freshly built image: the one to run before bench-update
+    .\stitch.ps1 qa all -FreshImage   everything on a freshly built image: the one to run before workspace-update
     .\stitch.ps1 qa-quick         pure checks on the working tree, a minute or two (-Changed: only what changed reaches)
     .\stitch.ps1 qa-medium        the browser suite on the working tree
     .\stitch.ps1 qa-slow          the real scans and both venue canaries on the working tree
     .\stitch.ps1 stitch
     .\stitch.ps1 hunt --runs 40
-    .\stitch.ps1 bench
-    .\stitch.ps1 bench -Dev
-    .\stitch.ps1 bench-update
-    .\stitch.ps1 bench-stop
-    .\stitch.ps1 bench-logs
+    .\stitch.ps1 workspace
+    .\stitch.ps1 workspace -Dev
+    .\stitch.ps1 workspace-update
+    .\stitch.ps1 workspace-stop
+    .\stitch.ps1 workspace-logs
     .\stitch.ps1 gpu-info
     .\stitch.ps1 ml-status       which trained models would be used; never downloads anything
 
@@ -33,7 +33,7 @@ $root  = $PSScriptRoot
 $scans = if ($env:SCANS) { $env:SCANS } else { Join-Path $root 'scans' }
 $out   = if ($env:OUT)   { $env:OUT }   else { Join-Path $root 'out' }
 $scansRegression = if ($env:SCANS_REGRESSION) { $env:SCANS_REGRESSION } else { Join-Path $root 'scans-regression' }
-# Project folders for bench: read-write, unlike $scans.
+# Project folders for workspace: read-write, unlike $scans.
 $projects = if ($env:PROJECTS) { $env:PROJECTS } else { Join-Path $root 'projects' }
 
 # The version lives only in open_point_stitch/__init__.py; the image tag, badge and output all read it.
@@ -42,7 +42,7 @@ $versionMatch = [regex]::Match($initPy, '__version__\s*=\s*"([^"]+)"')
 if (-not $versionMatch.Success) { Write-Error "Could not find __version__ in open_point_stitch\__init__.py" }
 $stitchVersion = $versionMatch.Groups[1].Value
 $image = "open-point-stitcher:$stitchVersion"
-$benchName = 'open-point-bench'
+$workspaceName = 'open-point-workspace'
 
 # BUILD_TIME is a build ARG so it changes on every build (a RUN in the Dockerfile would be cached).
 function New-BuildTime { [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ') }
@@ -86,78 +86,91 @@ if (Test-Path $scansRegression) {
   $mounts += @('-v', "${scansRegression}:/scans-regression:ro")
 }
 
-# Dev mode bind-mounts the source read-only in a container named open-point-bench-dev, so code changes show on reload.
-function Get-BenchArgs([bool]$dev) {
+# Dev mode bind-mounts the source read-only in a container named open-point-workspace-dev, so code changes show on reload.
+function Get-WorkspaceArgs([bool]$dev) {
   if ($dev) {
     # Use string interpolation, not + concatenation, inside @(...): PowerShell splits the latter into separate args.
     $openPointMount = "$(Join-Path $root 'open_point_stitch'):/app/open_point_stitch:ro"
     $toolsMount = "$(Join-Path $root 'tools'):/app/tools:ro"
     $testsMount = "$(Join-Path $root 'tests'):/app/tests:ro"
-    $benchHtmlMount = "$(Join-Path $root 'placement_bench.html'):/app/placement_bench.html:ro"
+    $workspaceHtmlMount = "$(Join-Path $root 'workspace.html'):/app/workspace.html:ro"
     return @{
-      Name = "$benchName-dev"
+      Name = "$workspaceName-dev"
       ExtraMounts = @(
         '-v', $openPointMount,
         '-v', $toolsMount,
         '-v', $testsMount,
-        '-v', $benchHtmlMount,
+        '-v', $workspaceHtmlMount,
         '-e', 'OPENPOINT_DEV_MODE=1'
       )
     }
   }
-  return @{ Name = $benchName; ExtraMounts = @() }
+  return @{ Name = $workspaceName; ExtraMounts = @() }
+}
+
+# The container's names before 0.70.0 (bench) and before 0.50.0 (nomad-bench); removed so they do not fight over port 8080.
+function Remove-LegacyWorkspaceContainers([string]$name) {
+  foreach ($old in 'open-point-bench', 'nomad-bench') {
+    docker rm -f ($name -replace '^open-point-workspace', $old) 2>$null | Out-Null
+  }
 }
 
 $isDev = $Rest -contains '-Dev'
+
+# The launcher commands before 0.70.0, kept for one release: warn, then run the renamed one.
+if ($Command -match '^bench(-stop|-logs|-update)?$') {
+  $Command = $Command -replace '^bench', 'workspace'
+  Write-Warning "renamed to '$Command': 'bench' commands are deprecated and will be removed in the next release."
+}
 
 # Read only: saved versions the golden folder names are never tidied away.
 $golden = Join-Path $root 'golden'
 $goldenMounts = @()
 if (Test-Path $golden) { $goldenMounts = @('-v', "${golden}:/golden:ro", '-e', 'OPENPOINT_GOLDEN_DIR=/golden') }
 
-if ($Command -eq 'bench') {
-  $b = Get-BenchArgs $isDev
-  $benchContainerName = $b.Name
-  $benchExtraMounts = $b.ExtraMounts
-  $existing = docker ps -a -q -f "name=^$benchContainerName`$"
+if ($Command -eq 'workspace') {
+  $b = Get-WorkspaceArgs $isDev
+  $workspaceContainerName = $b.Name
+  $workspaceExtraMounts = $b.ExtraMounts
+  $existing = docker ps -a -q -f "name=^$workspaceContainerName`$"
   if ($existing) {
-    Write-Error "A container named $benchContainerName already exists. Use '.\stitch.ps1 bench-update' to replace it, or '.\stitch.ps1 bench-stop' to remove it first."
+    Write-Error "A container named $workspaceContainerName already exists. Use '.\stitch.ps1 workspace-update' to replace it, or '.\stitch.ps1 workspace-stop' to remove it first."
   }
   Write-Host "OpenPointStitcher ($stitchVersion$(if($isDev){', dev mode'})): http://localhost:8080"
   # Published on 127.0.0.1 only, so nothing else on the network can reach it. Detached and named.
-  docker run -d @gpuArgs --name $benchContainerName -v "${scans}:/scans:ro" -v "${out}:/out" -v "${projects}:/projects" `
-    -p 127.0.0.1:8080:8080 @goldenMounts @benchExtraMounts $image bench
+  docker run -d @gpuArgs --name $workspaceContainerName -v "${scans}:/scans:ro" -v "${out}:/out" -v "${projects}:/projects" `
+    -p 127.0.0.1:8080:8080 @goldenMounts @workspaceExtraMounts $image workspace
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-  Write-Host "running as '$benchContainerName'. '.\stitch.ps1 bench-logs' to watch it, '.\stitch.ps1 bench-stop' to stop it."
+  Write-Host "running as '$workspaceContainerName'. '.\stitch.ps1 workspace-logs' to watch it, '.\stitch.ps1 workspace-stop' to stop it."
   exit 0
 }
 
-if ($Command -eq 'bench-stop') {
-  $benchContainerName = (Get-BenchArgs $isDev).Name
-  docker rm -f $benchContainerName 2>$null | Out-Null
-  Write-Host "stopped and removed '$benchContainerName' (if it existed)."
+if ($Command -eq 'workspace-stop') {
+  $workspaceContainerName = (Get-WorkspaceArgs $isDev).Name
+  docker rm -f $workspaceContainerName 2>$null | Out-Null
+  Remove-LegacyWorkspaceContainers $workspaceContainerName
+  Write-Host "stopped and removed '$workspaceContainerName' (if it existed)."
   exit 0
 }
 
-if ($Command -eq 'bench-logs') {
-  $benchContainerName = (Get-BenchArgs $isDev).Name
-  docker logs -f $benchContainerName
+if ($Command -eq 'workspace-logs') {
+  $workspaceContainerName = (Get-WorkspaceArgs $isDev).Name
+  docker logs -f $workspaceContainerName
   exit $LASTEXITCODE
 }
 
-if ($Command -eq 'bench-update') {
+if ($Command -eq 'workspace-update') {
   # Rebuild and replace the running container (a build alone leaves it untouched).
   Invoke-Build
-  $b = Get-BenchArgs $isDev
-  $benchContainerName = $b.Name
-  $benchExtraMounts = $b.ExtraMounts
-  docker rm -f $benchContainerName 2>$null | Out-Null
-  # The bench's name before 0.50.0; remove it so the two do not fight over port 8080.
-  docker rm -f ($benchContainerName -replace '^open-point-bench', 'nomad-bench') 2>$null | Out-Null
-  docker run -d @gpuArgs --name $benchContainerName -v "${scans}:/scans:ro" -v "${out}:/out" -v "${projects}:/projects" `
-    -p 127.0.0.1:8080:8080 @goldenMounts @benchExtraMounts $image bench
+  $b = Get-WorkspaceArgs $isDev
+  $workspaceContainerName = $b.Name
+  $workspaceExtraMounts = $b.ExtraMounts
+  docker rm -f $workspaceContainerName 2>$null | Out-Null
+  Remove-LegacyWorkspaceContainers $workspaceContainerName
+  docker run -d @gpuArgs --name $workspaceContainerName -v "${scans}:/scans:ro" -v "${out}:/out" -v "${projects}:/projects" `
+    -p 127.0.0.1:8080:8080 @goldenMounts @workspaceExtraMounts $image workspace
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-  Write-Host "replaced '$benchContainerName': now running $stitchVersion. Reload the browser tab to pick it up."
+  Write-Host "replaced '$workspaceContainerName': now running $stitchVersion. Reload the browser tab to pick it up."
   exit 0
 }
 
@@ -238,7 +251,7 @@ if ($Command -in @('qa-quick', 'qa-medium', 'qa-slow') -or ($suite -and -not $fr
   $src = @('-v', "$(Join-Path $root 'open_point_stitch'):/app/open_point_stitch:ro", '-v', "$(Join-Path $root 'tools'):/app/tools:ro",
            '-v', "$(Join-Path $root 'tests'):/app/tests:ro", '-v', "$(Join-Path $root 'ui-src/src'):/app/ui-src/src:ro",
            '-v', "$(Join-Path $root 'pyproject.toml'):/app/pyproject.toml:ro",
-           '-v', "$(Join-Path $root 'placement_bench.html'):/app/placement_bench.html:ro")
+           '-v', "$(Join-Path $root 'workspace.html'):/app/workspace.html:ro")
   # The outer @() matters: a one-item result would otherwise be a string, splatted letter by letter.
   $qaArgs = @(if ($suite) { '--suite'; $suite } else { "--$speed" }) + $extra
   if ($Rest -contains '-Changed') {
@@ -286,6 +299,6 @@ if ($suite) {
   exit $qaExit
 }
 
-# Same --gpus all as bench, so gpu-info and stitch --gpu can reach the card.
+# Same --gpus all as workspace, so gpu-info and stitch --gpu can reach the card.
 docker run --rm @gpuArgs @mounts $image $Command @Rest
 exit $LASTEXITCODE

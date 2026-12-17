@@ -1,8 +1,8 @@
 """One command that answers "is the tool working", at three speeds (the named suites in tests/suites.toml):
   --quick   pure checks, run side by side; no real scans, no browser
-  --medium  the browser suite, split across two benches on two copies of the QA project
+  --medium  the browser suite, split across two workspacees on two copies of the QA project
   --slow    the real scans: regression, acceptance and (when present) the venue canaries
-Ends with one plain verdict: safe to update the bench, or not and why."""
+Ends with one plain verdict: safe to update the workspace, or not and why."""
 from __future__ import annotations
 
 import argparse
@@ -20,7 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import qa_layers  # noqa: E402
 import quality  # noqa: E402
-from bench_api import call, request, wait_for_http  # noqa: E402
+from workspace_api import call, request, wait_for_http  # noqa: E402
 
 QA_PROJECT_NAME = "qa"
 # Test processes running at once. The Docker VM has 15 GB and a test may use 3 GB (quality.MEMORY_BUDGET_MB): 5 of them.
@@ -211,7 +211,7 @@ def _apartment():
 
 def place_where_they_belong(placement: dict) -> None:
     """Every generated scan's pose set to where it really is in the venue, as a placed project's would be. Solved
-    from the scan's known frame through the bench's own levelling, so the flat's floor lands at height 0."""
+    from the scan's known frame through the workspace's own levelling, so the flat's floor lands at height 0."""
     import numpy as np
     walks = _apartment().QA_WALKS   # first: it puts the app on the path
     from open_point_stitch.lib.poses import levelled_points, solve_yaw_translation
@@ -246,16 +246,16 @@ def browser_scans(args) -> str:
 
 
 def shard_projects_root(args, k: int) -> str:
-    """Each shard its own projects folder, so nothing a bench keeps about "the last project" is shared between
-    benches."""
+    """Each shard its own projects folder, so nothing a workspace keeps about "the last project" is shared between
+    workspacees."""
     return os.path.join(args.out, BROWSER_SET, f"lane-{k + 1}")
 
 
 def seed_shard_project(args, root: str) -> None:
     """A later shard's copy starts warm with the first shard's preview cache. The cache is keyed on each scan's own
     size and time, so a stale entry is rebuilt rather than served. Scans are imported by the server as usual."""
-    src = os.path.join(shard_projects_root(args, 0), QA_PROJECT_NAME, ".bench_cache")
-    dst = os.path.join(root, QA_PROJECT_NAME, ".bench_cache")
+    src = os.path.join(shard_projects_root(args, 0), QA_PROJECT_NAME, ".workspace_cache")
+    dst = os.path.join(root, QA_PROJECT_NAME, ".workspace_cache")
     if os.path.isdir(src) and not os.path.isdir(dst):
         shutil.copytree(src, dst)
 
@@ -267,15 +267,15 @@ def declared_browser_tests(files: dict[str, list[dict]], only: str, skip: str) -
     return [n for n in names if (not only_set or n in only_set) and n not in skip_set]
 
 
-def start_bench(args, root: str, port: int, log_path: str):
-    """A bench on the generated scans with root as its projects folder. Returns (process, its log file)."""
-    bench_env = dict(os.environ, BENCH_PREVIEW_BUILD_WORKERS="4")
+def start_workspace(args, root: str, port: int, log_path: str):
+    """A workspace on the generated scans with root as its projects folder. Returns (process, its log file)."""
+    workspace_env = dict(os.environ, WORKSPACE_PREVIEW_BUILD_WORKERS="4")
     # Server output goes to a file, never an unread pipe, which would fill and hang the server.
     log_fh = open(log_path, "w", encoding="utf-8")
-    bench = subprocess.Popen([sys.executable, "-m", "open_point_stitch.server", "--scans", browser_scans(args),
+    workspace = subprocess.Popen([sys.executable, "-m", "open_point_stitch.server", "--scans", browser_scans(args),
                               "--out", args.out, "--projects", root, "--port", str(port)],
-                             cwd=HERE, stdout=log_fh, stderr=subprocess.STDOUT, text=True, env=bench_env)
-    return bench, log_fh
+                             cwd=HERE, stdout=log_fh, stderr=subprocess.STDOUT, text=True, env=workspace_env)
+    return workspace, log_fh
 
 
 def _stop(server: subprocess.Popen, log_fh) -> None:
@@ -297,9 +297,9 @@ def save_start_layout(args, start: str) -> None:
     shutil.rmtree(root, ignore_errors=True)
     os.makedirs(root)
     base_url = f"http://127.0.0.1:{args.port}"
-    bench, log_fh = start_bench(args, root, args.port, os.path.join(args.out, "qa_bench_server_layout.log"))
+    workspace, log_fh = start_workspace(args, root, args.port, os.path.join(args.out, "qa_workspace_server_layout.log"))
     try:
-        wait_for_http(f"{base_url}/api/version", 60.0, "bench server startup")
+        wait_for_http(f"{base_url}/api/version", 60.0, "workspace server startup")
         ensure_qa_project(base_url)
         wait_for_all_scans_ready(base_url, args.scan_build_timeout)
         with sync_playwright() as pw:
@@ -311,7 +311,7 @@ def save_start_layout(args, start: str) -> None:
             page.evaluate("() => savePlacement()")
             browser.close()
     finally:
-        _stop(bench, log_fh)
+        _stop(workspace, log_fh)
     with open(os.path.join(root, QA_PROJECT_NAME, "placement.json"), encoding="utf-8") as fh:
         placement = json.load(fh)
     if not placement.get("scans"):
@@ -323,34 +323,34 @@ def save_start_layout(args, start: str) -> None:
 
 
 def run_browser_shard(args, files: list[str], k: int, n: int, port: int, results: dict) -> None:
-    """Start a bench on this shard's copy of the QA project, wait for its previews, run this shard's tests on it."""
+    """Start a workspace on this shard's copy of the QA project, wait for its previews, run this shard's tests on it."""
     root = shard_projects_root(args, k)
     project = QA_PROJECT_NAME
     base_url = f"http://127.0.0.1:{port}"
-    log_path = os.path.join(args.out, f"qa_bench_server{'' if k == 0 else f'_{k + 1}'}.log")
-    bench, log_fh = start_bench(args, root, port, log_path)
+    log_path = os.path.join(args.out, f"qa_workspace_server{'' if k == 0 else f'_{k + 1}'}.log")
+    workspace, log_fh = start_workspace(args, root, port, log_path)
     timing = {}
     try:
         try:
             t0 = time.time()
-            timing["server start"] = wait_for_http(f"{base_url}/api/version", 60.0, "bench server startup")
+            timing["server start"] = wait_for_http(f"{base_url}/api/version", 60.0, "workspace server startup")
             if k > 0:
                 seed_shard_project(args, root)
             ensure_qa_project(base_url, project)
             timing["scan previews"], n_scans = wait_for_all_scans_ready(base_url, args.scan_build_timeout)
-            print(f"[shard {k + 1}] bench on {root}/{project} ready after {time.time() - t0:.1f}s ({n_scans} scans)", flush=True)
+            print(f"[shard {k + 1}] workspace on {root}/{project} ready after {time.time() - t0:.1f}s ({n_scans} scans)", flush=True)
         except (TimeoutError, RuntimeError) as exc:
-            c = Check(f"bench server readiness (shard {k + 1})", "medium")
+            c = Check(f"workspace server readiness (shard {k + 1})", "medium")
             c.detail = str(exc)
-            if bench.poll() is not None:
+            if workspace.poll() is not None:
                 log_fh.flush()
                 with open(log_path, encoding="utf-8", errors="replace") as fh:
-                    c.detail += "\nbench server output:\n" + fh.read()[-4000:]
+                    c.detail += "\nworkspace server output:\n" + fh.read()[-4000:]
             results[k] = ([c], "", 1, timing)
             return
         t0 = time.time()
-        env = {**os.environ, "BENCH_URL": base_url, "ONLY_TESTS": args.only, "SKIP_TESTS": args.skip,
-               "BENCH_PROJECT": project, "PROJECT_DIR": os.path.join(root, project)}
+        env = {**os.environ, "WORKSPACE_URL": base_url, "ONLY_TESTS": args.only, "SKIP_TESTS": args.skip,
+               "WORKSPACE_PROJECT": project, "PROJECT_DIR": os.path.join(root, project)}
         if n > 1:
             env["BROWSER_SHARD"] = f"{k}/{n}"
         rc, out = _run(qa_layers.PYTEST + files + ["-m", "medium", "-q", "-s", "--tb=short"], env=env,
@@ -370,13 +370,13 @@ def run_browser_shard(args, files: list[str], k: int, n: int, port: int, results
                 checks.append(c)
         results[k] = (checks, out, rc, timing)
     finally:
-        _stop(bench, log_fh)
+        _stop(workspace, log_fh)
 
 
 def run_browser_layer(args, files: dict[str, list[dict]]) -> tuple[list[Check], dict]:
     """Every selected browser test must report exactly once across the shards, and each shard must exit cleanly."""
     n = max(1, args.browser_shards)
-    # Every bench starts from the same saved layout, so whatever one run leaves behind cannot reach the next.
+    # Every workspace starts from the same saved layout, so whatever one run leaves behind cannot reach the next.
     browser_scans(args)   # before the shards start, so two of them never write it at once
     start = os.path.join(args.out, BROWSER_SET, "start-placement.json")
     if not os.path.exists(start):
@@ -449,7 +449,7 @@ def run_canaries(args) -> list[Check]:
 
 
 def verdict(checks: list[Check], ran: dict, partial_reasons: list[str], elapsed: float) -> tuple[str, int]:
-    """The one page: safe to update the bench, or not and why, naming the failed layer and the first thing to read."""
+    """The one page: safe to update the workspace, or not and why, naming the failed layer and the first thing to read."""
     names = {"quick": "quick (pure checks)", "medium": "medium (browser)", "slow": "slow (real scans)"}
     lines = ["=" * 70, "VERDICT", "=" * 70]
     failed = [c for c in checks if not c.ok]
@@ -465,7 +465,7 @@ def verdict(checks: list[Check], ran: dict, partial_reasons: list[str], elapsed:
     lines.append("")
     if failed:
         first = failed[0]
-        lines.append(f"NOT SAFE to update the bench: the {names.get(first.layer, first.layer)} layer failed "
+        lines.append(f"NOT SAFE to update the workspace: the {names.get(first.layer, first.layer)} layer failed "
                      f"({len(failed)} check(s)).")
         lines.append(f"First thing to look at: {first.name}: {first.detail.splitlines()[0] if first.detail else ''}")
         lines.append("QA FAILED")
@@ -473,11 +473,11 @@ def verdict(checks: list[Check], ran: dict, partial_reasons: list[str], elapsed:
     elif partial_reasons or not all(ran.get(k) for k in ("quick", "medium", "slow")):
         lines.append("NOT A FULL CHECK: everything that ran passed, but " +
                      "; ".join(partial_reasons or ["not every layer ran"]) +
-                     ". Run `.\\stitch.ps1 qa all` before updating the bench.")
+                     ". Run `.\\stitch.ps1 qa all` before updating the workspace.")
         lines.append("QA PARTIAL")
         code = 0
     else:
-        lines.append("SAFE to update the bench: all three layers ran and passed.")
+        lines.append("SAFE to update the workspace: all three layers ran and passed.")
         lines.append("QA PASSED")
         code = 0
     return "\n".join(lines), code
@@ -498,7 +498,7 @@ def main() -> int:
     ap.add_argument("--medium", action="store_true", help="the browser suite")
     ap.add_argument("--slow", action="store_true", help="the real scans: regression, acceptance, canaries")
     ap.add_argument("--lanes", type=int, default=MAX_LANES, help="quick-layer files run side by side (at most 5)")
-    ap.add_argument("--browser-shards", type=int, default=2, help="benches the browser suite is split across")
+    ap.add_argument("--browser-shards", type=int, default=2, help="workspacees the browser suite is split across")
     ap.add_argument("--touched", default="", help="comma-separated changed files: quick runs only what they reach (PARTIAL)")
     ap.add_argument("--no-canaries", action="store_true", help="slow layer without the venue canaries (PARTIAL)")
     ap.add_argument("--fast", action="store_true", help="skip the real-venue regression test (PARTIAL)")
@@ -570,7 +570,7 @@ def main() -> int:
         print(f"quick layer: {time.time() - t0:.1f}s wall clock", flush=True)
         return out
 
-    # Slow and medium share nothing (own processes, own folders, the benches on their own ports): run together.
+    # Slow and medium share nothing (own processes, own folders, the workspacees on their own ports): run together.
     def slow_layer() -> list[Check]:
         print("=" * 70 + "\nQA SLOW: real scans (each test its own process)\n" + "=" * 70, flush=True)
         files = qa_layers.layer_files(rows, "slow")
@@ -584,7 +584,7 @@ def main() -> int:
         return out
 
     def medium_layer() -> list[Check]:
-        print("=" * 70 + f"\nQA MEDIUM: browser tests on {args.browser_shards} bench(es), each on its own project "
+        print("=" * 70 + f"\nQA MEDIUM: browser tests on {args.browser_shards} workspace(es), each on its own project "
               "copy\n" + "=" * 70, flush=True)
         t0 = time.time()
         out, timings = run_browser_layer(args, qa_layers.layer_files(rows, "medium"))
@@ -646,7 +646,7 @@ def main() -> int:
         print("\n" + "=" * 70 + "\nCOVERAGE: what no test reaches\n" + "=" * 70, flush=True)
         _run([sys.executable, os.path.join(HERE, "tools", "measurements", "test_coverage.py"),
               "--py-data", os.path.join(cov_folder, "data"), "--rc", os.path.join(cov_folder, "coveragerc"),
-              "--js", os.path.join(cov_folder, "js"), "--html", os.path.join(HERE, "placement_bench.html"),
+              "--js", os.path.join(cov_folder, "js"), "--html", os.path.join(HERE, "workspace.html"),
               "--out", os.path.join(cov_folder, "report.json")])
     elif cov_folder:
         os.environ.pop("COVERAGE_PROCESS_START", None)

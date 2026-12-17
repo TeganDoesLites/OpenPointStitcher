@@ -81,7 +81,7 @@ def test_a_landmark_named_in_two_scans_links_them_in_a_run(page, project_file):
 def test_settle_to_measurements_moves_the_other_scan_until_the_tape_reads_true(page):
     """settlePoses() on made-up scans: a 4 m room, scan a (the reference) sees its west wall, scan b its east wall
     and both see the south wall. b sits 30 mm too far east, so the layout reads 4.03 m where the tape read 4.00 m.
-    Settling moves b, not a, until the reading is within 2 mm, and leaves the poses as they were (the bench applies
+    Settling moves b, not a, until the reading is within 2 mm, and leaves the poses as they were (the workspace applies
     them with one undo step)."""
     _goto(page)
     got = page.evaluate("""() => {

@@ -1,4 +1,4 @@
-"""Turning, tilting and placing scans: yaw rotations, the bench's tilt order, a scan's levelled frame, and the
+"""Turning, tilting and placing scans: yaw rotations, the workspace's tilt order, a scan's levelled frame, and the
 closed-form yaw-and-shift fit between matched points. Every module that turns a scan uses these."""
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ def roll_matrix3(deg: float) -> np.ndarray:
 
 
 def tilt_matrix3(pitch_deg: float, roll_deg: float, yaw_deg: float) -> np.ndarray:
-    """A scan's rotation as the bench draws it: yaw, then the hand-set roll, then pitch (world axes)."""
+    """A scan's rotation as the workspace draws it: yaw, then the hand-set roll, then pitch (world axes)."""
     return pitch_matrix3(pitch_deg) @ roll_matrix3(roll_deg) @ yaw_matrix3(yaw_deg)
 
 
@@ -149,7 +149,7 @@ def solve_yaw_translation(src: np.ndarray, tgt: np.ndarray,
 
 @dataclass
 class ScanPose:
-    """Where the bench draws a scan: heading, position of its floor-level origin, and the hand-set tilt."""
+    """Where the workspace draws a scan: heading, position of its floor-level origin, and the hand-set tilt."""
     yaw_deg: float = 0.0
     x_m: float = 0.0
     y_m: float = 0.0
@@ -168,7 +168,7 @@ class ScanPose:
                    pitch_deg=float(s.get(prefix + "pitch_deg", 0.0)), roll_deg=float(s.get(prefix + "roll_deg", 0.0)))
 
     def place(self, local: np.ndarray) -> np.ndarray:
-        """Levelled, floor-relative points (N x 3) to where the bench draws them: yaw, roll, pitch, then shift."""
+        """Levelled, floor-relative points (N x 3) to where the workspace draws them: yaw, roll, pitch, then shift."""
         return local @ tilt_matrix3(self.pitch_deg, self.roll_deg, self.yaw_deg).T + np.array([self.x_m, self.y_m, self.z_m])
 
 
@@ -181,7 +181,7 @@ def world_cloud_points(payload: dict, pose: ScanPose) -> np.ndarray:
 
 
 def world_cloud_points_as_drawn(payload: dict, pose: ScanPose) -> np.ndarray:
-    """Preview points where the bench draws them, hand tilt included."""
+    """Preview points where the workspace draws them, hand tilt included."""
     return pose.place(np.column_stack([np.asarray(payload["xy"], dtype=float).reshape(-1, 2),
                                        np.asarray(payload["h"], dtype=float)]))
 

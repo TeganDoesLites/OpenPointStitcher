@@ -1,4 +1,4 @@
-// Finds text and controls that land on top of each other or are cut off. Evaluated in the bench page by
+// Finds text and controls that land on top of each other or are cut off. Evaluated in the workspace page by
 // tests/browser/. Returns { items, overlaps, covered, clipped, cutOff }; each entry has rects, boxes in
 // page pixels, so a caller can outline them in a screenshot.
 () => {

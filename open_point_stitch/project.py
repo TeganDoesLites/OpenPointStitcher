@@ -64,7 +64,7 @@ def project_file_path(pdir: str) -> str:
 # server.py adds settings and last_run on first write.
 _DEFAULT_PROJECT_FILE = {
     "schema": SCHEMA,
-    "note": "per-scan yaw and position from the placement bench; scans are gravity levelled",
+    "note": "per-scan yaw and position from the workspace; scans are gravity levelled",
     "scans": [],
     "anchors": [],
     "exclusions": [],

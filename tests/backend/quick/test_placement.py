@@ -126,7 +126,7 @@ def test_saved_links_load_the_same_for_the_file_reader_and_the_server():
     assert from_file[0].id == "anchor-0" and from_file[0].members[0].n_points == 1
 
 
-def test_a_placement_places_points_as_the_bench_draws_them():
+def test_a_placement_places_points_as_the_workspace_draws_them():
     p = Placement(name="x", yaw_deg=30.0, pitch_deg=2.0, roll_deg=-1.0, tx=4.0, ty=-1.0, tz=0.5)
     local = np.array([[1.0, 2.0, 0.3], [0.0, 0.0, 0.0]])
     level_identity = p.matrix()                     # floor_z 0 and no levelling: the same move as pose.place

@@ -1,4 +1,4 @@
-# QA image: the shipping image plus a headless browser, so the bench can be tested automatically. Kept separate so
+# QA image: the shipping image plus a headless browser, so the workspace can be tested automatically. Kept separate so
 # the shipping image never carries a test browser. STITCH_VERSION must name an already-built tool image.
 ARG STITCH_VERSION
 FROM open-point-stitcher:${STITCH_VERSION}

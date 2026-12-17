@@ -8,27 +8,27 @@ import time
 import urllib.parse
 import pytest
 
-from helpers import (BENCH_PROJECT, BENCH_URL, LOAD_TIMEOUT_MS, PROJECT_DIR, _goto, _wait_previews, call)
+from helpers import (WORKSPACE_PROJECT, WORKSPACE_URL, LOAD_TIMEOUT_MS, PROJECT_DIR, _goto, _wait_previews, call)
 
 
 def test_bookmarked_project_url_opens_that_project(page):
-    """A ?project=<name> bookmark opens the bench with that project, not a raw JSON error: the server routes on the
+    """A ?project=<name> bookmark opens the workspace with that project, not a raw JSON error: the server routes on the
     path without its query string. Uses whichever project tools/qa.py opened."""
-    active = call(f"{BENCH_URL}/api/projects", "GET", timeout=10).get("active")
+    active = call(f"{WORKSPACE_URL}/api/projects", "GET", timeout=10).get("active")
     assert active, "no project is open server-side - nothing real to bookmark against"
 
     errors = []
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
-    page.goto(f"{BENCH_URL}/?project={urllib.parse.quote(active)}",
+    page.goto(f"{WORKSPACE_URL}/?project={urllib.parse.quote(active)}",
              wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
     _wait_previews(page)
     gate_visible = page.evaluate("() => getComputedStyle($('projectGate')).display !== 'none'")
-    assert not gate_visible, "the picker is still showing - the bookmark URL did not open the bench"
+    assert not gate_visible, "the picker is still showing - the bookmark URL did not open the workspace"
     title = page.locator("#topbarTitle").inner_text()
     assert active in title, f"topbar shows {title!r}, expected it to name the opened project {active!r}"
     real_errors = [e for e in errors if not e.startswith("Failed to load resource")]
     assert not real_errors, f"console error(s) loading a bookmarked project URL: {real_errors}"
-    print(f"    /?project={active!r} opened the bench directly, no picker, no console errors")
+    print(f"    /?project={active!r} opened the workspace directly, no picker, no console errors")
 
 
 def test_bookmarked_url_for_missing_project_shows_readable_message(page):
@@ -37,7 +37,7 @@ def test_bookmarked_url_for_missing_project_shows_readable_message(page):
     missing_name = "Definitely Not A Real Project " + str(int(time.time()))
     errors = []
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
-    page.goto(f"{BENCH_URL}/?project={urllib.parse.quote(missing_name)}",
+    page.goto(f"{WORKSPACE_URL}/?project={urllib.parse.quote(missing_name)}",
              wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
     page.wait_for_function(
         "() => getComputedStyle($('projectGate')).display !== 'none'",
@@ -63,7 +63,7 @@ def test_start_screen_no_silent_resume_and_actions_present(page):
     server's open project."""
     errors = []
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
-    page.goto(BENCH_URL, wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
+    page.goto(WORKSPACE_URL, wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
     page.wait_for_function(
         "() => getComputedStyle($('projectGate')).display !== 'none'",
         timeout=LOAD_TIMEOUT_MS,
@@ -76,8 +76,8 @@ def test_start_screen_no_silent_resume_and_actions_present(page):
     # a last_opened.
     continue_btn = page.locator("#startContinue")
     assert continue_btn.is_visible(), "Continue-with-X did not show even though a project was just opened"
-    assert BENCH_PROJECT in continue_btn.inner_text(), (
-        f"Continue button reads {continue_btn.inner_text()!r}, expected it to name {BENCH_PROJECT!r}"
+    assert WORKSPACE_PROJECT in continue_btn.inner_text(), (
+        f"Continue button reads {continue_btn.inner_text()!r}, expected it to name {WORKSPACE_PROJECT!r}"
     )
     assert page.locator("#startOpenExisting").is_visible()
     assert page.locator("#startNewProject").is_visible()
@@ -85,12 +85,12 @@ def test_start_screen_no_silent_resume_and_actions_present(page):
 
     real_errors = [e for e in errors if not e.startswith("Failed to load resource")]
     assert not real_errors, f"console error(s) on the start screen: {real_errors}"
-    print(f"    bare load: start screen shown, no silent resume, Continue names {BENCH_PROJECT!r}")
+    print(f"    bare load: start screen shown, no silent resume, Continue names {WORKSPACE_PROJECT!r}")
 
 
 def test_start_new_project_overlay_opens_and_cancels(page):
     """Start a new project opens the overlay; Cancel closes it without creating anything."""
-    page.goto(BENCH_URL, wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
+    page.goto(WORKSPACE_URL, wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
     page.wait_for_function(
         "() => getComputedStyle($('projectGate')).display !== 'none'", timeout=LOAD_TIMEOUT_MS)
     page.locator("#startNewProject").click()
@@ -135,7 +135,7 @@ def test_scans_from_anywhere_import_into_a_new_project_and_an_open_one(page):
             fh.write("not a scan\n")
         before = {f: os.path.getmtime(os.path.join(src, f)) for f in os.listdir(src)}
 
-        page.goto(BENCH_URL, wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
+        page.goto(WORKSPACE_URL, wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
         page.wait_for_function("() => getComputedStyle($('projectGate')).display !== 'none'", timeout=LOAD_TIMEOUT_MS)
         page.locator("#startNewProject").click()
         page.locator("#gateNewName").fill(name)
@@ -195,15 +195,15 @@ def test_scans_from_anywhere_import_into_a_new_project_and_an_open_one(page):
 
 def test_open_existing_modal_opens_a_project(page):
     """Open a project from the Open existing modal, with a real click on a real row."""
-    page.goto(BENCH_URL, wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
+    page.goto(WORKSPACE_URL, wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
     page.wait_for_function(
         "() => getComputedStyle($('projectGate')).display !== 'none'", timeout=LOAD_TIMEOUT_MS)
     page.locator("#startOpenExisting").click()
     page.wait_for_function("() => getComputedStyle($('openExistingModal')).display !== 'none'")
     rows = page.locator("#openExistingList .modalRow")
     assert rows.count() >= 1, "the Open-existing modal has no project rows"
-    target = rows.filter(has_text=BENCH_PROJECT)
-    assert target.count() == 1, f"no row for {BENCH_PROJECT!r} in the Open-existing modal"
+    target = rows.filter(has_text=WORKSPACE_PROJECT)
+    assert target.count() == 1, f"no row for {WORKSPACE_PROJECT!r} in the Open-existing modal"
     opens = []
     page.on("request", lambda r: opens.append(r.url) if r.method == "POST" and r.url.endswith("/open") else None)
     target.first.click()
@@ -213,17 +213,17 @@ def test_open_existing_modal_opens_a_project(page):
         if (!row || !row.isConnected) return 'navigated';
         row.click(); row.click();
         return row.querySelector('.pmeta').textContent;
-    }""", BENCH_PROJECT)
+    }""", WORKSPACE_PROJECT)
     assert shown in ("Opening...", "navigated"), f"the clicked row reads {shown!r}, not Opening..."
     page.wait_for_function(          # the click navigates: the new page's script may not have defined $ yet
         "() => typeof $ === 'function' && $('app') && $('app').classList.contains('open')", timeout=LOAD_TIMEOUT_MS)
     assert len(opens) == 2, f"expected one open from the picker plus the page's own, got {len(opens)}: {opens}"
-    assert f"project={urllib.parse.quote(BENCH_PROJECT)}" in page.url or BENCH_PROJECT in page.url, (
-        f"opening {BENCH_PROJECT!r} from the modal did not put it in the URL: {page.url}"
+    assert f"project={urllib.parse.quote(WORKSPACE_PROJECT)}" in page.url or WORKSPACE_PROJECT in page.url, (
+        f"opening {WORKSPACE_PROJECT!r} from the modal did not put it in the URL: {page.url}"
     )
     title = page.locator("#topbarTitle").inner_text()
-    assert BENCH_PROJECT in title, f"topbar reads {title!r} after opening from the modal"
-    print(f"    Open-existing modal: listed {rows.count()} project(s), opened {BENCH_PROJECT!r} from a row click")
+    assert WORKSPACE_PROJECT in title, f"topbar reads {title!r} after opening from the modal"
+    print(f"    Open-existing modal: listed {rows.count()} project(s), opened {WORKSPACE_PROJECT!r} from a row click")
 
 
 def test_switch_project_returns_to_start_screen(page):

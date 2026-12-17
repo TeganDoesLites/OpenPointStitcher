@@ -110,14 +110,14 @@ export default function MenuBar() {
 
   useEffect(() => {
     const close = () => setOpen(null);
-    window.addEventListener("bench:closemenus", close);
+    window.addEventListener("workspace:closemenus", close);
     // A setting's "?" asks for the Help modal to open at that setting's entry. Settings and Help are separate roots,
-    // so this goes through a window event, like "bench:closemenus".
+    // so this goes through a window event, like "workspace:closemenus".
     const openHelp = (e) => { setHelpAnchor(e.detail?.anchor ?? null); setHelpOpen(true); };
-    window.addEventListener("bench:openHelp", openHelp);
+    window.addEventListener("workspace:openHelp", openHelp);
     return () => {
-      window.removeEventListener("bench:closemenus", close);
-      window.removeEventListener("bench:openHelp", openHelp);
+      window.removeEventListener("workspace:closemenus", close);
+      window.removeEventListener("workspace:openHelp", openHelp);
     };
   }, []);
 

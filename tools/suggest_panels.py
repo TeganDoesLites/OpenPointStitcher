@@ -1,5 +1,5 @@
 """Suggest door and cabinet labels in a project for review: found by the panel finder, judged by the trained model
-(tools/train_panels.py), written into placement.json as labels with source "suggestion". The bench shows them
+(tools/train_panels.py), written into placement.json as labels with source "suggestion". The workspace shows them
 paler than drawn labels, with keep and drop; training ignores them until kept.
 
     python tools/suggest_panels.py "/projects/My Apartment"            # say what it would suggest

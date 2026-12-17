@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button, Group, Divider } from "@mantine/core";
-import { benchReady, useEveryFrame } from "./bridge.js";
+import { workspaceReady, useEveryFrame } from "./bridge.js";
 
 // View/tool/clip toolbar. Keep the ids, data-view/data-tool attributes and the on class: hotkeys, menus and tests use
 // them. State is read from the page globals; clicks call the page's functions.
@@ -21,7 +21,7 @@ const CLIP_TITLE =
   "Clip box on/off, for every axis enabled in the Clip section of the sidebar. Works in any view, not a camera mode - see the Clip section's own '?' for detail.";
 
 function readState() {
-  if (!benchReady()) return { view: "plan", tool: "navigate", clip: false };
+  if (!workspaceReady()) return { view: "plan", tool: "navigate", clip: false };
   return { view, tool, clip: clipMasterOn && anyClipAxisOn() };
 }
 

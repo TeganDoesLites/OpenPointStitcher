@@ -7,15 +7,15 @@ import os
 import time
 import urllib.parse
 
-from bench_api import call  # noqa: F401  (tests use it from here)
+from workspace_api import call, env  # noqa: F401  (tests use call from here)
 
 
-BENCH_URL = os.environ.get("BENCH_URL", "http://127.0.0.1:8080")
+WORKSPACE_URL = env("WORKSPACE_URL", "http://127.0.0.1:8080")
 
 
 # The QA project's folder: every save lands inside the open project. _goto opens it with ?project=. Checks that need
 # the folder skip without it.
-BENCH_PROJECT = os.environ.get("BENCH_PROJECT", "qa")
+WORKSPACE_PROJECT = env("WORKSPACE_PROJECT", "qa")
 
 
 PROJECT_DIR = os.environ.get("PROJECT_DIR")
@@ -43,7 +43,7 @@ def _goto(page):
             page.expected_404 = True
     page.on("response", _on_response)
     t0 = time.time()
-    page.goto(f"{BENCH_URL}/?project={urllib.parse.quote(BENCH_PROJECT)}",
+    page.goto(f"{WORKSPACE_URL}/?project={urllib.parse.quote(WORKSPACE_PROJECT)}",
               wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
     t1 = time.time()
     _wait_previews(page)
@@ -98,7 +98,7 @@ def _js_coverage_take(page):
     except Exception:  # noqa: BLE001 - a closed page has nothing left to count
         return
     for script in scripts:
-        if not script["url"].startswith(BENCH_URL):
+        if not script["url"].startswith(WORKSPACE_URL):
             continue
         for f in script["functions"]:
             r = f["ranges"][0]
@@ -122,7 +122,7 @@ def _saved_settings(page, timeout_s: float = 20.0, **want) -> dict:
     deadline = time.time() + timeout_s
     while True:
         page.wait_for_timeout(500)
-        got = call(f"{BENCH_URL}/api/settings", "GET", timeout=10)
+        got = call(f"{WORKSPACE_URL}/api/settings", "GET", timeout=10)
         if all(str(got.get(k)) == str(v) for k, v in want.items()) or time.time() > deadline:
             return got
 
@@ -283,11 +283,11 @@ def _type_x(page, text):
 
 def _restore_and_rebuild_plain(placement_path: str, original: bytes, name: str) -> None:
     """Put the project file back and have the server rebuild the scan as it was: re-processing changed the preview it
-    holds in memory, which later tests on this bench would otherwise inherit."""
+    holds in memory, which later tests on this workspace would otherwise inherit."""
     with open(placement_path, "wb") as fh:
         fh.write(original)
     try:
-        call(f"{BENCH_URL}/api/scans/{urllib.parse.quote(name)}/reprocess", "POST", timeout=300)
+        call(f"{WORKSPACE_URL}/api/scans/{urllib.parse.quote(name)}/reprocess", "POST", timeout=300)
     finally:
         with open(placement_path, "wb") as fh:          # the rebuild records reprocessed_with: [] in the file
             fh.write(original)

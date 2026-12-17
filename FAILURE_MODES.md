@@ -88,7 +88,7 @@ pairs moved. It still finishes, more slowly.
 ### A run seems stuck
 
 A run can hang in one step (a graphics card call that never returns, a pair that never settles) and keep the card
-busy without moving on. The job's process checks in every 5 seconds, so the bench can tell "alive but stuck in one
+busy without moving on. The job's process checks in every 5 seconds, so the workspace can tell "alive but stuck in one
 step" from "not answering at all".
 
 - **Notice it:** after 10 minutes with no progress, the job status reads "no progress for 10 min in <step>; it may be
@@ -143,11 +143,11 @@ drop depth, soffit shape, hanging gap, slope angle, curved-wall fit, door and wi
 
 Docker Desktop is not running. Start it, wait until it says it is running, and try again.
 
-### The bench does not open at http://localhost:8080
+### The workspace does not open at http://localhost:8080
 
-- Another program may already use port 8080: check `.\stitch.ps1 bench-logs`. Stop the other program, or stop an
-  older bench with `.\stitch.ps1 bench-stop`.
-- The bench only listens on your own machine (127.0.0.1). Another computer on your network cannot reach it, by
+- Another program may already use port 8080: check `.\stitch.ps1 workspace-logs`. Stop the other program, or stop an
+  older workspace with `.\stitch.ps1 workspace-stop`.
+- The workspace only listens on your own machine (127.0.0.1). Another computer on your network cannot reach it, by
   design.
 
 ### Runs stop or the machine crawls on big venues

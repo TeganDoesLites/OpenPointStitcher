@@ -1,13 +1,13 @@
 import { Button, Group, Stack, Table, Text, UnstyledButton } from "@mantine/core";
-import { useBenchChanges, benchReady } from "./bridge.js";
+import { useWorkspaceChanges, workspaceReady } from "./bridge.js";
 
 // The small dynamic lists in the right sidebar.
 
 // "Floor height": the heights where the selected scan has the most flat points (floor, seats, stage lip, ceiling).
 // Its "floor" and "ceiling" buttons set the same marks as the review view, which height settle uses.
 export function FloorBands() {
-  useBenchChanges();
-  if (!benchReady() || !S.length || !S[sel]) return null;
+  useWorkspaceChanges();
+  if (!workspaceReady() || !S.length || !S[sel]) return null;
   const s = S[sel];
   const max = Math.max(...s.bands.map((b) => b.n), 1);
   const near = (h, v) => v !== null && v !== undefined && Math.abs(h - v) < 0.03;
@@ -34,8 +34,8 @@ export function FloorBands() {
 
 // Named landmarks grouped by name: which scans carry each and whether it links them.
 export function LandmarksList() {
-  useBenchChanges();
-  if (!benchReady()) return null;
+  useWorkspaceChanges();
+  if (!workspaceReady()) return null;
   if (!landmarks.length) return <Text size="xs" c="dimmed" py={4}>none yet</Text>;
   const groups = new Map();
   for (const e of landmarks) {
@@ -72,8 +72,8 @@ export function LandmarksList() {
 
 // Labels, the answer key the wall finders are scored against.
 export function LabelsList() {
-  useBenchChanges();
-  if (!benchReady()) return null;
+  useWorkspaceChanges();
+  if (!workspaceReady()) return null;
   if (!labels.length) return <Text size="xs" c="dimmed" py={4}>none yet</Text>;
   const nameOf = (cls) => (LABEL_CLASSES.find((c) => c[0] === cls) || [cls, cls, [200, 200, 200]]);
   return (
@@ -111,8 +111,8 @@ function typical(rows) {
   return v.length ? v[Math.floor((v.length - 1) / 2)] : null;
 }
 export function MeasurementsList() {
-  useBenchChanges();
-  if (!benchReady()) return null;
+  useWorkspaceChanges();
+  if (!workspaceReady()) return null;
   if (!measurements.length) return <Text size="xs" c="dimmed" py={4}>none yet</Text>;
   // Both ends pinned to one scan: saved before the two-scan rule. Kept, but it checks only that scan, not how the
   // scans were put together, and settling leaves it out.
@@ -183,8 +183,8 @@ export function MeasurementsList() {
 // One kind each: exclude regions (out of alignment, kept in the export by default) or, with removals, points removed
 // in review (out of everything). Restore goes through removeExclusion() and pushUndo().
 export function ExclusionsList({ removals = false }) {
-  useBenchChanges();
-  if (!benchReady()) return null;
+  useWorkspaceChanges();
+  if (!workspaceReady()) return null;
   const rows = exclusions.map((e, i) => [e, i]).filter(([e]) => (e.source === "review") === removals);
   if (!rows.length) {
     return <Text size="xs" c="dimmed" py={4}>none yet</Text>;

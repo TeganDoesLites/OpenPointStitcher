@@ -2,11 +2,14 @@
 Memory per test is enforced by the memory_budget fixture in tests/conftest.py; the QA summary lists the heaviest ten."""
 from __future__ import annotations
 
+import os
+import re
 import subprocess
 import sys
 from types import SimpleNamespace
 
 import dupscan
+import pytest
 import quality
 
 
@@ -35,3 +38,28 @@ def test_memory_budget_fails_a_test_over_it_unless_it_says_why():
     assert quality.memory_verdict(heavy - 2, None) is None
     assert quality.memory_verdict(heavy, SimpleNamespace(kwargs={"reason": "one big scan"})) is None
     assert quality.memory_verdict(1, SimpleNamespace(kwargs={})), "a memory_heavy mark with no reason is refused"
+
+
+ATTRIBUTION_SUFFIXES = (".py", ".md", ".js", ".jsx", ".html", ".ps1", ".sh")
+
+
+def test_no_code_or_doc_credits_the_owner_by_name():
+    """State the reason, not who decided it: no "per <name>", "<name> says", "<name>'s call" or "(<name>, 2026-..)".
+    The name is the git user's, read here, so it is not written in the repo. Links and URLs that hold it are fine."""
+    def git(*args):
+        return subprocess.run(["git", *args], cwd=dupscan.ROOT, capture_output=True, text=True, encoding="utf-8")
+
+    try:
+        name, tracked = git("config", "user.name").stdout.strip(), git("ls-files")
+    except FileNotFoundError:  # the QA container has no git
+        pytest.skip("needs git")
+    if not name or tracked.returncode != 0:
+        pytest.skip("needs a git user.name and a git checkout")
+    who = re.escape(name.split()[0])
+    shape = re.compile(rf"\bper {who}\b|\b{who}(?:'s (?:call|idea|rule|decision)| (?:says|said|wants|asked|decided))\b"
+                       rf"|\({who}[,)]|\bidea \({who}", re.IGNORECASE)
+    found = [f"{path}:{n}: {line.strip()[:100]}"
+             for path in tracked.stdout.split() if path.endswith(ATTRIBUTION_SUFFIXES)
+             for n, line in enumerate(open(os.path.join(dupscan.ROOT, path), encoding="utf-8", errors="replace"), 1)
+             if shape.search(line)]
+    assert not found, "credit the reason, not the person:\n" + "\n".join(found)

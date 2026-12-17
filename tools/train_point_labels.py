@@ -4,7 +4,7 @@ on the held-out scan's labelled points. Then one network is trained on every sca
 
     python tools/train_point_labels.py "/projects/My Apartment" [more projects] [--out open_point_stitch/point_labels.json]
 
-A point inside two labels takes the one drawn last, as the bench colours it. Openings (doorway, window) are not
+A point inside two labels takes the one drawn last, as the workspace colours it. Openings (doorway, window) are not
 learned: their points are whatever is seen through them. Classes with too few labelled points are left out, and so
 is any label named with --skip. Reading a scan, it lists labels whose points sit at an unlikely height (a floor at the
 ceiling, say: drawn from above without slicing the ceiling off), so they can be fixed or skipped. Needs

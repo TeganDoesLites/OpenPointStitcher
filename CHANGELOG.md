@@ -3,11 +3,12 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
-## Unreleased
+## 0.70.0 (2026-12-17)
 
-- The fast suite also checks lint (ruff), that near-copy code does not go up, a 3 GB memory limit per test and a file size
-  limit, and prints coverage. QA runs at most five test processes at once.
-- Tests run under pytest, with named suites: `stitch.ps1 qa` lists them, `stitch.ps1 qa <suite>` runs one.
+The main screen is now called the workspace, and alignment is faster and measures walls more carefully.
+
+### Accuracy
+
 - Site measurements read the right walls. Each scan's copy of a wall now knows the side it was seen from, so a
   wall's two faces are no longer joined into one (copies used to be turned one way round and joined within 5 cm,
   averaging across a thin wall, trim or a door face). Copies of one face are joined within 7 cm of the group's
@@ -20,13 +21,31 @@ patch for fixes. One line per change.
   different scans pull: an error inside one scan cannot be fixed by moving scans. On My Apartment it moved scans
   up to 45 mm and 0.8 degrees; judged on each measurement left out of the settle in turn, the typical error went
   from 18 to 15 mm and the worst from 38 to 27 mm, and copies of one wall face agree more closely (48 to 28 mm).
-- Libraries updated: OpenCV 5.1.0.95, NumPy 2.4.6 and Open3D's dependencies; SciPy is now listed directly. Open3D
-  stays at 0.19.0: 0.20.0 is several times faster but lands the regression pair 3.5 cm off instead of 0.4 cm.
-- The generated flat can be scanned the way a real phone leaves it, for training data (`synthetic_apartment.
-  write_training_set`): heading, position and tilt drift that wander over the walk, small scale errors, tracking
-  snaps that double a wall, bowed walls, noisier returns at grazing angles, dark surfaces returning fewer points,
-  depth-smoothing ripple, ceilings reading lower with distance, and a GPS GeoData line per scan. Its sizes are measured
-  on a real aligned flat, and `tests/test_phone_scanner.py` holds them there. The QA scans do not change.
+- A scan's side of a wall is read from its floor points. A copy that cannot tell is kept apart from copies that can, and
+  measure mode draws which side each joined wall was seen from (#2).
+- The wall report reads each face of a wall apart, and gives the body thickness from the paired faces (#5).
+- A face's thickness is measured on the surface itself, not on the furniture and trim near it (#7).
+- A site measurement's two ends must be walls of two different scans; the page says so when the second pick is the same
+  scan as the first (#6).
+- Settle to measurements ignores a wall copy more than 5 cm from every other scan's copy, and leaves out a measurement
+  read from behind its wall, saying which (#12).
+
+### Speed
+
+- Each scan tries its best four partners instead of every pair, and per-scan work is done once, not once per pair: 3.6
+  times faster on My Apartment (#14).
+- A job that stops making progress is flagged as stuck after 10 minutes (`OPENPOINT_STALL_S`), can be stopped
+  automatically, and has a time budget per pair; Cancel retries if the first try fails (#3).
+
+### Workspace
+
+- **Renamed: the bench is now the workspace** (#17). `stitch.ps1 workspace`, `workspace-update`, `workspace-stop` and
+  `workspace-logs` (and the same in `stitch.sh`), compose service `workspace`, container `open-point-workspace`, page
+  `workspace.html`, environment `WORKSPACE_*`. The old `bench`, `bench-update`, `bench-stop` and `bench-logs` commands, the
+  `build-bench` command, the `BENCH_*` environment names and the `open-point-bench` container still work for this release:
+  they print a warning and run the renamed one, and `workspace-update` removes the old container. A project's preview
+  cache folder `.bench_cache` is moved to `.workspace_cache` on first open. Saved projects are unchanged.
+- Moves the guard kept back have an A to B slider, 50/50, and a best blend weighted by surface thickness (#8).
 - Points can be labelled as a person or a pet in review, and "hanging" now reads "hanging wall, beam or duct".
 - A point classifier learned from the labels drawn in review (`open_point_stitch/point_labels.py`, trained by
   `tools/train_point_labels.py`): wall, floor, ceiling, furniture, door, cabinet, hanging, curtain and more, from
@@ -38,9 +57,25 @@ patch for fixes. One line per change.
   so a twisted wall plane cannot hide a 2.5 cm closet step. Handles are not looked for. A small forest trained on
   review labels (`tools/train_panels.py`) judges each, using size, height below the ceiling, colour, the header
   above and the wall beside. Candidates also come from the scans stitched together, which are denser where they
-  overlap. The bench shows suggestions paler than drawn labels, listed with keep and drop, and training only uses
+  overlap. The workspace shows suggestions paler than drawn labels, listed with keep and drop, and training only uses
   the ones kept. On My Apartment, judged on parts of the floor plan it was not trained on, it finds about half the
   labelled doors and most cabinets, with roughly half of what it calls a door or cabinet right.
+### Developer
+
+- Tests run under pytest, with named suites: `stitch.ps1 qa` lists them, `stitch.ps1 qa <suite>` runs one.
+- The fast suite also checks lint (ruff), that near-copy code does not go up, a 3 GB memory limit per test and a file size
+  limit, and prints coverage. QA runs at most five test processes at once.
+- Repeated code in the Python package, tools, workspace page and React panels was merged, and the test helpers are
+  shared: the page script is smaller and test near-copies went from 7.1 % to 2.4 % (#15, #16).
+- A fast-suite guard fails on credits to a person by name in code and docs ("per <name>", "<name>'s call"), so comments
+  give the reason instead.
+- Libraries updated: OpenCV 5.1.0.95, NumPy 2.4.6 and Open3D's dependencies; SciPy is now listed directly. Open3D
+  stays at 0.19.0: 0.20.0 is several times faster but lands the regression pair 3.5 cm off instead of 0.4 cm.
+- The generated flat can be scanned the way a real phone leaves it, for training data (`synthetic_apartment.
+  write_training_set`): heading, position and tilt drift that wander over the walk, small scale errors, tracking
+  snaps that double a wall, bowed walls, noisier returns at grazing angles, dark surfaces returning fewer points,
+  depth-smoothing ripple, ceilings reading lower with distance, and a GPS GeoData line per scan. Its sizes are measured
+  on a real aligned flat, and `tests/test_phone_scanner.py` holds them there. The QA scans do not change.- `test_find_panels` no longer needs 12 GB (#10). `stitch.sh qa` refuses to run from Git Bash on Windows (#1).
 
 ## 0.60.1 (2026-12-15)
 

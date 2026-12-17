@@ -3,7 +3,7 @@
 services:
   stitcher:
     build: .
-    image: open-point-stitcher:${STITCH_VERSION:-0.60.1}
+    image: open-point-stitcher:${STITCH_VERSION:-0.70.0}
     volumes:
       # Your scans, mounted READ ONLY. Nothing in this tool can write to your
       # originals, and that is enforced by the mount rather than by trust.
@@ -20,11 +20,11 @@ services:
       - MKL_NUM_THREADS=${THREADS:-32}
       - NUMEXPR_NUM_THREADS=${THREADS:-32}
 
-  # The bench: http://localhost:8080. /scans is the read-only import source; /projects is read-write.
-  bench:
+  # The workspace: http://localhost:8080. /scans is the read-only import source; /projects is read-write.
+  workspace:
     build: .
-    image: open-point-stitcher:${STITCH_VERSION:-0.60.1}
-    command: bench
+    image: open-point-stitcher:${STITCH_VERSION:-0.70.0}
+    command: workspace
     volumes:
       - "${SCANS:-./scans}:/scans:ro"
       - "${OUT:-./out}:/out"
@@ -37,7 +37,7 @@ services:
   # Check with: docker compose run --rm gpu gpu-info
   gpu:
     build: .
-    image: open-point-stitcher:${STITCH_VERSION:-0.60.1}
+    image: open-point-stitcher:${STITCH_VERSION:-0.70.0}
     volumes:
       - "${SCANS:-./scans}:/scans:ro"
       - "${OUT:-./out}:/out"

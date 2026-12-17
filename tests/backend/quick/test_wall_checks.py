@@ -384,7 +384,7 @@ def test_the_floor_shows_which_face_each_scan_saw_through_a_doorway_with_a_cabin
     seg_b, pts_b = rooms["B"]
     assert _face_from_points(seg_a, pts_a, 0.0) == 1, "scan A (west, n points west) saw the west face"
     assert _face_from_points(seg_b, pts_b, 0.0) == -1, "scan B (east) saw the east face"
-    # The fixture bites: counting every height, as the bench once did, the cabinet behind the doorway outvotes B's
+    # The fixture bites: counting every height, as the workspace once did, the cabinet behind the doorway outvotes B's
     # own room.
     off = pts_b[:, :2] @ seg_b["n"] - seg_b["n"] @ seg_b["a"]
     band = (np.abs(off) > 0.1) & (np.abs(off) < 0.8)
@@ -473,17 +473,17 @@ def test_opening_a_project_freezes_edits_made_on_an_older_wall_finder_and_writes
     import glob
     import json
     import tempfile
-    import build_bench
+    import build_workspace
     from open_point_stitch.server import _freeze_wall_edits
     edits = [{"op": "delete", "at": [2.0, 2.0, 3.0, 2.0]}, {"op": "add", "wall": [0.0, 4.0, 6.0, 4.0]}]
     with tempfile.TemporaryDirectory() as tmp:
         cache = os.path.join(tmp, "cache")
         paths = {}
-        for name, version in (("old", build_bench.WALL_FINDER_SINCE - 1), ("new", build_bench.WALL_FINDER_SINCE)):
+        for name, version in (("old", build_workspace.WALL_FINDER_SINCE - 1), ("new", build_workspace.WALL_FINDER_SINCE)):
             paths[name] = os.path.join(tmp, f"{name}.pts")
             with open(paths[name], "w") as fh:
                 fh.write("1\n0 0 0 -1 0 0 0\n")
-            _, cpath = build_bench._cache_key_and_path(paths[name], cache)
+            _, cpath = build_workspace._cache_key_and_path(paths[name], cache)
             os.makedirs(os.path.dirname(cpath), exist_ok=True)
             with open(cpath, "w") as fh:
                 json.dump({"_cache_key": {"version": version}, "payload": {"walls": WALLS}}, fh)
