@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Checkbox, Text } from "@mantine/core";
 import ClipRangeTrack from "./ClipRangeTrack.jsx";
+import { useEveryFrame } from "./bridge.js";
 
 // About two thirds of the view's edge, less room for the box and the readout.
 const EDGE_SHARE = 0.66, CHROME_PX = 90, MIN_LENGTH = 120;
@@ -39,21 +40,15 @@ export default function ClipAxisSlider({ axis, orientation, style = {} }) {
   // updateClipRange() can move rangeMin/rangeMax as scans stream in.
   const draggingRef = useRef(false);
 
-  useEffect(() => {
-    let raf;
-    const tick = () => {
-      if (!draggingRef.current && typeof clip !== "undefined") {
-        const c = clip[axis];
-        setOn(c.on);
-        // Only a CHANGED value may replace the state: a fresh [lo, hi] array
-        // every frame is a new reference, i.e. a re-render 60 times a second.
-        if (c.lo != null && c.hi != null) setRange((p) => (p[0] === c.lo && p[1] === c.hi ? p : [c.lo, c.hi]));
-        if (c.rangeMin != null && c.rangeMax != null) setBounds((p) => (p[0] === c.rangeMin && p[1] === c.rangeMax ? p : [c.rangeMin, c.rangeMax]));
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+  useEveryFrame(() => {
+    if (!draggingRef.current && typeof clip !== "undefined") {
+      const c = clip[axis];
+      setOn(c.on);
+      // Only a CHANGED value may replace the state: a fresh [lo, hi] array
+      // every frame is a new reference, i.e. a re-render 60 times a second.
+      if (c.lo != null && c.hi != null) setRange((p) => (p[0] === c.lo && p[1] === c.hi ? p : [c.lo, c.hi]));
+      if (c.rangeMin != null && c.rangeMax != null) setBounds((p) => (p[0] === c.rangeMin && p[1] === c.rangeMax ? p : [c.rangeMin, c.rangeMax]));
+    }
   }, [axis]);
 
   const writeOn = (checked) => {

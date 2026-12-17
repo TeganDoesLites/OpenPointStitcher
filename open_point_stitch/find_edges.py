@@ -213,21 +213,9 @@ def edge_keypoints(points: np.ndarray, max_points: int, rng: np.random.Generator
     for i in order:
         p = pts[i]
         c = tuple(np.floor(p / radius).astype(np.int64))
-        near = False
-        for dx in (-1, 0, 1):
-            for dy in (-1, 0, 1):
-                for dz in (-1, 0, 1):
-                    for j in grid.get((c[0] + dx, c[1] + dy, c[2] + dz), ()):
-                        if np.sum((pts[j] - p) ** 2) < radius * radius:
-                            near = True
-                            break
-                    if near:
-                        break
-                if near:
-                    break
-            if near:
-                break
-        if near:
+        if any(np.sum((pts[j] - p) ** 2) < radius * radius
+               for dx in (-1, 0, 1) for dy in (-1, 0, 1) for dz in (-1, 0, 1)
+               for j in grid.get((c[0] + dx, c[1] + dy, c[2] + dz), ())):
             continue
         grid.setdefault(c, []).append(int(i))
         kept.append(int(i))

@@ -11,11 +11,10 @@ from itertools import permutations
 import numpy as np
 import open3d as o3d
 
-from .lib.clouds import memo_by_cloud
+from .lib.clouds import memo_by_cloud, peel_planes
 from .align_gravity import estimate_level
-from .lib.geometry import fold_between
+from .lib.geometry import fold_between, true_runs
 from .lib.poses import rot2, tilt_of
-from .limits import single_threaded
 
 log = logging.getLogger(__name__)
 
@@ -165,66 +164,48 @@ def extract_walls(
     # Open3D's segment_plane, not fit_plane(): do not swap them.
     work = work.select_by_index(vertical_idx)
 
-    # Single-threaded for the RANSAC only (its guesses race across threads); set the seed inside the lock.
     walls: list[Wall] = []
-    with single_threaded():
-        try:
-            o3d.utility.random.seed(int(seed))
-        except Exception:
-            pass
-        for _ in range(max_walls * 3):
-            if len(work.points) < min_support or len(walls) >= max_walls:
-                break
-            try:
-                model, inliers = work.segment_plane(
-                    distance_threshold=distance_threshold, ransac_n=3,
-                    num_iterations=2000
-                )
-            except RuntimeError:
-                break
-            if len(inliers) < min_support:
-                break
+    for model, inliers, before in peel_planes(work, distance_threshold, seed, min_support, rounds=max_walls * 3):
+        pts = np.asarray(before.points)[inliers]
+        n3 = np.array(model[:3], dtype=float)
+        inliers = np.asarray(inliers)
 
-            pts = np.asarray(work.points)[inliers]
-            a, b, c, d = model
-            n3 = np.array([a, b, c], dtype=float)
-            inliers = np.asarray(inliers)
-            work = work.select_by_index(list(inliers), invert=True)
+        horiz = np.linalg.norm(n3[:2])
+        if horiz < 1e-6 or abs(n3[2]) / np.linalg.norm(n3) > 0.30:
+            continue  # not a vertical plane
 
-            horiz = np.linalg.norm(n3[:2])
-            if horiz < 1e-6 or abs(n3[2]) / np.linalg.norm(n3) > 0.30:
-                continue  # not a vertical plane
+        n2 = n3[:2] / horiz
+        # offset from the inlier points, not -d/horiz (which assumes c=0)
+        if tightness_weighted:
+            offset = float(np.average(pts[:, :2] @ n2, weights=_tightness_weights(pts, n2)))
+        else:
+            offset = float(np.mean(pts[:, :2] @ n2))
+        # Canonical sign, so a wall found from either side compares the same way.
+        if n2[0] < 0 or (abs(n2[0]) < 1e-9 and n2[1] < 0):
+            n2 = -n2
+            offset = -offset
 
-            n2 = n3[:2] / horiz
-            # offset from the inlier points, not -d/horiz (which assumes c=0)
-            if tightness_weighted:
-                offset = float(np.average(pts[:, :2] @ n2, weights=_tightness_weights(pts, n2)))
-            else:
-                offset = float(np.mean(pts[:, :2] @ n2))
-            # Canonical sign, so a wall found from either side compares the same way.
-            if n2[0] < 0 or (abs(n2[0]) < 1e-9 and n2[1] < 0):
-                n2 = -n2
-                offset = -offset
+        along = np.array([-n2[1], n2[0]])
+        length = float(np.ptp(pts[:, :2] @ along))
+        height = float(np.ptp(pts[:, 2]))
+        if length < min_length or height < min_height:
+            continue
 
-            along = np.array([-n2[1], n2[0]])
-            length = float(np.ptp(pts[:, :2] @ along))
-            height = float(np.ptp(pts[:, 2]))
-            if length < min_length or height < min_height:
-                continue
-
-            behind = 0.0
-            centroid = pts.mean(axis=0)
-            if find_behind_curtains:     # a curtain is not the wall: use where the ceiling ends
-                tw = find_true_wall(all_pts, all_nz, n2, offset, pts)
-                if tw is not None:
-                    n2, offset, behind = tw.normal, tw.offset, tw.behind_m
-                    centroid = centroid.copy()
-                    centroid[:2] += (offset - float(n2 @ centroid[:2])) * n2     # onto the real wall, for drawing
-            walls.append(Wall(
-                normal=n2, offset=offset, support=int(inliers.size),
-                length=length, height=height, centroid=centroid,
-                index=len(walls), behind_curtain_m=behind,
-            ))
+        behind = 0.0
+        centroid = pts.mean(axis=0)
+        if find_behind_curtains:     # a curtain is not the wall: use where the ceiling ends
+            tw = find_true_wall(all_pts, all_nz, n2, offset, pts)
+            if tw is not None:
+                n2, offset, behind = tw.normal, tw.offset, tw.behind_m
+                centroid = centroid.copy()
+                centroid[:2] += (offset - float(n2 @ centroid[:2])) * n2     # onto the real wall, for drawing
+        walls.append(Wall(
+            normal=n2, offset=offset, support=int(inliers.size),
+            length=length, height=height, centroid=centroid,
+            index=len(walls), behind_curtain_m=behind,
+        ))
+        if len(walls) >= max_walls:
+            break
 
     walls = merge_duplicate_walls(walls)
     walls.sort(key=lambda w: -w.support)
@@ -586,7 +567,7 @@ def wall_runs(points_levelled: np.ndarray, walls: list[dict], min_level_pts: int
         occ = np.zeros((nb, nl), bool)
         occ[filled // nl, filled % nl] = True
         solid = occ.sum(axis=1) * RUN_LEVEL_M >= RUN_MIN_TALL_M
-        for start, stop in _runs(_close(solid, int(round(RUN_CLOSE_M / BIN_M)))):
+        for start, stop in true_runs(_close(solid, int(round(RUN_CLOSE_M / BIN_M)))):
             if (stop - start) * BIN_M < MIN_RUN_M:
                 continue
             lo_l, hi_l = _body(occ[start:stop].mean(axis=0) >= STACK_SHARE)
@@ -690,16 +671,10 @@ def drop_crossing(runs: list[dict]) -> list[dict]:
 def _close(solid: np.ndarray, gap: int) -> np.ndarray:
     """Fill runs of False no longer than `gap` that sit between two True steps."""
     out = solid.copy()
-    for start, stop in _runs(~solid):
+    for start, stop in true_runs(~solid):
         if stop - start <= gap and start > 0 and stop < len(solid):
             out[start:stop] = True
     return out
-
-
-def _runs(mask: np.ndarray) -> list[tuple[int, int]]:
-    """(start, stop) of each run of True, stop exclusive."""
-    edges = np.flatnonzero(np.diff(np.r_[0, mask.astype(np.int8), 0]))
-    return list(zip(edges[::2], edges[1::2]))
 
 
 # -------------------------------------------------------------------------------------------------------------------

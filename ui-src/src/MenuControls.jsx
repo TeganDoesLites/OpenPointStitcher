@@ -1,4 +1,4 @@
-import { Button, Checkbox, Group, Text } from "@mantine/core";
+import { Button, Checkbox, Group, Modal, NativeSelect, Text } from "@mantine/core";
 import SettingSlider from "./SettingSlider.jsx";
 
 // Small building blocks shared by every menu and tab body (File/Edit/View popovers, Settings and Help modals).
@@ -31,9 +31,10 @@ export function LiveText({ id, initial }) {
   );
 }
 
-export function Tg({ id, label, title, defaultChecked = false, indent = false, helpAnchor, onHelp }) {
+// A checkbox setting. mt adds space above it.
+export function Tg({ id, label, title, defaultChecked = false, indent = false, mt, helpAnchor, onHelp }) {
   return (
-    <div data-setting={helpAnchor || id} title={title} style={{ marginLeft: indent ? 18 : 0, marginBottom: 6 }}>
+    <div data-setting={helpAnchor || id} title={title} style={{ marginLeft: indent ? 18 : 0, marginBottom: 6, marginTop: mt }}>
       <Group gap={4} wrap="nowrap" align="center">
         <Checkbox id={id} size="xs" label={label} defaultChecked={defaultChecked} />
         {helpAnchor && <HelpLink anchor={helpAnchor} onHelp={onHelp} />}
@@ -72,6 +73,32 @@ export function Heading({ children, first }) {
     >
       {children}
     </Text>
+  );
+}
+
+// A drop-down setting, its "?" beside the label (a NativeSelect draws its own label). options: [value, label] pairs.
+export function Choice({ id, label, options, onHelp, ...select }) {
+  return (
+    <NativeSelect id={id} size="xs" data={options.map(([value, text]) => ({ value, label: text }))} {...select}
+      label={
+        <Group gap={4} wrap="nowrap" data-setting={id}>
+          <span>{label}</span>
+          <HelpLink anchor={id} onHelp={onHelp} />
+        </Group>
+      } />
+  );
+}
+
+// The Settings, Help and Run dialogs. They stay in the DOM when closed (keepMounted), because the page script binds to
+// the ids inside once at load. marker becomes data-menu-modal, our own attribute: tests find the dialog's visibility
+// through it, since keepMounted only toggles display on an ancestor. flush drops the body padding (tabbed dialogs).
+export function MenuModal({ marker, flush = false, size = "lg", children, ...modal }) {
+  return (
+    <Modal keepMounted size={size} radius="xs" shadow="lg" withinPortal trapFocus={false} returnFocus={false}
+      transitionProps={{ duration: 0 }} {...modal}
+      styles={{ ...(flush ? { body: { padding: 0 } } : {}), content: { zoom: "var(--ui-zoom)" } }}>
+      <div data-menu-modal={marker}>{children}</div>
+    </Modal>
   );
 }
 

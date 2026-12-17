@@ -102,29 +102,28 @@ function ScanRow({ s, pos, renaming, setRenaming, dragPos }) {
           ) : null}
         </div>
       </div>
-      <ActionIcon
-        variant={s.lock ? "light" : "subtle"}
-        color={s.lock ? "yellow" : "gray"}
-        size="sm"
-        data-lock={s.i}
-        aria-label={s.lock ? "Locked" : "Unlocked"}
+      <RowToggle warn={s.lock} data-lock={s.i} aria-label={s.lock ? "Locked" : "Unlocked"}
         title={s.lock ? "Locked: align will not move this scan. Click to unlock" : "Unlocked: align may move this scan. Click to lock"}
-        onClick={(ev) => { ev.stopPropagation(); s.lock = !s.lock; renderAll(); }}
-      >
+        act={() => { s.lock = !s.lock; }}>
         {s.lock ? <IconLocked /> : <IconUnlocked />}
-      </ActionIcon>
-      <ActionIcon
-        variant={s.vis ? "subtle" : "light"}
-        color={s.vis ? "gray" : "yellow"}
-        size="sm"
-        data-vis={s.i}
-        aria-label={s.vis ? "Shown" : "Hidden"}
+      </RowToggle>
+      <RowToggle warn={!s.vis} data-vis={s.i} aria-label={s.vis ? "Shown" : "Hidden"}
         title={s.vis ? "Shown. Click to hide" : "Hidden. Click to show"}
-        onClick={(ev) => { ev.stopPropagation(); s.vis = !s.vis; glRebuildPoints(); renderAll(); }}
-      >
+        act={() => { s.vis = !s.vis; glRebuildPoints(); }}>
         {s.vis ? <IconShown /> : <IconHidden />}
-      </ActionIcon>
+      </RowToggle>
     </div>
+  );
+}
+
+// A row's lock or eye button, yellow while the scan is in its unusual state (locked, hidden). A click runs act and
+// redraws, without selecting the row.
+function RowToggle({ warn, act, children, ...props }) {
+  return (
+    <ActionIcon variant={warn ? "light" : "subtle"} color={warn ? "yellow" : "gray"} size="sm" {...props}
+      onClick={(ev) => { ev.stopPropagation(); act(); renderAll(); }}>
+      {children}
+    </ActionIcon>
   );
 }
 

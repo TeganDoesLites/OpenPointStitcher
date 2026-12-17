@@ -63,21 +63,16 @@ def env_fingerprint() -> dict:
     }
 
 
-# --------------------------------------------------------------------------
-# mode 1: the pristine worker
-# --------------------------------------------------------------------------
-
-def run_worker(src_path: str, tgt_path: str) -> dict:
-    """One real registration. Do not add stage probes here: touching the global random stream first changes the
-    answer."""
+def _load_and_prepare(mode: str, src_path: str, tgt_path: str):
+    """(report so far, config, prepared pair): seed, load and preprocess, fingerprinting each step. Shared by both
+    modes so they cannot drift apart; it touches no random stream beyond what the pipeline itself does."""
     import numpy as np
     from open_point_stitch.config import PipelineConfig
     from open_point_stitch.prepare import preprocess_all
-    from open_point_stitch.align_pair import register_pair
     from open_point_stitch.pts_file import read_pts
     from open_point_stitch.limits import apply_seed
 
-    out = {"mode": "worker", "env": env_fingerprint()}
+    out = {"mode": mode, "env": env_fingerprint()}
 
     cfg = PipelineConfig()
     apply_seed(cfg.random_seed)
@@ -100,6 +95,20 @@ def run_worker(src_path: str, tgt_path: str) -> dict:
         "src_normal_digest": _digest(np.asarray(prep[0].down.normals)),
         "tgt_normal_digest": _digest(np.asarray(prep[1].down.normals)),
     }
+    return out, cfg, prep
+
+
+# --------------------------------------------------------------------------
+# mode 1: the pristine worker
+# --------------------------------------------------------------------------
+
+def run_worker(src_path: str, tgt_path: str) -> dict:
+    """One real registration. Do not add stage probes here: touching the global random stream first changes the
+    answer."""
+    import numpy as np
+    from open_point_stitch.align_pair import register_pair
+
+    out, cfg, prep = _load_and_prepare("worker", src_path, tgt_path)
 
     result = register_pair(prep[0], prep[1], cfg)
     out["result"] = {
@@ -137,40 +146,16 @@ def run_probe(src_path: str, tgt_path: str) -> dict:
     """Fingerprint everything upstream of registration; never registers, so the RNG re-seeding in
     estimate_level and extract_walls is safe here."""
     import numpy as np
-    from open_point_stitch.config import PipelineConfig
-    from open_point_stitch.prepare import preprocess_all
-    from open_point_stitch.pts_file import read_pts
-    from open_point_stitch.limits import apply_seed
     from open_point_stitch.align_gravity import estimate_level
     from open_point_stitch.find_walls import extract_walls
 
-    out = {"mode": "probe", "env": env_fingerprint()}
-
-    cfg = PipelineConfig()
-    apply_seed(cfg.random_seed)
-
-    src = read_pts(src_path)
-    tgt = read_pts(tgt_path)
-    out["load"] = {
-        "src_points": src.n_points,
-        "tgt_points": tgt.n_points,
-        "src_digest": _digest(src.points),
-        "tgt_digest": _digest(tgt.points),
-    }
-
-    prep = preprocess_all([src, tgt], cfg)
-    out["preprocess"] = {
-        "src_down": len(prep[0].down.points),
-        "tgt_down": len(prep[1].down.points),
-        "src_down_digest": _digest(np.asarray(prep[0].down.points)),
-        "tgt_down_digest": _digest(np.asarray(prep[1].down.points)),
-        "src_normal_digest": _digest(np.asarray(prep[0].down.normals)),
-        "tgt_normal_digest": _digest(np.asarray(prep[1].down.normals)),
+    out, cfg, prep = _load_and_prepare("probe", src_path, tgt_path)
+    out["preprocess"].update({
         "src_fpfh_digest": _digest(np.asarray(prep[0].fpfh.data))
                            if getattr(prep[0], "fpfh", None) is not None else None,
         "tgt_fpfh_digest": _digest(np.asarray(prep[1].fpfh.data))
                            if getattr(prep[1], "fpfh", None) is not None else None,
-    }
+    })
 
     lvl = {}
     for label, p in (("src", prep[0]), ("tgt", prep[1])):

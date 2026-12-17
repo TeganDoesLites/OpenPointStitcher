@@ -33,7 +33,6 @@ import train_point_labels as tpl  # noqa: E402
 
 def unlabelled_tables(project: str, work: str) -> list[dict]:
     """Thinned features and the geometric structure answer for every scan of a project, cached by content."""
-    from open_point_stitch.lib.poses import levelled_points
     from open_point_stitch.pts_file import read_pts
 
     with open(os.path.join(project, "placement.json"), encoding="utf-8") as fh:
@@ -51,9 +50,7 @@ def unlabelled_tables(project: str, work: str) -> list[dict]:
             out.append({"scan": s["name"], "x": z["x"], "geo": z["geo"]})
             continue
         scan = read_pts(path)
-        keep, _ = pl.thin(scan.points)
-        lev = levelled_points(scan.points[keep], s["level_rotation"], s.get("floor_z_local_m"))
-        x = pl.features(lev, None if scan.colors is None else scan.colors[keep], scan.points[keep])
+        keep, lev, x = tpl.thinned_features(scan, s)
         geo = geometric_structure(lev)
         np.savez_compressed(cache, x=x, geo=geo)
         out.append({"scan": s["name"], "x": x, "geo": geo})

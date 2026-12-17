@@ -1,4 +1,5 @@
-import { Button, Modal, NativeSelect, Stack, Text } from "@mantine/core";
+import { Button, NativeSelect, Stack, Text } from "@mantine/core";
+import { MenuModal } from "./MenuControls.jsx";
 
 // The top bar's Run opens this to pick the kind of run. Choosing one sets the hidden #runKind and presses the hidden
 // #bRun, so the page script's run code and disabled state are unchanged. keepMounted: the page script binds
@@ -35,27 +36,23 @@ export default function RunModal({ opened, onClose }) {
     run.click();
   };
   return (
-    <Modal opened={opened} onClose={onClose} keepMounted title="What kind of run?" size="md" radius="xs" shadow="lg"
-      withinPortal trapFocus={false} returnFocus={false} transitionProps={{ duration: 0 }} id="runModal"
-      styles={{ content: { zoom: "var(--ui-zoom)" } }}>
-      <div data-menu-modal="runModal">
-        <Stack gap={6}>
-          {RUN_KINDS.map(([kind, label, help]) => (
-            <Button key={kind} data-run-kind={kind} variant="default" fullWidth justify="flex-start" h="auto" py={6}
-              title={help} onClick={() => start(kind)}>
-              <div style={{ textAlign: "left", whiteSpace: "normal" }}>
-                <Text size="sm" fw={600}>{label}</Text>
-                <Text size="xs" c="dimmed">{help}</Text>
-              </div>
-            </Button>
-          ))}
-        </Stack>
-        {/* Hidden: the vanilla script reads #runKind and owns #bRun's click and disabled state. */}
-        <div style={{ display: "none" }}>
-          <NativeSelect id="runKind" data={RUN_KINDS.map(([value, label]) => ({ value, label }))} />
-          <button type="button" id="bRun">Run</button>
-        </div>
+    <MenuModal opened={opened} onClose={onClose} title="What kind of run?" size="md" id="runModal" marker="runModal">
+      <Stack gap={6}>
+        {RUN_KINDS.map(([kind, label, help]) => (
+          <Button key={kind} data-run-kind={kind} variant="default" fullWidth justify="flex-start" h="auto" py={6}
+            title={help} onClick={() => start(kind)}>
+            <div style={{ textAlign: "left", whiteSpace: "normal" }}>
+              <Text size="sm" fw={600}>{label}</Text>
+              <Text size="xs" c="dimmed">{help}</Text>
+            </div>
+          </Button>
+        ))}
+      </Stack>
+      {/* Hidden: the vanilla script reads #runKind and owns #bRun's click and disabled state. */}
+      <div style={{ display: "none" }}>
+        <NativeSelect id="runKind" data={RUN_KINDS.map(([value, label]) => ({ value, label }))} />
+        <button type="button" id="bRun">Run</button>
       </div>
-    </Modal>
+    </MenuModal>
   );
 }

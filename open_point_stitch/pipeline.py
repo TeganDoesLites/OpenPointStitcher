@@ -104,24 +104,14 @@ def run_pairwise(
         key = seed_key(a.name, b.name)
         rev = seed_key(b.name, a.name)
         init = seeds.get(key)
-        flipped_seed = None
         if init is None and rev in seeds:
-            flipped_seed = np.linalg.inv(seeds[rev])
-
+            init = np.linalg.inv(seeds[rev])          # seeded the other way round
         if init is not None:
-            r = register_pair(a, b, cfg, init=init, seeded_from="manual",
-                              src_scan=full_res_pair(a), tgt_scan=full_res_pair(b),
-                              local_only=seeded_local_only,
-                              src_features=feature_pair(a), tgt_features=feature_pair(b),
-                              progress_cb=stage_cb)
-            return r
-        if flipped_seed is not None:
-            r = register_pair(a, b, cfg, init=flipped_seed, seeded_from="manual",
-                              src_scan=full_res_pair(a), tgt_scan=full_res_pair(b),
-                              local_only=seeded_local_only,
-                              src_features=feature_pair(a), tgt_features=feature_pair(b),
-                              progress_cb=stage_cb)
-            return r
+            return register_pair(a, b, cfg, init=init, seeded_from="manual",
+                                 src_scan=full_res_pair(a), tgt_scan=full_res_pair(b),
+                                 local_only=seeded_local_only,
+                                 src_features=feature_pair(a), tgt_features=feature_pair(b),
+                                 progress_cb=stage_cb)
 
         # No seed: register the smaller cloud into the larger one.
         if use_gpu_pipeline:

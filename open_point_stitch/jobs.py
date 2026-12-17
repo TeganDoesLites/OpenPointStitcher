@@ -377,6 +377,18 @@ def run_job_in_process(app, job_id: str, fn_name: str, params: dict) -> None:
     q, state, lock = ctx.Queue(), ctx.Value("i", RUNNING), ctx.Lock()
     proc = ctx.Process(target=_child_main, args=(fn_name, job_id, params, snapshot, q, state, lock), daemon=False)
     proc.start()
+
+    def stop_child() -> list[str] | None:
+        """Stop the child if it is still running: the half-written files removed, or None when it had already
+        moved on to saving (or ended)."""
+        with lock:
+            if state.value != RUNNING:
+                return None
+            state.value = STOPPED
+            _stop_group(proc)
+        proc.join(10)
+        return remove_partial_files(app.out_dir)
+
     phase, ended, said_saving = "starting", False, False
     committing, stalled, heard = False, False, False
     last_progress = last_beat = time.time()
@@ -409,14 +421,8 @@ def run_job_in_process(app, job_id: str, fn_name: str, params: dict) -> None:
             elif kind == "exit":
                 break
         if not ended and app.jobs.is_cancel_requested(job_id):
-            with lock:
-                stop = state.value == RUNNING
-                if stop:
-                    state.value = STOPPED
-                    _stop_group(proc)
-            if stop:
-                proc.join(10)
-                gone = remove_partial_files(app.out_dir)
+            gone = stop_child()
+            if gone is not None:
                 log.info("job %s stopped during %r (%d half-written file(s) removed)", job_id, phase, len(gone))
                 app.jobs.finish_cancelled(job_id, {"cancelled": True, "stopped_during": phase,
                                                    "stopped_after_s": round(time.time() - t0, 1)})
@@ -435,14 +441,8 @@ def run_job_in_process(app, job_id: str, fn_name: str, params: dict) -> None:
                 app.jobs.set_stalled(job_id, {"since": last_progress, "phase": phase, "beating": beating})
                 app.jobs.set_progress(job_id, phase, text)
             if stall_kill and not committing:         # never stop a job that is writing its results
-                with lock:
-                    stop = state.value == RUNNING
-                    if stop:
-                        state.value = STOPPED
-                        _stop_group(proc)
-                if stop:
-                    proc.join(10)
-                    gone = remove_partial_files(app.out_dir)
+                gone = stop_child()
+                if gone is not None:
                     log.warning("job %s stopped by the stall watchdog during %r (%d half-written file(s) removed)",
                                 job_id, phase, len(gone))
                     app.jobs.fail(job_id, f"stopped automatically: {text.split('; ')[0]} "

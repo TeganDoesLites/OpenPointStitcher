@@ -159,26 +159,13 @@ export default function MenuBar() {
           </Popover.Dropdown>
         </Popover>
       ))}
-      <Button
-        className="menubtn"
-        data-menu="menuSettings"
-        variant={settingsOpen ? "light" : "subtle"}
-        color="gray"
-        size="compact-sm"
-        onClick={() => { setOpen(null); setSettingsOpen(true); }}
-      >
-        Settings
-      </Button>
-      <Button
-        className="menubtn"
-        data-menu="menuHelp"
-        variant={helpOpen ? "light" : "subtle"}
-        color="gray"
-        size="compact-sm"
-        onClick={() => { setOpen(null); setHelpAnchor(null); setHelpOpen(true); }}
-      >
-        Help
-      </Button>
+      {[["menuSettings", "Settings", settingsOpen, () => setSettingsOpen(true)],
+        ["menuHelp", "Help", helpOpen, () => { setHelpAnchor(null); setHelpOpen(true); }]].map(([menu, label, on, show]) => (
+        <Button key={menu} className="menubtn" data-menu={menu} variant={on ? "light" : "subtle"} color="gray"
+          size="compact-sm" onClick={() => { setOpen(null); show(); }}>
+          {label}
+        </Button>
+      ))}
       <SettingsModal
         opened={settingsOpen}
         onClose={() => setSettingsOpen(false)}

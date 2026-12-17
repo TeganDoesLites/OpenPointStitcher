@@ -33,14 +33,7 @@ def direct_overlap(src_points: np.ndarray, src_to_tgt: np.ndarray,
     tgt_points = np.asarray(tgt_points, dtype=np.float64)
     T = np.asarray(src_to_tgt, dtype=np.float64)
     moved = (T[:3, :3] @ src_points.T).T + T[:3, 3]
-
-    device = o3d.core.Device("CPU:0")
-    tgt_t = o3d.core.Tensor(tgt_points, dtype=o3d.core.float64, device=device)
-    nns = o3d.core.nns.NearestNeighborSearch(tgt_t)
-    nns.knn_index()
-    q = o3d.core.Tensor(moved, dtype=o3d.core.float64, device=device)
-    _, sq = nns.knn_search(q, 1)
-    dist = np.sqrt(sq.cpu().numpy().reshape(-1))
+    dist = nearest_distances(moved, tgt_points)
 
     lo = np.maximum(moved.min(axis=0), tgt_points.min(axis=0))
     hi = np.minimum(moved.max(axis=0), tgt_points.max(axis=0))

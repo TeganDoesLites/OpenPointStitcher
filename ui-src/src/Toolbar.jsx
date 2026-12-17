@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button, Group, Divider } from "@mantine/core";
-import { benchReady } from "./bridge.js";
+import { benchReady, useEveryFrame } from "./bridge.js";
 
 // View/tool/clip toolbar. Keep the ids, data-view/data-tool attributes and the on class: hotkeys, menus and tests use
 // them. State is read from the page globals; clicks call the page's functions.
@@ -42,18 +42,12 @@ function ToolButton({ on, className = "", children, ...rest }) {
 export default function Toolbar() {
   const [s, setS] = useState(readState);
 
-  useEffect(() => {
-    let raf;
-    const tick = () => {
-      const next = readState();
-      setS((prev) =>
-        prev.view === next.view && prev.tool === next.tool && prev.clip === next.clip ? prev : next,
-      );
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, []);
+  useEveryFrame(() => {
+    const next = readState();
+    setS((prev) =>
+      prev.view === next.view && prev.tool === next.tool && prev.clip === next.clip ? prev : next,
+    );
+  });
 
   return (
     <Group gap={4} wrap="wrap" justify="center">

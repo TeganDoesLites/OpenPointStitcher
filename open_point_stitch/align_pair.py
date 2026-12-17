@@ -97,6 +97,9 @@ class PairResult:
         def _nan_to_none(v: float, ndigits: int) -> float | None:
             return round(v, ndigits) if np.isfinite(v) else None
 
+        def _rounded(v: float | None, ndigits: int) -> float | None:
+            return None if v is None else round(v, ndigits)
+
         return {
             "source": self.source,
             "target": self.target,
@@ -112,12 +115,9 @@ class PairResult:
             "fitness": _nan_to_none(self.fitness, 4),
             "rmse_m": _nan_to_none(self.rmse, 4),
             "correspondences": self.n_correspondences,
-            "overlap_min_frac": (None if self.overlap_min_frac is None
-                                 else round(self.overlap_min_frac, 4)),
-            "achievable_frac": (None if self.achievable_frac is None
-                                else round(self.achievable_frac, 4)),
-            "fitness_over_achievable": (None if self.fitness_over_achievable is None
-                                        else round(self.fitness_over_achievable, 4)),
+            "overlap_min_frac": _rounded(self.overlap_min_frac, 4),
+            "achievable_frac": _rounded(self.achievable_frac, 4),
+            "fitness_over_achievable": _rounded(self.fitness_over_achievable, 4),
             "accepted": self.accepted,
             "reason": self.reason,
             "why": self.why,
@@ -128,28 +128,20 @@ class PairResult:
             "vote_n_landmarks_considered": self.vote_n_landmarks_considered,
             "gpu_screened": self.gpu_screened,
             "gpu_verified": self.gpu_verified,
-            "gpu_vs_cpu_cm": (None if self.gpu_vs_cpu_cm is None else round(self.gpu_vs_cpu_cm, 3)),
-            "seed_score": (None if self.seed_score is None else round(self.seed_score, 6)),
-            "best_candidate_score": (None if self.best_candidate_score is None
-                                     else round(self.best_candidate_score, 6)),
+            "gpu_vs_cpu_cm": _rounded(self.gpu_vs_cpu_cm, 3),
+            "seed_score": _rounded(self.seed_score, 6),
+            "best_candidate_score": _rounded(self.best_candidate_score, 6),
             "declined_no_improvement": self.declined_no_improvement,
             "confidence": self.confidence,
             "confidence_why": self.confidence_why,
-            "vote_edge_agreement": (None if self.vote_edge_agreement is None
-                                    else round(self.vote_edge_agreement, 4)),
-            "vote_plane_agreement": (None if self.vote_plane_agreement is None
-                                     else round(self.vote_plane_agreement, 4)),
-            "vote_corner_agreement": (None if self.vote_corner_agreement is None
-                                      else round(self.vote_corner_agreement, 4)),
-            "vote_opening_agreement": (None if self.vote_opening_agreement is None
-                                       else round(self.vote_opening_agreement, 4)),
-            "vote_landmark_agreement": (None if self.vote_landmark_agreement is None
-                                        else round(self.vote_landmark_agreement, 4)),
-            "vote_detector_score": (None if self.vote_detector_score is None
-                                    else round(self.vote_detector_score, 4)),
-            "vote_surface_fit": (None if self.vote_surface_fit is None
-                                 else round(self.vote_surface_fit, 6)),
-            "vote_score": (None if self.vote_score is None else round(self.vote_score, 6)),
+            "vote_edge_agreement": _rounded(self.vote_edge_agreement, 4),
+            "vote_plane_agreement": _rounded(self.vote_plane_agreement, 4),
+            "vote_corner_agreement": _rounded(self.vote_corner_agreement, 4),
+            "vote_opening_agreement": _rounded(self.vote_opening_agreement, 4),
+            "vote_landmark_agreement": _rounded(self.vote_landmark_agreement, 4),
+            "vote_detector_score": _rounded(self.vote_detector_score, 4),
+            "vote_surface_fit": _rounded(self.vote_surface_fit, 6),
+            "vote_score": _rounded(self.vote_score, 6),
             "vote_rejected_count": self.vote_rejected_count,
             # Where this pair would have put the scan, kept even when rejected, to tell a near miss from nonsense.
             "transform": [[round(float(v), 6) for v in row] for row in self.transform],
@@ -1133,19 +1125,11 @@ def register_pair(
     res.vote_rejected_count = rejected_for_vote
     if use_vote and best_verdict is not None:
         # Only when the vote ran: best_verdict's defaults would otherwise read as "ran and found nothing".
-        res.vote_n_planes_considered = best_verdict.n_planes_considered
-        res.vote_n_corners_considered = best_verdict.n_corners_considered
-        res.vote_n_edges_considered = best_verdict.n_edges_considered
-        res.vote_n_openings_considered = best_verdict.n_openings_considered
-        res.vote_opening_agreement = best_verdict.opening_agreement
-        res.vote_n_landmarks_considered = best_verdict.n_landmarks_considered
-        res.vote_landmark_agreement = best_verdict.landmark_agreement
-        res.vote_plane_agreement = best_verdict.plane_agreement
-        res.vote_corner_agreement = best_verdict.corner_agreement
-        res.vote_edge_agreement = best_verdict.edge_agreement
-        res.vote_surface_fit = best_verdict.surface_fit
+        for name in ("n_planes_considered", "n_corners_considered", "n_edges_considered", "n_openings_considered",
+                     "n_landmarks_considered", "plane_agreement", "corner_agreement", "edge_agreement",
+                     "opening_agreement", "landmark_agreement", "surface_fit", "detector_score"):
+            setattr(res, f"vote_{name}", getattr(best_verdict, name))
         res.vote_score = best_verdict.vote_score
-        res.vote_detector_score = best_verdict.detector_score
     if rejected_for_tilt:
         log.info("%s -> %s: %d candidate(s) discarded as tilted",
                  src.name, tgt.name, rejected_for_tilt)
