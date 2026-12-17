@@ -773,7 +773,15 @@ def register_pair(
 
         if cfg.coarse_method in ("ransac", "both"):
             report("RANSAC")
-            coarse = coarse_register(search_src, search_tgt, search_cfg)
+            r_voxel = cfg.ransac_voxel_size
+            if r_voxel and r_voxel > search_cfg.voxel_size:
+                # Matching features costs far more than the RANSAC tries, and grows with the points: match on a
+                # coarser copy (built once per scan). ICP below still refines at full detail.
+                r_cfg = _dc_replace(cfg, search_voxel_size=r_voxel)
+                coarse = coarse_register(_search_prepared(src, r_cfg), _search_prepared(tgt, r_cfg),
+                                         _dc_replace(cfg, voxel_size=r_voxel))
+            else:
+                coarse = coarse_register(search_src, search_tgt, search_cfg)
             res.coarse_fitness = float(coarse.fitness)
             res.coarse_rmse = float(coarse.inlier_rmse)
             if res.coarse_fitness > 0.0:
