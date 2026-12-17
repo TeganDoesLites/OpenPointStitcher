@@ -11,7 +11,7 @@ import quality
 
 
 def test_ruff_finds_nothing_to_fix():
-    run = subprocess.run([sys.executable, "-m", "ruff", "check", "--output-format", "concise", "."], cwd=dupscan.ROOT,
+    run = subprocess.run([sys.executable, "-m", "ruff", "check", "--no-cache", "--output-format", "concise", "."], cwd=dupscan.ROOT,
                          capture_output=True, text=True)
     assert run.returncode == 0, "ruff (rules in pyproject.toml, F821 is the undefined-name check):\n" + run.stdout + run.stderr
 
