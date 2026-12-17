@@ -1,6 +1,6 @@
 """Coarse-to-fine density-grid alignment (opt-in, `--grid-align`): a third way to propose starting poses.
 
-The idea (Tegan, 2026-12-16): cut each scan into small boxes, count the points in each, compare the boxes of two
+The idea: cut each scan into small boxes, count the points in each, compare the boxes of two
 scans, and where they agree, cut finer boxes there and line those up.
 
   1. Both scans are levelled with their floors at 0, so only a turn about vertical and a plan shift are unknown

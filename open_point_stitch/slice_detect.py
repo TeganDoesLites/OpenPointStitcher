@@ -282,7 +282,6 @@ STEP_M = 0.05                # along-wall step
 SLAB_M = 0.08                # points this close to the wall line are the wall
 LEAF_MIN_STEP_M, LEAF_MAX_STEP_M = 0.02, 0.20   # a closed leaf set in or proud of the wall by this much
 OPEN_LOW_M, OPEN_HIGH_M = 0.30, 1.80            # an opening is empty over this height range
-EMPTY_SHARE = 0.15           # ... filled in at most this share of its levels
 WALL_SHARE = 0.5             # wall beside it filled in at least this share
 OPENING_WIDTH_M = (0.5, 4.0)
 SILL_MIN_M = 0.30            # a gap starting this high is a window

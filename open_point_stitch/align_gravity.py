@@ -11,9 +11,8 @@ from dataclasses import dataclass
 import numpy as np
 import open3d as o3d
 
-from .lib.clouds import memo_by_cloud
+from .lib.clouds import memo_by_cloud, peel_planes
 from .lib.poses import yaw_matrix2, yaw_transform
-from .limits import single_threaded
 
 log = logging.getLogger(__name__)
 
@@ -104,33 +103,15 @@ def _estimate_level(pcd: o3d.geometry.PointCloud, distance_threshold: float, max
     # and tested but deliberately not wired in yet.
     work = work_src.select_by_index(horiz_idx)
 
-    # Single-threaded for the RANSAC plane fit only (its guesses race across threads); seed inside the lock.
     best = None
-    with single_threaded():
-        try:
-            o3d.utility.random.seed(int(seed))
-        except Exception:
-            pass
-        for _ in range(5):
-            if len(work.points) < 100:
-                break
-            try:
-                model, inliers = work.segment_plane(
-                    distance_threshold=distance_threshold, ransac_n=3,
-                    num_iterations=2000
-                )
-            except RuntimeError:
-                break
-            if len(inliers) < 100:
-                break
-            n = np.array(model[:3], dtype=float)
-            n /= np.linalg.norm(n)
-            if n[2] < 0:
-                n = -n
-            tilt = float(np.degrees(np.arccos(np.clip(n[2], -1.0, 1.0))))
-            if tilt <= max_tilt_deg and (best is None or len(inliers) > best[1]):
-                best = (n, len(inliers))
-            work = work.select_by_index(inliers, invert=True)
+    for model, inliers, _ in peel_planes(work, distance_threshold, seed, min_support=100, rounds=5):
+        n = np.array(model[:3], dtype=float)
+        n /= np.linalg.norm(n)
+        if n[2] < 0:
+            n = -n
+        tilt = float(np.degrees(np.arccos(np.clip(n[2], -1.0, 1.0))))
+        if tilt <= max_tilt_deg and (best is None or len(inliers) > best[1]):
+            best = (n, len(inliers))
 
     if best is None:
         log.warning("no horizontal plane found; leaving cloud unlevelled")

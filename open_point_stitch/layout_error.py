@@ -4,19 +4,11 @@ A layout turned, shifted or lifted as one piece is not a worse layout, so the be
 first."""
 from __future__ import annotations
 
-import json
 import math
 
 import numpy as np
 
 from .lib.poses import fit_yaw_shift_2d, rot2, yaw_gap_deg, yaw_matrix2
-
-
-def load_scan_poses(path: str) -> dict[str, dict]:
-    """Every scan's entry from a placement file (or backup), keyed by name."""
-    with open(path) as fh:
-        data = json.load(fh)
-    return {s["name"]: s for s in data.get("scans", [])}
 
 
 def _pose(s: dict) -> tuple[float, float, float, float]:
