@@ -196,6 +196,46 @@ def _press_run(page):
     page.locator(f'[data-run-kind="{kind}"]').click()
 
 
+def _open_settings(page, tab=None):
+    """Open the Settings window, on `tab` when one is named."""
+    page.locator('.menubtn[data-menu="menuSettings"]').click()
+    if tab:
+        page.locator(f'button[role="tab"]:has-text("{tab}")').click()
+
+
+def _run_then_cancel(page, kind="align_auto_seeded") -> dict:
+    """Start a run of `kind`, check the resource controls lock, then cancel it once it has started. Returns the
+    request the page sent."""
+    _pick_run(page, kind)
+    with page.expect_request(lambda r: "/api/jobs" in r.url and r.method == "POST") as sent:
+        _press_run(page)
+    assert page.locator("#bRunMenu").is_disabled(), "resource controls did not lock while the job runs"
+    page.wait_for_timeout(1000)  # let it get past "starting" before asking it to stop
+    page.locator("#bCancelJob").click()
+    page.wait_for_function("() => { const t = $('out').value; "
+                           "return t.includes('cancelled') || t.includes('AUTOMATIC ALIGN FAILED'); }", timeout=120_000)
+    return sent.value.post_data_json
+
+
+def _setting_reaches_run(page, tab, box, key, default) -> dict:
+    """Settings > `tab`: tick box `box` is `default` on a fresh project; flipped, it is saved as `key` and sent with a
+    run (cancelled at once), then put back. Returns the run's request."""
+    _open_settings(page, tab)
+    assert page.locator(f"#{box}").is_checked() is default, f"{box} should be {'on' if default else 'off'} by default"
+    page.locator(f"#{box}").set_checked(not default)
+    try:
+        assert _saved_settings(page, **{key: not default}).get(key) is (not default), "the change did not reach the server"
+        page.keyboard.press("Escape")
+        body = _run_then_cancel(page)
+        assert body.get(key) is (not default), f"the run was not told the setting: {body}"
+    finally:
+        _open_settings(page, tab)
+        page.locator(f"#{box}").set_checked(default)
+        assert _saved_settings(page, **{key: default}).get(key) is default, "the setting was not put back"
+        page.keyboard.press("Escape")
+    return body
+
+
 def _save(page):
     """Press Save and wait for the project to reach the server; returns the response."""
     with page.expect_response(lambda r: r.url.endswith("/api/placement") and r.request.method == "POST") as saved:

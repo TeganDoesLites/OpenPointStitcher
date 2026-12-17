@@ -5,6 +5,7 @@ import os
 import pytest
 
 from helpers import (
+    _open_settings,
     BENCH_URL,
     SEEDED_LAST_RUN,
     _canvas_rect,
@@ -463,8 +464,7 @@ def test_a_theme_can_be_chosen_stays_readable_persists_and_dark_comes_back(page)
     _goto(page)
     readable = ('.menubtn[data-menu="menuFile"]', "#scanlist .scan", "#scanlist .scan button", "#links button", "#themeSelect")
     try:
-        page.locator('.menubtn[data-menu="menuSettings"]').click()
-        page.locator('button[role="tab"]:has-text("Appearance")').click()
+        _open_settings(page, "Appearance")
         worst = (99.0, "")
         for name, canvas in (("light", "#0b0e12"), ("solarized", "#001f27"), ("synthwave", "#0e0720")):
             page.select_option("#themeSelect", name)
@@ -480,8 +480,7 @@ def test_a_theme_can_be_chosen_stays_readable_persists_and_dark_comes_back(page)
         page.select_option("#themeSelect", "light")
         _goto(page)
         assert page.evaluate("() => document.documentElement.dataset.theme") == "light", "the theme did not survive a reload"
-        page.locator('.menubtn[data-menu="menuSettings"]').click()
-        page.locator('button[role="tab"]:has-text("Appearance")').click()
+        _open_settings(page, "Appearance")
         assert page.locator("#themeSelect").input_value() == "light", "the selector does not show the remembered theme"
         page.select_option("#themeSelect", "dark")
         assert page.evaluate("() => document.documentElement.dataset.theme") is None, "dark should be the page's own colours"

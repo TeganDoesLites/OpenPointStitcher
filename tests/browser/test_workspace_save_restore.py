@@ -6,6 +6,7 @@ import os
 import pytest
 
 from helpers import (
+    _open_settings,
     _save,
     _reload,
     LOAD_TIMEOUT_MS,
@@ -163,8 +164,7 @@ def test_saved_versions_settings_survive_a_save_and_a_reload(page):
         return _saved_settings(page, **want)
 
     def open_tab():
-        page.locator('.menubtn[data-menu="menuSettings"]').click()
-        page.locator('button[role="tab"]:has-text("Saved versions")').click()
+        _open_settings(page, "Saved versions")
 
     _goto(page)
     open_tab()

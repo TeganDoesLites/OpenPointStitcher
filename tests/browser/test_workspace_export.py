@@ -5,7 +5,7 @@ import json
 import os
 import pytest
 
-from helpers import (PROJECT_DIR, _goto, _pick_run, _press_run, _saved_settings)
+from helpers import (_open_settings, PROJECT_DIR, _goto, _pick_run, _press_run, _saved_settings)
 
 
 @pytest.mark.timeout(320)
@@ -98,8 +98,7 @@ def test_export_tightened_with_links_is_off_by_default_and_reaches_the_export(pa
         "result": {"points": 1000, "output_path": "/projects/qa/exports/merged-y.pts", "skipped_no_placement": [],
                    "refine_log": [{"scan": "nowhere", "against": "x", "icp_fitness": 0.42, "shift_mean_m": 0.03,
                                    "applied": True}]}}))
-    page.locator('.menubtn[data-menu="menuSettings"]').click()
-    page.locator('button[role="tab"]:has-text("Export")').click()
+    _open_settings(page, "Export")
     assert not page.locator("#cbExportRefine").is_checked(), "tightening with links should be off by default"
     page.locator("#cbExportRefine").check()
     try:
@@ -112,8 +111,7 @@ def test_export_tightened_with_links_is_off_by_default_and_reaches_the_export(pa
         assert "tightened with links: nowhere moved (fit 0.42" in page.locator("#out").input_value()
     finally:
         page.unroute("**/api/jobs"); page.unroute("**/api/jobs/fakeexport")
-        page.locator('.menubtn[data-menu="menuSettings"]').click()
-        page.locator('button[role="tab"]:has-text("Export")').click()
+        _open_settings(page, "Export")
         page.locator("#cbExportRefine").uncheck()
         assert _saved_settings(page, export_refine=False).get("export_refine") is False, "the setting was not put back"
         page.keyboard.press("Escape")

@@ -8,7 +8,7 @@ import pytest
 from helpers import (
     BENCH_URL,
     LOAD_TIMEOUT_MS,
-    _drag_finish_anchor_region,
+    _draw_anchor_boxes,
     _goto,
     _pick_run,
     _pose,
@@ -257,15 +257,7 @@ def test_align_from_links_says_what_each_scan_was_matched_on(page):
     """Align from links matches the points inside the boxes, and the status log says so per scan (or why it fell back
     to the whole scan). Builds a real two-scan link by mouse, presses Run, and reads the log. Align writes poses."""
     _goto(page)
-    rows = page.locator("#scanlist .scan")
-    assert rows.count() >= 2, "need at least 2 scans to build an anchor"
-    i0, i1 = (int(rows.nth(k).get_attribute("data-i")) for k in (0, 1))
-    page.locator('[data-view="plan"]').click()
-    page.locator('[data-tool="anchor"]').click()
-    rows.nth(0).click()
-    _drag_finish_anchor_region(page, i0)
-    rows.nth(1).click()
-    _drag_finish_anchor_region(page, i1)
+    _draw_anchor_boxes(page)
     page.locator("#bFinishAnchor").click()
     assert page.evaluate("() => anchors.length") >= 1, "building a 2-member anchor did not add it to anchors[]"
 

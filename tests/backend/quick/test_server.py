@@ -185,8 +185,5 @@ def test_preview_workers_stop_when_idle_and_start_again_for_new_work():
         assert pool.submit(pow, 3, 2).result(timeout=60) == 9, "the pool did not start again for new work"
     finally:
         pool.shutdown(wait=True)
-    try:
+    with pytest.raises(RuntimeError):
         pool.submit(pow, 2, 2)
-        raise AssertionError("a closed pool accepted work")
-    except RuntimeError:
-        pass
