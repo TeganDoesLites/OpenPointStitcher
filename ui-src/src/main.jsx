@@ -62,15 +62,8 @@ mount("rc-zoomslider-root", ZoomSlider);
 
 // X along the bottom edge (horizontal), Y along the left edge and Z along the right (vertical), 22 px in so each
 // edge's panel collapse tab sits outside them.
-mount("rc-clip-x-root", ClipAxisSlider, {
-  axis: "x", orientation: "horizontal",
-  style: { bottom: 22, left: "50%", transform: "translateX(-50%)" },
-});
-mount("rc-clip-y-root", ClipAxisSlider, {
-  axis: "y", orientation: "vertical",
-  style: { left: 22, top: "50%", transform: "translateY(-50%)" },
-});
-mount("rc-clip-z-root", ClipAxisSlider, {
-  axis: "z", orientation: "vertical",
-  style: { right: 22, top: "50%", transform: "translateY(-50%)" },
-});
+for (const [axis, orientation, style] of [
+  ["x", "horizontal", { bottom: 22, left: "50%", transform: "translateX(-50%)" }],
+  ["y", "vertical", { left: 22, top: "50%", transform: "translateY(-50%)" }],
+  ["z", "vertical", { right: 22, top: "50%", transform: "translateY(-50%)" }],
+]) mount(`rc-clip-${axis}-root`, ClipAxisSlider, { axis, orientation, style });
