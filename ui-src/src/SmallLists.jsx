@@ -43,7 +43,6 @@ export function LandmarksList() {
     if (!groups.has(k)) groups.set(k, { name: e.name, kind: e.kind, marks: [] });
     groups.get(k).marks.push(e);
   }
-  const shown = (scan) => { const s = S.find((x) => x.name === scan); return s ? displayName(s) : scan; };
   return (
     <Stack gap={4}>
       {[...groups.values()].map((g) => {
@@ -54,14 +53,14 @@ export function LandmarksList() {
               <Text size="xs" fw={600} style={{ color: "rgb(120,230,160)" }}>{g.name} ({g.kind})</Text>
               <Text size="xs" c="dimmed">
                 {scans.length > 1 ? `links ${scans.length} scans: ` : "in one scan only, name it in another to link them: "}
-                {scans.map(shown).join(", ")}
+                {scans.map(shownScan).join(", ")}
               </Text>
             </div>
             <Group gap={4} wrap="nowrap" style={{ flexShrink: 0 }}>
               {g.marks.map((e) => (
                 <Button key={e.id} size="compact-xs" variant="default" data-droplandmark={e.id}
-                  title={`Take this name off ${shown(e.scan)}. Undo puts it back`}
-                  onClick={() => removeLandmark(e.id)}>drop from {shown(e.scan)}</Button>
+                  title={`Take this name off ${shownScan(e.scan)}. Undo puts it back`}
+                  onClick={() => removeLandmark(e.id)}>drop from {shownScan(e.scan)}</Button>
               ))}
             </Group>
           </Group>
@@ -76,7 +75,6 @@ export function LabelsList() {
   useBenchChanges();
   if (!benchReady()) return null;
   if (!labels.length) return <Text size="xs" c="dimmed" py={4}>none yet</Text>;
-  const shown = (scan) => { const s = S.find((x) => x.name === scan); return s ? displayName(s) : scan; };
   const nameOf = (cls) => (LABEL_CLASSES.find((c) => c[0] === cls) || [cls, cls, [200, 200, 200]]);
   return (
     <Stack gap={4}>
@@ -89,7 +87,7 @@ export function LabelsList() {
             <Text size="xs" style={{ flex: 1, minWidth: 0 }}>
               {suggested && <span style={{ fontStyle: "italic" }}>suggested </span>}
               <span style={{ color: `rgb(${c})`, fontWeight: 600 }}>{name}</span>
-              {` in ${shown(e.scan)}, ${e.n_points.toLocaleString()} preview points`}
+              {` in ${shownScan(e.scan)}, ${e.n_points.toLocaleString()} preview points`}
               {suggested && e.confidence != null && `, ${Math.round(e.confidence * 100)}% sure`}
             </Text>
             {suggested && (
