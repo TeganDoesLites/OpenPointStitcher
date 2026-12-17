@@ -5,39 +5,13 @@ from __future__ import annotations
 
 
 import numpy as np
-import open3d as o3d
+from rooms import cloud as _pcd
+from rooms import coloured_corner_room
 
 from open_point_stitch.find_surfaces import (  # noqa: E402
     Surface, Neighbor, segment_surfaces, build_neighbor_graph,
 )
 from open_point_stitch.find_corners import find_corners, find_edges  # noqa: E402
-
-
-def _room_points(rng, n_per_surface=3000):
-    """Floor (z=0) and two walls at 90 degrees meeting at (-3, -3, 0). The floor is not square (6.5 x 6)."""
-    floor = np.column_stack([rng.uniform(-3, 3.5, n_per_surface),
-                             rng.uniform(-3, 3, n_per_surface),
-                             rng.normal(0, 0.003, n_per_surface)])
-    wall_x = np.column_stack([np.full(n_per_surface, -3.0) + rng.normal(0, 0.003, n_per_surface),
-                              rng.uniform(-3, 3, n_per_surface),
-                              rng.uniform(0, 2.5, n_per_surface)])
-    wall_y = np.column_stack([rng.uniform(-3, 3, n_per_surface),
-                              np.full(n_per_surface, -3.0) + rng.normal(0, 0.003, n_per_surface),
-                              rng.uniform(0, 2.5, n_per_surface)])
-    pts = np.vstack([floor, wall_x, wall_y])
-    rgb = np.vstack([
-        np.tile([0.75, 0.70, 0.60], (n_per_surface, 1)),
-        np.tile([0.20, 0.25, 0.70], (n_per_surface, 1)),
-        np.tile([0.70, 0.20, 0.20], (n_per_surface, 1)),
-    ])
-    rgb = np.clip(rgb + rng.normal(0, 0.02, rgb.shape), 0, 1)
-    return pts, rgb
-
-
-def _pcd(pts, rgb):
-    p = o3d.geometry.PointCloud(o3d.utility.Vector3dVector(pts))
-    p.colors = o3d.utility.Vector3dVector(rgb)
-    return p
 
 
 def _flat_surface(index, normal, offset, centroid, u_axis, v_axis,
@@ -55,7 +29,7 @@ def _flat_surface(index, normal, offset, centroid, u_axis, v_axis,
 
 def test_find_corners_recovers_the_known_room_corner():
     rng = np.random.default_rng(11)
-    pts, rgb = _room_points(rng)
+    pts, rgb = coloured_corner_room(rng, floor_x=(-3, 3.5), floor_y=(-3, 3))
     surfaces, _residual = segment_surfaces(_pcd(pts, rgb), min_support=200)
     build_neighbor_graph(surfaces, k=len(surfaces) - 1)
     assert len(surfaces) >= 3, f"expected floor + 2 walls, got {len(surfaces)}"

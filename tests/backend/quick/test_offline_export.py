@@ -9,20 +9,7 @@ import tempfile
 import numpy as np
 
 import build_bench  # noqa: E402
-
-
-def _write_room(path: str, seed: int) -> int:
-    rng = np.random.default_rng(seed)
-    floor = np.column_stack([rng.uniform(0, 6, 5000), rng.uniform(0, 4, 5000), rng.normal(0, 0.004, 5000)])
-    wall_a = np.column_stack([rng.uniform(0, 6, 3000), rng.normal(0, 0.004, 3000), rng.uniform(0, 2.6, 3000)])
-    wall_b = np.column_stack([rng.normal(0, 0.004, 3000), rng.uniform(0, 4, 3000), rng.uniform(0, 2.6, 3000)])
-    pts = np.vstack([floor, wall_a, wall_b])
-    rgb = rng.integers(0, 256, size=(len(pts), 3))
-    with open(path, "w") as fh:
-        fh.write(f"{len(pts)}\n")
-        for p, c in zip(pts, rgb):
-            fh.write(f"{p[0]:.4f} {p[1]:.4f} {p[2]:.4f} {c[0]} {c[1]} {c[2]}\n")
-    return len(pts)
+from rooms import write_corner_room as _write_room
 
 
 def test_the_offline_file_carries_flat_finite_coordinates_the_page_reads():

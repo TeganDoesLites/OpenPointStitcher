@@ -5,44 +5,13 @@ from __future__ import annotations
 
 
 import numpy as np
-import open3d as o3d
+from rooms import cloud as _pcd
+from rooms import coloured_corner_room as _room_points
 
 from open_point_stitch.find_surfaces import (  # noqa: E402
     segment_surfaces, build_neighbor_graph, match_surfaces, solve_pose_from_surfaces,
     extract_scan_features, feature_pair_score, ScanFeatures,
 )
-
-
-def _room_points(rng, n_per_surface=3000, grey=False):
-    """Floor (z=0) and two walls at 90 degrees (x=-3, y=-3): three independent normals. The floor is deliberately not
-    square (4 x 6)."""
-    floor = np.column_stack([rng.uniform(-3, 3, n_per_surface),
-                             rng.uniform(-2, 2, n_per_surface),
-                             rng.normal(0, 0.003, n_per_surface)])
-    wall_x = np.column_stack([np.full(n_per_surface, -3.0) + rng.normal(0, 0.003, n_per_surface),
-                              rng.uniform(-3, 3, n_per_surface),
-                              rng.uniform(0, 2.5, n_per_surface)])
-    wall_y = np.column_stack([rng.uniform(-3, 3, n_per_surface),
-                              np.full(n_per_surface, -3.0) + rng.normal(0, 0.003, n_per_surface),
-                              rng.uniform(0, 2.5, n_per_surface)])
-    pts = np.vstack([floor, wall_x, wall_y])
-    if grey:
-        rgb = np.full((len(pts), 3), 0.4)
-    else:
-        rgb = np.vstack([
-            np.tile([0.75, 0.70, 0.60], (n_per_surface, 1)),   # floor: warm tan
-            np.tile([0.20, 0.25, 0.70], (n_per_surface, 1)),   # wall_x: blue
-            np.tile([0.70, 0.20, 0.20], (n_per_surface, 1)),   # wall_y: red
-        ])
-    rgb = rgb + rng.normal(0, 0.02, rgb.shape)
-    rgb = np.clip(rgb, 0, 1)
-    return pts, rgb
-
-
-def _pcd(pts, rgb):
-    p = o3d.geometry.PointCloud(o3d.utility.Vector3dVector(pts))
-    p.colors = o3d.utility.Vector3dVector(rgb)
-    return p
 
 
 def test_segment_surfaces_finds_floor_and_both_walls_any_orientation():

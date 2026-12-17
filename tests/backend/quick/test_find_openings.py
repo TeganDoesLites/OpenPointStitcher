@@ -10,7 +10,7 @@ from open_point_stitch.config import PipelineConfig  # noqa: E402
 from open_point_stitch.find_openings import Opening, find_wall_openings, scan_openings  # noqa: E402
 from open_point_stitch.find_surfaces import ScanFeatures  # noqa: E402
 from open_point_stitch.find_walls import Wall  # noqa: E402
-from open_point_stitch.score import Verdict, apply_detector_vote, opening_agreement  # noqa: E402
+from open_point_stitch.score import opening_agreement  # noqa: E402
 
 
 CFG = PipelineConfig()
@@ -159,35 +159,3 @@ def test_a_weak_opening_is_ignored():
 
 def test_no_openings_at_all_says_nothing():
     assert opening_agreement(np.eye(4), _features(), _features(), CFG) == (0.0, 0)
-
-
-def _verdict():
-    v = Verdict(transform=np.eye(4), surface_fit=0.08)
-    v.vote_score = v.surface_fit
-    return v
-
-
-def test_openings_alone_raise_the_ranking_and_can_never_reject():
-    good, bad = _verdict(), _verdict()
-    apply_detector_vote(good, 0.0, 0.0, 0, CFG, opening_agreement=1.0, n_openings=3)
-    apply_detector_vote(bad, 0.0, 0.0, 0, CFG, opening_agreement=0.0, n_openings=3)
-    assert good.rejected_by == "" and bad.rejected_by == ""
-    assert good.vote_score > good.surface_fit and bad.vote_score < good.vote_score
-    assert good.n_openings_considered == 3 and good.opening_agreement == 1.0
-
-
-def test_openings_cannot_rescue_a_candidate_the_building_rejects_or_sink_one_it_accepts():
-    rejected = _verdict()
-    apply_detector_vote(rejected, 0.05, 0.0, 3, CFG, corner_agreement=0.05, n_corners=2, opening_agreement=1.0, n_openings=4)
-    assert rejected.rejected_by != "", "a strong door match must not overrule planes and corners that disagree"
-    accepted = _verdict()
-    apply_detector_vote(accepted, 0.9, 0.0, 3, CFG, corner_agreement=0.9, n_corners=2, opening_agreement=0.0, n_openings=4)
-    assert accepted.rejected_by == "", "doors that disagree must not reject what planes and corners accept"
-
-
-def test_with_no_openings_the_vote_is_exactly_what_it_was():
-    plain, with_zero = _verdict(), _verdict()
-    apply_detector_vote(plain, 0.6, 0.2, 3, CFG, corner_agreement=0.7, n_corners=2, edge_agreement=0.5, n_edges=3)
-    apply_detector_vote(with_zero, 0.6, 0.2, 3, CFG, corner_agreement=0.7, n_corners=2, edge_agreement=0.5, n_edges=3,
-                        opening_agreement=0.0, n_openings=0)
-    assert plain.vote_score == with_zero.vote_score and plain.detector_score == with_zero.detector_score

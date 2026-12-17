@@ -5,6 +5,7 @@ from __future__ import annotations
 
 
 import numpy as np
+import pytest
 
 from open_point_stitch.config import PipelineConfig  # noqa: E402
 from open_point_stitch.find_surfaces import Surface, ScanFeatures  # noqa: E402
@@ -16,6 +17,13 @@ from open_point_stitch.score import (  # noqa: E402
 
 
 CFG = PipelineConfig()
+
+
+def _verdict(surface_fit=0.08, **kw):
+    """A candidate as the vote receives it: its vote score starts at its surface fit."""
+    v = Verdict(transform=np.eye(4), surface_fit=surface_fit, **kw)
+    v.vote_score = v.surface_fit
+    return v
 
 
 def _corner(index, position, angles_deg=(90.0, 90.0, 90.0), cohesion=1.0,
@@ -106,8 +114,7 @@ def test_plane_colour_agreement_weights_by_support():
 
 
 def test_apply_detector_vote_noop_when_nothing_was_compared():
-    v = Verdict(transform=np.eye(4), surface_fit=0.08)
-    v.vote_score = v.surface_fit
+    v = _verdict(0.08)
     apply_detector_vote(v, plane_agreement=0.0, colour_agreement=0.0, n_considered=0, cfg=CFG)
     assert v.vote_score == 0.08
     assert v.rejected_by == ""
@@ -117,8 +124,7 @@ def test_apply_detector_vote_adds_a_bounded_bonus_on_agreement():
     """Planes are the only detector with anything to look at, so the
     combined verdict IS the plane verdict - a weighted mean over the
     detectors that spoke, not a sum over all of them."""
-    v = Verdict(transform=np.eye(4), surface_fit=0.08)
-    v.vote_score = v.surface_fit
+    v = _verdict(0.08)
     apply_detector_vote(v, plane_agreement=1.0, colour_agreement=1.0,
                         n_considered=CFG.vote_min_planes, cfg=CFG)
     expected = 0.08 * (1.0 + 1.0 + CFG.vote_weight_colour)
@@ -130,13 +136,11 @@ def test_apply_detector_vote_adds_a_bounded_bonus_on_agreement():
 
 def test_a_silent_detector_does_not_drag_the_verdict_down():
     """A detector with nothing in view (no corners on a blank wall) is left out, not scored zero."""
-    speaking = Verdict(transform=np.eye(4), surface_fit=0.08)
-    speaking.vote_score = speaking.surface_fit
+    speaking = _verdict(0.08)
     apply_detector_vote(speaking, plane_agreement=0.9, colour_agreement=0.0,
                         n_considered=4, cfg=CFG)
 
-    silent_others = Verdict(transform=np.eye(4), surface_fit=0.08)
-    silent_others.vote_score = silent_others.surface_fit
+    silent_others = _verdict(0.08)
     apply_detector_vote(silent_others, plane_agreement=0.9, colour_agreement=0.0,
                         n_considered=4, cfg=CFG,
                         corner_agreement=0.0, n_corners=0,
@@ -149,8 +153,7 @@ def test_a_silent_detector_does_not_drag_the_verdict_down():
 
 def test_two_detectors_disagreeing_together_do_reject():
     """Weight of evidence: corroborated disagreement still rejects."""
-    v = Verdict(transform=np.eye(4), surface_fit=0.12)  # scores WELL geometrically
-    v.vote_score = v.surface_fit
+    v = _verdict(0.12)  # scores WELL geometrically
     apply_detector_vote(v, plane_agreement=0.05, colour_agreement=0.9,
                         n_considered=4, cfg=CFG,
                         edge_agreement=0.05, n_edges=3)
@@ -160,14 +163,12 @@ def test_two_detectors_disagreeing_together_do_reject():
 
 def test_one_detector_cannot_sink_a_candidate_on_its_own():
     """One detector disagreeing alone cannot sink a candidate two others agree on."""
-    alone = Verdict(transform=np.eye(4), surface_fit=0.12)
-    alone.vote_score = alone.surface_fit
+    alone = _verdict(0.12)
     apply_detector_vote(alone, plane_agreement=0.05, colour_agreement=0.0,
                         n_considered=8, cfg=CFG)
     assert alone.rejected_by == "", "a lone detector rejected a candidate by itself"
 
-    outvoted = Verdict(transform=np.eye(4), surface_fit=0.12)
-    outvoted.vote_score = outvoted.surface_fit
+    outvoted = _verdict(0.12)
     apply_detector_vote(outvoted, plane_agreement=0.05, colour_agreement=0.0,
                         n_considered=2, cfg=CFG,
                         corner_agreement=0.95, n_corners=3,
@@ -181,8 +182,7 @@ def test_one_detector_cannot_sink_a_candidate_on_its_own():
 def test_apply_detector_vote_colour_alone_never_vetoes():
     """Colour is a second opinion, never the deciding vote: bad colour agreement with good plane agreement must not
     veto."""
-    v = Verdict(transform=np.eye(4), surface_fit=0.08)
-    v.vote_score = v.surface_fit
+    v = _verdict(0.08)
     apply_detector_vote(v, plane_agreement=0.9, colour_agreement=0.0,
                         n_considered=CFG.vote_min_planes, cfg=CFG)
     assert v.rejected_by == ""
@@ -193,8 +193,7 @@ def test_apply_detector_vote_needs_enough_surfaces_to_veto():
     """One spurious plane match disagreeing should not, by itself, veto a
     candidate - vote_min_planes exists specifically to require more than
     one piece of evidence first."""
-    v = Verdict(transform=np.eye(4), surface_fit=0.08)
-    v.vote_score = v.surface_fit
+    v = _verdict(0.08)
     apply_detector_vote(v, plane_agreement=0.0, colour_agreement=0.0,
                         n_considered=1, cfg=CFG)
     assert CFG.vote_min_planes > 1, "test assumes the real default requires more than one"
@@ -202,8 +201,7 @@ def test_apply_detector_vote_needs_enough_surfaces_to_veto():
 
 
 def test_apply_detector_vote_does_not_override_an_existing_rejection():
-    v = Verdict(transform=np.eye(4), surface_fit=0.08, rejected_by="tips the world 20.0 deg off level")
-    v.vote_score = v.surface_fit
+    v = _verdict(0.08, rejected_by="tips the world 20.0 deg off level")
     apply_detector_vote(v, plane_agreement=1.0, colour_agreement=1.0,
                         n_considered=CFG.vote_min_planes, cfg=CFG)
     assert v.rejected_by == "tips the world 20.0 deg off level"
@@ -268,8 +266,7 @@ def test_corner_agreement_nothing_within_the_position_bound_is_zero():
 def test_corners_disagreeing_with_a_second_detector_reject():
     """Corners still carry a rejection - they just need corroboration now,
     like every other detector."""
-    v = Verdict(transform=np.eye(4), surface_fit=0.12)
-    v.vote_score = v.surface_fit
+    v = _verdict(0.12)
     apply_detector_vote(v, plane_agreement=0.1, colour_agreement=0.9, n_considered=3, cfg=CFG,
                         corner_agreement=0.05, corner_colour_agreement=0.9,
                         n_corners=2)
@@ -278,8 +275,7 @@ def test_corners_disagreeing_with_a_second_detector_reject():
 
 
 def test_apply_detector_vote_corner_colour_alone_never_vetoes():
-    v = Verdict(transform=np.eye(4), surface_fit=0.08)
-    v.vote_score = v.surface_fit
+    v = _verdict(0.08)
     apply_detector_vote(v, plane_agreement=0.0, colour_agreement=0.0, n_considered=0, cfg=CFG,
                         corner_agreement=0.9, corner_colour_agreement=0.0,
                         n_corners=CFG.vote_min_corners)
@@ -291,8 +287,7 @@ def test_two_detectors_that_both_agree_combine_to_full_agreement():
     """A weighted MEAN, not a sum: two detectors that both agree
     completely give complete agreement, not double it. A sum let the
     bonus grow just because more detectors happened to be in view."""
-    v = Verdict(transform=np.eye(4), surface_fit=0.10)
-    v.vote_score = v.surface_fit
+    v = _verdict(0.10)
     apply_detector_vote(v, plane_agreement=1.0, colour_agreement=1.0,
                         n_considered=4, cfg=CFG,
                         corner_agreement=1.0, corner_colour_agreement=1.0,
@@ -305,8 +300,7 @@ def test_two_detectors_that_both_agree_combine_to_full_agreement():
 def test_a_weak_detector_pulls_the_verdict_down_without_sinking_it():
     """Between the two extremes: one detector unhappy, one happy, and the
     verdict lands between them weighted by how much each counts."""
-    v = Verdict(transform=np.eye(4), surface_fit=0.10)
-    v.vote_score = v.surface_fit
+    v = _verdict(0.10)
     apply_detector_vote(v, plane_agreement=0.2, colour_agreement=0.0,
                         n_considered=4, cfg=CFG,
                         corner_agreement=1.0, n_corners=2)
@@ -385,17 +379,51 @@ def test_edge_agreement_weights_by_the_shorter_shared_length():
 def test_apply_detector_vote_edges_add_a_bonus_and_never_veto():
     """Edges alone are one voice, and one voice never rejects - see
     test_one_detector_cannot_sink_a_candidate_on_its_own."""
-    v = Verdict(transform=np.eye(4), surface_fit=0.08)
-    v.vote_score = v.surface_fit
+    v = _verdict(0.08)
     apply_detector_vote(v, plane_agreement=0.0, colour_agreement=0.0, n_considered=0,
                         cfg=CFG, edge_agreement=1.0, edge_colour_agreement=0.0, n_edges=3)
     assert v.rejected_by == "", "an edge signal must not reject a candidate"
     assert v.vote_score > v.surface_fit
     assert v.n_edges_considered == 3
 
-    worst = Verdict(transform=np.eye(4), surface_fit=0.08)
-    worst.vote_score = worst.surface_fit
+    worst = _verdict(0.08)
     apply_detector_vote(worst, plane_agreement=0.0, colour_agreement=0.0, n_considered=0,
                         cfg=CFG, edge_agreement=0.0, edge_colour_agreement=0.0, n_edges=3)
     assert worst.rejected_by == ""
     assert worst.vote_score < v.vote_score, "total edge disagreement must still rank lower"
+
+
+# --- voices that can raise a candidate but never reject one: landmarks (find_landmarks.py), openings (find_openings.py)
+
+BOOST_ONLY = pytest.mark.parametrize("voice", ["landmark", "opening"], ids=["landmarks", "openings"])
+
+
+@BOOST_ONLY
+def test_a_boost_only_voice_alone_raises_the_ranking_and_can_never_reject(voice):
+    good, bad = _verdict(), _verdict()
+    apply_detector_vote(good, 0.0, 0.0, 0, CFG, **{f"{voice}_agreement": 1.0, f"n_{voice}s": 3})
+    apply_detector_vote(bad, 0.0, 0.0, 0, CFG, **{f"{voice}_agreement": 0.0, f"n_{voice}s": 3})
+    assert good.rejected_by == "" and bad.rejected_by == ""
+    assert good.vote_score > good.surface_fit and bad.vote_score < good.vote_score
+    assert getattr(good, f"n_{voice}s_considered") == 3 and getattr(good, f"{voice}_agreement") == 1.0
+
+
+@BOOST_ONLY
+def test_a_boost_only_voice_cannot_rescue_a_candidate_the_building_rejects_or_sink_one_it_accepts(voice):
+    rejected = _verdict()
+    apply_detector_vote(rejected, 0.05, 0.0, 3, CFG, corner_agreement=0.05, n_corners=2,
+                        **{f"{voice}_agreement": 1.0, f"n_{voice}s": 4})
+    assert rejected.rejected_by != "", f"a strong {voice} match must not overrule planes and corners that disagree"
+    accepted = _verdict()
+    apply_detector_vote(accepted, 0.9, 0.0, 3, CFG, corner_agreement=0.9, n_corners=2,
+                        **{f"{voice}_agreement": 0.0, f"n_{voice}s": 4})
+    assert accepted.rejected_by == "", f"{voice}s that disagree must not reject what planes and corners accept"
+
+
+@BOOST_ONLY
+def test_with_no_boost_only_voice_the_vote_is_exactly_what_it_was(voice):
+    plain, with_zero = _verdict(), _verdict()
+    apply_detector_vote(plain, 0.6, 0.2, 3, CFG, corner_agreement=0.7, n_corners=2, edge_agreement=0.5, n_edges=3)
+    apply_detector_vote(with_zero, 0.6, 0.2, 3, CFG, corner_agreement=0.7, n_corners=2, edge_agreement=0.5, n_edges=3,
+                        **{f"{voice}_agreement": 0.0, f"n_{voice}s": 0})
+    assert plain.vote_score == with_zero.vote_score and plain.detector_score == with_zero.detector_score
