@@ -749,7 +749,14 @@ const EYE3=[[1,0,0],[0,1,0],[0,0,1]];
 // Only the point cloud is drawn here; everything else stays on the 2D canvas. Without WebGL, glr stays null and
 // callers fall back to the canvas2D loop. MAX_SCANS is modest: WebGL1 guarantees only 128 vertex uniform vectors.
 const MAX_SCANS=32;
-
+// What the vertex shader hands the fragment shader; both declare it.
+const GL_VARYINGS=`
+  varying float vFade;
+  varying vec3 vTrueColor;
+  varying vec3 vTintColor;
+  varying float vIsSel;
+  varying float vClipDim;
+`;
 const GL_VS=`
   attribute vec2 aXY;      // this point's LOCAL x,y (pre-yaw, pre-translate)
   attribute float aH;      // this point's local height (matches JS s.h[k])
@@ -776,13 +783,7 @@ const GL_VS=`
   // Points outside the active clip range are drawn at this opacity, 0 by default (a hard cutoff); a nonzero value
   // shows the rest of the building as a dim ghost. Scan visibility (uVisible) is a separate, hard discard below.
   uniform float uOutOfClipOpacity;
-
-  varying float vFade;
-  varying vec3 vTrueColor;
-  varying vec3 vTintColor;
-  varying float vIsSel;
-  varying float vClipDim;
-
+${GL_VARYINGS}
   void main(){
     int sid=int(aScanId+0.5);
     vec4 pose=uPose[sid];
@@ -845,11 +846,7 @@ const GL_FS=`
   precision mediump float;
   uniform float uTrueColor;
   uniform float uOpacity;
-  varying float vFade;
-  varying vec3 vTrueColor;
-  varying vec3 vTintColor;
-  varying float vIsSel;
-  varying float vClipDim;
+${GL_VARYINGS}
   void main(){
     vec3 col = uTrueColor>0.5 ? vTrueColor : vTintColor;
     // matches the old cx.globalAlpha=op*(isSel?1:0.75); vClipDim (note 94 item 3) is 1.0 unless
@@ -887,31 +884,12 @@ function initGL(){
     buf: gl.createBuffer(),
     nPoints: 0,
     maxPointSize: maxPtRange ? maxPtRange[1] : 1,
-    loc:{
-      aXY: gl.getAttribLocation(prog,'aXY'),
-      aH: gl.getAttribLocation(prog,'aH'),
-      aRGB: gl.getAttribLocation(prog,'aRGB'),
-      aScanId: gl.getAttribLocation(prog,'aScanId'),
-      uCanvas: gl.getUniformLocation(prog,'uCanvas'),
-      uCam: gl.getUniformLocation(prog,'uCam'),
-      uAzi: gl.getUniformLocation(prog,'uAzi'),
-      uEle: gl.getUniformLocation(prog,'uEle'),
-      uPose: gl.getUniformLocation(prog,'uPose'),
-      uTiltPR: gl.getUniformLocation(prog,'uTiltPR'),
-      uVisible: gl.getUniformLocation(prog,'uVisible'),
-      uScanColor: gl.getUniformLocation(prog,'uScanColor'),
-      uSelScan: gl.getUniformLocation(prog,'uSelScan'),
-      uPointSize: gl.getUniformLocation(prog,'uPointSize'),
-      uMaxPointSize: gl.getUniformLocation(prog,'uMaxPointSize'),
-      uClipOn: gl.getUniformLocation(prog,'uClipOn'),
-      uClipLo: gl.getUniformLocation(prog,'uClipLo'),
-      uClipHi: gl.getUniformLocation(prog,'uClipHi'),
-      uOutOfClipOpacity: gl.getUniformLocation(prog,'uOutOfClipOpacity'),
-      uTrueColor: gl.getUniformLocation(prog,'uTrueColor'),
-      uDepthCue: gl.getUniformLocation(prog,'uDepthCue'),
-      uDepthSpan: gl.getUniformLocation(prog,'uDepthSpan'),
-      uOpacity: gl.getUniformLocation(prog,'uOpacity'),
-    },
+    loc:Object.fromEntries([
+      ...['aXY','aH','aRGB','aScanId'].map(n=>[n,gl.getAttribLocation(prog,n)]),
+      ...['uCanvas','uCam','uAzi','uEle','uPose','uTiltPR','uVisible','uScanColor','uSelScan','uPointSize',
+        'uMaxPointSize','uClipOn','uClipLo','uClipHi','uOutOfClipOpacity','uTrueColor','uDepthCue','uDepthSpan',
+        'uOpacity'].map(n=>[n,gl.getUniformLocation(prog,n)]),
+    ]),
   };
   // 16 bytes per point: x,y,h as floats, then r,g,b,scanId as bytes (colour normalised to 0..1 by the GPU).
   r.STRIDE=16;
@@ -1016,19 +994,12 @@ function glDrawPoints(mayReuse){
 
   gl.uniform2f(loc.uCanvas,...u.canvas);
   gl.uniform4f(loc.uCam,...u.cam);
-  gl.uniform1f(loc.uAzi,u.azi);
-  gl.uniform1f(loc.uEle,u.ele);
-  gl.uniform1f(loc.uSelScan,u.sel);
-  gl.uniform1f(loc.uPointSize,u.pointSize);
-  gl.uniform1f(loc.uMaxPointSize,glr.maxPointSize);
+  const floats={uAzi:u.azi, uEle:u.ele, uSelScan:u.sel, uPointSize:u.pointSize, uMaxPointSize:glr.maxPointSize,
+    uOutOfClipOpacity:u.outOfClip, uTrueColor:u.trueColor, uDepthCue:u.depthCue, uDepthSpan:u.depthSpan, uOpacity:u.opacity};
+  for(const n in floats) gl.uniform1f(loc[n],floats[n]);
   gl.uniform3f(loc.uClipOn,...u.clipOn);
   gl.uniform3f(loc.uClipLo,...u.clipLo);
   gl.uniform3f(loc.uClipHi,...u.clipHi);
-  gl.uniform1f(loc.uOutOfClipOpacity,u.outOfClip);
-  gl.uniform1f(loc.uTrueColor,u.trueColor);
-  gl.uniform1f(loc.uDepthCue,u.depthCue);
-  gl.uniform1f(loc.uDepthSpan,u.depthSpan);
-  gl.uniform1f(loc.uOpacity,u.opacity);
   gl.uniform4fv(loc.uPose,pose);
   gl.uniform2fv(loc.uTiltPR,tiltPR);
   gl.uniform1fv(loc.uVisible,vis);
