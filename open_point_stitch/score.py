@@ -134,6 +134,42 @@ def _closeness(distance_m: float, scale_m: float) -> float:
     return 1.0 / (1.0 + x * x)
 
 
+def _vote(transform: np.ndarray, items, best_match, weight, cfg: PipelineConfig,
+          colour: bool = True) -> tuple[float, float, int]:
+    """The weighted vote every detector shares. best_match(R, t, item) gives (counterpart, score) or None: an item
+    with no counterpart is skipped, not scored as disagreement. Weight is weight(item, counterpart).
+    Returns (agreement, colour_agreement, n_considered); colour is 0 when colour is False."""
+    R = transform[:3, :3]
+    t = transform[:3, 3]
+    num = den = colour_num = 0.0
+    n_considered = 0
+    for s in items:
+        found = best_match(R, t, s)
+        if found is None:
+            continue
+        best, score = found
+        n_considered += 1
+        w = weight(s, best)
+        num += w * score
+        den += w
+        if colour:
+            colour_num += w * hue_agreement(s.hue, s.saturation, best.hue, best.saturation, cfg)
+    if den <= 0:
+        return 0.0, 0.0, n_considered
+    return num / den, (colour_num / den if colour else 0.0), n_considered
+
+
+def _best(candidates, score):
+    """(candidate, its score) with the highest score, or None when score(u) is None for all of them. Ties keep
+    the first."""
+    best = None
+    for u in candidates:
+        sc = score(u)
+        if sc is not None and (best is None or sc > best[1]):
+            best = (u, sc)
+    return best
+
+
 def plane_colour_agreement(
     transform: np.ndarray, src_features, tgt_features, cfg: PipelineConfig,
 ) -> tuple[float, float, int]:
@@ -141,37 +177,23 @@ def plane_colour_agreement(
     Surfaces with no counterpart in bounds are skipped, not scored as disagreement. Features are
     find_surfaces.ScanFeatures (typed loosely to avoid a circular import).
     Returns (plane_agreement, colour_agreement, n_considered), both 0-1."""
-    R = transform[:3, :3]
-    t = transform[:3, 3]
-    plane_num = plane_den = 0.0
-    colour_num = colour_den = 0.0
-    n_considered = 0
-    for s in src_features.surfaces:
+    bound = cfg.vote_plane_angle_bound_deg
+
+    def match(R, t, s):
         c = R @ s.centroid + t
         n = R @ s.normal
-        best = None
-        best_ang = cfg.vote_plane_angle_bound_deg
-        for u in tgt_features.surfaces:
-            dist = float(np.linalg.norm(c - u.centroid))
-            if dist > cfg.vote_plane_position_bound_m:
-                continue
-            ang = fold_between(n, u.normal)
-            if ang < best_ang:
-                best, best_ang = u, ang
-        if best is None:
-            continue
-        n_considered += 1
-        w = float(s.support)
-        angle_score = max(0.0, 1.0 - best_ang / cfg.vote_plane_angle_bound_deg)
+        near = [u for u in tgt_features.surfaces
+                if float(np.linalg.norm(c - u.centroid)) <= cfg.vote_plane_position_bound_m]
+        found = _best(near, lambda u: -a if (a := fold_between(n, u.normal)) < bound else None)
+        if found is None:
+            return None
+        best, best_ang = found[0], -found[1]
+        angle_score = max(0.0, 1.0 - best_ang / bound)
         # Perpendicular distance, not centroid to centroid: a plane cannot constrain position along its own face.
         offset = abs(float((c - best.centroid) @ best.normal))
-        plane_num += w * 0.5 * (angle_score + _closeness(offset, cfg.vote_position_scale_m))
-        plane_den += w
-        colour_num += w * hue_agreement(s.hue, s.saturation, best.hue, best.saturation, cfg)
-        colour_den += w
-    plane_agreement = (plane_num / plane_den) if plane_den > 0 else 0.0
-    colour_agreement = (colour_num / colour_den) if colour_den > 0 else 0.0
-    return plane_agreement, colour_agreement, n_considered
+        return best, 0.5 * (angle_score + _closeness(offset, cfg.vote_position_scale_m))
+
+    return _vote(transform, src_features.surfaces, match, lambda s, u: float(s.support), cfg)
 
 
 def corner_agreement(
@@ -180,41 +202,26 @@ def corner_agreement(
     """Do transformed corners land on the target's corners with a matching angle signature? Corners below
     vote_corner_min_cohesion on either side are ignored; angles compare as sorted triples.
     Returns (corner_agreement, corner_colour_agreement, n_considered)."""
-    R = transform[:3, :3]
-    t = transform[:3, 3]
-    angle_num = angle_den = 0.0
-    colour_num = colour_den = 0.0
-    n_considered = 0
-    for c in src_features.corners:
+    cohesive = [u for u in tgt_features.corners if u.cohesion >= cfg.vote_corner_min_cohesion]
+
+    def match(R, t, c):
         if c.cohesion < cfg.vote_corner_min_cohesion:
-            continue
+            return None
         p = R @ c.position + t
-        best = None
-        best_d = cfg.vote_corner_position_bound_m
-        for u in tgt_features.corners:
-            if u.cohesion < cfg.vote_corner_min_cohesion:
-                continue
-            d = float(np.linalg.norm(p - u.position))
-            if d < best_d:
-                best, best_d = u, d
-        if best is None:
-            continue
+        found = _best(cohesive, lambda u: -d if (d := float(np.linalg.norm(p - u.position)))
+                      < cfg.vote_corner_position_bound_m else None)
+        if found is None:
+            return None
+        best, best_d = found[0], -found[1]
         # A corner's angles do not change when the cloud moves, so they only identify the corner. Gate on them.
         angle_diff = sum(abs(a - b) for a, b in zip(sorted(c.angles_deg), sorted(best.angles_deg)))
         if angle_diff > 3.0 * cfg.vote_corner_angle_tolerance_deg:
-            continue
-        n_considered += 1
-        w = c.cohesion * best.cohesion
-        # What IS alignment quality is where the corner landed. A corner is a
-        # POINT, the one feature here that pins all three axes, so distance is
-        # the whole score. Without this the vote was blind to translation.
-        angle_num += w * _closeness(best_d, cfg.vote_position_scale_m)
-        angle_den += w
-        colour_num += w * hue_agreement(c.hue, c.saturation, best.hue, best.saturation, cfg)
-        colour_den += w
-    agreement = (angle_num / angle_den) if angle_den > 0 else 0.0
-    colour_score = (colour_num / colour_den) if colour_den > 0 else 0.0
-    return agreement, colour_score, n_considered
+            return None
+        # What IS alignment quality is where the corner landed. A corner is a POINT, the one feature here that pins
+        # all three axes, so distance is the whole score. Without this the vote was blind to translation.
+        return best, _closeness(best_d, cfg.vote_position_scale_m)
+
+    return _vote(transform, src_features.corners, match, lambda c, u: c.cohesion * u.cohesion, cfg)
 
 
 def edge_agreement(
@@ -222,54 +229,40 @@ def edge_agreement(
 ) -> tuple[float, float, int]:
     """Do transformed junction lines lie along the target's? Direction, perpendicular gap, overlap and fold angle
     are compared, never midpoints. Returns (edge_agreement, edge_colour_agreement, n_considered)."""
-    R = transform[:3, :3]
-    t = transform[:3, 3]
     cos_tol = float(np.cos(np.radians(cfg.vote_edge_angle_tolerance_deg)))
-    num = den = 0.0
-    colour_num = colour_den = 0.0
-    n_considered = 0
-    for e in src_features.edges:
+    cohesive = [u for u in tgt_features.edges if u.cohesion >= cfg.vote_edge_min_cohesion]
+
+    def match(R, t, e):
         if e.cohesion < cfg.vote_edge_min_cohesion:
-            continue
+            return None
         mid = R @ e.midpoint + t
         direction = R @ e.direction
-        best = None
-        best_score = 0.0
-        for u in tgt_features.edges:
-            if u.cohesion < cfg.vote_edge_min_cohesion:
-                continue
+
+        def score(u):
             parallel = abs(float(direction @ u.direction))
             if parallel < cos_tol:
-                continue
+                return None
             delta = mid - u.midpoint
             along = float(delta @ u.direction)
             gap = float(np.linalg.norm(delta - along * u.direction))
             if gap > cfg.vote_edge_position_bound_m:
-                continue
+                return None
             lo = max(along - e.length_m / 2, -u.length_m / 2)
             hi = min(along + e.length_m / 2, u.length_m / 2)
             if (hi - lo) < cfg.vote_edge_min_overlap_m:
-                continue
+                return None
             if abs(e.interior_angle_deg - u.interior_angle_deg) > cfg.vote_edge_fold_tolerance_deg:
-                continue   # a different KIND of junction, not a worse look at this one
+                return None   # a different KIND of junction, not a worse look at this one
             # Averaged, not multiplied: multiplying three penalties scores even correct alignments too low.
-            score = 0.5 * (_closeness(gap, cfg.vote_position_scale_m)
-                           + max(0.0, 1.0 - np.arccos(min(parallel, 1.0))
-                                 / np.radians(cfg.vote_edge_angle_tolerance_deg)))
-            if score > best_score:
-                best, best_score = u, float(score)
-        if best is None:
-            continue
-        n_considered += 1
-        w = e.cohesion * best.cohesion * min(e.length_m, best.length_m)
-        num += w * best_score
-        den += w
-        colour_num += w * hue_agreement(e.hue, e.saturation,
-                                               best.hue, best.saturation, cfg)
-        colour_den += w
-    agreement = (num / den) if den > 0 else 0.0
-    colour_score = (colour_num / colour_den) if colour_den > 0 else 0.0
-    return agreement, colour_score, n_considered
+            sc = float(0.5 * (_closeness(gap, cfg.vote_position_scale_m)
+                              + max(0.0, 1.0 - np.arccos(min(parallel, 1.0))
+                                    / np.radians(cfg.vote_edge_angle_tolerance_deg))))
+            return sc if sc > 0.0 else None
+
+        return _best(cohesive, score)
+
+    return _vote(transform, src_features.edges, match,
+                 lambda e, u: e.cohesion * u.cohesion * min(e.length_m, u.length_m), cfg)
 
 
 def opening_agreement(
@@ -278,42 +271,35 @@ def opening_agreement(
     """Do this candidate's doors and windows land on the other scan's, on a wall, the same way round and of the
     same size? An opening with no counterpart is skipped: the other scan often never saw it.
     Returns (agreement, n_considered)."""
-    R = transform[:3, :3]
-    t = transform[:3, 3]
     cos_tol = float(np.cos(np.radians(cfg.vote_opening_angle_tolerance_deg)))
-    num = den = 0.0
-    n_considered = 0
-    for o in src_features.openings:
+
+    def match(R, t, o):
         if o.cohesion < cfg.vote_opening_min_cohesion:
-            continue
+            return None
         p = R @ o.position + t
         direction = R @ o.direction
-        best_closeness = None
-        best_cohesion = 0.0
-        for u in tgt_features.openings:
+
+        def score(u):
             if u.kind != o.kind or u.cohesion < cfg.vote_opening_min_cohesion:
-                continue
+                return None
             if abs(float(direction @ u.direction)) < cos_tol:
-                continue
+                return None
             if (abs(o.width - u.width) > cfg.vote_opening_size_tolerance_m
                     or abs(o.height - u.height) > cfg.vote_opening_size_tolerance_m):
-                continue
+                return None
             delta = p - u.position
             # Across the wall the two readings differ by the wall's thickness, so that much is not a disagreement.
             across = max(0.0, abs(float(delta @ u.wall_normal)) - cfg.vote_opening_wall_thickness_m)
             gap = float(np.sqrt(float(delta @ u.direction) ** 2 + float(delta[2]) ** 2 + across ** 2))
             if gap > cfg.vote_opening_position_bound_m:
-                continue
-            closeness = _closeness(gap, cfg.vote_position_scale_m)
-            if best_closeness is None or closeness > best_closeness:
-                best_closeness, best_cohesion = closeness, u.cohesion
-        if best_closeness is None:
-            continue
-        n_considered += 1
-        w = o.cohesion * best_cohesion
-        num += w * best_closeness
-        den += w
-    return ((num / den) if den > 0 else 0.0), n_considered
+                return None
+            return _closeness(gap, cfg.vote_position_scale_m)
+
+        return _best(tgt_features.openings, score)
+
+    agreement, _, n = _vote(transform, src_features.openings, match, lambda o, u: o.cohesion * u.cohesion, cfg,
+                            colour=False)
+    return agreement, n
 
 
 def landmark_agreement(
@@ -322,37 +308,29 @@ def landmark_agreement(
     """Do this candidate's landmarks (furniture and fixtures) land on the other scan's, at a compatible height and
     footprint? A landmark with no counterpart is skipped: the other scan often never saw it. Bonus only, never a
     veto. Returns (agreement, n_considered)."""
-    R = transform[:3, :3]
-    t = transform[:3, 3]
-    num = den = 0.0
-    n_considered = 0
-    for lm in src_features.landmarks:
+    placed = [u for u in tgt_features.landmarks if u.raw_xyz is not None]
+
+    def match(R, t, lm):
         if lm.raw_xyz is None:
-            continue
+            return None
         p = R @ lm.raw_xyz + t
-        best_closeness = None
-        best_weight = 0.0
-        for u in tgt_features.landmarks:
-            if u.raw_xyz is None:
-                continue
+
+        def score(u):
             if abs(lm.h - u.h) > cfg.vote_landmark_height_tolerance_m:
-                continue
+                return None
             a, b = max(lm.length, 0.05), max(u.length, 0.05)
             if max(a / b, b / a) > cfg.vote_landmark_size_ratio:
-                continue
+                return None
             gap = float(np.linalg.norm(p - u.raw_xyz))
             if gap > cfg.vote_landmark_position_bound_m:
-                continue
-            closeness = _closeness(gap, cfg.vote_position_scale_m)
-            if best_closeness is None or closeness > best_closeness:
-                best_closeness, best_weight = closeness, u.weight
-        if best_closeness is None:
-            continue
-        n_considered += 1
-        w = lm.weight * best_weight
-        num += w * best_closeness
-        den += w
-    return ((num / den) if den > 0 else 0.0), n_considered
+                return None
+            return _closeness(gap, cfg.vote_position_scale_m)
+
+        return _best(placed, score)
+
+    agreement, _, n = _vote(transform, src_features.landmarks, match, lambda lm, u: lm.weight * u.weight, cfg,
+                            colour=False)
+    return agreement, n
 
 
 def apply_detector_vote(
