@@ -72,15 +72,20 @@ def _rotation_between(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return np.eye(3) + vx + vx @ vx * (1.0 / (1.0 + c))
 
 
-@memo_by_cloud()
 def estimate_level(pcd: o3d.geometry.PointCloud,
                    distance_threshold: float = 0.03,
                    max_tilt_deg: Optional[float] = None,
                    seed: int = 42) -> LevelInfo:
     """Find the rotation that makes this cloud's floor exactly level, fitting planes only to points with
     near-vertical normals. Falls back to identity, marked unreliable."""
-    if max_tilt_deg is None:
-        max_tilt_deg = DEFAULT_MAX_TILT_DEG
+    # The default limit is resolved here, so the per-cloud cache keys on the limit in force.
+    return _estimate_level(pcd, distance_threshold,
+                           DEFAULT_MAX_TILT_DEG if max_tilt_deg is None else max_tilt_deg, seed)
+
+
+@memo_by_cloud()
+def _estimate_level(pcd: o3d.geometry.PointCloud, distance_threshold: float, max_tilt_deg: float,
+                    seed: int) -> LevelInfo:
     pts = np.asarray(pcd.points)
     if pts.shape[0] < 100:
         return LevelInfo(np.eye(3), 0.0, float(np.min(pts[:, 2])), 0, False)
