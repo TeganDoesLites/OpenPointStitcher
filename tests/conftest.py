@@ -9,9 +9,6 @@ import sys
 
 import pytest
 
-# Developer-only test files, not in the public repository, so they may carry no layer mark of their own.
-LOCAL_ONLY = {"test_check_docs.py": "quick", "test_bug_library.py": "quick", "test_score_walls.py": "quick",
-              "test_cancel_stages.py": "slow"}
 ISOLATED_TIMEOUT_S = 90  # own browser launch adds a few seconds over the normal 60s cap
 
 
@@ -32,11 +29,6 @@ def _narrow(config, items, keep) -> None:
 
 @pytest.hookimpl(trylast=True)   # after -m has deselected, so a part is a share of what will really run
 def pytest_collection_modifyitems(config, items):
-    for item in items:
-        layer = LOCAL_ONLY.get(item.path.name)
-        if layer:
-            item.add_marker(getattr(pytest.mark, layer))
-
     def order(item):
         late = item.get_closest_marker("run_late")
         # The browser file runs top to bottom; every other file in name order.

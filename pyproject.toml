@@ -1,6 +1,6 @@
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = [".", "tests", "tools"]
+pythonpath = [".", "tests/support", "tools", "tools/measurements"]
 addopts = "-ra --strict-markers"
 markers = [
     "quick: pure checks on synthetic data: no real scans, no browser, no port, no shared folder",

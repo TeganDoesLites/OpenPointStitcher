@@ -18,7 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
 
-FIXTURE = os.path.join(ROOT, "tests", "fixtures", "ampbar_confirmed.json")
+FIXTURE = os.path.join(ROOT, "tests", "support", "fixtures", "ampbar_confirmed.json")
 
 
 # --------------------------------------------------------------------------

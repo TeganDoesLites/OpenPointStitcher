@@ -32,16 +32,20 @@ about = "everything, before updating the workspace"
 time = "about 13 min"
 steps = ["backend-quick", "browser", "backend-slow"]
 
-# What each step runs. layer is the pytest marker; lanes is how many test files, shards how many workspace servers.
+# What each step runs. folder is where its test files live (that folder's conftest.py gives them the layer marker);
+# lanes is how many test files run side by side, shards how many workspace servers.
 [step.backend-quick]
+folder = "tests/backend/quick"
 layer = "quick"
 lanes = 12
 
 [step.browser]
+folder = "tests/browser"
 layer = "medium"
 shards = 2
 needs = "browser"
 
 [step.backend-slow]
+folder = "tests/backend/slow"
 layer = "slow"
 needs = "scans"

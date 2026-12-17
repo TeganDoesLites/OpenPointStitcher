@@ -1,0 +1,247 @@
+"""Browser tests: Start screen, bookmarked project URLs, opening and switching projects, importing scans."""
+from __future__ import annotations
+
+import os
+import shutil
+import tempfile
+import time
+import urllib.parse
+import pytest
+
+from helpers import (BENCH_PROJECT, BENCH_URL, LOAD_TIMEOUT_MS, PROJECT_DIR, _goto, call)
+
+
+def test_bookmarked_project_url_opens_that_project(page):
+    """A ?project=<name> bookmark opens the bench with that project, not a raw JSON error: the server routes on the
+    path without its query string. Uses whichever project tools/qa.py opened."""
+    active = call(f"{BENCH_URL}/api/projects", "GET", timeout=10).get("active")
+    assert active, "no project is open server-side - nothing real to bookmark against"
+
+    errors = []
+    page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    page.goto(f"{BENCH_URL}/?project={urllib.parse.quote(active)}",
+             wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
+    page.wait_for_function(
+        """() => {
+            const rows = document.querySelectorAll('#scanlist .scan');
+            if (!rows.length) return false;
+            return [...rows].every(r => !r.textContent.includes('building preview'));
+        }""",
+        timeout=LOAD_TIMEOUT_MS,
+    )
+    gate_visible = page.evaluate("() => getComputedStyle($('projectGate')).display !== 'none'")
+    assert not gate_visible, "the picker is still showing - the bookmark URL did not open the bench"
+    title = page.locator("#topbarTitle").inner_text()
+    assert active in title, f"topbar shows {title!r}, expected it to name the opened project {active!r}"
+    real_errors = [e for e in errors if not e.startswith("Failed to load resource")]
+    assert not real_errors, f"console error(s) loading a bookmarked project URL: {real_errors}"
+    print(f"    /?project={active!r} opened the bench directly, no picker, no console errors")
+
+
+def test_bookmarked_url_for_missing_project_shows_readable_message(page):
+    """A ?project= naming a project that does not exist lands on the start screen with a readable message, and never
+    falls back to whatever else is open."""
+    missing_name = "Definitely Not A Real Project " + str(int(time.time()))
+    errors = []
+    page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    page.goto(f"{BENCH_URL}/?project={urllib.parse.quote(missing_name)}",
+             wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
+    page.wait_for_function(
+        "() => getComputedStyle($('projectGate')).display !== 'none'",
+        timeout=LOAD_TIMEOUT_MS,
+    )
+    body_text = page.evaluate("() => document.body.innerText")
+    assert '{"error"' not in body_text, (
+        f"the page body looks like raw JSON, not the picker: {body_text[:200]!r}"
+    )
+    error_text = page.locator("#gateError").inner_text()
+    assert missing_name in error_text, (
+        f"#gateError reads {error_text!r}, expected it to name the missing project {missing_name!r}"
+    )
+    gate_visible = page.evaluate("() => getComputedStyle($('projectGate')).display !== 'none'")
+    assert gate_visible, "the picker should be showing after a failed bookmark, and is not"
+    real_errors = [e for e in errors if not e.startswith("Failed to load resource")]
+    assert not real_errors, f"console error(s) on a missing-project bookmark URL: {real_errors}"
+    print(f"    /?project=<missing> landed on the picker with a readable message, not raw JSON")
+
+
+def test_start_screen_no_silent_resume_and_actions_present(page):
+    """A bare load with no ?project= shows the start screen with real, clickable actions, never silently resuming the
+    server's open project."""
+    errors = []
+    page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    page.goto(BENCH_URL, wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
+    page.wait_for_function(
+        "() => getComputedStyle($('projectGate')).display !== 'none'",
+        timeout=LOAD_TIMEOUT_MS,
+    )
+    app_open = page.evaluate("() => $('app').classList.contains('open')")
+    assert not app_open, "a bare load opened a project directly - silent resume is back"
+    assert "?project=" not in page.url, f"bare load somehow carries a project in the URL: {page.url}"
+
+    # Continue and Open existing always show here: tools/qa.py opened the QA project once before this suite, so it has
+    # a last_opened.
+    continue_btn = page.locator("#startContinue")
+    assert continue_btn.is_visible(), "Continue-with-X did not show even though a project was just opened"
+    assert BENCH_PROJECT in continue_btn.inner_text(), (
+        f"Continue button reads {continue_btn.inner_text()!r}, expected it to name {BENCH_PROJECT!r}"
+    )
+    assert page.locator("#startOpenExisting").is_visible()
+    assert page.locator("#startNewProject").is_visible()
+    assert page.locator("#startSplash").count() == 1, "the splash <img> is missing from the start screen"
+
+    real_errors = [e for e in errors if not e.startswith("Failed to load resource")]
+    assert not real_errors, f"console error(s) on the start screen: {real_errors}"
+    print(f"    bare load: start screen shown, no silent resume, Continue names {BENCH_PROJECT!r}")
+
+
+def test_start_new_project_overlay_opens_and_cancels(page):
+    """Start a new project opens the overlay; Cancel closes it without creating anything."""
+    page.goto(BENCH_URL, wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
+    page.wait_for_function(
+        "() => getComputedStyle($('projectGate')).display !== 'none'", timeout=LOAD_TIMEOUT_MS)
+    page.locator("#startNewProject").click()
+    overlay = page.locator("#newProjectOverlay")
+    page.wait_for_function("() => getComputedStyle($('newProjectOverlay')).display !== 'none'")
+    assert overlay.locator("#gateNewName").count() == 1
+    assert overlay.locator("#gateNewCreate").count() == 1
+    page.locator("#newProjectCancel").click()
+    page.wait_for_function("() => getComputedStyle($('newProjectOverlay')).display === 'none'")
+    print("    Start a new project: overlay opened with a real name box, Cancel closed it")
+
+
+def _small_room_pts(path: str, seed: int, n: int = 20000) -> None:
+    """A 4 x 3 x 2.5 m box room as a .pts file, for import tests."""
+    import random
+    rnd = random.Random(seed)
+    lines = [str(n)]
+    for _ in range(n):
+        face = rnd.randrange(6)
+        x, y, z = rnd.uniform(0, 4), rnd.uniform(0, 3), rnd.uniform(0, 2.5)
+        x, y, z = [(x, y, 0.0), (x, y, 2.5), (0.0, y, z), (4.0, y, z), (x, 0.0, z), (x, 3.0, z)][face]
+        lines.append(f"{x:.4f} {y:.4f} {z:.4f} -1 {120 + face * 20} 110 100")
+    with open(path, "w", newline="\n") as fh:
+        fh.write("\n".join(lines) + "\n")
+
+
+@pytest.mark.timeout(240)
+def test_scans_from_anywhere_import_into_a_new_project_and_an_open_one(page):
+    """Scans from outside any scans folder go in by the file picker and by drag and drop; a duplicate is refused and can
+    be kept under a new name; a broken file is named; File > Import scans adds more to an open project. Makes its own
+    project next to the QA one and removes it."""
+    if not PROJECT_DIR:
+        print("SKIP: PROJECT_DIR not set - this check needs the projects folder to clean up after itself")
+        return
+    name = "qa import test"
+    pdir = os.path.join(os.path.dirname(PROJECT_DIR), name)
+    src = tempfile.mkdtemp(prefix="elsewhere-")
+    try:
+        for i, f in enumerate(("Lobby.pts", "Stage.pts", "Bar.pts")):
+            _small_room_pts(os.path.join(src, f), seed=i)
+        with open(os.path.join(src, "Broken.pts"), "w") as fh:
+            fh.write("not a scan\n")
+        before = {f: os.path.getmtime(os.path.join(src, f)) for f in os.listdir(src)}
+
+        page.goto(BENCH_URL, wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
+        page.wait_for_function("() => getComputedStyle($('projectGate')).display !== 'none'", timeout=LOAD_TIMEOUT_MS)
+        page.locator("#startNewProject").click()
+        page.locator("#gateNewName").fill(name)
+        page.locator("#gateNewCreate").click()
+        page.wait_for_function("() => getComputedStyle($('gateImportPane')).display !== 'none'")
+        page.locator("#gateImportList input:checked").evaluate_all("els => els.forEach(e => e.checked = false)")
+
+        with page.expect_file_chooser() as fc:
+            page.locator("#importPick").click()
+        fc.value.set_files([os.path.join(src, "Lobby.pts"), os.path.join(src, "Broken.pts")])
+        with open(os.path.join(src, "Stage.pts")) as fh:
+            dropped = fh.read()
+        page.evaluate("""(txt) => { const dt = new DataTransfer(); dt.items.add(new File([txt], 'Stage.pts'));
+            $('importDrop').dispatchEvent(new DragEvent('drop', {dataTransfer: dt, bubbles: true})); }""", dropped)
+        with page.expect_file_chooser() as fc:
+            page.locator("#importPick").click()
+        fc.value.set_files([os.path.join(src, "Lobby.pts")])          # a second Lobby.pts: a duplicate
+
+        row = lambda f: page.locator(f'#importUploads .importRow[data-file="{f}"]')
+        page.wait_for_function("() => [...document.querySelectorAll('#importUploads .importRow .st')]"
+                               ".every(s => !/waiting|sending|reading/.test(s.textContent))", timeout=60000)
+        assert "20,000 points" in row("Lobby.pts").first.inner_text(), row("Lobby.pts").first.inner_text()
+        assert "20,000 points" in row("Stage.pts").inner_text(), "the dropped file did not import"
+        assert "could not be read" in row("Broken.pts").inner_text(), row("Broken.pts").inner_text()
+        dup = row("Lobby.pts").nth(1)
+        assert "already in this project" in dup.inner_text(), dup.inner_text()
+        dup.locator("button", has_text="Keep both").click()
+        page.wait_for_function(f"""() => /saved as Lobby \\(2\\)\\.pts/.test(
+            document.querySelectorAll('#importUploads .importRow[data-file="Lobby.pts"]')[1].textContent)""",
+                               timeout=30000)
+        raw = sorted(os.listdir(os.path.join(pdir, "scans-raw")))
+        assert raw == ["Lobby (2).pts", "Lobby.pts", "Stage.pts"], raw
+
+        page.locator("#gateImportGo").click()
+        page.wait_for_url(lambda u: "project=" in u, timeout=LOAD_TIMEOUT_MS)
+        page.wait_for_function("() => document.querySelectorAll('#scanlist .scan').length === 3", timeout=LOAD_TIMEOUT_MS)
+
+        page.locator('.menubtn[data-menu="menuFile"]').click()
+        page.locator("#mImportScans").click()
+        page.wait_for_function("() => getComputedStyle($('gateImportPane')).display !== 'none'")
+        with page.expect_file_chooser() as fc:
+            page.locator("#importPick").click()
+        fc.value.set_files([os.path.join(src, "Bar.pts")])
+        page.wait_for_function("() => /points/.test(document.querySelector('#importUploads .importRow .st').textContent)",
+                               timeout=60000)
+        with page.expect_navigation(timeout=LOAD_TIMEOUT_MS):
+            page.locator("#gateImportGo").click()
+        page.wait_for_function("() => document.querySelectorAll('#scanlist .scan').length === 4", timeout=LOAD_TIMEOUT_MS)
+
+        after = {f: os.path.getmtime(os.path.join(src, f)) for f in os.listdir(src)}
+        assert after == before, "an original file was changed, moved or added to"
+        print(f"    new project from files elsewhere: {raw}, broken file named, then File > Import added Bar: 4 scans")
+    finally:
+        shutil.rmtree(src, ignore_errors=True)
+        shutil.rmtree(pdir, ignore_errors=True)
+
+
+def test_open_existing_modal_opens_a_project(page):
+    """Open a project from the Open existing modal, with a real click on a real row."""
+    page.goto(BENCH_URL, wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
+    page.wait_for_function(
+        "() => getComputedStyle($('projectGate')).display !== 'none'", timeout=LOAD_TIMEOUT_MS)
+    page.locator("#startOpenExisting").click()
+    page.wait_for_function("() => getComputedStyle($('openExistingModal')).display !== 'none'")
+    rows = page.locator("#openExistingList .modalRow")
+    assert rows.count() >= 1, "the Open-existing modal has no project rows"
+    target = rows.filter(has_text=BENCH_PROJECT)
+    assert target.count() == 1, f"no row for {BENCH_PROJECT!r} in the Open-existing modal"
+    opens = []
+    page.on("request", lambda r: opens.append(r.url) if r.method == "POST" and r.url.endswith("/open") else None)
+    target.first.click()
+    # Impatient repeat clicks are ignored, and the row says it is opening.
+    shown = page.evaluate("""(name) => {
+        const row = [...document.querySelectorAll('#openExistingList [data-open]')].find(el => el.dataset.open === name);
+        if (!row || !row.isConnected) return 'navigated';
+        row.click(); row.click();
+        return row.querySelector('.pmeta').textContent;
+    }""", BENCH_PROJECT)
+    assert shown in ("Opening...", "navigated"), f"the clicked row reads {shown!r}, not Opening..."
+    page.wait_for_function(          # the click navigates: the new page's script may not have defined $ yet
+        "() => typeof $ === 'function' && $('app') && $('app').classList.contains('open')", timeout=LOAD_TIMEOUT_MS)
+    assert len(opens) == 2, f"expected one open from the picker plus the page's own, got {len(opens)}: {opens}"
+    assert f"project={urllib.parse.quote(BENCH_PROJECT)}" in page.url or BENCH_PROJECT in page.url, (
+        f"opening {BENCH_PROJECT!r} from the modal did not put it in the URL: {page.url}"
+    )
+    title = page.locator("#topbarTitle").inner_text()
+    assert BENCH_PROJECT in title, f"topbar reads {title!r} after opening from the modal"
+    print(f"    Open-existing modal: listed {rows.count()} project(s), opened {BENCH_PROJECT!r} from a row click")
+
+
+def test_switch_project_returns_to_start_screen(page):
+    """Switch project reaches the start screen and does not resume the project it just left."""
+    _goto(page)
+    assert page.evaluate("() => $('app').classList.contains('open')"), "setup: not inside a project"
+    page.locator('.menubtn[data-menu="menuFile"]').click()
+    page.locator("#mSwitchProject").click()
+    page.wait_for_function(
+        "() => getComputedStyle($('projectGate')).display !== 'none'", timeout=LOAD_TIMEOUT_MS)
+    app_open = page.evaluate("() => $('app').classList.contains('open')")
+    assert not app_open, "Switch project did not actually leave the project - #app is still open"
+    assert "?project=" not in page.url, f"Switch project left a project in the URL: {page.url}"
+    print("    Switch project: left the project and landed back on the start screen")
