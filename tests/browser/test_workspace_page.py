@@ -1,0 +1,517 @@
+"""Browser tests: The page itself: layout, menus, theme, console and the basics every load must get right."""
+from __future__ import annotations
+
+import json
+import os
+import pytest
+
+from helpers import (
+    BENCH_URL,
+    PROJECT_DIR,
+    _canvas_rect,
+    _goto,
+    _pose,
+    _scan_point_screen_pos,
+    _select_scan_row,
+    _show_bottom_tab,
+    _to_viewport,
+    call,
+)
+
+
+def test_escape_leaves_tool_and_shows_active_tool_label(page):
+    """Escape leaves any tool (link and exclude included) and returns to Navigate; the active tool shows in its own
+    always-visible label."""
+    _goto(page)
+    label = page.locator("#activeToolLabel")
+    assert "Navigate" in label.inner_text(), f"label does not read Navigate by default: {label.inner_text()!r}"
+
+    page.locator('[data-tool="exclude"]').click()
+    assert page.evaluate("() => tool") == "exclude", "clicking Exclude region did not set the tool"
+    assert "Exclude" in label.inner_text(), f"label did not update for the exclude tool: {label.inner_text()!r}"
+
+    page.keyboard.press("Escape")
+    page.wait_for_function("() => tool === 'navigate'", timeout=5000)
+    assert "Navigate" in label.inner_text(), f"label did not return to Navigate after Escape: {label.inner_text()!r}"
+    on_navigate = page.locator('[data-tool="navigate"]').evaluate("el => el.classList.contains('on')")
+    assert on_navigate, "Navigate button is not highlighted after Escape"
+    print("    active-tool label updates per tool; Escape from Exclude region returns to Navigate")
+
+
+def test_run_cancel_and_save_are_on_the_top_bar_and_the_lists_are_bottom_tabs(page):
+    """Run, Cancel and Save on the top bar, and the bottom tabs."""
+    _goto(page)
+    top = page.locator("#topbar")
+    for sel in ("#bRunMenu", "#bCancelJob", "#bSave"):
+        assert top.locator(sel).count() == 1 and page.locator(sel).is_visible(), f"{sel} is not on the top bar"
+    right = page.locator("#right")
+    for gone in ("#bRunMenu", "#bSave", "#exclusionsList", "#removalsList", "#bClearLinks"):
+        assert right.locator(gone).count() == 0, f"{gone} is still in the right panel"
+    assert right.locator("#out").count() == 1, "the run messages left the right panel"
+
+    page.locator("#bRunMenu").click()
+    kinds = page.locator("[data-run-kind]")
+    assert kinds.count() == 10, f"the Run window lists {kinds.count()} kinds of run, expected 10"
+    for k in range(kinds.count()):
+        assert len(kinds.nth(k).inner_text().split("\n")) >= 2, "a kind of run has no description under its name"
+    page.keyboard.press("Escape")
+    assert not page.locator('[data-menu-modal="runModal"]').is_visible(), "Escape did not close the Run window"
+
+    labels = page.locator("#bottomTabs [role='tab']").all_inner_texts()
+    assert [l.split(" (")[0] for l in labels] == ["Links from runs", "Anchors", "Exclusions", "Removed in review",
+                                                  "Landmarks", "Labels", "Measurements"], labels
+    assert not page.locator("#bClearLinks").is_visible(), "Clear all anchors shows outside its tab"
+    _show_bottom_tab(page, "anchors")
+    assert page.locator("#bClearLinks").is_visible() and page.locator("#bClearLinks").inner_text() == "Clear all anchors"
+    _show_bottom_tab(page, "links")
+    print(f"    top bar: Run..., Cancel, Save; Run window: 10 kinds with descriptions; tabs: {labels}")
+
+
+def test_each_panel_folds_from_a_tab_on_the_view_that_covers_nothing(page):
+    """Left, right and bottom panels each fold from a tab on the view's side of their divider."""
+    _goto(page)
+    overlap = """([a, b]) => {
+        const r = document.querySelector(a).getBoundingClientRect(), s = document.querySelector(b).getBoundingClientRect();
+        return r.left < s.right && s.left < r.right && r.top < s.bottom && s.top < r.bottom;
+    }"""
+    stage = page.locator("#stage").bounding_box()
+    for tab, panel, dim, slider in (("#leftCollapseTab", "#left", "width", "#rc-clip-y-root > div"),
+                                    ("#rightCollapseTab", "#right", "width", "#rc-clip-z-root > div"),
+                                    ("#bottomCollapseTab", "#bottom", "height", "#rc-clip-x-root > div")):
+        box = page.locator(tab).bounding_box()
+        assert stage["x"] <= box["x"] and box["x"] + box["width"] <= stage["x"] + stage["width"] + 0.5, f"{tab} is not on the view"
+        assert not page.evaluate(overlap, [tab, slider]), f"{tab} covers its clip slider"
+        before = page.locator(panel).bounding_box()[dim]
+        page.locator(tab).click()
+        folded = page.locator(panel).bounding_box()[dim]
+        assert folded <= 1.5, f"{panel} is {folded} px after its tab was clicked (was {before})"
+        assert page.locator(tab).is_visible(), f"{tab} vanished with its panel"
+        page.locator(tab).click()
+        back = page.locator(panel).bounding_box()[dim]
+        assert abs(back - before) <= 2, f"{panel} came back at {back} px, was {before}"
+        print(f"    {panel}: {before:.0f} px, folded to {folded:.0f}, back to {back:.0f}")
+    assert not page.evaluate(overlap, ["#leftCollapseTab", "#scanlist"]), "the left tab covers the scan list"
+
+
+def test_badges_never_cover_the_toolbar_at_any_width(page):
+    """The state badges sit in their own row below the tool buttons, so no width or text length makes them cover a
+    button. Checked at a narrow and a wide viewport with #seedSummary showing."""
+    if not PROJECT_DIR:
+        print("SKIP: PROJECT_DIR not set - this check needs direct file access to the project")
+        return
+    placement_path = os.path.join(PROJECT_DIR, "placement.json")
+    with open(placement_path) as fh:
+        data = json.load(fh)
+    original_last_run = data.get("last_run")
+    try:
+        data["last_run"] = {
+            "kind": "align_auto", "at": "2026-09-05T12:00:00Z",
+            "n_pairs_attempted": 91, "n_accepted": 24, "connected": True, "n_unregistered": 0,
+            "elapsed_s": 1380.0, "n_pairs_before_filter": 91, "n_placement_seeds": 91,
+            "adjacency_padding_m": 3.0,
+        }
+        with open(placement_path, "w") as fh:
+            json.dump(data, fh, indent=2)
+
+        _goto(page)
+        page.wait_for_function("() => getComputedStyle($('seedSummary')).display !== 'none'", timeout=5000)
+
+        def overlaps(a, b):
+            return a["x0"] < b["x1"] and b["x0"] < a["x1"] and a["y0"] < b["y1"] and b["y0"] < a["y1"]
+
+        n_tools_checked = 0
+        for width, height in ((900, 700), (1920, 1080)):
+            page.set_viewport_size({"width": width, "height": height})
+            page.wait_for_timeout(100)  # let layout settle (pure CSS)
+            boxes = page.evaluate("""() => {
+                const rect = el => { const r = el.getBoundingClientRect();
+                    return {x0:r.x, y0:r.y, x1:r.x+r.width, y1:r.y+r.height}; };
+                return {
+                    stateLine: rect($('stateLine')),
+                    seedSummary: rect($('seedSummary')),
+                    tools: [...document.querySelectorAll('#tools button')].map(rect),
+                };
+            }""")
+            n_tools_checked = len(boxes["tools"])
+            for name, badge in (("#stateLine", boxes["stateLine"]), ("#seedSummary", boxes["seedSummary"])):
+                for i, tool_box in enumerate(boxes["tools"]):
+                    assert not overlaps(badge, tool_box), (
+                        f"at {width}x{height}: {name} {badge} overlaps .tool[{i}] {tool_box}"
+                    )
+            assert not overlaps(boxes["stateLine"], boxes["seedSummary"]), (
+                f"at {width}x{height}: #stateLine {boxes['stateLine']} overlaps "
+                f"#seedSummary {boxes['seedSummary']}"
+            )
+        print(f"    checked {n_tools_checked} tool button(s) against both badges at 900x700 and 1920x1080")
+    finally:
+        with open(placement_path) as fh:
+            data = json.load(fh)
+        if original_last_run is not None:
+            data["last_run"] = original_last_run
+        else:
+            data.pop("last_run", None)
+        with open(placement_path, "w") as fh:
+            json.dump(data, fh, indent=2)
+
+
+OVERLAP_SIZES = ((1024, 768), (1280, 720), (1440, 900), (1920, 1080))
+
+
+def _overlap_findings(page):
+    """One line per problem the shared overlap detector finds on the page as it is now."""
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui_overlap_check.js"), encoding="utf-8") as fh:
+        res = page.evaluate(fh.read())
+    lines = [f"overlap: {o['a']} <-> {o['b']} ({o['w']}x{o['h']}px)" for o in res["overlaps"]]
+    lines += [f"covered: {c['control']} under {c['coveredBy']}" for c in res["covered"]]
+    lines += [f"clipped: {c['el']} ({c['why']}, {c['cut']}px)" for c in res["clipped"]]
+    lines += [f"cut off: {c['el']} ({c['hidden']}% hidden by {c['by']})" for c in res["cutOff"]]
+    return res["items"], lines
+
+
+@pytest.mark.timeout(240)
+def test_no_text_or_controls_overlap_at_common_window_sizes(page):
+    """No text or controls on top of each other, in the states a person sees, at four window sizes: nothing drawn over
+    anything else, no control covered, nothing cut off. Read only."""
+    _goto(page)
+    problems, checked = [], 0
+    for width, height in OVERLAP_SIZES:
+        page.set_viewport_size({"width": width, "height": height})
+        page.wait_for_timeout(300)
+        states = (
+            ("default", lambda: None, lambda: None),
+            ("status log full", lambda: page.evaluate(
+                "() => { setStatus('align done:'); for (let i = 0; i < 14; i++) appendStatus('  a scan vs another scan: "
+                "fitness=0.848 shift mean=1.295m max=1.864m discarded tilt=2.24deg [applied]'); }"),
+             lambda: page.evaluate("() => { $('out').style.display = 'none'; $('out').value = ''; }")),
+            ("anchor tool", lambda: page.locator('[data-tool="anchor"]').click(), lambda: page.keyboard.press("Escape")),
+            ("panels scrolled", lambda: page.evaluate(
+                "() => { for (const id of ['left', 'right', 'bottom']) { const e = document.getElementById(id); "
+                "e.scrollTop = id === 'bottom' ? 300 : e.scrollHeight; } }"),
+             lambda: page.evaluate("() => { for (const id of ['left', 'right', 'bottom']) document.getElementById(id).scrollTop = 0; }")),
+            ("menu Settings", lambda: page.get_by_role("button", name="Settings", exact=True).first.click(),
+             lambda: page.keyboard.press("Escape")),
+        )
+        for name, setup, undo in states:
+            setup()
+            page.wait_for_timeout(250)
+            items, lines = _overlap_findings(page)
+            checked += 1
+            assert items > 0, f"the detector saw no text at all at {width}x{height} [{name}]"
+            problems += [f"{width}x{height} [{name}] {line}" for line in lines]
+            undo()
+            page.wait_for_timeout(150)
+    assert not problems, "text or controls overlap or are cut off:\n  " + "\n  ".join(problems[:12])
+    print(f"    {checked} size and state combinations checked, nothing overlapping, covered or cut off")
+
+
+def test_console_clean(page):
+    errors = _goto(page)
+    # A /favicon.ico 404 is a browser network log, not the page's script; matched by the real response (_goto).
+    generic_resource_errors = [e for e in errors if e.startswith("Failed to load resource")]
+    real = [e for e in errors if not e.startswith("Failed to load resource")]
+    if generic_resource_errors and not getattr(page, "expected_404", False):
+        # A generic resource-load error happened but it wasn't one of the
+        # two expected 404s - something else failed, which is real.
+        real = real + generic_resource_errors
+    assert not real, f"{len(real)} console error(s): {real}"
+
+
+def test_scan_list_matches_api(page):
+    _goto(page)
+    api_scans = call(f"{BENCH_URL}/api/scans", "GET", timeout=10)["scans"]
+    rows = page.locator("#scanlist .scan")
+    n_rows = rows.count()
+    assert n_rows == len(api_scans), (
+        f"sidebar shows {n_rows} scan(s), /api/scans lists {len(api_scans)}"
+    )
+    counts = page.evaluate("() => S.map(s => s.points)")
+    assert len(counts) == n_rows
+    zero = [c for c in counts if not c or c <= 0]
+    assert not zero, f"{len(zero)} of {n_rows} scan(s) have a zero/missing point count"
+    print(f"    {n_rows} scan(s), point counts: {counts}")
+
+
+def test_webgl_renderer(page):
+    _goto(page)
+    text = page.locator("#hudBuild").inner_text()
+    assert "WebGL" in text, f"HUD build line does not report WebGL: {text!r}"
+
+
+def test_build_info_matches_server(page):
+    _goto(page)
+    page_info = page.evaluate("() => window.BUILD_INFO")
+    server_info = call(f"{BENCH_URL}/api/version", "GET", timeout=10)
+    assert page_info["build_time"] == server_info["build_time"], (
+        f"page build_time {page_info['build_time']!r} != "
+        f"server build_time {server_info['build_time']!r}"
+    )
+
+
+def test_gpu_status_matches_reality(page):
+    """The Settings GPU checkbox matches what /api/gpu-status reports, whichever way that goes, so the test passes with
+    or without a GPU but fails on a disagreement."""
+    _goto(page)
+    status = call(f"{BENCH_URL}/api/gpu-status", "GET", timeout=10)
+    page.wait_for_function(
+        "() => $('gpuStatusNote').textContent !== 'checking GPU status…'",
+        timeout=10_000,
+    )
+    checked = page.locator("#cbGpu").is_checked()
+    disabled = page.locator("#cbGpu").is_disabled()
+    note_text = page.locator("#gpuStatusNote").inner_text()
+    if status["gpu_usable"]:
+        assert not disabled, f"card is usable ({status}) but the checkbox is disabled"
+        assert str(status["cuda_device_count"]) in note_text, (
+            f"usable GPU status not reflected in the note text: {note_text!r}"
+        )
+    else:
+        assert disabled, f"card is not usable ({status}) but the checkbox is not disabled"
+        assert not checked, "an unusable GPU must not be left checked"
+    print(f"    gpu_usable={status['gpu_usable']}, checkbox disabled={disabled}, note: {note_text[:70]!r}")
+
+
+def test_canvas_draws_something(page):
+    _goto(page)
+    # Composite both canvases (cvgl: WebGL points, cv: everything else) offscreen and count pixels that differ from
+    # the dark background (#0b0e12), in one evaluate call so the WebGL buffer cannot clear in between.
+    n_diff = page.evaluate(
+        """() => {
+            draw();
+            const off = document.createElement('canvas');
+            off.width = cv.width; off.height = cv.height;
+            const octx = off.getContext('2d');
+            octx.drawImage(cvgl, 0, 0);
+            octx.drawImage(cv, 0, 0);
+            const data = octx.getImageData(0, 0, off.width, off.height).data;
+            let n = 0;
+            for (let i = 0; i < data.length; i += 4) {
+                if (Math.abs(data[i]-0x0b) > 6 || Math.abs(data[i+1]-0x0e) > 6
+                    || Math.abs(data[i+2]-0x12) > 6) n++;
+            }
+            return n;
+        }"""
+    )
+    assert n_diff > 500, f"only {n_diff} non-background pixel(s) drawn - looks blank"
+    print(f"    {n_diff} non-background pixels")
+
+
+def test_menu_bar_opens_and_closes(page):
+    """File, Edit and View each open their own panel with real content and close on an outside click. Settings and Help
+    are modals, found by their [data-menu-modal] marker."""
+    _goto(page)
+    popovers = ["menuFile", "menuEdit", "menuView"]
+    for menu_id in popovers:
+        page.locator(f'.menubtn[data-menu="{menu_id}"]').click()
+        panel = page.locator(f"#{menu_id}")
+        assert panel.is_visible(), f"{menu_id} did not open"
+        text = panel.inner_text().strip()
+        assert len(text) > 10, f"{menu_id} opened but looks empty: {text!r}"
+        for other in popovers:
+            if other != menu_id:
+                assert not page.locator(f"#{other}").is_visible(), (
+                    f"opening {menu_id} left {other} open too"
+                )
+        # Click outside on the right sidebar's heading, which no menu panel covers.
+        page.locator('h2:has-text("Selected")').click()
+        assert not panel.is_visible(), f"{menu_id} did not close on an outside click"
+    print(f"    all {len(popovers)} popover menu(s) open individually, show real content, and close")
+
+    for menu_id, marker in (("menuSettings", "menuSettings"), ("menuHelp", "menuHelp")):
+        page.locator(f'.menubtn[data-menu="{menu_id}"]').click()
+        panel = page.locator(f'[data-menu-modal="{marker}"]')
+        assert panel.is_visible(), f"{menu_id} modal did not open"
+        text = panel.inner_text().strip()
+        assert len(text) > 10, f"{menu_id} modal opened but looks empty: {text!r}"
+        other_marker = "menuHelp" if marker == "menuSettings" else "menuSettings"
+        assert not page.locator(f'[data-menu-modal="{other_marker}"]').is_visible(), (
+            f"opening {menu_id} left the other modal open too"
+        )
+        # Close the modal with a click on its overlay at a fixed corner.
+        page.mouse.click(5, 5)
+        assert not panel.is_visible(), f"{menu_id} modal did not close on an outside click"
+    print("    Settings and Help modals open individually, show real content, and close")
+
+
+@pytest.mark.isolated
+@pytest.mark.timeout(120)
+def test_context_menu_right_click(page):
+    """Right-clicking empty space shows the view-level menu; right-clicking a scan in the 3D view selects it and shows the
+    scan menu; its items (hide/show, lock/unlock, reset rotation, revert) have their documented effect."""
+    _goto(page)
+    page.locator('[data-view="plan"]').click()
+    rect = _canvas_rect(page)
+
+    def open_menu_on(scan_i):
+        pt = _scan_point_screen_pos(page, scan_i)
+        vx, vy = _to_viewport(rect, (pt["x"], pt["y"]))
+        page.mouse.click(vx, vy, button="right")
+        page.wait_for_function("() => !$('ctxMenu').hidden")
+
+    def click_item(label):
+        btn = page.locator("#ctxMenu button", has_text=label)
+        assert btn.count() == 1, f"{label!r} item missing from the context menu"
+        btn.click()
+        page.wait_for_function("() => $('ctxMenu').hidden")
+
+    # Empty space: found with the page's own hit() function rather than a
+    # guessed pixel, so this does not depend on how 14 real scans happen to
+    # be laid out on screen.
+    empty = page.evaluate(
+        """() => {
+            const r = cv.getBoundingClientRect();
+            for (let x = 0; x < r.width; x += 20)
+                for (let y = 0; y < r.height; y += 20)
+                    if (hit(x, y) === null) return {x, y};
+            return null;
+        }"""
+    )
+    assert empty is not None, "could not find an empty spot on the canvas to right-click"
+    page.mouse.click(rect["x"] + empty["x"], rect["y"] + empty["y"], button="right")
+    page.wait_for_function("() => !$('ctxMenu').hidden")
+    assert page.locator("#ctxMenu button").count() > 0, "empty-space context menu had no items"
+    page.keyboard.press("Escape")
+    page.wait_for_function("() => $('ctxMenu').hidden")
+
+    # Right-click an unselected scan: it must be selected and get the menu. Every other scan is hidden first so hit()
+    # cannot pick a closer point of theirs.
+    target_i = _select_scan_row(page, 1)
+    other_i = _select_scan_row(page, 0)
+    assert other_i != target_i, "setup: need two distinct scans to prove the right-click re-selects"
+    page.evaluate(
+        "(i) => { S.forEach(s => { if (!s.deleted) s.vis = (s.i === i); }); glRebuildPoints(); }",
+        target_i,
+    )
+    open_menu_on(target_i)
+    sel_after = page.evaluate("() => sel")
+    assert sel_after == target_i, f"right-clicking scan {target_i} did not select it (sel={sel_after})"
+
+    click_item("Isolate")
+    visible = page.evaluate("() => S.filter(s => !s.deleted && s.vis).map(s => s.i)")
+    assert visible == [target_i], f"Isolate should leave only scan {target_i} visible, got {visible}"
+
+    # Hide/Show (mBatchVis) and Lock/Unlock (mBatchLock), through the menu.
+    was_vis = page.evaluate("(i) => S.find(s => s.i === i).vis", target_i)
+    open_menu_on(target_i)
+    click_item("Hide / Show")
+    now_vis = page.evaluate("(i) => S.find(s => s.i === i).vis", target_i)
+    assert now_vis != was_vis, "Hide / Show through the context menu did not toggle visibility"
+    # Hide/Show just hid the scan, so show it again directly (setup, not under test) to right-click it below.
+    page.evaluate(
+        "(i) => { const s = S.find(x => x.i === i); s.vis = true; glRebuildPoints(); }",
+        target_i,
+    )
+
+    was_locked = page.evaluate("(i) => S.find(s => s.i === i).lock", target_i)
+    open_menu_on(target_i)
+    click_item("Lock / Unlock")
+    now_locked = page.evaluate("(i) => S.find(s => s.i === i).lock", target_i)
+    assert now_locked != was_locked, "Lock / Unlock through the context menu did not toggle lock"
+    if now_locked:
+        # Undo the lock so the move/reset checks below are not refused by it.
+        open_menu_on(target_i)
+        click_item("Lock / Unlock")
+
+    # Reset rotation: move and tilt the scan via setPose, then check the menu's Reset rotation zeros yaw/pitch/roll.
+    page.evaluate(
+        "(i) => { const s = S.find(x => x.i === i); setPose(s, {yaw: s.yaw + 0.3, x: s.x + 1.0}); }",
+        target_i,
+    )
+    moved = _pose(page, target_i)
+    centre_before = page.evaluate(
+        "(i) => { const s = S.find(x => x.i === i);"
+        "  return worldCentre3(localCentre3(s), s.yaw, s.pitch, s.roll, s.x, s.y, s.dz); }",
+        target_i,
+    )
+    open_menu_on(target_i)
+    click_item("Reset rotation")
+    after_reset = _pose(page, target_i)
+    assert abs(after_reset["yaw"]) < 1e-9, f"Reset rotation through the menu left yaw={after_reset['yaw']}"
+    # A scan turns about its own centre, so the centre is preserved, not the stored x/y.
+    centre_after = page.evaluate(
+        "(i) => { const s = S.find(x => x.i === i);"
+        "  return worldCentre3(localCentre3(s), s.yaw, s.pitch, s.roll, s.x, s.y, s.dz); }",
+        target_i,
+    )
+    drift = max(abs(a - b) for a, b in zip(centre_before, centre_after))
+    assert drift < 1e-6, (
+        f"Reset rotation moved the scan's own centre by {drift:.6f}m - it should turn about it"
+    )
+
+    # Simulate an alignment landing by writing the pose fields directly: setPose would re-stamp the hand placement.
+    placed = _pose(page, target_i)
+    page.evaluate(
+        "(i) => { const s = S.find(x => x.i === i); s.humanX = s.x; s.humanY = s.y; "
+        "s.humanYaw = s.yaw; s.humanDz = s.dz; s.humanPitch = s.pitch; s.humanRoll = s.roll; }",
+        target_i,
+    )
+    page.evaluate(
+        "(i) => { const s = S.find(x => x.i === i); s.yaw += 0.4; s.x += 2.0; }",
+        target_i,
+    )
+    algo_moved = _pose(page, target_i)
+    assert abs(algo_moved["x"] - placed["x"] - 2.0) < 1e-6, "setup: the simulated align move did not take"
+
+    open_menu_on(target_i)
+    click_item("Revert to my placement")
+    after_revert = _pose(page, target_i)
+    assert after_revert == placed, (
+        f"Revert to my placement through the menu did not restore the pre-align pose: "
+        f"{after_revert} != {placed}"
+    )
+    print(f"    right-click menu: empty-space items, selects on click, Isolate/Hide/Lock/Reset/Revert all wired")
+
+
+def _contrast_ratio(fg, bg):
+    """WCAG contrast ratio between two [r, g, b] colours (1 = identical, 21 = black on white)."""
+    def lum(c):
+        r, g, b = [v / 255 for v in c[:3]]
+        f = lambda v: v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+    hi, lo = sorted((lum(fg), lum(bg)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+_TEXT_AND_BACKGROUND_JS = """(sel) => {
+    const e = document.querySelector(sel); if (!e) return null;
+    const rgb = s => (s.match(/[\\d.]+/g) || []).map(Number);
+    let bg = null;
+    for (let n = e; n; n = n.parentElement) {
+        const c = rgb(getComputedStyle(n).backgroundColor);
+        if (c.length >= 3 && (c.length < 4 || c[3] > 0.5)) { bg = c.slice(0, 3); break; }
+    }
+    return {fg: rgb(getComputedStyle(e).color).slice(0, 3), bg, disabled: !!e.disabled};
+}"""
+
+
+def test_a_theme_can_be_chosen_stays_readable_persists_and_dark_comes_back(page):
+    """Settings > Appearance > Colours recolours the panels and menus, main text stays readable in every theme, the
+    choice is remembered, and the viewport background follows the theme."""
+    _goto(page)
+    readable = ('.menubtn[data-menu="menuFile"]', "#scanlist .scan", "#scanlist .scan button", "#links button", "#themeSelect")
+    try:
+        page.locator('.menubtn[data-menu="menuSettings"]').click()
+        page.locator('button[role="tab"]:has-text("Appearance")').click()
+        worst = (99.0, "")
+        for name, canvas in (("light", "#0b0e12"), ("solarized", "#001f27"), ("synthwave", "#0e0720")):
+            page.select_option("#themeSelect", name)
+            assert page.evaluate("() => document.documentElement.dataset.theme") == name, f"{name} was not applied"
+            assert page.evaluate("() => themeCanvas.hex") == canvas, f"{name}: the viewport did not take the theme's canvas"
+            for sel in readable:
+                got = page.evaluate(_TEXT_AND_BACKGROUND_JS, sel)
+                if not got or not got["bg"] or got["disabled"]:       # a disabled control is meant to look faint
+                    continue
+                ratio = _contrast_ratio(got["fg"], got["bg"])
+                worst = min(worst, (ratio, f"{name} {sel}"))
+                assert ratio >= 4.5, f"{name}: {sel} text {got['fg']} on {got['bg']} is only {ratio:.1f}:1, hard to read"
+        page.select_option("#themeSelect", "light")
+        _goto(page)
+        assert page.evaluate("() => document.documentElement.dataset.theme") == "light", "the theme did not survive a reload"
+        page.locator('.menubtn[data-menu="menuSettings"]').click()
+        page.locator('button[role="tab"]:has-text("Appearance")').click()
+        assert page.locator("#themeSelect").input_value() == "light", "the selector does not show the remembered theme"
+        page.select_option("#themeSelect", "dark")
+        assert page.evaluate("() => document.documentElement.dataset.theme") is None, "dark should be the page's own colours"
+        assert page.evaluate("() => themeCanvas.hex") == "#0b0e12"
+    finally:
+        page.evaluate("() => applyTheme('dark')")
+    print(f"    three themes readable (lowest contrast {worst[0]:.1f}:1 at {worst[1]}), remembered across a reload, dark restored")

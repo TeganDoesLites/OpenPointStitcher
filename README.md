@@ -211,17 +211,18 @@ Times are from a 32-core machine with an NVIDIA card and no real scans or venue 
 A run stops at the first step that fails; add `-KeepGoing` to run the rest too. `-Changed` limits the quick checks to
 those your edits can reach. `qa-quick`, `qa-medium` and `qa-slow` still work as before.
 
-The tests run under pytest. A new `test_*` function is picked up without being registered anywhere; a new test file
-needs one line, `pytestmark = pytest.mark.quick` (or `medium`, `slow`).
+The tests run under pytest. A new `test_*` function is picked up without being registered anywhere, and a test file is in
+a suite by the folder it lives in: `tests/backend/quick/`, `tests/backend/slow/` or `tests/browser/` (the workspace page,
+one module per feature). Shared helpers (generated scans, fixtures) are in `tests/support/`.
 
 None of the layers needs scans of your own. The browser layer runs on a generated family flat
-(`tests/synthetic_apartment.py`): eight phone-style scans of its rooms, terrace and garden, each with its own paint,
+(`tests/support/synthetic_apartment.py`): eight phone-style scans of its rooms, terrace and garden, each with its own paint,
 floors and furniture, built into `out-qa/` the first time (about 70 MB, 20 seconds) and reused after. Every bench in
 the run starts from the same saved layout, with each scan where it really is in the flat.
 
-The slow layer always runs `tests/test_regression_synth.py`, which aligns two generated scans of a two-room venue
+The slow layer always runs `tests/backend/slow/test_regression_synth.py`, which aligns two generated scans of a two-room venue
 against their exactly known answer and checks that two separate processes agree to the bit. The real-scan regression
-test (`tests/test_regression_real.py`) needs a pair of real scans kept in their own repository, and skips cleanly
+test (`tests/backend/slow/test_regression_real.py`) needs a pair of real scans kept in their own repository, and skips cleanly
 without them. Clone it as `scans-regression` inside this checkout and the launchers mount it:
 
 ```powershell

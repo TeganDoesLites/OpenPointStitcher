@@ -16,7 +16,7 @@ projects/
 *.pts.report.json
 *.pts.pairs.csv
 # The acceptance test's small synthetic scene is source, not data
-!tests/fixtures/acceptance_synth/*.pts
+!tests/support/fixtures/acceptance_synth/*.pts
 
 # QA and scratch output
 out-qa/
@@ -55,13 +55,13 @@ SETUP_WINDOWS.md
 tools/qa_canary.py
 tools/qa_bug_drill.py
 tools/check_docs.py
-tests/test_check_docs.py
-tests/test_bug_library.py
-tests/test_cancel_stages.py
-tests/test_score_walls.py
-tests/fixtures/end_user_14scan_placement.json
-tests/fixtures/labels/*
-!tests/fixtures/labels/wedding_venue_1_walls.json
+tests/backend/quick/test_check_docs.py
+tests/backend/quick/test_bug_library.py
+tests/backend/quick/test_score_walls.py
+tests/backend/slow/test_cancel_stages.py
+tests/support/fixtures/end_user_14scan_placement.json
+tests/support/fixtures/labels/*
+!tests/support/fixtures/labels/wedding_venue_1_walls.json
 
 # Claude work logs: readable here, never committed
 claude-logs/

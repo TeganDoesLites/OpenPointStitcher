@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import tomllib
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 LAYERS = ("quick", "medium", "slow")
@@ -28,11 +29,19 @@ def collect() -> tuple[list[dict], str]:
     return rows, "" if proc.returncode == 0 else (proc.stdout + proc.stderr)
 
 
+def folders() -> dict[str, str]:
+    """Each layer's folder, as tests/suites.toml names it: a test is in a layer by where its file lives."""
+    with open(os.path.join(ROOT, "tests", "suites.toml"), "rb") as fh:
+        steps = tomllib.load(fh)["step"].values()
+    return {s["layer"]: s["folder"] for s in steps}
+
+
 def layer_files(rows: list[dict], layer: str) -> dict[str, list[dict]]:
-    """The layer's test files, each with its collected tests."""
+    """The layer's test files (the ones in its folder), each with its collected tests."""
+    folder = folders()[layer] + "/"
     files: dict[str, list[dict]] = {}
     for row in rows:
-        if layer in row["marks"]:
+        if (row["file"].startswith(folder) or row["file"].count("/") == 1) and layer in row["marks"]:  # tests/x.py: see conftest
             files.setdefault(row["file"], []).append(row)
     return files
 
@@ -41,8 +50,13 @@ def unlisted(rows: list[dict], error: str) -> list[str]:
     """What no layer would run: a test without exactly one layer mark, a test file pytest found nothing in."""
     bad = [f"{r['file']}::{r['name']}" for r in rows if sum(m in LAYERS for m in r["marks"]) != 1]
     found = {r["file"] for r in rows}
-    bad += [f"tests/{f} (no tests collected)" for f in sorted(os.listdir(os.path.join(ROOT, "tests")))
-            if f.startswith("test_") and f.endswith(".py") and f"tests/{f}" not in found]
+    homes = tuple(f + "/" for f in folders().values())
+    for base, _, names in os.walk(os.path.join(ROOT, "tests")):
+        for name in sorted(names):
+            path = os.path.relpath(os.path.join(base, name), ROOT).replace(os.sep, "/")
+            if name.startswith("test_") and name.endswith(".py") and path not in found:
+                bad.append(f"{path} (no tests collected)")
+    bad += [f"{f} (not in a suite folder: {', '.join(folders().values())})" for f in sorted(found) if not f.startswith(homes) and f.count("/") > 1]
     if error:
         bad.append("pytest could not collect:\n" + error[-3000:])
     return bad
@@ -93,4 +107,4 @@ def touched_tests(changed: list[str], quick: list[str]) -> list[str] | None:
             continue                                        # records, not code; check_docs still runs
         else:
             return None
-    return sorted(out | ({"tests/test_check_docs.py", "tests/test_bug_library.py"} & set(quick)))
+    return sorted(out | ({f"tests/{d}test_{n}.py" for d in ("", "backend/quick/") for n in ("check_docs", "bug_library")} & set(quick)))

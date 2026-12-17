@@ -188,14 +188,14 @@ def wait_for_all_scans_ready(base_url: str, timeout_s: float) -> tuple[float, in
     )
 
 
-# The browser layer runs on generated scans (tests/synthetic_apartment.py), the same on every machine, so it needs no
+# The browser layer runs on generated scans (tests/support/synthetic_apartment.py), the same on every machine, so it needs no
 # real scans. Bump the version when the scan set changes: a new folder means no project or cache from the old set.
 BROWSER_SET = "browser-v6"
 
 
 def _apartment():
-    if os.path.join(HERE, "tests") not in sys.path:
-        sys.path[:0] = [HERE, os.path.join(HERE, "tests")]
+    if os.path.join(HERE, "tests", "support") not in sys.path:
+        sys.path[:0] = [HERE, os.path.join(HERE, "tests", "support")]
     import synthetic_apartment
     return synthetic_apartment
 
