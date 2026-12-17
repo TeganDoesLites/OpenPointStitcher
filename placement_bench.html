@@ -3225,7 +3225,7 @@ function measureReading(m){
 // copy (clutter, the wrong face) stops pulling. A pair more than SETTLE_DROP_M apart pulls nothing, and a copy that far
 // from every other scan's copy of its wall at the end is reported as ignored.
 const SETTLE_FACE_M=0.01, SETTLE_MEASURE_M=0.007, SETTLE_PRIOR_M=0.05, SETTLE_PRIOR_DEG=0.5, SETTLE_ROUNDS=6;
-const SETTLE_ROBUST_M=0.02, SETTLE_DROP_M=0.05;
+const SETTLE_ROBUST_M=0.02, SETTLE_DROP_M=0.05, SETTLE_WORSE_M=0.003;   // worse by more than 1/8 in is flagged
 function _solveDense(A,g){
   const n=g.length, M=A.map((row,i)=>[...row,-g[i]]);
   for(let c=0;c<n;c++){
@@ -3326,15 +3326,18 @@ function settleToMeasurements(){
   const before=diffs();
   pushUndo();
   let most=0, mostTurn=0;
-  for(const [s,p] of got.poses){ most=Math.max(most,Math.hypot(p.x-s.x,p.y-s.y)); mostTurn=Math.max(mostTurn,Math.abs(p.yaw-s.yaw)/D2R); setPose(s,p); }
+  const far=[];
+  for(const [s,p] of got.poses){ const d=Math.hypot(p.x-s.x,p.y-s.y); most=Math.max(most,d); mostTurn=Math.max(mostTurn,Math.abs(p.yaw-s.yaw)/D2R);
+    if(d>SETTLE_PRIOR_M) far.push(`${displayName(s)} ${(d*1000).toFixed(0)} mm`); setPose(s,p); }
   _vwCache=null;
   const after=diffs();
   appendStatus(`settled to ${got.pulled} measurement(s) across scans: typically ${(typical(before)*1000).toFixed(0)} mm off before, ${(typical(after)*1000).toFixed(0)} mm now; `+
     `scans moved up to ${(most*1000).toFixed(0)} mm and ${mostTurn.toFixed(2)}°. Undo puts them back; Save keeps it.`);
   got.used.forEach((k,i)=>{ const b=before[i], a=after[i]; if(b===null||a===null) return;
-    const worse=Math.abs(a)>Math.abs(b)+0.001;
+    const worse=Math.abs(a)>Math.abs(b)+SETTLE_WORSE_M;
     appendStatus(`  M${k+1} (${measurements[k].site_m.toFixed(3)} m on site): ${mm(b)} before, ${mm(a)} now`+
       (worse?'  <- WORSE: the other measurements and the walls pull against this one; check its two ends':'')); });
+  if(far.length) appendStatus(`  moved more than ${SETTLE_PRIOR_M*100} cm, so check them: ${far.join(', ')}.`);
   if(got.dropped.length){
     const cm=v=>(v*100).toFixed(0), d=got.dropped;
     appendStatus(`  ignored ${d.length} wall cop${d.length>1?'ies that disagree':'y that disagrees'} with the other scans' copies by `+
