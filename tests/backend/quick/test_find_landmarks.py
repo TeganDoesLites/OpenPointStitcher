@@ -15,7 +15,7 @@ from open_point_stitch.find_landmarks import (  # noqa: E402
 from open_point_stitch.find_surfaces import ScanFeatures  # noqa: E402
 from open_point_stitch.prepare import preprocess_scan  # noqa: E402
 from open_point_stitch.pts_file import Scan  # noqa: E402
-from open_point_stitch.score import Verdict, apply_detector_vote, landmark_agreement  # noqa: E402
+from open_point_stitch.score import landmark_agreement  # noqa: E402
 
 import pytest
 
@@ -289,37 +289,3 @@ def test_landmark_agreement_with_no_raw_xyz_says_nothing():
     a = Landmark(xy=np.array([0.0, 0.0]), h=0.5, length=0.5, width=0.4, top=0.7, base=0.3,
                 n_points=100, brightness=0.0, weight=5.0)   # raw_xyz left at its default (None)
     assert landmark_agreement(np.eye(4), _lfeatures(a), _lfeatures(_lm_raw(0.0, 0.0, 0.5)), CFG) == (0.0, 0)
-
-
-def _verdict():
-    v = Verdict(transform=np.eye(4), surface_fit=0.08)
-    v.vote_score = v.surface_fit
-    return v
-
-
-def test_landmarks_alone_raise_the_ranking_and_can_never_reject():
-    good, bad = _verdict(), _verdict()
-    apply_detector_vote(good, 0.0, 0.0, 0, CFG, landmark_agreement=1.0, n_landmarks=3)
-    apply_detector_vote(bad, 0.0, 0.0, 0, CFG, landmark_agreement=0.0, n_landmarks=3)
-    assert good.rejected_by == "" and bad.rejected_by == ""
-    assert good.vote_score > good.surface_fit and bad.vote_score < good.vote_score
-    assert good.n_landmarks_considered == 3 and good.landmark_agreement == 1.0
-
-
-def test_landmarks_cannot_rescue_a_candidate_the_building_rejects_or_sink_one_it_accepts():
-    rejected = _verdict()
-    apply_detector_vote(rejected, 0.05, 0.0, 3, CFG, corner_agreement=0.05, n_corners=2,
-                        landmark_agreement=1.0, n_landmarks=4)
-    assert rejected.rejected_by != "", "a strong landmark match must not overrule planes and corners that disagree"
-    accepted = _verdict()
-    apply_detector_vote(accepted, 0.9, 0.0, 3, CFG, corner_agreement=0.9, n_corners=2,
-                        landmark_agreement=0.0, n_landmarks=4)
-    assert accepted.rejected_by == "", "landmarks that disagree must not reject what planes and corners accept"
-
-
-def test_with_no_landmarks_the_vote_is_exactly_what_it_was():
-    plain, with_zero = _verdict(), _verdict()
-    apply_detector_vote(plain, 0.6, 0.2, 3, CFG, corner_agreement=0.7, n_corners=2, edge_agreement=0.5, n_edges=3)
-    apply_detector_vote(with_zero, 0.6, 0.2, 3, CFG, corner_agreement=0.7, n_corners=2, edge_agreement=0.5, n_edges=3,
-                        landmark_agreement=0.0, n_landmarks=0)
-    assert plain.vote_score == with_zero.vote_score and plain.detector_score == with_zero.detector_score

@@ -6,6 +6,7 @@ import os
 import tempfile
 
 import numpy as np
+import pytest
 
 from open_point_stitch.pts_file import read_pts, write_pts  # noqa: E402
 
@@ -29,13 +30,16 @@ def test_roundtrip_with_color():
     assert scan.header_count == 2
 
 
-def test_xyz_only():
-    p = _tmp("xyz.pts")
+@pytest.mark.parametrize("rows, has_color", [("0 0 0\n1 2 3", False), ("0 0 0 10 20 30\n1 2 3 40 50 60", True)],
+                         ids=["xyz_only", "xyz_and_colour_without_intensity"])
+def test_xyz_only(rows, has_color):
+    p = _tmp("cols.pts")
     with open(p, "w") as fh:
-        fh.write("2\n0 0 0\n1 2 3\n")
+        fh.write(f"2\n{rows}\n")
     scan = read_pts(p)
     assert scan.n_points == 2
-    assert not scan.has_color
+    assert scan.has_color is has_color
+    assert scan.intensity is None
 
 
 def test_no_header_line():

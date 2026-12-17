@@ -1,13 +1,13 @@
 """Browser tests: The page itself: layout, menus, theme, console and the basics every load must get right."""
 from __future__ import annotations
 
-import json
 import os
 import pytest
 
 from helpers import (
+    _open_settings,
     BENCH_URL,
-    PROJECT_DIR,
+    SEEDED_LAST_RUN,
     _canvas_rect,
     _goto,
     _pose,
@@ -93,65 +93,40 @@ def test_each_panel_folds_from_a_tab_on_the_view_that_covers_nothing(page):
     assert not page.evaluate(overlap, ["#leftCollapseTab", "#scanlist"]), "the left tab covers the scan list"
 
 
-def test_badges_never_cover_the_toolbar_at_any_width(page):
+def test_badges_never_cover_the_toolbar_at_any_width(page, project_file):
     """The state badges sit in their own row below the tool buttons, so no width or text length makes them cover a
     button. Checked at a narrow and a wide viewport with #seedSummary showing."""
-    if not PROJECT_DIR:
-        print("SKIP: PROJECT_DIR not set - this check needs direct file access to the project")
-        return
-    placement_path = os.path.join(PROJECT_DIR, "placement.json")
-    with open(placement_path) as fh:
-        data = json.load(fh)
-    original_last_run = data.get("last_run")
-    try:
-        data["last_run"] = {
-            "kind": "align_auto", "at": "2026-09-05T12:00:00Z",
-            "n_pairs_attempted": 91, "n_accepted": 24, "connected": True, "n_unregistered": 0,
-            "elapsed_s": 1380.0, "n_pairs_before_filter": 91, "n_placement_seeds": 91,
-            "adjacency_padding_m": 3.0,
-        }
-        with open(placement_path, "w") as fh:
-            json.dump(data, fh, indent=2)
+    project_file.edit(last_run=SEEDED_LAST_RUN)
+    _goto(page)
+    page.wait_for_function("() => getComputedStyle($('seedSummary')).display !== 'none'", timeout=5000)
 
-        _goto(page)
-        page.wait_for_function("() => getComputedStyle($('seedSummary')).display !== 'none'", timeout=5000)
+    def overlaps(a, b):
+        return a["x0"] < b["x1"] and b["x0"] < a["x1"] and a["y0"] < b["y1"] and b["y0"] < a["y1"]
 
-        def overlaps(a, b):
-            return a["x0"] < b["x1"] and b["x0"] < a["x1"] and a["y0"] < b["y1"] and b["y0"] < a["y1"]
-
-        n_tools_checked = 0
-        for width, height in ((900, 700), (1920, 1080)):
-            page.set_viewport_size({"width": width, "height": height})
-            page.wait_for_timeout(100)  # let layout settle (pure CSS)
-            boxes = page.evaluate("""() => {
-                const rect = el => { const r = el.getBoundingClientRect();
-                    return {x0:r.x, y0:r.y, x1:r.x+r.width, y1:r.y+r.height}; };
-                return {
-                    stateLine: rect($('stateLine')),
-                    seedSummary: rect($('seedSummary')),
-                    tools: [...document.querySelectorAll('#tools button')].map(rect),
-                };
-            }""")
-            n_tools_checked = len(boxes["tools"])
-            for name, badge in (("#stateLine", boxes["stateLine"]), ("#seedSummary", boxes["seedSummary"])):
-                for i, tool_box in enumerate(boxes["tools"]):
-                    assert not overlaps(badge, tool_box), (
-                        f"at {width}x{height}: {name} {badge} overlaps .tool[{i}] {tool_box}"
-                    )
-            assert not overlaps(boxes["stateLine"], boxes["seedSummary"]), (
-                f"at {width}x{height}: #stateLine {boxes['stateLine']} overlaps "
-                f"#seedSummary {boxes['seedSummary']}"
-            )
-        print(f"    checked {n_tools_checked} tool button(s) against both badges at 900x700 and 1920x1080")
-    finally:
-        with open(placement_path) as fh:
-            data = json.load(fh)
-        if original_last_run is not None:
-            data["last_run"] = original_last_run
-        else:
-            data.pop("last_run", None)
-        with open(placement_path, "w") as fh:
-            json.dump(data, fh, indent=2)
+    n_tools_checked = 0
+    for width, height in ((900, 700), (1920, 1080)):
+        page.set_viewport_size({"width": width, "height": height})
+        page.wait_for_timeout(100)  # let layout settle (pure CSS)
+        boxes = page.evaluate("""() => {
+            const rect = el => { const r = el.getBoundingClientRect();
+                return {x0:r.x, y0:r.y, x1:r.x+r.width, y1:r.y+r.height}; };
+            return {
+                stateLine: rect($('stateLine')),
+                seedSummary: rect($('seedSummary')),
+                tools: [...document.querySelectorAll('#tools button')].map(rect),
+            };
+        }""")
+        n_tools_checked = len(boxes["tools"])
+        for name, badge in (("#stateLine", boxes["stateLine"]), ("#seedSummary", boxes["seedSummary"])):
+            for i, tool_box in enumerate(boxes["tools"]):
+                assert not overlaps(badge, tool_box), (
+                    f"at {width}x{height}: {name} {badge} overlaps .tool[{i}] {tool_box}"
+                )
+        assert not overlaps(boxes["stateLine"], boxes["seedSummary"]), (
+            f"at {width}x{height}: #stateLine {boxes['stateLine']} overlaps "
+            f"#seedSummary {boxes['seedSummary']}"
+        )
+    print(f"    checked {n_tools_checked} tool button(s) against both badges at 900x700 and 1920x1080")
 
 
 OVERLAP_SIZES = ((1024, 768), (1280, 720), (1440, 900), (1920, 1080))
@@ -489,8 +464,7 @@ def test_a_theme_can_be_chosen_stays_readable_persists_and_dark_comes_back(page)
     _goto(page)
     readable = ('.menubtn[data-menu="menuFile"]', "#scanlist .scan", "#scanlist .scan button", "#links button", "#themeSelect")
     try:
-        page.locator('.menubtn[data-menu="menuSettings"]').click()
-        page.locator('button[role="tab"]:has-text("Appearance")').click()
+        _open_settings(page, "Appearance")
         worst = (99.0, "")
         for name, canvas in (("light", "#0b0e12"), ("solarized", "#001f27"), ("synthwave", "#0e0720")):
             page.select_option("#themeSelect", name)
@@ -506,8 +480,7 @@ def test_a_theme_can_be_chosen_stays_readable_persists_and_dark_comes_back(page)
         page.select_option("#themeSelect", "light")
         _goto(page)
         assert page.evaluate("() => document.documentElement.dataset.theme") == "light", "the theme did not survive a reload"
-        page.locator('.menubtn[data-menu="menuSettings"]').click()
-        page.locator('button[role="tab"]:has-text("Appearance")').click()
+        _open_settings(page, "Appearance")
         assert page.locator("#themeSelect").input_value() == "light", "the selector does not show the remembered theme"
         page.select_option("#themeSelect", "dark")
         assert page.evaluate("() => document.documentElement.dataset.theme") is None, "dark should be the page's own colours"

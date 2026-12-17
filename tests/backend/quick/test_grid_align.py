@@ -3,15 +3,12 @@ from __future__ import annotations
 
 
 import numpy as np
+
+from open_point_stitch.lib.poses import yaw_matrix3
 import open3d as o3d
 
 from open_point_stitch.align_grid import grid_candidates, grid_guesses  # noqa: E402
 from open_point_stitch.config import PipelineConfig  # noqa: E402
-
-
-def _yaw(deg):
-    r = np.radians(deg)
-    return np.array([[np.cos(r), -np.sin(r), 0], [np.sin(r), np.cos(r), 0], [0, 0, 1.0]])
 
 
 def _wall(rng, x1, y1, x2, y2, h=2.6, n=2500):
@@ -37,7 +34,7 @@ def test_recovers_turn_and_shift():
     keep = src_world[:, 0] < 6.5                          # the source saw only part of the room
     src_world = src_world[keep]
     # source frame: world turned by -37 deg and moved, so source -> target is +37 deg and the opposite move
-    src = (src_world - [2.0, 1.0, 0]) @ _yaw(-37).T
+    src = (src_world - [2.0, 1.0, 0]) @ yaw_matrix3(-37).T
     g = grid_guesses(src, tgt, top_k=3)
     assert g, "no guesses"
     moved = src[:, :2] @ np.array([[np.cos(g[0].yaw), -np.sin(g[0].yaw)], [np.sin(g[0].yaw), np.cos(g[0].yaw)]]).T \
@@ -48,7 +45,7 @@ def test_recovers_turn_and_shift():
 
 def test_scores_are_normalised_and_best_first():
     tgt = _room(0)
-    src = _room(2) @ _yaw(90).T
+    src = _room(2) @ yaw_matrix3(90).T
     g = grid_guesses(src, tgt, top_k=3)
     assert all(0 < x.score <= 1.0 for x in g)
     assert [x.score for x in g] == sorted((x.score for x in g), reverse=True)
@@ -60,14 +57,14 @@ def test_too_few_points_gives_nothing():
 
 def test_candidates_are_raw_frame_transforms():
     tgt = _room(0)
-    src = (_room(3) - [1.0, -0.5, 0]) @ _yaw(25).T
+    src = (_room(3) - [1.0, -0.5, 0]) @ yaw_matrix3(25).T
     a, b = o3d.geometry.PointCloud(), o3d.geometry.PointCloud()
     a.points = o3d.utility.Vector3dVector(src + [0, 0, 1.3])   # raw frames: floors not at 0
     b.points = o3d.utility.Vector3dVector(tgt + [0, 0, -0.4])
     c = grid_candidates(a, b, top_k=2)
     assert c and c[0].shape == (4, 4)
     moved = (src + [0, 0, 1.3]) @ c[0][:3, :3].T + c[0][:3, 3]
-    truth = (src @ _yaw(-25).T + [1.0, -0.5, 0]) + [0, 0, -0.4]
+    truth = (src @ yaw_matrix3(-25).T + [1.0, -0.5, 0]) + [0, 0, -0.4]
     assert np.median(np.linalg.norm(moved - truth, axis=1)) < 0.08
 
 

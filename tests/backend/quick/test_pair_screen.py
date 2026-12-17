@@ -4,17 +4,14 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import numpy as np
+
+from open_point_stitch.lib.poses import yaw_matrix3
 import open3d as o3d
 
 from open_point_stitch.align_grid import screen_pairs, screen_points, screen_score
 from open_point_stitch.config import PipelineConfig
 from open_point_stitch.lib.groups import connected_groups
 from open_point_stitch.pipeline import screen_candidate_pairs
-
-
-def _yaw(deg):
-    r = np.radians(deg)
-    return np.array([[np.cos(r), -np.sin(r), 0], [np.sin(r), np.cos(r), 0], [0, 0, 1.0]])
 
 
 def _venue(seed=0):
@@ -50,7 +47,7 @@ def _scans(n=6, width=9.0, step=4.0):
     for k in range(n):
         lo = k * step
         crop = world[(world[:, 0] >= lo) & (world[:, 0] < lo + width)]
-        out.append((crop - [lo + width / 2, 7.0, 0]) @ _yaw(rng.random() * 360).T)
+        out.append((crop - [lo + width / 2, 7.0, 0]) @ yaw_matrix3(rng.random() * 360).T)
     return out
 
 
@@ -127,7 +124,7 @@ def test_pipeline_screen_leaves_small_jobs_and_seeded_pairs_alone():
 
 def test_screen_points_levels_and_thins_reproducibly():
     s = _scans()[0]
-    pc = o3d.geometry.PointCloud(o3d.utility.Vector3dVector(s @ _yaw(10).T))
+    pc = o3d.geometry.PointCloud(o3d.utility.Vector3dVector(s @ yaw_matrix3(10).T))
     a, b = screen_points(pc, "x"), screen_points(pc, "x")
     assert np.array_equal(a, b)
     assert abs(np.percentile(a[:, 2], 5)) < 0.05

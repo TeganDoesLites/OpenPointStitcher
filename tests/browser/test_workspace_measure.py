@@ -6,29 +6,22 @@ import os
 import pytest
 
 from helpers import (
+    _save,
     PROJECT_DIR,
     _MADE_UP_SCAN_JS,
     _goto,
-    _keep_project_file,
     _pick_run,
     _press_run,
-    _put_back,
     _select_scan_row,
     _show_bottom_tab,
 )
 
 
 @pytest.mark.timeout(320)
-def test_a_landmark_named_in_two_scans_links_them_in_a_run(page):
+def test_a_landmark_named_in_two_scans_links_them_in_a_run(page, project_file):
     """In review, name selected points; the same name (any case) in a second scan shows as "links 2 scans" on the
     Landmarks tab, survives Save and reload, and "Align from my anchors only" runs on it with no drawn link: the
     server's report has one link joining exactly those two scans. Restores the file."""
-    if not PROJECT_DIR:
-        print("SKIP: PROJECT_DIR not set")
-        return
-    placement_path = os.path.join(PROJECT_DIR, "placement.json")
-    with open(placement_path, "rb") as fh:
-        original = fh.read()
 
     def name_selection(name: str) -> None:
         rect = page.locator("#cv").bounding_box()
@@ -43,51 +36,46 @@ def test_a_landmark_named_in_two_scans_links_them_in_a_run(page):
         page.locator("#rvLmKind").select_option("column")
         page.locator("#rvLmName").press("Enter")
 
-    try:
-        _goto(page)
-        assert page.evaluate("() => anchors.length") == 0, "this test needs a project with no drawn anchors"
-        page.locator('[data-view="plan"]').click()
-        a = _select_scan_row(page, 0)
-        b = int(page.locator("#scanlist .scan").nth(1).get_attribute("data-i"))
-        page.evaluate("(ab) => { selection = new Set(ab); renderAll(); }", [a, b])
-        page.locator("#sbReviewSelected").click()
-        name_selection("QA Column")
-        assert "same name in another scan" in page.locator("#out").input_value()
-        page.locator("#rvNext").click()
-        assert page.evaluate("() => review.i") == b
-        name_selection("qa  column")
-        assert "Also marked in" in page.locator("#out").input_value(), page.locator("#out").input_value()[-300:]
-        assert 'value="QA Column"' in page.evaluate("() => $('lmNames').innerHTML"), "the used name is not offered"
-        page.locator("#rvDone").click()
-        _show_bottom_tab(page, "landmarks")
-        row = page.locator("#landmarksList").inner_text()
-        assert "QA Column (column)" in row and "links 2 scans" in row, row
+    _goto(page)
+    assert page.evaluate("() => anchors.length") == 0, "this test needs a project with no drawn anchors"
+    page.locator('[data-view="plan"]').click()
+    a = _select_scan_row(page, 0)
+    b = int(page.locator("#scanlist .scan").nth(1).get_attribute("data-i"))
+    page.evaluate("(ab) => { selection = new Set(ab); renderAll(); }", [a, b])
+    page.locator("#sbReviewSelected").click()
+    name_selection("QA Column")
+    assert "same name in another scan" in page.locator("#out").input_value()
+    page.locator("#rvNext").click()
+    assert page.evaluate("() => review.i") == b
+    name_selection("qa  column")
+    assert "Also marked in" in page.locator("#out").input_value(), page.locator("#out").input_value()[-300:]
+    assert 'value="QA Column"' in page.evaluate("() => $('lmNames').innerHTML"), "the used name is not offered"
+    page.locator("#rvDone").click()
+    _show_bottom_tab(page, "landmarks")
+    row = page.locator("#landmarksList").inner_text()
+    assert "QA Column (column)" in row and "links 2 scans" in row, row
 
-        with page.expect_response(lambda r: r.url.endswith("/api/placement") and r.request.method == "POST"):
-            page.locator("#bSave").click()
-        _goto(page)
-        assert page.evaluate("() => landmarks.length") == 2, "the landmarks did not survive a reload"
+    _save(page)
+    _goto(page)
+    assert page.evaluate("() => landmarks.length") == 2, "the landmarks did not survive a reload"
 
-        reports = os.path.join(PROJECT_DIR, "reports")
-        before = set(os.listdir(reports)) if os.path.isdir(reports) else set()
-        _pick_run(page, "align")
-        _press_run(page)
-        page.wait_for_function(
-            "() => { const t = $('out').value; return t.includes('align done:') || t.includes('ALIGN FAILED'); }",
-            timeout=240_000)
-        log = page.locator("#out").input_value()
-        assert "ALIGN FAILED" not in log, log[-600:]
-        new = sorted(f for f in os.listdir(reports) if f.startswith("align_anchors_pairs") and f not in before)
-        assert new, "the run wrote no anchors report"
-        with open(os.path.join(reports, new[-1])) as fh:
-            report = json.load(fh)
-        names = page.evaluate("(ab) => ab.map(i => S[i].name)", [a, b])
-        pairs = {frozenset((r["scan"], r["against"])) for r in report["rows"]}
-        assert report["n_anchors"] == 1 and pairs == {frozenset(names)}, (report["n_anchors"], pairs)
-        print(f"    named in 2 scans, kept through a reload, and the run matched {names[0]} with {names[1]} on it")
-    finally:
-        with open(placement_path, "wb") as fh:
-            fh.write(original)
+    reports = os.path.join(PROJECT_DIR, "reports")
+    before = set(os.listdir(reports)) if os.path.isdir(reports) else set()
+    _pick_run(page, "align")
+    _press_run(page)
+    page.wait_for_function(
+        "() => { const t = $('out').value; return t.includes('align done:') || t.includes('ALIGN FAILED'); }",
+        timeout=240_000)
+    log = page.locator("#out").input_value()
+    assert "ALIGN FAILED" not in log, log[-600:]
+    new = sorted(f for f in os.listdir(reports) if f.startswith("align_anchors_pairs") and f not in before)
+    assert new, "the run wrote no anchors report"
+    with open(os.path.join(reports, new[-1])) as fh:
+        report = json.load(fh)
+    names = page.evaluate("(ab) => ab.map(i => S[i].name)", [a, b])
+    pairs = {frozenset((r["scan"], r["against"])) for r in report["rows"]}
+    assert report["n_anchors"] == 1 and pairs == {frozenset(names)}, (report["n_anchors"], pairs)
+    print(f"    named in 2 scans, kept through a reload, and the run matched {names[0]} with {names[1]} on it")
 
 
 def test_settle_to_measurements_moves_the_other_scan_until_the_tape_reads_true(page):
@@ -195,7 +183,7 @@ def test_settle_leaves_out_a_measurement_to_a_wall_seen_from_behind(page):
     print("    the seen-from-behind measurement is left out and named; M1 reported before and after")
 
 
-def test_a_measurements_two_ends_are_pinned_to_two_different_scans_and_tab_picks_the_copy(page):
+def test_a_measurements_two_ends_are_pinned_to_two_different_scans_and_tab_picks_the_copy(page, project_file):
     """Measure picking on made-up scans in one 4 m room. Scan a sees the west, north and south walls; scan b the east
     and south walls, so only the south wall has copies from both. First end on a's west wall: a's north wall (only a
     saw it) is refused with a plain status line; on the shared south wall the second end pins to b's copy, never a's;
@@ -256,86 +244,70 @@ def test_a_measurements_two_ends_are_pinned_to_two_different_scans_and_tab_picks
     assert got["tabPinned"] == got["tab0"], got
     assert not [e for e in errors if "favicon" not in e], errors
     # A saved same-scan measurement (from before the rule) stays, flagged, in the Measurements list.
-    if PROJECT_DIR:
-        kept = _keep_project_file()
-        try:
-            flagged = page.evaluate("""() => {
-              const s = S.find(x => x.ready && !x.deleted && effectiveWalls(x).length >= 2); if (!s) return false;
-              const ws = effectiveWalls(s), e = k => ({scan: s.name, wall: wallAt(ws[k]), at: [ws[k].x1, ws[k].y1]});
-              measurements.push({id: 'ms-one', a: e(0), b: e(1), site_m: 3, entered: '3 m', unit: 'm', note: ''});
-              renderAll(); return true;
-            }""")
-            if flagged:
-                _show_bottom_tab(page, "measurements")
-                page.wait_for_selector("[data-measure-one-scan]", timeout=5000)
-                assert "doesn't check placement" in page.locator("[data-measure-one-scan]").first.inner_text()
-        finally:
-            _put_back(page, kept)
+    flagged = page.evaluate("""() => {
+      const s = S.find(x => x.ready && !x.deleted && effectiveWalls(x).length >= 2); if (!s) return false;
+      const ws = effectiveWalls(s), e = k => ({scan: s.name, wall: wallAt(ws[k]), at: [ws[k].x1, ws[k].y1]});
+      measurements.push({id: 'ms-one', a: e(0), b: e(1), site_m: 3, entered: '3 m', unit: 'm', note: ''});
+      renderAll(); return true;
+    }""")
+    if flagged:
+        _show_bottom_tab(page, "measurements")
+        page.wait_for_selector("[data-measure-one-scan]", timeout=5000)
+        assert "doesn't check placement" in page.locator("[data-measure-one-scan]").first.inner_text()
     print(f"    same-scan second end refused; the shared wall pins to b; Tab stepped {got['tab0']} -> {got['tab1']} -> {got['tab2']}")
 
 
-def test_a_site_measurement_is_clicked_on_two_walls_listed_and_saved(page):
+def test_a_site_measurement_is_clicked_on_two_walls_listed_and_saved(page, project_file):
     """Measure tool, Plan view: click a wall, click the wall across, type a distance. The Measurements tab lists it
     against the layout's reading; undo, Save and reload behave. Restores the file."""
-    if not PROJECT_DIR:
-        print("SKIP: PROJECT_DIR not set")
-        return
-    placement_path = os.path.join(PROJECT_DIR, "placement.json")
-    with open(placement_path, "rb") as fh:
-        original = fh.read()
-    try:
-        _goto(page)
-        page.locator('[data-view="plan"]').click()
-        page.evaluate("() => fitAll()")
-        page.locator('[data-tool="measure"]').click()
-        # The longest joined wall on screen, then the farthest joined wall parallel to it that another scan saw (the
-        # two ends must be on two scans), each clicked a third of the way along its longest copy (screen coordinates).
-        pick = """(first) => {
-          const r = cv.getBoundingClientRect(), on = p => p[0] > 5 && p[1] > 5 && p[0] < cv.width - 5 && p[1] < cv.height - 5;
-          const ws = venueWalls().walls.filter(w => on(w2s(w.a)) && on(w2s(w.b)));
-          const len = w => Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
-          const mlen = m => Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]);
-          const A = ws.reduce((x, w) => len(w) > len(x) ? w : x);
-          const pt = (w, ok) => { const m = w.members.filter(ok).reduce((x, y) => mlen(y) > mlen(x) ? y : x);
-                                  const a = w2s(m.a), b = w2s(m.b); return [r.left + a[0] + (b[0] - a[0]) / 3, r.top + a[1] + (b[1] - a[1]) / 3]; };
-          if (!first) return pt(A, () => true);
-          const other = m => m.scan !== first.scan;
-          const par = ws.filter(w => w !== A && Math.abs(w.n[0] * A.n[0] + w.n[1] * A.n[1]) > 0.999 && len(w) > 0.8 && w.members.some(other));
-          // A parallel wall's normal may point the other way, which flips the sign of its offset: compare along A's.
-          const gap = w => Math.abs(Math.sign(w.n[0] * A.n[0] + w.n[1] * A.n[1]) * w.off - A.off);
-          return pt(par.reduce((x, w) => gap(w) > gap(x) ? w : x), other);
-        }"""
-        x, y = page.evaluate(pick, None)
-        page.mouse.move(x, y)
-        page.mouse.click(x, y)
-        x, y = page.evaluate(pick, page.evaluate("() => measurePending && measurePending.a"))
-        page.mouse.move(x, y)
-        page.mouse.click(x, y)
-        page.wait_for_selector("#measureForm", state="visible")
-        page.fill("#msValue", "30' 1 1/4\"")
-        page.press("#msValue", "Enter")
-        assert page.evaluate("() => measurements.length") == 1, "Enter in the distance box added no measurement"
-        site, layout, diff = page.evaluate("() => { const m = measurements[0], r = measureReading(m); return [m.site_m, r.layout_m, r.diff_m]; }")
-        assert abs(site - 9.17575) < 1e-4, f"30' 1 1/4\" read as {site} m"
-        assert layout > 0.5 and abs(layout - site - diff) < 1e-9, (layout, site, diff)
-        assert page.locator("#bottomTabs-tab-measurements").get_attribute("aria-selected") == "true"
-        row = page.locator("[data-measure-row='0']").inner_text()
-        assert "9.176 m" in row and f"{layout:.3f} m" in row, row
-        assert page.evaluate("""() => ["361.25\\"", "30ft 1.25in", "9.17575 m", "9175.75 mm"]
-                                 .every(t => Math.abs(parseSiteDistance(t, 'm') - 9.17575) < 1e-6)"""), "a distance format misread"
-        assert page.evaluate("() => parseSiteDistance('abc', 'm')") is None
-        page.keyboard.press("Escape")                                     # leave the tool, so Ctrl+Z reaches undo
-        page.keyboard.press("Control+z")
-        assert page.evaluate("() => measurements.length") == 0, "undo did not take the measurement back"
-        page.keyboard.press("Control+Shift+z")
-        assert page.evaluate("() => measurements.length") == 1, "redo did not bring it back"
-        with page.expect_response(lambda r: r.url.endswith("/api/placement") and r.request.method == "POST"):
-            page.locator("#bSave").click()
-        _goto(page)
-        again = page.evaluate("() => measurements.length && measureReading(measurements[0]).layout_m")
-        assert again and abs(again - layout) < 1e-6, f"after a reload the layout reads {again}, before {layout}"
-        with open(placement_path) as fh:
-            assert abs(json.load(fh)["measurements"][0]["site_m"] - 9.17575) < 1e-4, "the measurement is not in the project file"
-        print(f"    on site 9.176 m, layout {layout:.3f} m ({diff * 1000:+.0f} mm), kept through undo, Save and a reload")
-    finally:
-        _put_back(page, (placement_path, original))
+    _goto(page)
+    page.locator('[data-view="plan"]').click()
+    page.evaluate("() => fitAll()")
+    page.locator('[data-tool="measure"]').click()
+    # The longest joined wall on screen, then the farthest joined wall parallel to it that another scan saw (the
+    # two ends must be on two scans), each clicked a third of the way along its longest copy (screen coordinates).
+    pick = """(first) => {
+      const r = cv.getBoundingClientRect(), on = p => p[0] > 5 && p[1] > 5 && p[0] < cv.width - 5 && p[1] < cv.height - 5;
+      const ws = venueWalls().walls.filter(w => on(w2s(w.a)) && on(w2s(w.b)));
+      const len = w => Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
+      const mlen = m => Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]);
+      const A = ws.reduce((x, w) => len(w) > len(x) ? w : x);
+      const pt = (w, ok) => { const m = w.members.filter(ok).reduce((x, y) => mlen(y) > mlen(x) ? y : x);
+                              const a = w2s(m.a), b = w2s(m.b); return [r.left + a[0] + (b[0] - a[0]) / 3, r.top + a[1] + (b[1] - a[1]) / 3]; };
+      if (!first) return pt(A, () => true);
+      const other = m => m.scan !== first.scan;
+      const par = ws.filter(w => w !== A && Math.abs(w.n[0] * A.n[0] + w.n[1] * A.n[1]) > 0.999 && len(w) > 0.8 && w.members.some(other));
+      // A parallel wall's normal may point the other way, which flips the sign of its offset: compare along A's.
+      const gap = w => Math.abs(Math.sign(w.n[0] * A.n[0] + w.n[1] * A.n[1]) * w.off - A.off);
+      return pt(par.reduce((x, w) => gap(w) > gap(x) ? w : x), other);
+    }"""
+    x, y = page.evaluate(pick, None)
+    page.mouse.move(x, y)
+    page.mouse.click(x, y)
+    x, y = page.evaluate(pick, page.evaluate("() => measurePending && measurePending.a"))
+    page.mouse.move(x, y)
+    page.mouse.click(x, y)
+    page.wait_for_selector("#measureForm", state="visible")
+    page.fill("#msValue", "30' 1 1/4\"")
+    page.press("#msValue", "Enter")
+    assert page.evaluate("() => measurements.length") == 1, "Enter in the distance box added no measurement"
+    site, layout, diff = page.evaluate("() => { const m = measurements[0], r = measureReading(m); return [m.site_m, r.layout_m, r.diff_m]; }")
+    assert abs(site - 9.17575) < 1e-4, f"30' 1 1/4\" read as {site} m"
+    assert layout > 0.5 and abs(layout - site - diff) < 1e-9, (layout, site, diff)
+    assert page.locator("#bottomTabs-tab-measurements").get_attribute("aria-selected") == "true"
+    row = page.locator("[data-measure-row='0']").inner_text()
+    assert "9.176 m" in row and f"{layout:.3f} m" in row, row
+    assert page.evaluate("""() => ["361.25\\"", "30ft 1.25in", "9.17575 m", "9175.75 mm"]
+                             .every(t => Math.abs(parseSiteDistance(t, 'm') - 9.17575) < 1e-6)"""), "a distance format misread"
+    assert page.evaluate("() => parseSiteDistance('abc', 'm')") is None
+    page.keyboard.press("Escape")                                     # leave the tool, so Ctrl+Z reaches undo
+    page.keyboard.press("Control+z")
+    assert page.evaluate("() => measurements.length") == 0, "undo did not take the measurement back"
+    page.keyboard.press("Control+Shift+z")
+    assert page.evaluate("() => measurements.length") == 1, "redo did not bring it back"
+    _save(page)
+    _goto(page)
+    again = page.evaluate("() => measurements.length && measureReading(measurements[0]).layout_m")
+    assert again and abs(again - layout) < 1e-6, f"after a reload the layout reads {again}, before {layout}"
+    assert abs(project_file.read()["measurements"][0]["site_m"] - 9.17575) < 1e-4, "the measurement is not in the project file"
+    print(f"    on site 9.176 m, layout {layout:.3f} m ({diff * 1000:+.0f} mm), kept through undo, Save and a reload")

@@ -24,6 +24,12 @@ PROJECT_DIR = os.environ.get("PROJECT_DIR")
 LOAD_TIMEOUT_MS = 60_000
 
 
+# A seeded automatic run's last_run, in the shape _stamp_last_run writes: what #seedSummary is built from.
+SEEDED_LAST_RUN = {"kind": "align_auto", "at": "2026-09-05T12:00:00Z", "n_pairs_attempted": 91, "n_accepted": 24,
+                   "connected": True, "n_unregistered": 0, "elapsed_s": 1380.0, "n_pairs_before_filter": 91,
+                   "n_placement_seeds": 91, "adjacency_padding_m": 3.0}
+
+
 def _goto(page):
     errors = []
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
@@ -40,14 +46,7 @@ def _goto(page):
     page.goto(f"{BENCH_URL}/?project={urllib.parse.quote(BENCH_PROJECT)}",
               wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
     t1 = time.time()
-    page.wait_for_function(
-        """() => {
-            const rows = document.querySelectorAll('#scanlist .scan');
-            if (!rows.length) return false;
-            return [...rows].every(r => !r.textContent.includes('building preview'));
-        }""",
-        timeout=LOAD_TIMEOUT_MS,
-    )
+    _wait_previews(page)
     PAGE_LOADS.append((t1 - t0, time.time() - t1))   # (page itself, every scan's preview) for the timing line
     # The one-time "review first?" prompt would hold back every run a test starts; only its own test turns it on.
     page.evaluate("() => { try { localStorage.setItem(nudgeOffKey(), '1'); } catch (e) {} }")
@@ -55,6 +54,19 @@ def _goto(page):
 
 
 PAGE_LOADS: list = []
+
+
+def _wait_previews(page):
+    """Until every scan in the list has its preview (none still says "building preview")."""
+    page.wait_for_function("""() => { const rows = document.querySelectorAll('#scanlist .scan');
+        return rows.length > 0 && [...rows].every(r => !r.textContent.includes('building preview')); }""",
+                           timeout=LOAD_TIMEOUT_MS)
+
+
+def _reload(page):
+    """Reload the page, the way a person presses F5, and wait for every scan's preview."""
+    page.reload(wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
+    _wait_previews(page)
 
 
 # Opt-in (JS_COVERAGE_DIR set): Chrome's call count for every function of the page, one file per test. Off in normal
@@ -184,20 +196,80 @@ def _press_run(page):
     page.locator(f'[data-run-kind="{kind}"]').click()
 
 
+def _open_settings(page, tab=None):
+    """Open the Settings window, on `tab` when one is named."""
+    page.locator('.menubtn[data-menu="menuSettings"]').click()
+    if tab:
+        page.locator(f'button[role="tab"]:has-text("{tab}")').click()
+
+
+def _run_then_cancel(page, kind="align_auto_seeded") -> dict:
+    """Start a run of `kind`, check the resource controls lock, then cancel it once it has started. Returns the
+    request the page sent."""
+    _pick_run(page, kind)
+    with page.expect_request(lambda r: "/api/jobs" in r.url and r.method == "POST") as sent:
+        _press_run(page)
+    assert page.locator("#bRunMenu").is_disabled(), "resource controls did not lock while the job runs"
+    page.wait_for_timeout(1000)  # let it get past "starting" before asking it to stop
+    page.locator("#bCancelJob").click()
+    page.wait_for_function("() => { const t = $('out').value; "
+                           "return t.includes('cancelled') || t.includes('AUTOMATIC ALIGN FAILED'); }", timeout=120_000)
+    return sent.value.post_data_json
+
+
+def _setting_reaches_run(page, tab, box, key, default) -> dict:
+    """Settings > `tab`: tick box `box` is `default` on a fresh project; flipped, it is saved as `key` and sent with a
+    run (cancelled at once), then put back. Returns the run's request."""
+    _open_settings(page, tab)
+    assert page.locator(f"#{box}").is_checked() is default, f"{box} should be {'on' if default else 'off'} by default"
+    page.locator(f"#{box}").set_checked(not default)
+    try:
+        assert _saved_settings(page, **{key: not default}).get(key) is (not default), "the change did not reach the server"
+        page.keyboard.press("Escape")
+        body = _run_then_cancel(page)
+        assert body.get(key) is (not default), f"the run was not told the setting: {body}"
+    finally:
+        _open_settings(page, tab)
+        page.locator(f"#{box}").set_checked(default)
+        assert _saved_settings(page, **{key: default}).get(key) is default, "the setting was not put back"
+        page.keyboard.press("Escape")
+    return body
+
+
+def _save(page):
+    """Press Save and wait for the project to reach the server; returns the response."""
+    with page.expect_response(lambda r: r.url.endswith("/api/placement") and r.request.method == "POST") as saved:
+        page.locator("#bSave").click()
+    return saved.value
+
+
+def _draw_anchor_boxes(page):
+    """With the Anchor tool in Plan view, a box round a point of each of the top two scans in the list (not yet
+    committed). Returns (rows, the two scans' s.i)."""
+    rows = page.locator("#scanlist .scan")
+    assert rows.count() >= 2, "need at least 2 scans to build an anchor"
+    i0, i1 = int(rows.nth(0).get_attribute("data-i")), int(rows.nth(1).get_attribute("data-i"))
+    page.locator('[data-view="plan"]').click()
+    page.locator('[data-tool="anchor"]').click()
+    for k, i in enumerate((i0, i1)):
+        rows.nth(k).click()
+        _drag_finish_anchor_region(page, i)
+    return rows, i0, i1
+
+
 def _show_bottom_tab(page, tab):
     """Bring one of the bottom panel's tabs (links, anchors, exclusions, removals) to the front."""
     page.locator(f"#bottomTabs-tab-{tab}").click()
 
 
-def _drag_finish_anchor_region(page, scan_i):
-    """Real mouse drag over one of `scan_i`'s own rendered points, in plan
-    view (no clip filtering), used to build up a 2-member anchor below."""
-    pt = _scan_point_screen_pos(page, scan_i)
-    rect = _canvas_rect(page)
-    vx, vy = _to_viewport(rect, (pt["x"], pt["y"]))
-    page.mouse.move(vx - 10, vy - 10)
+def _drag_finish_anchor_region(page, scan_i, k_frac=0.5, half_px=10):
+    """Real mouse drag over one of `scan_i`'s own rendered points, in plan view (no clip filtering), used to build up
+    a 2-member anchor."""
+    pt = _scan_point_screen_pos(page, scan_i, k_frac)
+    vx, vy = _to_viewport(_canvas_rect(page), (pt["x"], pt["y"]))
+    page.mouse.move(vx - half_px, vy - half_px)
     page.mouse.down()
-    page.mouse.move(vx + 10, vy + 10, steps=4)
+    page.mouse.move(vx + half_px, vy + half_px, steps=4)
     page.mouse.up()
 
 
@@ -229,14 +301,29 @@ _MADE_UP_SCAN_JS = """
         xy: new Float32Array(pts.flat()), h: new Float32Array(h)});"""
 
 
-def _keep_project_file():
-    """(path, bytes) of the QA project's file, to put back after a test that changes state the page autosaves."""
-    path = os.path.join(PROJECT_DIR, "placement.json")
-    with open(path, "rb") as fh:
-        return path, fh.read()
+class ProjectFile:
+    """The QA project's placement.json as it was when made, to read, change and put back."""
 
+    def __init__(self):
+        self.path = os.path.join(PROJECT_DIR, "placement.json")
+        with open(self.path, "rb") as fh:
+            self.original = fh.read()
 
-def _put_back(page, kept):
-    page.goto("about:blank")                       # off the page first, so it cannot autosave over the restore
-    with open(kept[0], "wb") as fh:
-        fh.write(kept[1])
+    def read(self) -> dict:
+        with open(self.path) as fh:
+            return json.load(fh)
+
+    def write(self, data: dict) -> None:
+        with open(self.path, "w") as fh:
+            json.dump(data, fh, indent=2)
+
+    def edit(self, **changes) -> dict:
+        """Sets top-level keys of the saved file; returns the whole file as it was before."""
+        data = self.read()
+        self.write({**data, **changes})
+        return data
+
+    def put_back(self, page) -> None:
+        page.goto("about:blank")                       # off the page first, so it cannot autosave over the restore
+        with open(self.path, "wb") as fh:
+            fh.write(self.original)

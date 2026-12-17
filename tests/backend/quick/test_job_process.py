@@ -5,11 +5,9 @@ from __future__ import annotations
 import os
 import subprocess
 import tempfile
-import threading
 import time
 
-from open_point_stitch.jobs import run_job_in_process  # noqa: E402
-from open_point_stitch.jobs import JobStore  # noqa: E402
+from job_harness import JobApp, launch
 
 
 ME = "test_job_process"            # this file, as the job processes import it
@@ -47,14 +45,6 @@ def broken_job(app, job_id, params):
 
 
 # ---- the server side ----------------------------------------------------------------------------------------------
-class _App:
-    def __init__(self, out_dir):
-        self.scans_dir, self.out_dir = out_dir, out_dir
-        self.payloads, self.build_errors, self.build_events = {"a": {"xy": [1, 2]}}, {}, {}
-        self._lock = threading.Lock()
-        self.jobs = JobStore()
-
-
 def _alive(pid: int) -> bool:
     try:
         with open(f"/proc/{pid}/stat") as fh:
@@ -63,25 +53,18 @@ def _alive(pid: int) -> bool:
         return False
 
 
-def _start(app, fn, params=None):
-    job = app.jobs.create("test")
-    th = threading.Thread(target=run_job_in_process, args=(app, job, f"{ME}:{fn}", params or {}))
-    th.start()
-    return job, th
+def _App(tmp):
+    return JobApp(tmp, {"a": {"xy": [1, 2]}})
 
 
-def _wait_phase(app, job, phase, limit=60):
-    t0 = time.time()
-    while app.jobs.get(job)["progress"]["phase"] != phase:
-        assert time.time() - t0 < limit, app.jobs.get(job)
-        time.sleep(0.05)
+def _start(app, fn, wait_for=None, params=None):
+    return launch(app, f"{ME}:{fn}", wait_for, params)
 
 
 def test_cancel_stops_a_job_stuck_in_one_long_call_and_its_worker_at_once():
     with tempfile.TemporaryDirectory() as tmp:
         app = _App(tmp)
-        job, th = _start(app, "stuck_job")
-        _wait_phase(app, job, "one long call")
+        job, th = _start(app, "stuck_job", "one long call")
         time.sleep(1.0)
         worker = int(open(os.path.join(tmp, "worker.pid")).read())
         t0 = time.time()
@@ -98,8 +81,7 @@ def test_cancel_stops_a_job_stuck_in_one_long_call_and_its_worker_at_once():
 def test_a_stopped_export_leaves_no_half_written_file():
     with tempfile.TemporaryDirectory() as tmp:
         app = _App(tmp)
-        job, th = _start(app, "half_written_export")
-        _wait_phase(app, job, "writing")
+        job, th = _start(app, "half_written_export", "writing")
         time.sleep(0.5)
         assert os.listdir(os.path.join(tmp, "exports")) == ["merged-1.partial.pts"]
         app.jobs.request_cancel(job)
@@ -111,8 +93,7 @@ def test_a_stopped_export_leaves_no_half_written_file():
 def test_a_job_already_saving_its_results_finishes_and_says_so():
     with tempfile.TemporaryDirectory() as tmp:
         app = _App(tmp)
-        job, th = _start(app, "saving_job")
-        _wait_phase(app, job, "saving")
+        job, th = _start(app, "saving_job", "saving")
         t0 = time.time()
         while not app.jobs.get(job).get("committing"):
             assert time.time() - t0 < 10
