@@ -78,3 +78,28 @@ def memo_by_cloud(maxsize: int = 64, copy_result: bool = True):
         inner.cache_clear = store.clear
         return inner
     return wrap
+
+
+def peel_planes(work: o3d.geometry.PointCloud, distance_threshold: float, seed: int, min_support: int,
+                rounds: int):
+    """Yield (model, inliers, cloud before removal) for up to `rounds` RANSAC planes, each taken out of the cloud
+    before the next is searched. Stops when fewer than min_support points are left or found. Runs single-threaded
+    with the seed set inside the lock: RANSAC's guesses race across threads. Breaking out of the loop ends it."""
+    from ..limits import single_threaded
+    with single_threaded():
+        try:
+            o3d.utility.random.seed(int(seed))
+        except Exception:
+            pass
+        for _ in range(rounds):
+            if len(work.points) < min_support:
+                return
+            try:
+                model, inliers = work.segment_plane(distance_threshold=distance_threshold, ransac_n=3,
+                                                    num_iterations=2000)
+            except RuntimeError:
+                return
+            if len(inliers) < min_support:
+                return
+            before, work = work, work.select_by_index(inliers, invert=True)
+            yield model, inliers, before
