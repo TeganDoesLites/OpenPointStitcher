@@ -62,7 +62,7 @@ def test_bookmarked_url_for_missing_project_shows_readable_message(page):
     assert gate_visible, "the picker should be showing after a failed bookmark, and is not"
     real_errors = [e for e in errors if not e.startswith("Failed to load resource")]
     assert not real_errors, f"console error(s) on a missing-project bookmark URL: {real_errors}"
-    print(f"    /?project=<missing> landed on the picker with a readable message, not raw JSON")
+    print("    /?project=<missing> landed on the picker with a readable message, not raw JSON")
 
 
 def test_start_screen_no_silent_resume_and_actions_present(page):
@@ -170,7 +170,7 @@ def test_scans_from_anywhere_import_into_a_new_project_and_an_open_one(page):
         dup = row("Lobby.pts").nth(1)
         assert "already in this project" in dup.inner_text(), dup.inner_text()
         dup.locator("button", has_text="Keep both").click()
-        page.wait_for_function(f"""() => /saved as Lobby \\(2\\)\\.pts/.test(
+        page.wait_for_function("""() => /saved as Lobby \\(2\\)\\.pts/.test(
             document.querySelectorAll('#importUploads .importRow[data-file="Lobby.pts"]')[1].textContent)""",
                                timeout=30000)
         raw = sorted(os.listdir(os.path.join(pdir, "scans-raw")))

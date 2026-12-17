@@ -9,7 +9,7 @@ import logging
 import os
 import re
 from dataclasses import dataclass, field
-from typing import Iterable, Optional
+from collections.abc import Iterable
 
 import cv2
 import numpy as np
@@ -474,7 +474,7 @@ CACHE_VERSION = 2     # bump when the pieces found change, so old saved pieces a
 SUBDIR = "floors_ceilings"
 
 
-def _key(path: str, level_rotation, floor_z: float, exclusions: Optional[list[Exclusion]]) -> dict:
+def _key(path: str, level_rotation, floor_z: float, exclusions: list[Exclusion] | None) -> dict:
     st = os.stat(path)
     return {"size": st.st_size, "mtime": st.st_mtime, "version": CACHE_VERSION,
             "level": [[round(float(v), 8) for v in row] for row in level_rotation],
@@ -488,7 +488,7 @@ def cache_path(cache_dir: str, name: str) -> str:
 
 
 def cached_pieces(path: str, cache_dir: str, level_rotation, floor_z: float,
-                  exclusions: Optional[list[Exclusion]] = None) -> list[dict]:
+                  exclusions: list[Exclusion] | None = None) -> list[dict]:
     """The scan's pieces as JSON rows, in its levelled frame (heights above its detected floor). Exclusions and
     review removals are cut first. Reads the saved copy when nothing it depends on has changed."""
     name = os.path.splitext(os.path.basename(path))[0]
@@ -614,9 +614,9 @@ def without_stairs(payload: dict) -> dict:
 
 
 def settle(payloads: dict[str, dict], poses: dict[str, ScanPose], fixed: set[str],
-           only: Optional[set[str]] = None,
-           marks: Optional[dict[str, list[float]]] = None,
-           pieces: Optional[dict[str, list[dict]]] = None, along_normal: bool = False) -> tuple[dict[str, float], dict]:
+           only: set[str] | None = None,
+           marks: dict[str, list[float]] | None = None,
+           pieces: dict[str, list[dict]] | None = None, along_normal: bool = False) -> tuple[dict[str, float], dict]:
     """(height change per movable scan, the gaps it was solved from). only, if given, limits which scans may move.
     marks holds per-scan floor and ceiling heights marked in review; those scans use only those. pieces holds each
     scan's found floor and ceiling pieces: an unmarked scan with some uses only points on them. along_normal as in

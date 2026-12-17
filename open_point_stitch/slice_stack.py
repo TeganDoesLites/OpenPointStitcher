@@ -16,7 +16,6 @@ Points are levelled with the floor at 0 (lib.poses.levelled_points). Metres thro
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional
 
 import numpy as np
 
@@ -102,7 +101,7 @@ class SliceStack:
         return self.filled[i, j]
 
 
-def build(levelled: np.ndarray, normals: Optional[np.ndarray] = None, cell: float = CELL_M, band: float = BAND_M,
+def build(levelled: np.ndarray, normals: np.ndarray | None = None, cell: float = CELL_M, band: float = BAND_M,
           max_height: float = MAX_HEIGHT_M, upright_nz: float = 0.35) -> SliceStack:
     """The stack for a levelled scan (floor at 0). Points below the floor or above max_height are left out. With
     normals, the upright counts hold only points whose surface faces sideways (|normal z| < upright_nz)."""

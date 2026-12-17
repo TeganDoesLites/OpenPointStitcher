@@ -15,9 +15,9 @@ END_MARKER = "<!--REACT_UI_END-->"
 
 
 def splice(template_path: str, bundle_path: str) -> str:
-    with open(bundle_path, "r", encoding="utf-8") as fh:
+    with open(bundle_path, encoding="utf-8") as fh:
         bundle_js = fh.read()
-    with open(template_path, "r", encoding="utf-8") as fh:
+    with open(template_path, encoding="utf-8") as fh:
         html = fh.read()
 
     start = html.find(START_MARKER)

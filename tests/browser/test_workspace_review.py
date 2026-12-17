@@ -353,7 +353,7 @@ def test_as_imported_view_round_trip(page):
     scan by hand first so the round trip is tested against a real non-zero pose, and compares against the recorded
     asImported table."""
     _goto(page)
-    scan_i = _select_scan_row(page, 0)
+    _select_scan_row(page, 0)
     as_imported = page.evaluate(
         "() => S.map(s => { const r = asImported[s.name]; "
         "return r ? {x:r.x_m, y:r.y_m, yaw:r.yaw_deg*Math.PI/180, dz:r.z_m, "

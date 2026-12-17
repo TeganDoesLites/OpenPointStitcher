@@ -8,7 +8,7 @@ from __future__ import annotations
 import logging
 import os
 from dataclasses import dataclass, field
-from typing import Callable, Optional
+from collections.abc import Callable
 
 import numpy as np
 import open3d as o3d
@@ -65,7 +65,7 @@ class AlignResult:
 
 
 def full_res_region(scans_folder: str, member, cache: dict, margin_m: float = 0.0,
-                    exclusions: Optional[list] = None) -> Optional[np.ndarray]:
+                    exclusions: list | None = None) -> np.ndarray | None:
     """Every full-resolution point (the scan file's raw frame) inside a link member's box, grown by margin_m on
     every side, exclusions and review removals cut. None if the scan file cannot be read (logged); the caller then
     uses the preview. cache maps scan name to its points, so each file is read once per run."""
@@ -115,8 +115,8 @@ def _icp_4dof(
     max_iteration: int = 30,
     tol_deg: float = 1e-3,
     tol_m: float = 1e-4,
-    init: Optional[np.ndarray] = None,
-    start_threshold: Optional[float] = None,
+    init: np.ndarray | None = None,
+    start_threshold: float | None = None,
 ) -> _FourDofResult:
     """ICP where Open3D finds correspondences and the closed-form 4 DOF solver solves. Points are in the world
     frame, so the result is a correction on top of the current pose. The threshold narrows to dist_threshold by
@@ -188,7 +188,7 @@ class _MatchSet:
 
 @dataclass
 class _BoxPoints:
-    raw: Optional[np.ndarray]   # full-resolution points in the scan file's raw frame; None if the file was not available
+    raw: np.ndarray | None   # full-resolution points in the scan file's raw frame; None if the file was not available
     grown_m: float = 0.0        # how far the box had to be grown to reach MIN_REGION_POINTS
 
 
@@ -269,13 +269,13 @@ def flat_height_gap(src_pts: np.ndarray, tgt_pts: np.ndarray, along_normal: bool
     return len(corr), float(np.median(src_pts[corr[:, 0], 2] - tgt_pts[corr[:, 1], 2]))
 
 
-def _seed_height(match: "_MatchSet") -> float:
+def _seed_height(match: _MatchSet) -> float:
     """The link's starting height change: close the floor/ceiling gap, or none without floors."""
     n, gap = flat_height_gap(match.src_pts, match.tgt_pts)
     return 0.0 if n < MIN_FLAT_PAIRS else -gap
 
 
-def _settle_height(match: "_MatchSet", transform: np.ndarray) -> tuple[np.ndarray, bool, str]:
+def _settle_height(match: _MatchSet, transform: np.ndarray) -> tuple[np.ndarray, bool, str]:
     """(transform, has_floors, plain words): the match's height re-set so the floors and ceilings meet;
     with none in the boxes, height is left where it was and the link must not pull on it."""
     out = np.array(transform, dtype=float)
@@ -340,7 +340,7 @@ def _summarise_matched_on(edges: list[dict]) -> str:
     return f"{n_region} of {len(edges)} anchor pairs on the boxes at full resolution; the others on {reasons}"
 
 
-def _still_scan(group: list[str], reference: Optional[str]) -> str:
+def _still_scan(group: list[str], reference: str | None) -> str:
     """The scan a free-floating group of linked scans keeps still: the reference scan if it is in the group, else the
     group's first-listed scan."""
     return reference if reference in group else group[0]
@@ -351,17 +351,17 @@ def align_from_anchors(
     poses: dict[str, ScanPose],      # scan name -> its CURRENT pose (mutated copy returned)
     anchors: list,                   # placement.Anchor objects
     locked: dict[str, bool],
-    subset: Optional[set[str]],      # None means "everyone eligible", else only these may move
-    scans_folder: Optional[str] = None,
+    subset: set[str] | None,      # None means "everyone eligible", else only these may move
+    scans_folder: str | None = None,
     icp_distance_m: float = 0.5,
     max_tilt_deg: float = 3.0,
     min_fitness: float = 0.05,
     max_shift_m: float = 8.0,
     icp_max_iteration: int = 30,
-    progress_cb: Optional[Callable[[int, int], None]] = None,
-    should_cancel: Optional[Callable[[], bool]] = None,
-    reference_scan: Optional[str] = None,
-    exclusions: Optional[list] = None,   # exclusion regions and review removals, cut from the full-resolution boxes
+    progress_cb: Callable[[int, int], None] | None = None,
+    should_cancel: Callable[[], bool] | None = None,
+    reference_scan: str | None = None,
+    exclusions: list | None = None,   # exclusion regions and review removals, cut from the full-resolution boxes
 ) -> AlignResult:
     """Match every link pair (4 DOF ICP seeded from the link's region, on full-resolution box points when
     scans_folder has them) against the current poses, gate on tilt, fitness and a shift limit, then solve all
@@ -378,13 +378,13 @@ def align_from_anchors(
     edge_facts: list[dict] = []                                  # per accepted pair, for the rows
     failures: dict[str, AlignRow] = {}
     locked_partner: dict[str, str] = {}
-    scan_points_cache: dict[str, Optional[np.ndarray]] = {}                # scan name -> its full-resolution points
-    region_cache: dict[tuple[str, int, float], Optional[np.ndarray]] = {}  # (anchor, member, margin) -> raw points in its box
+    scan_points_cache: dict[str, np.ndarray | None] = {}                # scan name -> its full-resolution points
+    region_cache: dict[tuple[str, int, float], np.ndarray | None] = {}  # (anchor, member, margin) -> raw points in its box
 
     def is_fixed(name: str) -> bool:
         return bool(locked.get(name, False)) or (subset is not None and name not in subset)
 
-    def region_of(member, member_index_in_anchor, anchor_id, margin_m=0.0) -> Optional[np.ndarray]:
+    def region_of(member, member_index_in_anchor, anchor_id, margin_m=0.0) -> np.ndarray | None:
         key = (anchor_id, member_index_in_anchor, margin_m)
         if key not in region_cache:
             region_cache[key] = (full_res_region(scans_folder, member, scan_points_cache, margin_m, exclusions)

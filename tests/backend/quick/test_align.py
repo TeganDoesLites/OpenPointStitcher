@@ -225,7 +225,7 @@ def test_agreement_weights_change_the_result():
     true_pose_b = ScanPose(yaw_deg=poses["B"].yaw_deg - 4.0,
                            x_m=poses["B"].x_m - 0.35, y_m=poses["B"].y_m,
                            z_m=poses["B"].z_m)
-    true_world_b = _world_points(payloads["B"], true_pose_b)
+    _world_points(payloads["B"], true_pose_b)
 
     n = len(payloads["B"]["xy"])
     rng = np.random.default_rng(5)

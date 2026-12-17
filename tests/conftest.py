@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 
 import pytest
+import quality
 
 # Developer-only test files, not in the public repository. They used to sit in tests/; one still there is collected with
 # its old layer and a warning says where it belongs (a file is in a suite by its folder).
@@ -19,6 +21,44 @@ ISOLATED_TIMEOUT_S = 90  # own browser launch adds a few seconds over the normal
 def pytest_addoption(parser):
     parser.addoption("--part", default="", help="k/n: run every n-th test starting at k")
     parser.addoption("--qa-manifest", default="", help="write every collected test and its marks to this JSON file")
+
+
+def _memory_mb() -> tuple[float, float] | None:
+    """(in use now, highest since the last reset) for this process in MB, from Linux's /proc; None elsewhere."""
+    try:
+        with open("/proc/self/status", encoding="ascii") as fh:
+            text = fh.read()
+    except OSError:
+        return None
+    kb = {key: int(m.group(1)) for key in ("VmRSS", "VmHWM") if (m := re.search(rf"^{key}:\s+(\d+) kB", text, re.M))}
+    return (kb["VmRSS"] / 1024, kb["VmHWM"] / 1024) if len(kb) == 2 else None
+
+
+@pytest.fixture(autouse=True)
+def memory_budget(request):
+    """Fails a test that uses more than quality.MEMORY_BUDGET_MB at once, unless it is marked
+    @pytest.mark.memory_heavy(reason=...). Also appends "MB<TAB>test" to $QA_MEMORY_LOG for the QA summary's ten
+    heaviest. Sees this process only (not a server or child process the test starts)."""
+    before = _memory_mb()
+    try:   # Linux: start the high-water mark afresh, so one test's peak is not blamed on the next
+        with open("/proc/self/clear_refs", "w", encoding="ascii") as fh:
+            fh.write("5")
+        reset = True
+    except OSError:
+        reset = False
+    yield
+    after = _memory_mb()
+    if before is None or after is None:
+        return
+    used = after[1] - (before[0] if reset else before[1])
+    log = os.environ.get("QA_MEMORY_LOG")
+    if log:
+        fd = os.open(log, os.O_WRONLY | os.O_APPEND | os.O_CREAT)
+        os.write(fd, f"{max(used, 0):.0f}\t{request.node.nodeid}\n".encode())   # one write: processes do not interleave
+        os.close(fd)
+    why = quality.memory_verdict(used, request.node.get_closest_marker("memory_heavy"))
+    if why:
+        pytest.fail(why, pytrace=False)
 
 
 def _names(env: str) -> set[str]:

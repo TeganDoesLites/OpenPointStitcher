@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import logging
 from dataclasses import dataclass, field
-from typing import Iterable, Optional
+from collections.abc import Iterable
 
 import numpy as np
 
@@ -35,7 +35,7 @@ class Placement:
     locked: bool = False
 
     @classmethod
-    def from_dict(cls, s: dict, strict: bool = False, prefix: str = "") -> "Placement":
+    def from_dict(cls, s: dict, strict: bool = False, prefix: str = "") -> Placement:
         """One scan's entry from a placement file. Missing tilt reads as zero (older files have none); missing yaw or
         position reads as zero too unless strict, which raises KeyError instead. prefix="human_" reads the hand
         placement saved beside the pose."""
@@ -120,7 +120,7 @@ class AnchorMember:
     n_points: int                               # TRUE count, even if `points` is thinned for storage
 
     @classmethod
-    def from_dict(cls, m: dict) -> "AnchorMember":
+    def from_dict(cls, m: dict) -> AnchorMember:
         return cls(scan=m["scan"], points=[tuple(pt) for pt in m.get("points", [])],
                    centroid=tuple(m["centroid"]), extent=tuple(m.get("extent", (0.0, 0.0, 0.0))),
                    n_points=int(m.get("n_points", len(m.get("points", [])))))
@@ -135,7 +135,7 @@ class Anchor:
     label: str = ""
 
     @classmethod
-    def from_dict(cls, a: dict, index: int = 0) -> "Anchor":
+    def from_dict(cls, a: dict, index: int = 0) -> Anchor:
         """One `anchors` entry of a placement file, the same way for every reader; an entry with no id gets one."""
         return cls(id=a.get("id", f"anchor-{index}"), label=a.get("label", ""),
                    members=[AnchorMember.from_dict(m) for m in a.get("members", [])])
@@ -163,7 +163,7 @@ class Exclusion:
         return self.source == "review"
 
     @classmethod
-    def from_dict(cls, e: dict) -> "Exclusion":
+    def from_dict(cls, e: dict) -> Exclusion:
         """One `exclusions` entry of a placement file, the same way for every reader."""
         return cls(id=e["id"], scan=e["scan"], points=[tuple(pt) for pt in e.get("points", [])],
                    centroid=tuple(e["centroid"]), extent=tuple(e.get("extent", (0.0, 0.0, 0.0))),
@@ -180,7 +180,7 @@ class LoadedPlacements:
     exclusions: list[Exclusion] = field(default_factory=list)
 
 
-def _migrate_old_pin(p: dict, placements: dict[str, Placement], path: str) -> Optional[Anchor]:
+def _migrate_old_pin(p: dict, placements: dict[str, Placement], path: str) -> Anchor | None:
     """Convert an old {a, a_xy, b, b_xy} pin to a two-member link (height assumed at the floor)."""
     end_a, end_b = (p.get("a"), p.get("a_xy")), (p.get("b"), p.get("b_xy"))
     members = []

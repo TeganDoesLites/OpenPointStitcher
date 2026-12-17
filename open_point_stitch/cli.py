@@ -236,7 +236,7 @@ def main(argv: list[str] | None = None) -> int:
             try:
                 pairs = [tuple(int(x) for x in p.split(":")) for p in args.wall_pair]
             except ValueError:
-                raise SystemExit("--wall-pair must look like 4:0")
+                raise SystemExit("--wall-pair must look like 4:0") from None
             if any(len(p) != 2 for p in pairs):
                 raise SystemExit("--wall-pair must look like 4:0")
 

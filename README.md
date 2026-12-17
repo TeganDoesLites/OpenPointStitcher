@@ -221,6 +221,26 @@ The tests run under pytest. A new `test_*` function is picked up without being r
 a suite by the folder it lives in: `tests/backend/quick/`, `tests/backend/slow/` or `tests/browser/` (the workspace page,
 one module per feature). Shared helpers (generated scans, fixtures) are in `tests/support/`.
 
+### Guards against bloat and memory hogs
+
+The `fast` suite (so every other suite that starts with it) also holds the code to these. Each fails the run with a message
+saying what to do.
+
+- **Lint:** `ruff check .` with ruff's default rules plus `B` and `UP`, set in `pyproject.toml` (the undefined-name check
+  is ruff's F821). `ruff format` is set up there too but not enforced, because it would rewrite almost every file.
+- **Near-copies may not go up.** `tools/dupscan.py` blanks names and numbers and counts code that sits in a run of six
+  lines found twice or more, per area (package, page, ui-src, tests, tools). `tools/quality_baseline.json` holds today's
+  percentages and QA fails if any area is higher. When your change lowers one, run
+  `python tools/dupscan.py --update-baseline`: it refuses to write a higher number. Without the QA image, `python
+  tools/dupscan.py` prints the numbers and the files with the most copies.
+- **Memory per test:** a test that uses more than 3 GB fails, unless it is marked
+  `@pytest.mark.memory_heavy(reason="why it needs this much")`. Docker has 15 GB and QA runs at most five test processes
+  side by side. Each QA summary lists the heaviest ten tests. The figure is the test process's own peak; a server or child
+  process a test starts is not counted.
+- **File size:** QA warns about a source file over 1,000 lines and fails a test file over 800.
+- **Coverage:** the quick checks record which lines of `open_point_stitch/` and `tools/` they run, and QA prints the
+  report after the summary. There is no minimum yet.
+
 None of the layers needs scans of your own. The browser layer runs on a generated family flat
 (`tests/support/synthetic_apartment.py`): eight phone-style scans of its rooms, terrace and garden, each with its own paint,
 floors and furniture, built into `out-qa/` the first time (about 70 MB, 20 seconds) and reused after. Every bench in

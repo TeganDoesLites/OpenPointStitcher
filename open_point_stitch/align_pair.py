@@ -12,7 +12,7 @@ import math
 import os
 import threading
 from dataclasses import dataclass, replace as _dc_replace
-from typing import Callable, Optional
+from collections.abc import Callable
 
 import numpy as np
 import open3d as o3d
@@ -58,43 +58,43 @@ class PairResult:
     n_candidates: int = 0                  # coarse starting poses evaluated
     # Direct 15 cm overlap (smaller of the two directions) at the accepted transform, full resolution.
     # None when the overlap gate could not run (no full-resolution scans).
-    overlap_min_frac: Optional[float] = None
+    overlap_min_frac: float | None = None
     # This pair's ceiling on fitness at the seed pose, at the final ICP radius. None when not measurable.
-    achievable_frac: Optional[float] = None
-    fitness_over_achievable: Optional[float] = None
+    achievable_frac: float | None = None
+    fitness_over_achievable: float | None = None
     # Winning candidate's detector-vote diagnostics; None when the vote did not run.
-    vote_n_planes_considered: Optional[int] = None
-    vote_n_corners_considered: Optional[int] = None
-    vote_n_edges_considered: Optional[int] = None
-    vote_plane_agreement: Optional[float] = None
-    vote_corner_agreement: Optional[float] = None
-    vote_edge_agreement: Optional[float] = None
-    vote_n_openings_considered: Optional[int] = None
-    vote_opening_agreement: Optional[float] = None
-    vote_n_landmarks_considered: Optional[int] = None
-    vote_landmark_agreement: Optional[float] = None
+    vote_n_planes_considered: int | None = None
+    vote_n_corners_considered: int | None = None
+    vote_n_edges_considered: int | None = None
+    vote_plane_agreement: float | None = None
+    vote_corner_agreement: float | None = None
+    vote_edge_agreement: float | None = None
+    vote_n_openings_considered: int | None = None
+    vote_opening_agreement: float | None = None
+    vote_n_landmarks_considered: int | None = None
+    vote_landmark_agreement: float | None = None
     # The detectors' combined verdict without surface_fit; None when the vote did not run. align_graph.py uses it
     # to weight this edge.
-    vote_detector_score: Optional[float] = None
+    vote_detector_score: float | None = None
     # Set when the GPU screened this pair's candidates: how many the CPU then re-ran and confirmed, and how far the GPU's own
     # answer for the winner was from the CPU's (cm). None when the pair ran wholly on the CPU.
-    gpu_screened: Optional[bool] = None
-    gpu_verified: Optional[int] = None
-    gpu_vs_cpu_cm: Optional[float] = None
+    gpu_screened: bool | None = None
+    gpu_verified: int | None = None
+    gpu_vs_cpu_cm: float | None = None
     # What the user's placement scored, and what the best candidate scored against it; None outside seeded runs.
     # declined_no_improvement means no candidate beat the placement, which is a success, not a failure.
-    seed_score: Optional[float] = None
-    best_candidate_score: Optional[float] = None
+    seed_score: float | None = None
+    best_candidate_score: float | None = None
     declined_no_improvement: bool = False
-    vote_surface_fit: Optional[float] = None   # winning candidate's score BEFORE the vote
-    vote_score: Optional[float] = None         # winning candidate's score AFTER the vote
+    vote_surface_fit: float | None = None   # winning candidate's score BEFORE the vote
+    vote_score: float | None = None         # winning candidate's score AFTER the vote
     vote_rejected_count: int = 0               # candidates vetoed by the vote, this pair
     confidence: str = ""                       # score.confidence(): clear, workable, ambiguous, unchecked or none
     confidence_why: str = ""                   # the same, in plain words
 
     def as_row(self) -> dict:
         # NaN means no coarse stage ran; NaN and Infinity are not valid JSON, so both are refused here.
-        def _nan_to_none(v: float, ndigits: int) -> Optional[float]:
+        def _nan_to_none(v: float, ndigits: int) -> float | None:
             return round(v, ndigits) if np.isfinite(v) else None
 
         return {
@@ -286,7 +286,7 @@ def colored_refine(src: Prepared, tgt: Prepared, init: np.ndarray, cfg: Pipeline
 
 
 def full_res_refine(src_scan, tgt_scan, transform: np.ndarray,
-                    cfg: PipelineConfig) -> Optional[np.ndarray]:
+                    cfg: PipelineConfig) -> np.ndarray | None:
     """One more ICP pass on full-resolution points cropped to the overlap box.
 
     src_scan/tgt_scan are Scan objects, not Prepared. Returns None (never raises) on failure or too little overlap;
@@ -365,7 +365,7 @@ def _weights(p: Prepared, cfg: PipelineConfig) -> np.ndarray:
 
 
 def weighted_point_to_plane(src: Prepared, tgt: Prepared, init: np.ndarray, dist: float,
-                            tukey_k: Optional[float], cfg: PipelineConfig) -> np.ndarray:
+                            tukey_k: float | None, cfg: PipelineConfig) -> np.ndarray:
     """One point-to-plane ICP step, each pairing weighted by Tukey (if tukey_k) times both points' trust.
     Stops like Open3D's: max iterations, or fitness and RMSE change under 1e-6."""
     sp, tp = np.asarray(src.down.points), np.asarray(tgt.down.points)
@@ -459,10 +459,10 @@ def achievable_overlap_frac(src_scan, tgt_scan, transform: np.ndarray,
 
 
 def _reject_reason_from_gates(
-    res: "PairResult", fitness_reject_reason: Optional[str],
+    res: PairResult, fitness_reject_reason: str | None,
     fitness: float, rmse: float, ncorr: int, transform: np.ndarray,
     src_scan, tgt_scan, cfg: PipelineConfig, fitness_why: str = "",
-) -> Optional[str]:
+) -> str | None:
     """Reject reason, checked in order: fitness, RMSE, correspondences, overlap gate; None if accepted. On a reject,
     res.why holds the failed check in plain words. Shared with align_gpu.py so both paths use the same
     criteria. The overlap gate is last because it is the most expensive."""
@@ -506,7 +506,7 @@ def _score(src: Prepared, tgt: Prepared, init: np.ndarray, cfg: PipelineConfig,
 
 
 def _apply_vote(verdict, transform, src_features, tgt_features, cfg,
-                 progress_cb: Optional[Callable[[str], None]] = None) -> None:
+                 progress_cb: Callable[[str], None] | None = None) -> None:
     """Run all detectors at transform and fold them into verdict. The candidate loop and the placement baseline
     must be scored identically, so both use this. progress_cb, if given, receives each detector's name."""
     if progress_cb:
@@ -542,7 +542,7 @@ _DUMP_LOCK = threading.Lock()
 
 
 def _dump_candidate(src: Prepared, tgt: Prepared, origin: str, status: str, verdict,
-                    extra: Optional[dict] = None) -> None:
+                    extra: dict | None = None) -> None:
     """Diagnostics: with OPENPOINT_DUMP_CANDIDATES set, append this candidate and every clue it was scored on as
     one JSON line."""
     path = os.environ.get("OPENPOINT_DUMP_CANDIDATES")
@@ -571,7 +571,7 @@ def _pose_delta(seed: np.ndarray, other: np.ndarray) -> tuple[float, float]:
     return trans_m, abs(yaw_of(rel))
 
 
-def _proposal_for(src_name: str, tgt_name: str, cfg: PipelineConfig) -> Optional[np.ndarray]:
+def _proposal_for(src_name: str, tgt_name: str, cfg: PipelineConfig) -> np.ndarray | None:
     """An outside proposal for this pair (raw source to raw target), in either direction."""
     if not cfg.proposals:
         return None
@@ -676,7 +676,7 @@ def _careful_ladders(src: Prepared, tgt: Prepared, starts: list, cfg: PipelineCo
     return [_score(src, tgt, start, cfg, local_only=True) for start in starts]
 
 
-def pair_search_voxel(src: Prepared, tgt: Prepared, cfg: PipelineConfig) -> Optional[float]:
+def pair_search_voxel(src: Prepared, tgt: Prepared, cfg: PipelineConfig) -> float | None:
     """The voxel size for this pair's candidate search: cfg.search_voxel_size, or with adaptive_search_voxel on,
     never finer than adaptive_voxel_spacings point spacings of the sparser scan (rounded up to a centimetre)."""
     configured = cfg.search_voxel_size
@@ -710,14 +710,14 @@ def register_pair(
     src: Prepared,
     tgt: Prepared,
     cfg: PipelineConfig,
-    init: Optional[np.ndarray] = None,
+    init: np.ndarray | None = None,
     seeded_from: str = "ransac",
     src_scan=None,
     tgt_scan=None,
     local_only: bool = False,
     src_features=None,
     tgt_features=None,
-    progress_cb: Optional[Callable[[str], None]] = None,
+    progress_cb: Callable[[str], None] | None = None,
 ) -> PairResult:
     """Register one pair: gather starting poses, refine each with ICP, keep the best.
 
@@ -953,7 +953,7 @@ def register_pair(
             ranked.append((-verdict.vote_score, k))
             entries[k] = (entry, verdict)
         ranked.sort()
-        res.gpu_screened, res.gpu_verified, best_k, ladders = True, 0, None, 0
+        res.gpu_screened, res.gpu_verified, _best_k, ladders = True, 0, None, 0
         if not cfg.gpu_cpu_check:
             if ranked:
                 best, best_verdict = entries[ranked[0][1]]
@@ -973,7 +973,7 @@ def register_pair(
                     continue                                # the full ladder disagrees with the screen: try the next one
                 res.gpu_verified += 1
                 if best is None or verdict.vote_score > best_vote_score:
-                    best, best_verdict, best_vote_score, best_k = entry, verdict, verdict.vote_score, k
+                    best, best_verdict, best_vote_score, _best_k = entry, verdict, verdict.vote_score, k
                     res.gpu_vs_cpu_cm = float(np.linalg.norm(np.asarray(screen[k][0])[:3, 3] - refined[0][:3, 3])) * 100.0
     rejected_for_tilt, rejected_for_bound, rejected_for_vote = refusals["tilt"], refusals["bound"], refusals["vote"]
     res.confidence, res.confidence_why = _verify.confidence(sorted(scored, key=lambda v: -v.vote_score))

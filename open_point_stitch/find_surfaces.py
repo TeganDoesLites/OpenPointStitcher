@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from typing import Optional
 
 import numpy as np
 import open3d as o3d
@@ -234,7 +233,7 @@ class SurfaceMatch:
     score: float             # 0-1, size+shape+colour+neighbour combined
     size_score: float
     shape_score: float
-    colour_score: Optional[float]   # None when neither surface had a usable colour
+    colour_score: float | None   # None when neither surface had a usable colour
     neighbor_score: float
 
 
@@ -243,7 +242,7 @@ def _hue_circular_diff(a: float, b: float) -> float:
     return min(d, 360 - d)
 
 
-def _pair_score(s: Surface, t: Surface, angle_deg: float) -> tuple[float, float, float, Optional[float]]:
+def _pair_score(s: Surface, t: Surface, angle_deg: float) -> tuple[float, float, float, float | None]:
     """size, shape, angle-derived, colour sub-scores, each 0 (bad) to 1 (good)."""
     size_ratio = min(s.area, t.area) / max(s.area, t.area, 1e-6)
     aspect_diff = abs(s.aspect - t.aspect) / max(s.aspect, t.aspect, 1e-6)
@@ -267,7 +266,7 @@ def match_surfaces(
     src_centroids_in_tgt = np.array([R @ s.centroid + t for s in src_surfaces]) if src_surfaces else np.zeros((0, 3))
     src_normals_in_tgt = np.array([R @ s.normal for s in src_surfaces]) if src_surfaces else np.zeros((0, 3))
 
-    candidates: list[tuple[float, int, int, float, float, Optional[float]]] = []
+    candidates: list[tuple[float, int, int, float, float, float | None]] = []
     for i, s in enumerate(src_surfaces):
         c_i, n_i = src_centroids_in_tgt[i], src_normals_in_tgt[i]
         for j, tgt in enumerate(tgt_surfaces):
@@ -288,7 +287,7 @@ def match_surfaces(
     # Greedy one-to-one assignment, not an optimal (Hungarian) match.
     candidates.sort(key=lambda c: -c[0])
     used_src, used_tgt = set(), set()
-    provisional: list[tuple[int, int, float, float, float, Optional[float]]] = []
+    provisional: list[tuple[int, int, float, float, float, float | None]] = []
     for base, i, j, size_score, shape_score, colour_score in candidates:
         if i in used_src or j in used_tgt:
             continue
@@ -373,7 +372,7 @@ def feature_pair_score(
 def solve_pose_from_surfaces(
     src_surfaces: list[Surface], tgt_surfaces: list[Surface],
     matches: list[SurfaceMatch], min_matches: int = 3,
-) -> Optional[np.ndarray]:
+) -> np.ndarray | None:
     """Solve a 4-DOF (yaw + translation) transform from matched surfaces of any orientation. None with too few
     matches or a degenerate set (e.g. floor only)."""
     if len(matches) < min_matches:

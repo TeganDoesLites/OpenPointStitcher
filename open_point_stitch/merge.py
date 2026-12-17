@@ -7,7 +7,7 @@ import logging
 import os
 from concurrent.futures import CancelledError
 from dataclasses import dataclass, field
-from typing import Callable, Optional
+from collections.abc import Callable
 
 import numpy as np
 import open3d as o3d
@@ -23,8 +23,8 @@ log = logging.getLogger(__name__)
 @dataclass
 class MergeResult:
     points: np.ndarray
-    colors: Optional[np.ndarray]
-    intensity: Optional[np.ndarray]
+    colors: np.ndarray | None
+    intensity: np.ndarray | None
     n_before_clean: int
     n_after_clean: int
     used_indices: list[int]
@@ -46,7 +46,7 @@ def merge_scans(
     scans: list[Scan],
     poses: list[np.ndarray],
     cfg: PipelineConfig,
-    only_indices: Optional[list[int]] = None,
+    only_indices: list[int] | None = None,
 ) -> MergeResult:
     """Transform every scan into the shared frame and concatenate.
 
@@ -138,7 +138,7 @@ def export(result: MergeResult, path: str, cfg: PipelineConfig) -> None:
             log.warning("%s cannot carry colour, it will be dropped. "
                         "Export .pts, .ply, .pcd or .xyzrgb to keep it.", path)
         if not o3d.io.write_point_cloud(path, result.to_o3d()):
-            raise IOError(f"Open3D failed to write {path}")
+            raise OSError(f"Open3D failed to write {path}")
     else:
         raise ValueError(
             f"Unsupported output extension for {path}. Use .pts, .ply, .pcd or .xyz"
@@ -166,12 +166,12 @@ class PlaceMergeOutcome:
     names: list[str]
     poses: list[np.ndarray]
     refine_log: list[dict] = field(default_factory=list)
-    merged: Optional[MergeResult] = None
+    merged: MergeResult | None = None
     skipped_no_placement: list[str] = field(default_factory=list)
 
 
 def _load_named_scans(folder: str, names: list[str], pattern: str,
-                      should_cancel: Optional[Callable[[], bool]] = None) -> tuple[dict[str, Scan], list[str]]:
+                      should_cancel: Callable[[], bool] | None = None) -> tuple[dict[str, Scan], list[str]]:
     """Read only the .pts files the placement names, at full resolution.
 
     Also returns the other .pts names in the folder (not read) for the "not merged" report."""
@@ -215,7 +215,7 @@ def _refine_from_anchors(
     poses: dict[str, np.ndarray],
     cfg: PipelineConfig,
     max_shift_m: float,
-    should_cancel: Optional[Callable[[], bool]] = None,
+    should_cancel: Callable[[], bool] | None = None,
 ) -> list[dict]:
     """Nudge scan poses with ICP, seeded from the placement, in a star around each link's first member. A scan is
     adjusted once, by the first link that lists it."""
@@ -304,7 +304,7 @@ def place_merge(
     refine: bool = False,
     refine_max_shift_m: float = 0.5,
     progress_cb=None,
-    should_cancel: Optional[Callable[[], bool]] = None,
+    should_cancel: Callable[[], bool] | None = None,
     keep_excluded: bool = True,
 ) -> PlaceMergeOutcome:
     """progress_cb(phase, detail), if given, runs at coarse checkpoints (the server polls it). should_cancel, if given,

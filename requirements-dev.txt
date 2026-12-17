@@ -1,5 +1,6 @@
 # Test tools, pinned like requirements-lock.txt. Installed into the images so `test` and QA run the same pytest.
 pytest==8.3.5
 pytest-timeout==2.3.1
+ruff==0.17.7
 iniconfig==2.0.0
 pluggy==1.5.0

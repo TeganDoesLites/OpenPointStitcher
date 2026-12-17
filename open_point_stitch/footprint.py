@@ -1,6 +1,7 @@
 """Footprint outline from an occupancy grid, optionally snapped to the room's dominant wall directions (off by
 default)."""
-import numpy as np, cv2
+import numpy as np
+import cv2
 
 
 def _dominant_directions(edges, tol_deg=12.0, max_dirs=4):

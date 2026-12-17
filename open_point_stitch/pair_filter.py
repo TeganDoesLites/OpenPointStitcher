@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Callable, Optional
+from collections.abc import Callable
 
 import numpy as np
 
@@ -126,7 +126,7 @@ def surface_pairs(
 
 def feature_surface_pairs(
     scans: list[Scan], prepared: list[Prepared], placements: dict, cfg: PipelineConfig,
-    progress_cb: Optional[Callable[[str], None]] = None,
+    progress_cb: Callable[[str], None] | None = None,
 ) -> tuple[list[tuple[int, int]], dict[tuple[int, int], dict], list]:
     """Attempt a pair if matched static surfaces or surface_pairs()'s raw-point measure says yes (either one). Each
     fraction records its method. Also returns the per-scan features (None if unplaced) for the detector vote.

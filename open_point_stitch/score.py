@@ -6,7 +6,7 @@ from __future__ import annotations
 import logging
 import os
 from dataclasses import dataclass
-from typing import Iterable, Optional
+from collections.abc import Iterable
 
 import numpy as np
 import open3d as o3d
@@ -57,7 +57,7 @@ class Verdict:
 # Batched tensor nearest-neighbour search for score_candidate_fast.
 
 def build_target_index(target: o3d.geometry.PointCloud,
-                       device: Optional["o3d.core.Device"] = None) -> "o3d.core.nns.NearestNeighborSearch":
+                       device: o3d.core.Device | None = None) -> o3d.core.nns.NearestNeighborSearch:
     """Build the target's search index ONCE per pair, outside any
     per-candidate loop, and reuse it for every candidate scored against
     that target."""
@@ -72,13 +72,13 @@ def build_target_index(target: o3d.geometry.PointCloud,
 def score_candidate_fast(
     source: o3d.geometry.PointCloud,
     target: o3d.geometry.PointCloud,
-    target_nns: "o3d.core.nns.NearestNeighborSearch",
+    target_nns: o3d.core.nns.NearestNeighborSearch,
     transform: np.ndarray,
     cfg: PipelineConfig,
     origin: str = "",
-    device: Optional["o3d.core.Device"] = None,
-    src_w: Optional[np.ndarray] = None,
-    tgt_w: Optional[np.ndarray] = None,
+    device: o3d.core.Device | None = None,
+    src_w: np.ndarray | None = None,
+    tgt_w: np.ndarray | None = None,
 ) -> Verdict:
     """Same judgement as score_candidate, with a batched tensor nearest-neighbour search instead of a KD-tree loop.
     With per-point trust (src_w, tgt_w), surface fit counts each agreeing point by both points' trust; the gates

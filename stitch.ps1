@@ -236,7 +236,7 @@ if ($Command -in @('qa-quick', 'qa-medium', 'qa-slow') -or ($suite -and -not $fr
   }
   # The working tree, read only, over the image's copy: no rebuild for a code change.
   $src = @('-v', "$(Join-Path $root 'open_point_stitch'):/app/open_point_stitch:ro", '-v', "$(Join-Path $root 'tools'):/app/tools:ro",
-           '-v', "$(Join-Path $root 'tests'):/app/tests:ro",
+           '-v', "$(Join-Path $root 'tests'):/app/tests:ro", '-v', "$(Join-Path $root 'ui-src/src'):/app/ui-src/src:ro",
            '-v', "$(Join-Path $root 'pyproject.toml'):/app/pyproject.toml:ro",
            '-v', "$(Join-Path $root 'placement_bench.html'):/app/placement_bench.html:ro")
   # The outer @() matters: a one-item result would otherwise be a string, splatted letter by letter.

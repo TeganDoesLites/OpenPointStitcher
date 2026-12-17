@@ -3,7 +3,6 @@ alongside for reports), and why each scan moved, which links pulled it and what 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Optional
 
 import numpy as np
 from scipy.spatial import cKDTree
@@ -138,8 +137,8 @@ class Move:
     height_m: float
     pulled_by: list = field(default_factory=list)     # names of linked scans whose links asked for a change
     held_by: list = field(default_factory=list)       # names whose links handed the placement back
-    toward: Optional[str] = None                      # the pulling link whose fit gained most
-    toward_is_stronger: Optional[bool] = None         # that scan's fit with its OTHER neighbours beats this scan's
+    toward: str | None = None                      # the pulling link whose fit gained most
+    toward_is_stronger: bool | None = None         # that scan's fit with its OTHER neighbours beats this scan's
     hurt: list = field(default_factory=list)          # [(other scan, fit before, fit after)] good links made worse
     helped: list = field(default_factory=list)        # [(other scan, fit before, fit after)] links made better
     guarded: bool = False                             # kept at its old position because of `hurt`

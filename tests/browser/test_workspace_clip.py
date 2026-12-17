@@ -271,7 +271,6 @@ def test_clip_bounded_hits_report_world_height_even_when_the_scan_is_lifted(page
 def _shader_world(lx, ly, h, pose):
     """The point shader's placement (turn, roll, pitch, shift, lift), redone in Python so the test does not trust the
     page's copy."""
-    import math
     c, s = math.cos(pose["yaw"]), math.sin(pose["yaw"])
     rx, ry = lx * c - ly * s, lx * s + ly * c
     rc, rs = math.cos(pose["roll"]), math.sin(pose["roll"])

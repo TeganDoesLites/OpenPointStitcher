@@ -5,7 +5,6 @@ written."""
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import Optional
 
 import numpy as np
 
@@ -94,7 +93,7 @@ def for_export(regions: list[Exclusion], keep_excluded: bool = True) -> list[Exc
     return [r for r in regions if r.is_removal or not keep_excluded]
 
 
-def levelled_scan(path: str, level_rotation, floor_z: float, exclusions: Optional[list[Exclusion]] = None):
+def levelled_scan(path: str, level_rotation, floor_z: float, exclusions: list[Exclusion] | None = None):
     """Every point of the scan, exclusions and review removals cut, levelled, its detected floor at height 0."""
     scan = read_pts(path)
     if exclusions:

@@ -39,6 +39,6 @@ def test_mismatched_pair_names_raise_rather_than_silently_compare():
     T = yaw_transform(0.0, [0.0, 0.0, 0.0])
     try:
         transform_error_against(T, "a", "b", T, "a", "c")
-        assert False, "expected a ValueError for comparing unrelated pairs"
+        raise AssertionError("expected a ValueError for comparing unrelated pairs")
     except ValueError:
         pass

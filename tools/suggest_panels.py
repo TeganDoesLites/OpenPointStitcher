@@ -52,7 +52,7 @@ def suggestions(project: str, placement: dict, min_conf: float, model: dict) -> 
             finds.append((cls, float(pr[k]), p, who))
     finds.sort(key=lambda f: -f[1])
     out, taken = [], {s["name"]: np.zeros(len(s["raw"]), bool) for s in scans}
-    for n, (cls, conf, p, who) in enumerate(finds):
+    for _n, (cls, conf, p, who) in enumerate(finds):
         for name, m in who:
             s = by_name[name]
             shape = fp.label_shape(p, m)

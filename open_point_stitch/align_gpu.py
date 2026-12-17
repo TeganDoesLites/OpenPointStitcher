@@ -8,7 +8,6 @@ import logging
 import threading
 import time
 from dataclasses import dataclass, field
-from typing import Optional
 
 import numpy as np
 import open3d as o3d
@@ -436,7 +435,7 @@ def _feature_hypotheses(src: DevicePrepared, tgt: DevicePrepared,
     return hyps
 
 
-def _build_device_index(tgt: DevicePrepared) -> "o3d.core.nns.NearestNeighborSearch":
+def _build_device_index(tgt: DevicePrepared) -> o3d.core.nns.NearestNeighborSearch:
     """Build once per pair, not once per hypothesis round."""
     tgt_pts_t = tgt.down.point.positions.to(o3d.core.float64)
     nns = o3d.core.nns.NearestNeighborSearch(tgt_pts_t)
@@ -447,7 +446,7 @@ def _build_device_index(tgt: DevicePrepared) -> "o3d.core.nns.NearestNeighborSea
 def _score_transforms_batch(
     transforms: list[np.ndarray], src: DevicePrepared, tgt: DevicePrepared,
     cfg: PipelineConfig, rng: np.random.Generator,
-    target_nns: "o3d.core.nns.NearestNeighborSearch", sample_n: int = 800,
+    target_nns: o3d.core.nns.NearestNeighborSearch, sample_n: int = 800,
 ) -> np.ndarray:
     """Inlier fraction for every transform in transforms, in one batched on-device nearest-neighbour search.
     target_nns comes from _build_device_index, built once per pair."""
@@ -498,7 +497,7 @@ def register_pair_cuda(
     n_hypotheses: int = 300,
     top_k_hypotheses: int = 8,
     seed: int = 42,
-    time_budget_s: Optional[float] = None,
+    time_budget_s: float | None = None,
 ) -> CudaPairResult:
     """Register one pair in three tiers: coarse hypotheses, a _legacy_polish pass on each survivor, then
     score.score_candidate_fast on all. src/tgt are CPU Prepared; src_gpu/tgt_gpu are on the GPU. time_budget_s

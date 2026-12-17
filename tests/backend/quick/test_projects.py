@@ -144,7 +144,7 @@ def test_a_project_with_no_scans_says_so_and_stays_closed():
         try:
             s.open_project("missing")
         except ProjectHasNoScans:
-            raise AssertionError("a missing project was reported as an empty one")
+            raise AssertionError("a missing project was reported as an empty one") from None
         except FileNotFoundError:
             pass
 
@@ -163,7 +163,7 @@ def test_a_missing_file_while_loading_a_project_with_scans_is_not_called_empty()
         try:
             s.open_project("has_scans")
         except server.ProjectHasNoScans:
-            raise AssertionError("a project with scans was reported as having none")
+            raise AssertionError("a project with scans was reported as having none") from None
         except FileNotFoundError as exc:
             assert "some cache file" in str(exc), exc
         else:
@@ -567,7 +567,7 @@ def test_the_remove_and_restore_routes():
     from http.server import ThreadingHTTPServer
     from open_point_stitch.server import Session, make_handler
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as root:
-        pdir = _project_with_two_scans(root)
+        _project_with_two_scans(root)
         s = Session(root, root, root)
         httpd = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(s))
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
