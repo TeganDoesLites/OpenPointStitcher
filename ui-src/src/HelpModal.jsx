@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Modal, Tabs, Text } from "@mantine/core";
-import { Heading } from "./MenuControls.jsx";
+import { Tabs, Text } from "@mantine/core";
+import { Heading, MenuModal } from "./MenuControls.jsx";
 import { HELP, SETTINGS_HELP } from "./helpText.js";
 
 // Help modal, with a "Settings, explained" tab of one entry per setting so each setting's "?" can open its entry.
@@ -20,30 +20,13 @@ export default function HelpModal({ opened, onClose, anchor }) {
     return () => clearTimeout(t);
   }, [opened, anchor]);
 
-  const note = (k, extra = {}) => (
-    <Text className="note" size="xs" c="dimmed" px="sm" pb={10} style={{ lineHeight: 1.5 }} {...extra}
-      dangerouslySetInnerHTML={{ __html: HELP[k].html }} />
+  const note = (html) => (
+    <Text className="note" size="xs" c="dimmed" px="sm" pb={10} style={{ lineHeight: 1.5 }}
+      dangerouslySetInnerHTML={{ __html: html }} />
   );
 
   return (
-    <Modal
-      opened={opened}
-      onClose={onClose}
-      keepMounted
-      title="Help"
-      size="lg"
-      radius="xs"
-      shadow="lg"
-      withinPortal
-      trapFocus={false}
-      returnFocus={false}
-      transitionProps={{ duration: 0 }}
-      id="helpModal"
-      styles={{ body: { padding: 0 }, content: { zoom: "var(--ui-zoom)" } }}
-    >
-      {/* Own marker, not a forwarded Mantine prop - see SettingsModal.jsx's
-          matching comment. */}
-      <div data-menu-modal="menuHelp">
+    <MenuModal opened={opened} onClose={onClose} title="Help" id="helpModal" marker="menuHelp" flush>
       <Tabs value={tab} onChange={setTab} orientation="vertical" keepMounted>
         <Tabs.List>
           <Tabs.Tab value="keyboard">Keyboard</Tabs.Tab>
@@ -54,7 +37,7 @@ export default function HelpModal({ opened, onClose, anchor }) {
 
         <Tabs.Panel value="keyboard" p={0}>
           <Heading first>Keyboard</Heading>
-          {note("Keyboard")}
+          {note(HELP.Keyboard.html)}
         </Tabs.Panel>
 
         <Tabs.Panel value="shortcuts" p={0}>
@@ -66,7 +49,7 @@ export default function HelpModal({ opened, onClose, anchor }) {
 
         <Tabs.Panel value="how" p={0}>
           <Heading first>How this tool works</Heading>
-          {note("How this tool works")}
+          {note(HELP["How this tool works"].html)}
         </Tabs.Panel>
 
         <Tabs.Panel value="settings" p={0}>
@@ -74,13 +57,11 @@ export default function HelpModal({ opened, onClose, anchor }) {
           {SETTINGS_HELP.map((s) => (
             <div key={s.anchor} id={"help-" + s.anchor}>
               <Text component="h3" size="xs" fw={700} px="sm" pt={8} pb={2}>{s.heading}</Text>
-              <Text className="note" size="xs" c="dimmed" px="sm" pb={10} style={{ lineHeight: 1.5 }}
-                dangerouslySetInnerHTML={{ __html: s.html }} />
+              {note(s.html)}
             </div>
           ))}
         </Tabs.Panel>
       </Tabs>
-      </div>
-    </Modal>
+    </MenuModal>
   );
 }
