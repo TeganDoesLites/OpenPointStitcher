@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import copy
+import functools
+import hashlib
+import threading
 from typing import Optional
 
 import numpy as np
@@ -36,3 +40,42 @@ def as_cloud(points: np.ndarray, colors: Optional[np.ndarray] = None,
     if colors is not None:
         pcd.colors = o3d.utility.Vector3dVector(colors)
     return pcd
+
+
+def _key_part(v) -> bytes:
+    if isinstance(v, np.ndarray):
+        return v.tobytes() + str(v.shape).encode()
+    return repr(v).encode()
+
+
+def memo_by_cloud(maxsize: int = 64, copy_result: bool = True):
+    """Remember f(cloud, ...) by the cloud's points and normals and the other arguments, so per-scan work asked for
+    by every pair (levelling, walls) runs once per scan. Hashing a 200k-point cloud takes a few milliseconds. Each
+    caller gets its own deep copy (copy_result), so nothing a caller changes leaks into the next; turn that off
+    only for results every caller just reads."""
+    def wrap(fn):
+        store: dict[bytes, object] = {}
+        lock = threading.Lock()
+
+        @functools.wraps(fn)
+        def inner(pcd, *args, **kwargs):
+            h = hashlib.sha1(np.asarray(pcd.points).tobytes())
+            if pcd.has_normals():
+                h.update(np.asarray(pcd.normals).tobytes())
+            for v in args:
+                h.update(_key_part(v))
+            for k in sorted(kwargs):
+                h.update(k.encode() + _key_part(kwargs[k]))
+            key = h.digest()
+            with lock:
+                hit = store.get(key)
+            if hit is None:
+                hit = fn(pcd, *args, **kwargs)
+                with lock:
+                    if len(store) >= maxsize:
+                        store.pop(next(iter(store)))
+                    store[key] = hit
+            return copy.deepcopy(hit) if copy_result else hit
+        inner.cache_clear = store.clear
+        return inner
+    return wrap

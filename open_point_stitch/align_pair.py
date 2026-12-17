@@ -17,6 +17,7 @@ from typing import Callable, Optional
 import numpy as np
 import open3d as o3d
 
+from .lib.clouds import memo_by_cloud
 from .config import PipelineConfig
 from .align_gravity import coarse_candidates
 from .lib.poses import small_motion, tilt_of, yaw_of, yaw_transform
@@ -687,28 +688,22 @@ def pair_search_voxel(src: Prepared, tgt: Prepared, cfg: PipelineConfig) -> Opti
 
 def _search_prepared(base: Prepared, cfg: PipelineConfig) -> Prepared:
     """A coarser copy of a prepared scan, used only to find starting poses. Thinned with density_preserving_thin
-    (real points, never voxel averages); fine ICP always uses base.down."""
-    target_n = len(base.down.voxel_down_sample(cfg.search_voxel_size).points)
-    keep_idx, _thin_frac = density_preserving_thin(
-        base.down, target_n, thin_rng(base.name),
-        bin_m=cfg.search_voxel_size, floor_n=cfg.search_thin_floor_n,
-    )
-    down = base.down.select_by_index(keep_idx.tolist())
-    down.estimate_normals(
-        o3d.geometry.KDTreeSearchParamHybrid(
-            radius=cfg.search_voxel_size * cfg.normal_radius_mult,
-            max_nn=cfg.normal_max_nn,
-        )
-    )
+    (real points, never voxel averages); fine ICP always uses base.down. Built once per scan and size, not per pair."""
+    down, fpfh = _search_cloud(base.down, base.name, cfg.search_voxel_size, cfg.search_thin_floor_n,
+                               cfg.normal_radius_mult, cfg.normal_max_nn, cfg.fpfh_radius_mult, cfg.fpfh_max_nn)
+    return Prepared(name=base.name, index=base.index, down=down, fpfh=fpfh, n_full=base.n_full)
+
+
+@memo_by_cloud(maxsize=64, copy_result=False)          # read only by every caller
+def _search_cloud(base_down, name, voxel, floor_n, normal_mult, normal_nn, fpfh_mult, fpfh_nn):
+    target_n = len(base_down.voxel_down_sample(voxel).points)
+    keep_idx, _thin_frac = density_preserving_thin(base_down, target_n, thin_rng(name), bin_m=voxel, floor_n=floor_n)
+    down = base_down.select_by_index(keep_idx.tolist())
+    down.estimate_normals(o3d.geometry.KDTreeSearchParamHybrid(radius=voxel * normal_mult, max_nn=normal_nn))
     down.orient_normals_consistent_tangent_plane(k=10)
     fpfh = o3d.pipelines.registration.compute_fpfh_feature(
-        down,
-        o3d.geometry.KDTreeSearchParamHybrid(
-            radius=cfg.search_voxel_size * cfg.fpfh_radius_mult,
-            max_nn=cfg.fpfh_max_nn,
-        ),
-    )
-    return Prepared(name=base.name, index=base.index, down=down, fpfh=fpfh, n_full=base.n_full)
+        down, o3d.geometry.KDTreeSearchParamHybrid(radius=voxel * fpfh_mult, max_nn=fpfh_nn))
+    return down, fpfh
 
 
 def register_pair(

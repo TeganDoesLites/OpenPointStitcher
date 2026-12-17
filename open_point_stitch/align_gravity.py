@@ -12,6 +12,7 @@ from typing import Optional
 import numpy as np
 import open3d as o3d
 
+from .lib.clouds import memo_by_cloud
 from .lib.poses import yaw_matrix2, yaw_transform
 from .limits import single_threaded
 
@@ -71,6 +72,7 @@ def _rotation_between(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return np.eye(3) + vx + vx @ vx * (1.0 / (1.0 + c))
 
 
+@memo_by_cloud()
 def estimate_level(pcd: o3d.geometry.PointCloud,
                    distance_threshold: float = 0.03,
                    max_tilt_deg: Optional[float] = None,

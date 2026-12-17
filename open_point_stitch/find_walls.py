@@ -12,6 +12,7 @@ from typing import Optional
 import numpy as np
 import open3d as o3d
 
+from .lib.clouds import memo_by_cloud
 from .align_gravity import estimate_level
 from .lib.geometry import fold_between
 from .lib.poses import rot2, tilt_of
@@ -133,6 +134,7 @@ def _tightness_weights(pts: np.ndarray, n2: np.ndarray, bin_m: float = 0.15, min
     return weights
 
 
+@memo_by_cloud()
 def extract_walls(
     pcd: o3d.geometry.PointCloud,
     level_rotation: np.ndarray | None = None,

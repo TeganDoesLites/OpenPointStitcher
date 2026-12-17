@@ -145,6 +145,26 @@ def test_config_and_cli_default():
     assert build_parser().parse_args(["stitch", "/scans", "--pairs-per-scan", "0"]).pairs_per_scan == 0
 
 
+def test_per_scan_work_runs_once_per_cloud():
+    from open_point_stitch.lib.clouds import as_cloud, memo_by_cloud
+    calls = []
+
+    @memo_by_cloud(maxsize=2)
+    def work(pcd, rot=None, k=1):
+        calls.append(1)
+        return {"n": len(pcd.points), "k": k}
+
+    a, b = as_cloud(np.zeros((5, 3))), as_cloud(np.ones((6, 3)))
+    first = work(a, np.eye(3), k=2)
+    first["n"] = -1                                      # a caller's change does not leak into the cache
+    assert work(as_cloud(np.zeros((5, 3))), np.eye(3), k=2) == {"n": 5, "k": 2} and len(calls) == 1
+    work(a, np.eye(3), k=3), work(b, np.eye(3), k=2)    # other arguments or points: computed again
+    assert len(calls) == 3
+    work(a, 2 * np.eye(3), k=2)                          # third distinct entry evicts the oldest (maxsize 2)
+    work(a, np.eye(3), k=2)
+    assert len(calls) == 5
+
+
 if __name__ == "__main__":
     from support import run_tests
     raise SystemExit(run_tests(globals()))
