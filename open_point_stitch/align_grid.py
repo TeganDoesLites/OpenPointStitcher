@@ -27,6 +27,8 @@ import numpy as np
 
 from .align_gravity import estimate_level
 from .align_keypoints import _compose
+from .lib.groups import connected_groups
+from .prepare import thin_rng
 
 log = logging.getLogger(__name__)
 
@@ -203,18 +205,87 @@ def grid_guesses(sp: np.ndarray, tp: np.ndarray, top_k: int = 3, seed: int = 0) 
     return out
 
 
+def _levelled(down):
+    """(level, points): an open3d cloud's points turned level with the floor at 0."""
+    lv = estimate_level(down)
+    p = np.asarray(down.points) @ lv.rotation.T
+    p[:, 2] -= lv.floor_z
+    return lv, p
+
+
 def grid_candidates(src_down, tgt_down, top_k: int = 3, seed: int = 0) -> list[np.ndarray]:
     """Up to top_k 4x4 transforms taking the source's raw frame into the target's, best first.
 
     src_down / tgt_down: open3d clouds in their raw frames (normals not needed)."""
-    sl, tl = estimate_level(src_down), estimate_level(tgt_down)
-    sp = np.asarray(src_down.points) @ sl.rotation.T
-    sp[:, 2] -= sl.floor_z
-    tp = np.asarray(tgt_down.points) @ tl.rotation.T
-    tp[:, 2] -= tl.floor_z
+    (sl, sp), (tl, tp) = _levelled(src_down), _levelled(tgt_down)
     guesses = grid_guesses(sp, tp, top_k=top_k, seed=seed)
     log.info("grid align: %d guesses, scores %s", len(guesses), [round(g.score, 3) for g in guesses])
     return [_compose(sl, tl, g.yaw, np.array([g.shift[0], g.shift[1], 0.0])) for g in guesses]
 
 
-__all__ = ["GridGuess", "grid_guesses", "grid_candidates"]
+# --- Pair screen (OPS-09): which pairs are worth a full registration ----------------------------------------------
+# Registering one pair takes minutes; this takes a second or two. The coarse search's best few guesses are refined at
+# finer boxes and the best refined score is the pair's score. Coarse scores alone barely rank pairs: at 40 cm boxes,
+# with every turn and shift tried, two unrelated rooms line up about as well as two halves of one room. At 5 cm a
+# chance match falls apart and a true one holds.
+SCREEN_REFINE = 4                         # coarse guesses refined per pair
+SCREEN_MAX_POINTS = 30000
+
+
+def screen_points(down, name: str = "") -> np.ndarray:
+    """A scan's downsampled cloud levelled with its floor at 0 and thinned, ready for screen_score. Deterministic:
+    the thinning is seeded by the scan's name."""
+    return _thin(_levelled(down)[1], SCREEN_MAX_POINTS, thin_rng(name))
+
+
+def screen_score(sp: np.ndarray, tp: np.ndarray) -> float:
+    """How well the best turn and shift line up two levelled scans: the normalised cross-correlation (0 to 1) of the
+    best of SCREEN_REFINE coarse guesses after refinement. The smaller scan is the one turned, so the score does not
+    depend on the order of the two."""
+    if len(sp) < MIN_POINTS or len(tp) < MIN_POINTS:
+        return 0.0
+    if (len(sp), sp[:, :2].sum()) > (len(tp), tp[:, :2].sum()):
+        sp, tp = tp, sp
+    sb, tb = _bands(sp[:, 2]), _bands(tp[:, 2])
+    coarse = _coarse(sp, sb, tp, tb, COARSE_CELL_M)[:SCREEN_REFINE]
+    best = max((_refine(g, sp, sb, tp, tb, COARSE_YAW_STEP_DEG).score for g in coarse), default=0.0)
+    return round(float(best), 4)
+
+
+def screen_pairs(points: list[np.ndarray], pairs: list[tuple[int, int]], k: int,
+                 progress_cb=None) -> tuple[list[tuple[int, int]], dict[tuple[int, int], float]]:
+    """Keep, for each scan, its k best-scoring partners among `pairs`, then add the best pairs that join any
+    separate groups, so every scan the full pair list connects stays connected. Returns (kept pairs in the input's
+    order, score of every screened pair). k <= 0 keeps every pair unscored."""
+    if k <= 0 or not pairs:
+        return list(pairs), {}
+    scores: dict[tuple[int, int], float] = {}
+    for n, (i, j) in enumerate(pairs, 1):
+        scores[(i, j)] = screen_score(points[i], points[j])
+        if progress_cb:
+            progress_cb(n, len(pairs))
+    ranked = sorted(pairs, key=lambda p: (-scores[p], p))       # ties broken by index: deterministic
+    keep: set[tuple[int, int]] = set()
+    per_scan: dict[int, list[tuple[int, int]]] = {}
+    for p in ranked:
+        for s in p:
+            per_scan.setdefault(s, []).append(p)
+    for s, ps in per_scan.items():
+        keep.update(ps[:k])
+
+    # Best bridging pair first, until the kept pairs join everything the full list joins.
+    scans = sorted(per_scan)
+    pos = {sc: n for n, sc in enumerate(scans)}
+    while True:
+        groups = connected_groups(len(scans), ((pos[i], pos[j]) for i, j in keep))
+        if len(groups) == 1:
+            break
+        group_of = {scans[m]: g for g, members in enumerate(groups) for m in members}
+        bridge = next((p for p in ranked if group_of[p[0]] != group_of[p[1]]), None)
+        if bridge is None:                                     # the full list itself is in pieces
+            break
+        keep.add(bridge)
+    return [p for p in pairs if p in keep], scores
+
+
+__all__ = ["GridGuess", "grid_guesses", "grid_candidates", "screen_points", "screen_score", "screen_pairs"]

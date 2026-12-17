@@ -195,6 +195,40 @@ def pair_time_summary(results: list[PairResult], budget_s: float) -> dict:
             "over_budget": slow_pairs(results, budget_s)}
 
 
+def screen_candidate_pairs(
+    prepared: list[Prepared],
+    pairs: list[tuple[int, int]],
+    cfg: PipelineConfig,
+    keep: Optional[set] = None,
+    progress_cb: Optional[Callable[[int, int], None]] = None,
+) -> tuple[list[tuple[int, int]], dict]:
+    """Trim `pairs` to each scan's best cfg.pair_screen_k partners by the grid screen (align_grid.screen_pairs),
+    kept connected. Pairs in `keep` (seeded ones) are never screened or dropped. Returns (pairs, info for the
+    report); info["used"] is False when the screen was off or had nothing to drop."""
+    k = int(getattr(cfg, "pair_screen_k", 0) or 0)
+    keep = set(keep or ())
+    todo = [p for p in pairs if p not in keep]
+    n_scans = len({s for p in todo for s in p})
+    info = {"used": False, "k": k, "n_before": len(pairs), "n_after": len(pairs), "elapsed_s": 0.0, "pairs": []}
+    if k <= 0 or not todo or max((sum(1 for p in todo if s in p) for s in range(len(prepared))), default=0) <= k:
+        return list(pairs), info                      # every scan has k or fewer partners: nothing to drop
+    from .align_grid import screen_points, screen_pairs
+    t0 = time.time()
+    used = sorted({s for p in todo for s in p})
+    points: list = [None] * len(prepared)
+    for s in used:
+        points[s] = screen_points(prepared[s].down, prepared[s].name)
+    kept, scores = screen_pairs(points, todo, k, progress_cb=progress_cb)
+    kept_set = set(kept) | keep
+    out = [p for p in pairs if p in kept_set]
+    info.update(used=True, n_after=len(out), elapsed_s=round(time.time() - t0, 1),
+                pairs=[{"a": prepared[i].name, "b": prepared[j].name, "score": scores[(i, j)],
+                        "kept": (i, j) in kept_set} for i, j in todo])
+    log.info("pair screen: %d of %d pair(s) kept (each scan's best %d partners, kept connected, %d scan(s)), %.1f s",
+             len(out), len(pairs), k, n_scans, info["elapsed_s"])
+    return out, info
+
+
 def stitch_folder(
     folder: str,
     cfg: PipelineConfig,
@@ -221,6 +255,13 @@ def stitch_folder(
     seeds = load_seeds(seed_file) if seed_file else {}
     if seeds:
         log.info("loaded %d manual seed(s) from %s", len(seeds), seed_file)
+    if cfg.adjacency_mode == "all":                     # sequential and bbox already chose their pairs
+        seeded = {(i, j) for i, j in pairs
+                  if seed_key(prepared[i].name, prepared[j].name) in seeds
+                  or seed_key(prepared[j].name, prepared[i].name) in seeds}
+        pairs, screen_info = screen_candidate_pairs(prepared, pairs, cfg, keep=seeded)
+    else:
+        screen_info = {"used": False, "k": cfg.pair_screen_k, "n_before": len(pairs), "n_after": len(pairs)}
     log.info("attempting %d pairwise registration(s)", len(pairs))
 
     prepared_gpu = None
@@ -265,6 +306,7 @@ def stitch_folder(
     )
     times = pair_time_summary(results, cfg.pair_time_budget_s)
     report["pair_times"] = times
+    report["pair_screen"] = screen_info
     if times["over_budget"]:
         names = ", ".join(f"{s['pair']} ({s['elapsed_s']:.0f} s)" for s in times["over_budget"][:5])
         more = len(times["over_budget"]) - 5

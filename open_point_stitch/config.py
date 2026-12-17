@@ -40,6 +40,10 @@ class PipelineConfig:
     ransac_max_iteration: int = 4_000_000
     ransac_confidence: float = 0.999
     ransac_edge_length_ratio: float = 0.9
+    # RANSAC matches features on a copy of each scan thinned to this size (metres), when coarser than the search size.
+    # Feature matching, not the tries, is what costs: on TEST at 5 cm a pair spent 1-9 min in it whatever the try
+    # cap, at 15 cm seconds, and the start it finds is as close or closer. None matches at the search size.
+    ransac_voxel_size: Optional[float] = 0.15
 
     # --- Fine registration (ICP) ---------------------------------------
     icp_distance_mult: float = 0.4     # tighter than RANSAC, by design
@@ -127,6 +131,10 @@ class PipelineConfig:
     # Coarse-to-fine density-grid aligner (align_grid): off by default, adds candidates only.
     use_grid_aligner: bool = False
     grid_top_k: int = 3
+    # Pair screen (align_grid.screen_pairs): before the slow per-pair registration, score every unseeded pair in a
+    # second or so and try only each scan's best pair_screen_k partners, plus whatever keeps every scan connected.
+    # 0 tries every pair. With pair_screen_k + 1 scans or fewer nothing is dropped.
+    pair_screen_k: int = 4
     # Weight a wall's fitted position by how tightly its points scatter locally, instead of a plain average.
     wall_tightness_weighting: bool = False
     # Thick surfaces count for less in refinement and the pose graph. Weights only.
