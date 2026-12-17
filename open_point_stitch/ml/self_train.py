@@ -13,7 +13,6 @@ new model is written only if it is at least as accurate on the held-out scans, a
 IOU_SLACK below. tools/self_train_point_labels.py runs it."""
 from __future__ import annotations
 
-from dataclasses import dataclass
 
 import numpy as np
 
@@ -21,12 +20,6 @@ from .clutter import STRUCTURE_CLASSES
 
 PER_CLASS_PER_SCAN = 3000
 IOU_SLACK = 0.01
-
-
-@dataclass
-class Pseudo:
-    x: np.ndarray       # (m, features)
-    y: np.ndarray       # (m,) class index in the model's class list
 
 
 def pseudo_labels(prob: np.ndarray, classes: list, geometric: np.ndarray, min_confidence: float = 0.9,
