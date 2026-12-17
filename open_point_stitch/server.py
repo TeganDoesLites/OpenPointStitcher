@@ -1468,6 +1468,19 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
         held_sigma = (_held_back_sigma(move_report, prepared, _final_placements(placements, pose_updates), cfg)
                       if move_report["kept_back"] else {})
 
+        # What this run used, saved in last_run and returned in the result alike.
+        run_settings = {
+            "n_pairs_before_filter": len(all_pairs),
+            "n_placement_seeds": len(seeds),
+            "adjacency_method": adjacency_method,
+            "adjacency_padding_m": padding_m,
+            "use_gpu_pipeline": cfg.use_gpu_pipeline, "use_gpu_ladder": cfg.use_gpu_ladder,
+            "gpu_cpu_check": cfg.gpu_cpu_check, "detector_vote_enabled": cfg.detector_vote_enabled,
+            "use_anchors": use_anchors,
+            "layout_bound_tripped": layout_bound_tripped,
+            "layout_mean_shift_m": round(mean_shift_m, 4),
+        }
+
         def _apply(fresh: dict) -> None:
             # Merge onto the current on-disk placement, including the links stage above, if any.
             fresh_by_name = {s["name"]: s for s in fresh.get("scans", [])}
@@ -1497,15 +1510,8 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
                 "n_pairs_attempted": len(pairs), "n_accepted": sum(1 for r in results if r.accepted),
                 "connected": global_result.connected, "n_unregistered": len(unregistered),
                 "elapsed_s": round(time.time() - t_align_start, 1),
-                "n_pairs_before_filter": len(all_pairs),
-                "n_placement_seeds": len(seeds),
-                "adjacency_method": adjacency_method,
-                "adjacency_padding_m": padding_m,
-                "use_gpu_pipeline": cfg.use_gpu_pipeline, "use_gpu_ladder": cfg.use_gpu_ladder, "gpu_cpu_check": cfg.gpu_cpu_check, "detector_vote_enabled": cfg.detector_vote_enabled,  # handoff 2026-09-14 item G
-                "use_anchors": use_anchors,
+                **run_settings,
                 "n_anchors": (anchor_stage or {}).get("n_anchors", 0),
-                "layout_bound_tripped": layout_bound_tripped,
-                "layout_mean_shift_m": round(mean_shift_m, 4),
                 "bent_scans": [{"scan": f["scan"], "kind": f["kind"], "text": f["text"]} for f in bent_report["flags"]],
                 # Moves the guard kept back, so the bench can show them A/B after a reload: where the scan stayed,
                 # where the run wanted it, and the fits (other scan, before, after) the move helped and hurt.
@@ -1529,12 +1535,8 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
             "connected": global_result.connected,
             "unregistered": unregistered,
             # Counts before and after filtering, plus wall clock.
-            "n_pairs_before_filter": len(all_pairs),
+            **run_settings,
             "n_pairs_after_filter": len(pairs),
-            "n_placement_seeds": len(seeds),
-            "adjacency_method": adjacency_method,
-            "adjacency_padding_m": padding_m,
-            "use_gpu_pipeline": cfg.use_gpu_pipeline, "use_gpu_ladder": cfg.use_gpu_ladder, "gpu_cpu_check": cfg.gpu_cpu_check, "detector_vote_enabled": cfg.detector_vote_enabled,  # handoff 2026-09-14 item G
             "adjacency_fractions": adjacency_fraction_rows,
             "pair_screen": pair_screen_info,
             "pairwise_elapsed_s": pairwise_elapsed_s,
@@ -1542,7 +1544,6 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
             "stage_seconds": {name: round(t - marks[k][1], 1) for k, (name, t) in enumerate(marks[1:])},
             # The links stage's report, or None when use_anchors was not set. {"n_anchors": 0} means it was set but
             # nothing was saved to apply.
-            "use_anchors": use_anchors,
             "anchor_stage": anchor_stage,
             "height_stage": height_stage,        # None when turned off or the run was declined
             "noise_mm": noise_stage,             # each scan's flat-wall noise when noise_trust was on, else None
@@ -1550,10 +1551,6 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
             "move_summary": move_report["summary"],
             "move_suggestions": move_report["suggestions"],   # solved poses the guard kept back
             "bent_scans": bent_report,           # reports only; moves nothing
-            # The whole-layout bound's verdict, always reported, so a saved report says whether the geometry search was
-            # declined.
-            "layout_bound_tripped": layout_bound_tripped,
-            "layout_mean_shift_m": round(mean_shift_m, 4),
             # Every correction a movement limit threw away: which limit, how big, and the best fit behind it.
             "limits_measured": "against the other scans" if limits_relative else "from where each scan started",
             "rejected_corrections": limit_outcome.rejected if limit_outcome else [],
