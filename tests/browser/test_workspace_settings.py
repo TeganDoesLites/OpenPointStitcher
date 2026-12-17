@@ -1,9 +1,8 @@
 """Browser tests: The settings panel: help, explanations and what saves."""
 from __future__ import annotations
 
-import os
 
-from helpers import (BENCH_URL, LOAD_TIMEOUT_MS, PROJECT_DIR, _goto, _saved_settings, call)
+from helpers import (_reload, BENCH_URL, _goto, _saved_settings, call)
 
 
 def test_note_toggles_hide_explanations_by_default_and_remember_state(page):
@@ -26,15 +25,7 @@ def test_note_toggles_hide_explanations_by_default_and_remember_state(page):
     assert excl_hidden, "revealing one section's note must not reveal another's"
 
     # Wait for scans to finish loading, as _goto does: the static .note element exists before initNoteToggles runs.
-    page.reload(wait_until="domcontentloaded")
-    page.wait_for_function(
-        """() => {
-            const rows = document.querySelectorAll('#scanlist .scan');
-            if (!rows.length) return false;
-            return [...rows].every(r => !r.textContent.includes('building preview'));
-        }""",
-        timeout=LOAD_TIMEOUT_MS,
-    )
+    _reload(page)
     still_open = page.evaluate(
         '() => !document.querySelector(\'.note[data-notegroup="floorHeight"]\').hidden'
     )
@@ -115,12 +106,10 @@ def test_settings_help_link_opens_help_at_that_settings_own_entry(page):
     print("    Detector voting's '?' (Aligning tab) opened Help on Settings-explained, scrolled to its own entry")
 
 
-def test_exclusions_and_removals_list_apart_and_the_export_setting_saves_with_its_help(page):
+def test_exclusions_and_removals_list_apart_and_the_export_setting_saves_with_its_help(page, project_file):
     """An exclude region and a review removal each show in their own list; the export setting has hover text, saves to
     the project, survives a reload, and its "?" opens its Help entry."""
-    # The page autosaves settled changes, so the two made-up regions can reach the file: put it back after.
-    placement_path = os.path.join(PROJECT_DIR, "placement.json") if PROJECT_DIR else ""
-    original = open(placement_path, "rb").read() if placement_path and os.path.exists(placement_path) else None
+    # The page autosaves settled changes, so the two made-up regions can reach the file: project_file puts it back.
     _goto(page)
     page.evaluate("""() => {
         const s = S[0], box = {scan: s.name, points: [], centroid: [0, 0, 0], extent: [0.5, 0.5, 0.5], n_points: 3};
@@ -150,10 +139,7 @@ def test_exclusions_and_removals_list_apart_and_the_export_setting_saves_with_it
         entry = page.locator("#help-cbExportKeepsExcluded")
         assert entry.is_visible() and "thick band" in entry.inner_text(), "the '?' did not open this setting's Help entry"
     finally:
-        if original is not None:
-            page.goto("about:blank")                  # off the page first, so it cannot autosave over the restore
-            with open(placement_path, "wb") as fh:
-                fh.write(original)
+        project_file.put_back(page)
         _goto(page)
         page.locator('.menubtn[data-menu="menuSettings"]').click()
         page.locator('button[role="tab"]:has-text("Exporting")').click()

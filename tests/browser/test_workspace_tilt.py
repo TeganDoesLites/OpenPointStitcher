@@ -1,17 +1,13 @@
 """Browser tests: Levelling a scan: the tilt suggestion and keeping the iPhone's level."""
 from __future__ import annotations
 
-import json
 import math
 import pytest
 
 from helpers import (
-    PROJECT_DIR,
     _goto,
-    _keep_project_file,
     _pick_run,
     _press_run,
-    _put_back,
     _select_scan_row,
 )
 
@@ -66,35 +62,27 @@ def test_tilt_suggestion_can_be_cancelled_applied_and_undone(page):
 
 
 @pytest.mark.timeout(300)
-def test_keep_the_iphones_level_rebuilds_that_scan_saves_it_and_unticking_levels_it_again(page):
+def test_keep_the_iphones_level_rebuilds_that_scan_saves_it_and_unticking_levels_it_again(page, project_file):
     """Review bar > keep the iPhone's level: off by default; ticking saves the choice and rebuilds that scan's preview
     with no levelling turn; unticking levels it to its floor again. Restores the file."""
-    if not PROJECT_DIR:
-        print("SKIP: PROJECT_DIR not set")
-        return
-    kept = _keep_project_file()
-    try:
-        _goto(page)
-        scan_i = _select_scan_row(page, 0)
-        page.locator('.menubtn[data-menu="menuEdit"]').click()
-        page.locator("#mReviewScan").click()
-        assert not page.locator("#rvKeepLevel").is_checked(), "a scan should be levelled to its floor by default"
-        page.locator("#rvKeepLevel").check()
-        page.wait_for_function("() => /keeps the iPhone's level|could not/.test($('rvInfo').textContent)", timeout=240_000)
-        info = page.locator("#rvInfo").inner_text()
-        assert "keeps the iPhone's level" in info, info
-        rot = page.evaluate("(i) => S[i].level_rotation", scan_i)
-        assert all(abs(rot[r][c] - (1.0 if r == c else 0.0)) < 1e-9 for r in range(3) for c in range(3)), rot
-        with open(kept[0]) as fh:
-            name = page.evaluate("(i) => S[i].name", scan_i)
-            entry = next(s for s in json.load(fh)["scans"] if s["name"] == name)
-        assert entry.get("keep_scanner_level") is True, entry
-        page.locator("#rvKeepLevel").uncheck()
-        page.wait_for_function("() => /levelled to its floor again|could not/.test($('rvInfo').textContent)", timeout=240_000)
-        rot = page.evaluate("(i) => S[i].level_rotation", scan_i)
-        assert any(abs(rot[r][c] - (1.0 if r == c else 0.0)) > 1e-9 for r in range(3) for c in range(3)), \
-            "unticking did not level the scan to its floor again"
-        page.locator("#rvDone").click()
-    finally:
-        _put_back(page, kept)
+    _goto(page)
+    scan_i = _select_scan_row(page, 0)
+    page.locator('.menubtn[data-menu="menuEdit"]').click()
+    page.locator("#mReviewScan").click()
+    assert not page.locator("#rvKeepLevel").is_checked(), "a scan should be levelled to its floor by default"
+    page.locator("#rvKeepLevel").check()
+    page.wait_for_function("() => /keeps the iPhone's level|could not/.test($('rvInfo').textContent)", timeout=240_000)
+    info = page.locator("#rvInfo").inner_text()
+    assert "keeps the iPhone's level" in info, info
+    rot = page.evaluate("(i) => S[i].level_rotation", scan_i)
+    assert all(abs(rot[r][c] - (1.0 if r == c else 0.0)) < 1e-9 for r in range(3) for c in range(3)), rot
+    name = page.evaluate("(i) => S[i].name", scan_i)
+    entry = next(s for s in project_file.read()["scans"] if s["name"] == name)
+    assert entry.get("keep_scanner_level") is True, entry
+    page.locator("#rvKeepLevel").uncheck()
+    page.wait_for_function("() => /levelled to its floor again|could not/.test($('rvInfo').textContent)", timeout=240_000)
+    rot = page.evaluate("(i) => S[i].level_rotation", scan_i)
+    assert any(abs(rot[r][c] - (1.0 if r == c else 0.0)) > 1e-9 for r in range(3) for c in range(3)), \
+        "unticking did not level the scan to its floor again"
+    page.locator("#rvDone").click()
     print("    off by default; ticking rebuilt the scan with no levelling turn and saved it; unticking levelled it again")

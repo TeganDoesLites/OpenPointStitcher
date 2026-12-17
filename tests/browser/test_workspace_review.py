@@ -7,8 +7,9 @@ import os
 import pytest
 
 from helpers import (
+    _save,
+    _reload,
     BENCH_URL,
-    LOAD_TIMEOUT_MS,
     PROJECT_DIR,
     _canvas_rect,
     _goto,
@@ -60,15 +61,7 @@ def test_exclude_region_roundtrip(page):
         f"saved exclusion names {saved_exclusions[0]['scan']!r}, expected {scan_name!r}"
     )
 
-    page.reload(wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
-    page.wait_for_function(
-        """() => {
-            const rows = document.querySelectorAll('#scanlist .scan');
-            if (!rows.length) return false;
-            return [...rows].every(r => !r.textContent.includes('building preview'));
-        }""",
-        timeout=LOAD_TIMEOUT_MS,
-    )
+    _reload(page)
     reloaded_n = page.evaluate("() => exclusions.length")
     assert reloaded_n == 1, f"after reload, {reloaded_n} exclusion(s) survived, expected 1"
 
@@ -110,100 +103,83 @@ def test_an_exclude_box_started_on_the_spin_handle_is_a_box_not_a_spin(page):
 
 
 @pytest.mark.timeout(180)
-def test_review_view_removes_points_by_box_lasso_and_brush_and_the_server_cuts_the_same(page):
+def test_review_view_removes_points_by_box_lasso_and_brush_and_the_server_cuts_the_same(page, project_file):
     """Edit > Review shows one scan alone; box, lasso and brush select; Delete removes; Undo and Redo; Save and reload
     keep it; the server's full-resolution cut matches what the page hid. Restores the file."""
-    if not PROJECT_DIR:
-        print("SKIP: PROJECT_DIR not set - this check reads the project's own scan file")
-        return
-    placement_path = os.path.join(PROJECT_DIR, "placement.json")
-    with open(placement_path, "rb") as fh:
-        original = fh.read()
-    try:
-        _goto(page)
-        scan_i = _select_scan_row(page, 0)
-        page.locator('[data-view="plan"]').click()
-        page.locator('.menubtn[data-menu="menuEdit"]').click()
-        page.locator("#mReviewScan").click()
-        page.wait_for_function("() => getComputedStyle($('reviewBar')).display !== 'none'")
-        shown = page.evaluate("() => S.filter(s => s.vis).map(s => s.i)")
-        assert shown == [scan_i], f"review should show the one scan alone, shows {shown}"
-        full_buf = page.evaluate("() => glr ? glr.nPoints : -1")
+    _goto(page)
+    scan_i = _select_scan_row(page, 0)
+    page.locator('[data-view="plan"]').click()
+    page.locator('.menubtn[data-menu="menuEdit"]').click()
+    page.locator("#mReviewScan").click()
+    page.wait_for_function("() => getComputedStyle($('reviewBar')).display !== 'none'")
+    shown = page.evaluate("() => S.filter(s => s.vis).map(s => s.i)")
+    assert shown == [scan_i], f"review should show the one scan alone, shows {shown}"
+    full_buf = page.evaluate("() => glr ? glr.nPoints : -1")
 
-        rect = page.locator("#cv").bounding_box()
-        cx0, cy0 = rect["x"] + rect["width"] / 2, rect["y"] + rect["height"] / 2
-        page.locator('#reviewBar [data-rvtool="box"]').click()
-        page.mouse.move(cx0 - 40, cy0 - 40); page.mouse.down(); page.mouse.move(cx0 + 40, cy0 + 40, steps=5); page.mouse.up()
-        n_box = page.evaluate("() => review.sel.n")
-        assert n_box > 0, "the box selected nothing in the middle of the scan"
-        page.locator('#reviewBar [data-rvtool="lasso"]').click()
-        page.keyboard.down("Shift")
-        page.mouse.move(cx0 + 60, cy0 - 30); page.mouse.down()
-        for dx, dy in ((120, -30), (120, 30), (60, 30), (60, -30)):
-            page.mouse.move(cx0 + dx, cy0 + dy, steps=4)
-        page.mouse.up()
-        page.locator('#reviewBar [data-rvtool="brush"]').click()
-        page.mouse.move(cx0 - 120, cy0); page.mouse.down(); page.mouse.move(cx0 - 80, cy0 + 40, steps=8); page.mouse.up()
-        page.keyboard.up("Shift")
-        n_sel, n_shapes = page.evaluate("() => [review.sel.n, review.sel.shapes.length]")
-        assert n_shapes == 3 and n_sel >= n_box, f"shift should add: {n_shapes} shapes, {n_sel} points (box {n_box})"
-        assert "preview points selected" in page.locator("#rvInfo").inner_text()
+    rect = page.locator("#cv").bounding_box()
+    cx0, cy0 = rect["x"] + rect["width"] / 2, rect["y"] + rect["height"] / 2
+    page.locator('#reviewBar [data-rvtool="box"]').click()
+    page.mouse.move(cx0 - 40, cy0 - 40); page.mouse.down(); page.mouse.move(cx0 + 40, cy0 + 40, steps=5); page.mouse.up()
+    n_box = page.evaluate("() => review.sel.n")
+    assert n_box > 0, "the box selected nothing in the middle of the scan"
+    page.locator('#reviewBar [data-rvtool="lasso"]').click()
+    page.keyboard.down("Shift")
+    page.mouse.move(cx0 + 60, cy0 - 30); page.mouse.down()
+    for dx, dy in ((120, -30), (120, 30), (60, 30), (60, -30)):
+        page.mouse.move(cx0 + dx, cy0 + dy, steps=4)
+    page.mouse.up()
+    page.locator('#reviewBar [data-rvtool="brush"]').click()
+    page.mouse.move(cx0 - 120, cy0); page.mouse.down(); page.mouse.move(cx0 - 80, cy0 + 40, steps=8); page.mouse.up()
+    page.keyboard.up("Shift")
+    n_sel, n_shapes = page.evaluate("() => [review.sel.n, review.sel.shapes.length]")
+    assert n_shapes == 3 and n_sel >= n_box, f"shift should add: {n_shapes} shapes, {n_sel} points (box {n_box})"
+    assert "preview points selected" in page.locator("#rvInfo").inner_text()
 
-        page.keyboard.press("Delete")
-        gone = page.evaluate("() => glr.nPoints")
-        assert gone == full_buf - n_sel, f"Delete should hide {n_sel} points: {full_buf} -> {gone}"
-        assert page.evaluate("() => exclusions.filter(e => e.source === 'review').length") == 1
-        page.locator("#rvUndo").click()
-        assert page.evaluate("() => glr.nPoints") == full_buf, "Undo did not put the points back"
-        page.locator("#rvRedo").click()
-        assert page.evaluate("() => glr.nPoints") == gone, "Redo did not remove them again"
-        page.locator("#rvReviewed").check()
-        page.locator("#rvDone").click()
-        assert page.evaluate("() => S.filter(s => s.vis).length") > 1, "Done did not bring the other scans back"
+    page.keyboard.press("Delete")
+    gone = page.evaluate("() => glr.nPoints")
+    assert gone == full_buf - n_sel, f"Delete should hide {n_sel} points: {full_buf} -> {gone}"
+    assert page.evaluate("() => exclusions.filter(e => e.source === 'review').length") == 1
+    page.locator("#rvUndo").click()
+    assert page.evaluate("() => glr.nPoints") == full_buf, "Undo did not put the points back"
+    page.locator("#rvRedo").click()
+    assert page.evaluate("() => glr.nPoints") == gone, "Redo did not remove them again"
+    page.locator("#rvReviewed").check()
+    page.locator("#rvDone").click()
+    assert page.evaluate("() => S.filter(s => s.vis).length") > 1, "Done did not bring the other scans back"
 
-        with page.expect_response(lambda r: r.url.endswith("/api/placement") and r.request.method == "POST"):
-            page.locator("#bSave").click()
-        _goto(page)
-        page.wait_for_function("(i) => S[i]._removed && S[i]._removed.some(v => v)", arg=scan_i, timeout=20000)
-        hidden = page.evaluate("(i) => S[i]._removed.reduce((a, v) => a + v, 0)", scan_i)
-        n_preview = page.evaluate("(i) => S[i].xy.length / 2", scan_i)
-        assert hidden == n_sel, f"after reload {hidden} preview points hidden, {n_sel} were removed"
-        assert page.evaluate("(i) => S[i].reviewed", scan_i) is True, "the reviewed tick did not survive a reload"
+    _save(page)
+    _goto(page)
+    page.wait_for_function("(i) => S[i]._removed && S[i]._removed.some(v => v)", arg=scan_i, timeout=20000)
+    hidden = page.evaluate("(i) => S[i]._removed.reduce((a, v) => a + v, 0)", scan_i)
+    n_preview = page.evaluate("(i) => S[i].xy.length / 2", scan_i)
+    assert hidden == n_sel, f"after reload {hidden} preview points hidden, {n_sel} were removed"
+    assert page.evaluate("(i) => S[i].reviewed", scan_i) is True, "the reviewed tick did not survive a reload"
 
-        # The server's test on the very preview points the page tested must agree point for point (float32 on the
-        # page, so a point sitting on an outline may differ), and it must cut full-resolution points too.
-        import numpy as np
-        from open_point_stitch.exclusions import excluded_mask
-        from open_point_stitch.placement import load_placements
-        from open_point_stitch.pts_file import read_pts
-        name = page.evaluate("(i) => S[i].name", scan_i)
-        regions = [e for e in load_placements(placement_path).exclusions if e.scan == name and e.shapes]
-        raw = np.array(page.evaluate("(i) => Array.from(reviewRawPoints(S[i]))", scan_i), dtype=float).reshape(-1, 3)
-        page_mask = np.array(page.evaluate("(i) => Array.from(S[i]._removed)", scan_i), dtype=bool)
-        server_mask = excluded_mask(raw, regions)
-        differ = int((server_mask != page_mask).sum())
-        assert differ <= max(2, n_preview // 1000), f"server and page disagree on {differ} of {n_preview} preview points"
-        pts = read_pts(os.path.join(PROJECT_DIR, "scans-raw", name + ".pts")).points
-        cut = int(excluded_mask(pts, regions).sum())
-        assert cut > hidden, f"the server cuts only {cut} full-resolution points for {hidden} preview points"
-        print(f"    review: box, lasso and brush selected {n_sel} preview points; removed, undone, redone, saved; "
-              f"server agrees on {n_preview - differ} of {n_preview} preview points and cuts {cut:,} of "
-              f"{len(pts):,} full-resolution points")
-    finally:
-        with open(placement_path, "wb") as fh:
-            fh.write(original)
+    # The server's test on the very preview points the page tested must agree point for point (float32 on the
+    # page, so a point sitting on an outline may differ), and it must cut full-resolution points too.
+    import numpy as np
+    from open_point_stitch.exclusions import excluded_mask
+    from open_point_stitch.placement import load_placements
+    from open_point_stitch.pts_file import read_pts
+    name = page.evaluate("(i) => S[i].name", scan_i)
+    regions = [e for e in load_placements(project_file.path).exclusions if e.scan == name and e.shapes]
+    raw = np.array(page.evaluate("(i) => Array.from(reviewRawPoints(S[i]))", scan_i), dtype=float).reshape(-1, 3)
+    page_mask = np.array(page.evaluate("(i) => Array.from(S[i]._removed)", scan_i), dtype=bool)
+    server_mask = excluded_mask(raw, regions)
+    differ = int((server_mask != page_mask).sum())
+    assert differ <= max(2, n_preview // 1000), f"server and page disagree on {differ} of {n_preview} preview points"
+    pts = read_pts(os.path.join(PROJECT_DIR, "scans-raw", name + ".pts")).points
+    cut = int(excluded_mask(pts, regions).sum())
+    assert cut > hidden, f"the server cuts only {cut} full-resolution points for {hidden} preview points"
+    print(f"    review: box, lasso and brush selected {n_sel} preview points; removed, undone, redone, saved; "
+          f"server agrees on {n_preview - differ} of {n_preview} preview points and cuts {cut:,} of "
+          f"{len(pts):,} full-resolution points")
 
 
 @pytest.mark.timeout(300)
-def test_stairs_marked_in_review_survive_a_reload_and_re_processing_flags_the_same_points(page):
+def test_stairs_marked_in_review_survive_a_reload_and_re_processing_flags_the_same_points(page, project_file):
     """Points marked as stairs show purple, stay in the scan and survive Save and reload; re-processed, the server flags
     the same preview points the page shows purple. Restores the file."""
-    if not PROJECT_DIR:
-        print("SKIP: PROJECT_DIR not set")
-        return
-    placement_path = os.path.join(PROJECT_DIR, "placement.json")
-    with open(placement_path, "rb") as fh:
-        original = fh.read()
     name = None
     try:
         _goto(page)
@@ -223,8 +199,7 @@ def test_stairs_marked_in_review_survive_a_reload_and_re_processing_flags_the_sa
         assert marked == n_sel > 0 and page.evaluate("() => glr.nPoints") == drawn, (marked, n_sel, "stairs must stay drawn")
         assert page.evaluate("() => stairs.length") == 1 and page.evaluate("() => exclusions.length") == 0
 
-        with page.expect_response(lambda r: r.url.endswith("/api/placement") and r.request.method == "POST"):
-            page.locator("#bSave").click()
+        _save(page)
         _goto(page)
         assert page.evaluate("() => stairs.length") == 1, "the stairs mark did not survive a reload"
         page.locator('.menubtn[data-menu="menuEdit"]').click()
@@ -239,71 +214,57 @@ def test_stairs_marked_in_review_survive_a_reload_and_re_processing_flags_the_sa
         print(f"    stairs: {n_sel} preview points marked, kept and drawn; after re-processing the server flags "
               f"{len(server_idx)}, the page {len(page_idx)} ({differ} differ)")
     finally:
-        if name:
-            _restore_and_rebuild_plain(placement_path, original, name)
-        else:
-            with open(placement_path, "wb") as fh:
-                fh.write(original)
+        if name:                                       # the fixture puts the file back; this rebuilds the scan
+            _restore_and_rebuild_plain(project_file.path, project_file.original, name)
 
 
-def test_review_count_next_scan_and_the_prompt_before_a_first_run(page):
+def test_review_count_next_scan_and_the_prompt_before_a_first_run(page, project_file):
     """The count of scans reviewed and "Review the next one"; Next scan in review; before a project's first run one
     prompt, whose "Review scans first" starts no run and whose "Don't ask again" lets the run go and is not asked again.
     Runs are intercepted, never started. Restores the file."""
-    if not PROJECT_DIR:
-        print("SKIP: PROJECT_DIR not set")
-        return
-    placement_path = os.path.join(PROJECT_DIR, "placement.json")
-    with open(placement_path, "rb") as fh:
-        original = fh.read()
-    try:
-        data = json.loads(original)
-        for k in ("last_run", "align_stamp", "last_align_pairs"):
-            data.pop(k, None)
-        for s in data["scans"]:
-            s.pop("reviewed", None)
-        with open(placement_path, "w") as fh:
-            json.dump(data, fh)
-        _goto(page)
-        page.evaluate("() => { try { localStorage.removeItem(nudgeOffKey()); } catch (e) {} }")
-        n = page.evaluate("() => S.filter(s => !s.deleted).length")
-        assert page.locator("#reviewNudgeText").inner_text() == f"Reviewed 0 of {n} scans."
+    data = json.loads(project_file.original)
+    for k in ("last_run", "align_stamp", "last_align_pairs"):
+        data.pop(k, None)
+    for s in data["scans"]:
+        s.pop("reviewed", None)
+    project_file.write(data)
+    _goto(page)
+    page.evaluate("() => { try { localStorage.removeItem(nudgeOffKey()); } catch (e) {} }")
+    n = page.evaluate("() => S.filter(s => !s.deleted).length")
+    assert page.locator("#reviewNudgeText").inner_text() == f"Reviewed 0 of {n} scans."
 
-        page.locator("#reviewNudgeGo").click()
-        first = page.evaluate("() => review && review.i")
-        assert first is not None, "Review the next one did not open a scan"
-        page.locator("#rvReviewed").check()
-        page.locator("#rvNext").click()
-        second = page.evaluate("() => review.i")
-        assert second != first, "Next scan stayed on the same scan"
-        page.locator("#rvDone").click()
-        assert page.locator("#reviewNudgeText").inner_text() == f"Reviewed 1 of {n} scans."
+    page.locator("#reviewNudgeGo").click()
+    first = page.evaluate("() => review && review.i")
+    assert first is not None, "Review the next one did not open a scan"
+    page.locator("#rvReviewed").check()
+    page.locator("#rvNext").click()
+    second = page.evaluate("() => review.i")
+    assert second != first, "Next scan stayed on the same scan"
+    page.locator("#rvDone").click()
+    assert page.locator("#reviewNudgeText").inner_text() == f"Reviewed 1 of {n} scans."
 
-        starts = []
-        page.route("**/api/jobs", lambda route: (starts.append(1), route.abort()) if route.request.method == "POST"
-                   else route.continue_())
-        _pick_run(page, "align_auto_seeded")
-        _press_run(page)
-        page.wait_for_function("() => getComputedStyle($('reviewNudgeModal')).display !== 'none'")
-        page.locator("#reviewNudgeReview").click()
-        page.wait_for_timeout(500)
-        assert not starts and page.evaluate("() => !!review"), "Review scans first should open review and start nothing"
-        page.locator("#rvDone").click()
+    starts = []
+    page.route("**/api/jobs", lambda route: (starts.append(1), route.abort()) if route.request.method == "POST"
+               else route.continue_())
+    _pick_run(page, "align_auto_seeded")
+    _press_run(page)
+    page.wait_for_function("() => getComputedStyle($('reviewNudgeModal')).display !== 'none'")
+    page.locator("#reviewNudgeReview").click()
+    page.wait_for_timeout(500)
+    assert not starts and page.evaluate("() => !!review"), "Review scans first should open review and start nothing"
+    page.locator("#rvDone").click()
 
-        _press_run(page)
-        page.wait_for_function("() => getComputedStyle($('reviewNudgeModal')).display !== 'none'")
-        page.locator("#reviewNudgeNever").click()
-        page.wait_for_timeout(1500)
-        assert len(starts) == 1, f"Don't ask again should let the run start, {len(starts)} start(s) seen"
-        _press_run(page)
-        page.wait_for_timeout(1500)
-        assert page.evaluate("() => getComputedStyle($('reviewNudgeModal')).display") == "none", "asked again"
-        assert len(starts) == 2, "the second run was not let through"
-        page.unroute("**/api/jobs")
-        print(f"    review count 0 then 1 of {n}; Next scan moved on; the prompt held one run back and let two through")
-    finally:
-        with open(placement_path, "wb") as fh:
-            fh.write(original)
+    _press_run(page)
+    page.wait_for_function("() => getComputedStyle($('reviewNudgeModal')).display !== 'none'")
+    page.locator("#reviewNudgeNever").click()
+    page.wait_for_timeout(1500)
+    assert len(starts) == 1, f"Don't ask again should let the run start, {len(starts)} start(s) seen"
+    _press_run(page)
+    page.wait_for_timeout(1500)
+    assert page.evaluate("() => getComputedStyle($('reviewNudgeModal')).display") == "none", "asked again"
+    assert len(starts) == 2, "the second run was not let through"
+    page.unroute("**/api/jobs")
+    print(f"    review count 0 then 1 of {n}; Next scan moved on; the prompt held one run back and let two through")
 
 
 def test_review_selected_walks_through_exactly_the_picked_scans(page):
@@ -484,106 +445,78 @@ def test_review_opens_in_true_colour_and_turning_it_off_there_makes_the_scan_one
           f"next scan kept walls, colour and labelling")
 
 
-def test_labels_given_in_review_colour_the_points_list_on_their_tab_and_survive_a_reload(page):
+def test_labels_given_in_review_colour_the_points_list_on_their_tab_and_survive_a_reload(page, project_file):
     """In review, "slice off the ceiling" cuts just under the ceiling and above the floor; labelling selected points as
     wall colours them, the Labels tab lists it, and Save and reload keep it. Restores the file."""
-    if not PROJECT_DIR:
-        print("SKIP: PROJECT_DIR not set")
-        return
-    placement_path = os.path.join(PROJECT_DIR, "placement.json")
-    with open(placement_path, "rb") as fh:
-        original = fh.read()
-    try:
-        _goto(page)
-        scan_i = _select_scan_row(page, 0)
-        page.locator('[data-view="plan"]').click()
-        page.locator('.menubtn[data-menu="menuEdit"]').click()
-        page.locator("#mReviewScan").click()
-        page.wait_for_function("() => getComputedStyle($('reviewBar')).display !== 'none'")
-        page.locator("#rvLabelOpen").click()
-        page.locator("#rvHideCeiling").click()
-        assert page.evaluate("() => clip.z.on && clip.z.lo < clip.z.hi"), "slicing off the ceiling set no Z slice"
-        kinds = page.locator("#rvLabelPick option").evaluate_all("os => os.map(o => o.value)")
-        assert len(kinds) == 16 and {"doorway", "cabinet", "sink", "tub", "toilet", "person", "animal"} <= set(kinds), kinds
-        rect = page.locator("#cv").bounding_box()
-        cx0, cy0 = rect["x"] + rect["width"] / 2, rect["y"] + rect["height"] / 2
-        page.evaluate("() => { clip.z.on = false; draw(); }")          # the middle of the view may be empty once sliced
-        page.locator('#reviewBar [data-rvtool="box"]').click()
-        page.mouse.move(cx0 - 40, cy0 - 40); page.mouse.down(); page.mouse.move(cx0 + 40, cy0 + 40, steps=5); page.mouse.up()
-        n_sel = page.evaluate("() => review.sel.n")
-        assert n_sel > 0, "the box selected nothing"
-        page.locator("#rvLabelPick").select_option("wall")
-        page.locator("#rvLabelApply").click()
-        coloured = page.evaluate("(i) => S[i]._labelIdx ? S[i]._labelIdx.filter(v => v === 0).length : 0", scan_i)
-        assert coloured == n_sel, f"{coloured} points carry the wall label, {n_sel} were selected"
-        assert "labelled" in page.locator("#out").input_value()
-        page.locator("#rvDone").click()
-        _show_bottom_tab(page, "labels")
-        assert "wall" in page.locator("#labelsList").inner_text()
-        with page.expect_response(lambda r: r.url.endswith("/api/placement") and r.request.method == "POST"):
-            page.locator("#bSave").click()
-        _goto(page)
-        assert page.evaluate("() => labels.length") == 1 and page.evaluate("() => labels[0].cls") == "wall"
-        with open(placement_path) as fh:
-            assert json.load(fh)["labels"][0]["cls"] == "wall", "the label is not in the project file"
-        print(f"    {n_sel} points labelled wall, listed, kept through a reload and in the project file")
-    finally:
-        with open(placement_path, "wb") as fh:
-            fh.write(original)
+    _goto(page)
+    scan_i = _select_scan_row(page, 0)
+    page.locator('[data-view="plan"]').click()
+    page.locator('.menubtn[data-menu="menuEdit"]').click()
+    page.locator("#mReviewScan").click()
+    page.wait_for_function("() => getComputedStyle($('reviewBar')).display !== 'none'")
+    page.locator("#rvLabelOpen").click()
+    page.locator("#rvHideCeiling").click()
+    assert page.evaluate("() => clip.z.on && clip.z.lo < clip.z.hi"), "slicing off the ceiling set no Z slice"
+    kinds = page.locator("#rvLabelPick option").evaluate_all("os => os.map(o => o.value)")
+    assert len(kinds) == 16 and {"doorway", "cabinet", "sink", "tub", "toilet", "person", "animal"} <= set(kinds), kinds
+    rect = page.locator("#cv").bounding_box()
+    cx0, cy0 = rect["x"] + rect["width"] / 2, rect["y"] + rect["height"] / 2
+    page.evaluate("() => { clip.z.on = false; draw(); }")          # the middle of the view may be empty once sliced
+    page.locator('#reviewBar [data-rvtool="box"]').click()
+    page.mouse.move(cx0 - 40, cy0 - 40); page.mouse.down(); page.mouse.move(cx0 + 40, cy0 + 40, steps=5); page.mouse.up()
+    n_sel = page.evaluate("() => review.sel.n")
+    assert n_sel > 0, "the box selected nothing"
+    page.locator("#rvLabelPick").select_option("wall")
+    page.locator("#rvLabelApply").click()
+    coloured = page.evaluate("(i) => S[i]._labelIdx ? S[i]._labelIdx.filter(v => v === 0).length : 0", scan_i)
+    assert coloured == n_sel, f"{coloured} points carry the wall label, {n_sel} were selected"
+    assert "labelled" in page.locator("#out").input_value()
+    page.locator("#rvDone").click()
+    _show_bottom_tab(page, "labels")
+    assert "wall" in page.locator("#labelsList").inner_text()
+    _save(page)
+    _goto(page)
+    assert page.evaluate("() => labels.length") == 1 and page.evaluate("() => labels[0].cls") == "wall"
+    assert project_file.read()["labels"][0]["cls"] == "wall", "the label is not in the project file"
+    print(f"    {n_sel} points labelled wall, listed, kept through a reload and in the project file")
 
 
-def test_a_suggested_label_is_drawn_paler_kept_or_dropped_and_saved_as_it_is(page):
+def test_a_suggested_label_is_drawn_paler_kept_or_dropped_and_saved_as_it_is(page, project_file):
     """tools/suggest_panels.py writes labels with source "suggestion". The Labels tab lists them as suggested with
     keep and drop; their points are their class colour washed out; Save keeps a suggestion a suggestion; keep makes
     it an ordinary label. Restores the file."""
-    if not PROJECT_DIR:
-        print("    (skipped: no project)")
-        return
-    placement_path = os.path.join(PROJECT_DIR, "placement.json")
-    with open(placement_path, "rb") as fh:
-        original = fh.read()
-    try:
-        _goto(page)
-        scan = page.evaluate("() => S[0].name")
-        box = {"poly": [[-1e6, -1e6], [1e6, -1e6], [1e6, 1e6], [-1e6, 1e6]],
-               "a": [[1, 0, 0, 0], [0, 1, 0, 0]], "b": [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]]}
-        data = json.loads(original)
-        data["labels"] = [{"id": "suggest-t-0", "scan": scan, "cls": "door", "source": "suggestion", "confidence": 0.8,
-                           "shapes": [box], "n_points": 10},
-                          {"id": "suggest-t-1", "scan": scan, "cls": "cabinet", "source": "suggestion",
-                           "confidence": 0.7, "shapes": [box], "n_points": 10}]
-        with open(placement_path, "w") as fh:
-            json.dump(data, fh)
-        _goto(page)
-        _show_bottom_tab(page, "labels")
-        rows = page.locator('#labelsList [data-suggested="1"]')
-        assert rows.count() == 2 and "80% sure" in rows.nth(0).inner_text(), rows.all_inner_texts()
-        door, cab = page.evaluate("() => [LABEL_CLASSES.find(c => c[0]==='door')[2], _paler(LABEL_CLASSES.find(c => c[0]==='cabinet')[2])]")
-        assert cab != page.evaluate("() => LABEL_CLASSES.find(c => c[0]==='cabinet')[2]"), "a suggestion is not paler"
-        assert page.evaluate("() => labelIndexOf(S[0])[0]") >= page.evaluate("() => SUGGESTED"), \
-            "the last suggestion over a point does not mark it as suggested"
-        page.locator('[data-keeplabel="suggest-t-0"]').click()
-        page.locator('[data-droplabel="suggest-t-1"]').click()
-        assert page.evaluate("() => labels.length") == 1
-        assert page.evaluate("() => labelIndexOf(S[0])[0]") == page.evaluate("() => LABEL_CLASSES.findIndex(c => c[0]==='door')"), \
-            "a kept suggestion is not drawn as an ordinary label"
-        with page.expect_response(lambda r: r.url.endswith("/api/placement") and r.request.method == "POST"):
-            page.locator("#bSave").click()
-        with open(placement_path) as fh:
-            saved = json.load(fh)["labels"]
-        assert [(e["id"], e["source"]) for e in saved] == [("suggest-t-0", "label")], saved
-        assert "confidence" not in saved[0]
-        # A suggestion left alone stays a suggestion through Save.
-        data["labels"] = data["labels"][1:]
-        with open(placement_path, "w") as fh:
-            json.dump(data, fh)
-        _goto(page)
-        with page.expect_response(lambda r: r.url.endswith("/api/placement") and r.request.method == "POST"):
-            page.locator("#bSave").click()
-        with open(placement_path) as fh:
-            saved = json.load(fh)["labels"]
-        assert saved[0]["source"] == "suggestion" and saved[0]["confidence"] == 0.7, saved
-        print("    two suggestions listed paler with keep and drop; kept one saved as a label, untouched one stays a suggestion")
-    finally:
-        with open(placement_path, "wb") as fh:
-            fh.write(original)
+    _goto(page)
+    scan = page.evaluate("() => S[0].name")
+    box = {"poly": [[-1e6, -1e6], [1e6, -1e6], [1e6, 1e6], [-1e6, 1e6]],
+           "a": [[1, 0, 0, 0], [0, 1, 0, 0]], "b": [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]]}
+    data = json.loads(project_file.original)
+    data["labels"] = [{"id": "suggest-t-0", "scan": scan, "cls": "door", "source": "suggestion", "confidence": 0.8,
+                       "shapes": [box], "n_points": 10},
+                      {"id": "suggest-t-1", "scan": scan, "cls": "cabinet", "source": "suggestion",
+                       "confidence": 0.7, "shapes": [box], "n_points": 10}]
+    project_file.write(data)
+    _goto(page)
+    _show_bottom_tab(page, "labels")
+    rows = page.locator('#labelsList [data-suggested="1"]')
+    assert rows.count() == 2 and "80% sure" in rows.nth(0).inner_text(), rows.all_inner_texts()
+    door, cab = page.evaluate("() => [LABEL_CLASSES.find(c => c[0]==='door')[2], _paler(LABEL_CLASSES.find(c => c[0]==='cabinet')[2])]")
+    assert cab != page.evaluate("() => LABEL_CLASSES.find(c => c[0]==='cabinet')[2]"), "a suggestion is not paler"
+    assert page.evaluate("() => labelIndexOf(S[0])[0]") >= page.evaluate("() => SUGGESTED"), \
+        "the last suggestion over a point does not mark it as suggested"
+    page.locator('[data-keeplabel="suggest-t-0"]').click()
+    page.locator('[data-droplabel="suggest-t-1"]').click()
+    assert page.evaluate("() => labels.length") == 1
+    assert page.evaluate("() => labelIndexOf(S[0])[0]") == page.evaluate("() => LABEL_CLASSES.findIndex(c => c[0]==='door')"), \
+        "a kept suggestion is not drawn as an ordinary label"
+    _save(page)
+    saved = project_file.read()["labels"]
+    assert [(e["id"], e["source"]) for e in saved] == [("suggest-t-0", "label")], saved
+    assert "confidence" not in saved[0]
+    # A suggestion left alone stays a suggestion through Save.
+    data["labels"] = data["labels"][1:]
+    project_file.write(data)
+    _goto(page)
+    _save(page)
+    saved = project_file.read()["labels"]
+    assert saved[0]["source"] == "suggestion" and saved[0]["confidence"] == 0.7, saved
+    print("    two suggestions listed paler with keep and drop; kept one saved as a label, untouched one stays a suggestion")

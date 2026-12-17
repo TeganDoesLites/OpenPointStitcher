@@ -4,7 +4,7 @@ import os
 
 import pytest
 from folders import mark_folder
-from helpers import PAGE_LOADS, _js_coverage_save, _js_coverage_start
+from helpers import PAGE_LOADS, PROJECT_DIR, ProjectFile, _js_coverage_save, _js_coverage_start
 
 
 def pytest_collection_modifyitems(items):
@@ -52,3 +52,14 @@ def page(request):
         opened.close()
     except Exception:  # noqa: BLE001 - closing a page must not itself fail the test
         pass
+
+
+@pytest.fixture
+def project_file(page):
+    """The QA project's placement.json (a helpers.ProjectFile), put back byte for byte after the test, off the page
+    first so it cannot autosave over the restore. Skips without PROJECT_DIR (direct access to the project)."""
+    if not PROJECT_DIR:
+        pytest.skip("needs PROJECT_DIR: direct access to the project's files")
+    kept = ProjectFile()
+    yield kept
+    kept.put_back(page)

@@ -6,6 +6,8 @@ import os
 import pytest
 
 from helpers import (
+    _save,
+    _reload,
     LOAD_TIMEOUT_MS,
     PROJECT_DIR,
     _click_empty_props_area,
@@ -17,14 +19,11 @@ from helpers import (
 )
 
 
-def test_fresh_load_preserves_saved_pose(page):
+def test_fresh_load_preserves_saved_pose(page, project_file):
     """A scan with a saved pose must reload exactly where it was saved, not be spread out like a new import.
 
     Plants the sample venue's saved poses into this run's QA project, reloads, and compares every pose. A project of
     other scans gets the venue's poses in turn, one per scan. Needs PROJECT_DIR; skips without it."""
-    if not PROJECT_DIR:
-        print("    PROJECT_DIR not set, skipping (need filesystem access to plant the fixture placement)")
-        return
     fixture_path = os.path.join(os.path.dirname(__file__), "..", "support", "fixtures", "wedding_venue_1_placement.json")
     with open(fixture_path) as fh:
         fixture = json.load(fh)
@@ -36,46 +35,38 @@ def test_fresh_load_preserves_saved_pose(page):
     if not set(on_disk) & {s["name"] for s in fixture["scans"]}:   # not the venue's scans: lend its poses out
         fixture["scans"] = [dict(s, name=n) for s, n in zip(fixture["scans"], sorted(on_disk))]
     # Put back afterwards: on other scans the venue's poses would scatter them for every later test.
-    placement_path = os.path.join(PROJECT_DIR, "placement.json")
-    with open(placement_path, "rb") as fh:
-        original = fh.read()
-    with open(placement_path, "w") as fh:
-        json.dump(fixture, fh)
-    try:
-        _goto(page)
-        n_expected = len(fixture["scans"])
-        page.wait_for_function(
-            "(n) => Array.isArray(S) && S.filter(s => s.hasSavedPose).length === n",
-            arg=n_expected, timeout=LOAD_TIMEOUT_MS,
+    project_file.write(fixture)
+    _goto(page)
+    n_expected = len(fixture["scans"])
+    page.wait_for_function(
+        "(n) => Array.isArray(S) && S.filter(s => s.hasSavedPose).length === n",
+        arg=n_expected, timeout=LOAD_TIMEOUT_MS,
+    )
+
+    live = page.evaluate(
+        "() => Object.fromEntries(S.map(s => "
+        "[s.name, {x: s.x, y: s.y, yawDeg: s.yaw * 180 / Math.PI, z: s.dz}]))"
+    )
+
+    missing = [s["name"] for s in fixture["scans"] if s["name"] not in live]
+    assert not missing, f"fresh load lost {len(missing)} scan(s) that had a saved pose: {missing}"
+
+    worst = 0.0
+    for s in fixture["scans"]:
+        got = live[s["name"]]
+        dx, dy, dz = abs(got["x"] - s["x_m"]), abs(got["y"] - s["y_m"]), abs(got["z"] - s["z_m"])
+        dyaw = abs(((got["yawDeg"] - s["yaw_deg"]) + 180) % 360 - 180)
+        worst = max(worst, dx, dy, dz, dyaw)
+        assert dx < 1e-6 and dy < 1e-6 and dz < 1e-6, (
+            f"{s['name']}: fresh load moved a scan that already had a saved pose - "
+            f"x {got['x']!r} vs saved {s['x_m']!r}, y {got['y']!r} vs {s['y_m']!r}, "
+            f"z {got['z']!r} vs {s['z_m']!r}"
         )
-
-        live = page.evaluate(
-            "() => Object.fromEntries(S.map(s => "
-            "[s.name, {x: s.x, y: s.y, yawDeg: s.yaw * 180 / Math.PI, z: s.dz}]))"
+        assert dyaw < 1e-6, (
+            f"{s['name']}: yaw moved on fresh load - {got['yawDeg']!r} vs saved {s['yaw_deg']!r} deg"
         )
-
-        missing = [s["name"] for s in fixture["scans"] if s["name"] not in live]
-        assert not missing, f"fresh load lost {len(missing)} scan(s) that had a saved pose: {missing}"
-
-        worst = 0.0
-        for s in fixture["scans"]:
-            got = live[s["name"]]
-            dx, dy, dz = abs(got["x"] - s["x_m"]), abs(got["y"] - s["y_m"]), abs(got["z"] - s["z_m"])
-            dyaw = abs(((got["yawDeg"] - s["yaw_deg"]) + 180) % 360 - 180)
-            worst = max(worst, dx, dy, dz, dyaw)
-            assert dx < 1e-6 and dy < 1e-6 and dz < 1e-6, (
-                f"{s['name']}: fresh load moved a scan that already had a saved pose - "
-                f"x {got['x']!r} vs saved {s['x_m']!r}, y {got['y']!r} vs {s['y_m']!r}, "
-                f"z {got['z']!r} vs {s['z_m']!r}"
-            )
-            assert dyaw < 1e-6, (
-                f"{s['name']}: yaw moved on fresh load - {got['yawDeg']!r} vs saved {s['yaw_deg']!r} deg"
-            )
-        print(f"    all {n_expected} scans reloaded with their saved pose "
-              f"unchanged (largest deviation {worst:.2e})")
-    finally:
-        with open(placement_path, "wb") as fh:
-            fh.write(original)
+    print(f"    all {n_expected} scans reloaded with their saved pose "
+          f"unchanged (largest deviation {worst:.2e})")
 
 
 def test_save_reload_same_pose(page):
@@ -90,15 +81,7 @@ def test_save_reload_same_pose(page):
         page.locator("#bSave").click()
         page.wait_for_function("() => $('out').value.includes('saved to')", timeout=10_000)
 
-        page.reload(wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
-        page.wait_for_function(
-            """() => {
-                const rows = document.querySelectorAll('#scanlist .scan');
-                if (!rows.length) return false;
-                return [...rows].every(r => !r.textContent.includes('building preview'));
-            }""",
-            timeout=LOAD_TIMEOUT_MS,
-        )
+        _reload(page)
         reloaded_x = _pose(page, scan_i)["x"]
         assert abs(reloaded_x - saved_x) < 1e-4, (
             f"after Save + reload, x={reloaded_x!r}, expected the saved {saved_x!r}"
@@ -108,8 +91,7 @@ def test_save_reload_same_pose(page):
         # Put the scan back: a later test re-checks this scan's links.
         _select_scan_row(page, 0)
         _type_x(page, repr(original_x))
-        with page.expect_response(lambda r: r.url.endswith("/api/placement") and r.request.method == "POST"):
-            page.locator("#bSave").click()
+        _save(page)
 
 
 def test_backup_list_and_restore_work_from_the_file_menu(page):
@@ -120,8 +102,7 @@ def test_backup_list_and_restore_work_from_the_file_menu(page):
 
     def save_at(x):
         page.evaluate("([n, x]) => setPose(S.find(q => q.name === n), {x})", [name, x])
-        with page.expect_response(lambda r: r.url.endswith("/api/placement") and r.request.method == "POST"):
-            page.locator("#bSave").click()
+        _save(page)
 
     save_at(x0 + 1.0)
     save_at(x0 + 2.0)     # this save backs up the x0 + 1 layout
@@ -193,8 +174,7 @@ def test_saved_versions_settings_survive_a_save_and_a_reload(page):
         s = saved_settings(backup_auto_tidy=False, backup_keep_all_hours=3)
         assert s.get("backup_auto_tidy") is False and s.get("backup_keep_all_hours") == 3, s
         page.keyboard.press("Escape")
-        with page.expect_response(lambda r: r.url.endswith("/api/placement") and r.request.method == "POST"):
-            page.locator("#bSave").click()
+        _save(page)
         assert saved_settings(backup_auto_tidy=False).get("backup_auto_tidy") is False, "Save dropped the project's settings"
         _goto(page)
         open_tab()

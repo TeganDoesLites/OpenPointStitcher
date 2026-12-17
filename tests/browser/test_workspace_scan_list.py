@@ -4,14 +4,12 @@ from __future__ import annotations
 import json
 
 from helpers import (
+    _save,
+    _reload,
     BENCH_URL,
-    LOAD_TIMEOUT_MS,
-    PROJECT_DIR,
     _goto,
-    _keep_project_file,
     _pick_run,
     _press_run,
-    _put_back,
     _select_scan_row,
     call,
 )
@@ -62,15 +60,7 @@ def test_scan_alias_persists(page):
         "exports and reports must keep naming the real file"
     )
 
-    page.reload(wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
-    page.wait_for_function(
-        """() => {
-            const rows = document.querySelectorAll('#scanlist .scan');
-            if (!rows.length) return false;
-            return [...rows].every(r => !r.textContent.includes('building preview'));
-        }""",
-        timeout=LOAD_TIMEOUT_MS,
-    )
+    _reload(page)
     reloaded_shown = page.locator(f'.scanname[data-rename="{scan_i}"]').inner_text()
     assert reloaded_shown == alias, (
         f"after reload, sidebar shows {reloaded_shown!r}, expected the alias {alias!r} to survive"
@@ -106,15 +96,7 @@ def test_scan_display_colour_persists_and_stays_out_of_export(page):
         "if this ever appears, display_color and export colour have been conflated"
     )
 
-    page.reload(wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
-    page.wait_for_function(
-        """() => {
-            const rows = document.querySelectorAll('#scanlist .scan');
-            if (!rows.length) return false;
-            return [...rows].every(r => !r.textContent.includes('building preview'));
-        }""",
-        timeout=LOAD_TIMEOUT_MS,
-    )
+    _reload(page)
     reloaded_col = page.evaluate("(i) => S.find(x => x.i === i).col", scan_i)
     assert reloaded_col == [0x33, 0x99, 0xFF], (
         f"after reload, s.col={reloaded_col!r}, expected the picked colour to survive"
@@ -123,37 +105,28 @@ def test_scan_display_colour_persists_and_stays_out_of_export(page):
           f"absent as a real-colour field in the saved file")
 
 
-def test_a_scan_dragged_to_the_top_is_the_reference_after_a_reload(page):
+def test_a_scan_dragged_to_the_top_is_the_reference_after_a_reload(page, project_file):
     """Dragging a scan to the top of the list makes it the reference: the star moves, a save records it, a run is told
     it, and a reload puts it back on top. The run's answer is faked. Restores the file."""
-    if not PROJECT_DIR:
-        print("SKIP: PROJECT_DIR not set")
-        return
-    kept = _keep_project_file()
-    try:
-        _goto(page)
-        rows = page.locator("#scanlist .scan")
-        second = page.evaluate("() => S[drawOrder[1]].name")
-        rows.nth(1).drag_to(rows.nth(0))
-        assert page.evaluate("() => S[drawOrder[0]].name") == second, "the drag did not move the scan to the top"
-        assert "★" in rows.nth(0).inner_text(), "the reference star is not on the new top scan"
-        with page.expect_response(lambda r: r.url.endswith("/api/placement") and r.request.method == "POST"):
-            page.locator("#bSave").click()
-        with open(kept[0]) as fh:
-            assert json.load(fh).get("reference_scan") == second, "the save did not record the reference scan"
-        sent = []
-        page.route("**/api/jobs", lambda route: (sent.append(route.request.post_data_json),
-                                                 route.fulfill(status=500, json={"error": "not run in this test"}))
-                   if route.request.method == "POST" else route.continue_())
-        _pick_run(page, "align_auto_seeded")
-        _press_run(page)
-        page.wait_for_function("() => /not run in this test/.test($('out').value)", timeout=30_000)
-        page.unroute("**/api/jobs")
-        assert sent and sent[-1].get("reference_scan") == second, f"the run was not told the reference scan: {sent}"
-        _goto(page)
-        page.wait_for_function(f"() => S.length && S[drawOrder[0]].name === {json.dumps(second)}", timeout=30_000)
-    finally:
-        _put_back(page, kept)
+    _goto(page)
+    rows = page.locator("#scanlist .scan")
+    second = page.evaluate("() => S[drawOrder[1]].name")
+    rows.nth(1).drag_to(rows.nth(0))
+    assert page.evaluate("() => S[drawOrder[0]].name") == second, "the drag did not move the scan to the top"
+    assert "★" in rows.nth(0).inner_text(), "the reference star is not on the new top scan"
+    _save(page)
+    assert project_file.read().get("reference_scan") == second, "the save did not record the reference scan"
+    sent = []
+    page.route("**/api/jobs", lambda route: (sent.append(route.request.post_data_json),
+                                             route.fulfill(status=500, json={"error": "not run in this test"}))
+               if route.request.method == "POST" else route.continue_())
+    _pick_run(page, "align_auto_seeded")
+    _press_run(page)
+    page.wait_for_function("() => /not run in this test/.test($('out').value)", timeout=30_000)
+    page.unroute("**/api/jobs")
+    assert sent and sent[-1].get("reference_scan") == second, f"the run was not told the reference scan: {sent}"
+    _goto(page)
+    page.wait_for_function(f"() => S.length && S[drawOrder[0]].name === {json.dumps(second)}", timeout=30_000)
     print(f"    dragged {second!r} to the top, star moved, saved and sent as reference_scan, back on top after a reload")
 
 

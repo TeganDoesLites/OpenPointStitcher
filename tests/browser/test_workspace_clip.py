@@ -5,6 +5,7 @@ import math
 import re
 
 from helpers import (
+    _reload,
     LOAD_TIMEOUT_MS,
     _assert_finite,
     _canvas_rect,
@@ -397,15 +398,7 @@ def test_clip_state_survives_a_reload(page):
 
     page.locator("#bSave").click()
     page.wait_for_function("() => $('out').value.includes('saved to')", timeout=10_000)
-    page.reload(wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
-    page.wait_for_function(
-        """() => {
-            const rows = document.querySelectorAll('#scanlist .scan');
-            if (!rows.length) return false;
-            return [...rows].every(r => !r.textContent.includes('building preview'));
-        }""",
-        timeout=LOAD_TIMEOUT_MS,
-    )
+    _reload(page)
 
     after = page.evaluate("() => ({x: {on: clip.x.on, lo: clip.x.lo, hi: clip.x.hi}, "
                            "z: {on: clip.z.on, lo: clip.z.lo, hi: clip.z.hi}})")

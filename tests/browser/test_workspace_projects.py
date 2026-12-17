@@ -8,7 +8,7 @@ import time
 import urllib.parse
 import pytest
 
-from helpers import (BENCH_PROJECT, BENCH_URL, LOAD_TIMEOUT_MS, PROJECT_DIR, _goto, call)
+from helpers import (BENCH_PROJECT, BENCH_URL, LOAD_TIMEOUT_MS, PROJECT_DIR, _goto, _wait_previews, call)
 
 
 def test_bookmarked_project_url_opens_that_project(page):
@@ -21,14 +21,7 @@ def test_bookmarked_project_url_opens_that_project(page):
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
     page.goto(f"{BENCH_URL}/?project={urllib.parse.quote(active)}",
              wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
-    page.wait_for_function(
-        """() => {
-            const rows = document.querySelectorAll('#scanlist .scan');
-            if (!rows.length) return false;
-            return [...rows].every(r => !r.textContent.includes('building preview'));
-        }""",
-        timeout=LOAD_TIMEOUT_MS,
-    )
+    _wait_previews(page)
     gate_visible = page.evaluate("() => getComputedStyle($('projectGate')).display !== 'none'")
     assert not gate_visible, "the picker is still showing - the bookmark URL did not open the bench"
     title = page.locator("#topbarTitle").inner_text()
