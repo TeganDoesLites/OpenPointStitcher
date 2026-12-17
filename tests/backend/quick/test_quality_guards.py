@@ -49,10 +49,12 @@ def test_no_code_or_doc_credits_the_owner_by_name():
     def git(*args):
         return subprocess.run(["git", *args], cwd=dupscan.ROOT, capture_output=True, text=True, encoding="utf-8")
 
-    name = git("config", "user.name").stdout.strip()
-    tracked = git("ls-files")
+    try:
+        name, tracked = git("config", "user.name").stdout.strip(), git("ls-files")
+    except FileNotFoundError:  # the QA container has no git
+        pytest.skip("needs git")
     if not name or tracked.returncode != 0:
-        pytest.skip("needs git and a git user.name")
+        pytest.skip("needs a git user.name and a git checkout")
     who = re.escape(name.split()[0])
     shape = re.compile(rf"\bper {who}\b|\b{who}(?:'s (?:call|idea|rule|decision)| (?:says|said|wants|asked|decided))\b"
                        rf"|\({who}[,)]|\bidea \({who}", re.IGNORECASE)
