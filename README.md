@@ -27,6 +27,9 @@ It was built for lighting designers who survey venues, but works for any room-sc
   is put on the side whose floor that scan saw, and Measure mode shows that side with a small arrow.
   A measurement's two ends must be walls of two different scans, since it checks how the scans were put together;
   the pinned scan shows beside the mouse and Tab steps to another scan's copy
+- Settle to measurements: nudge scans (turn and x, y) until the tape measurements read true, keeping each wall's
+  copies together. A copy that disagrees with the other scans' copies by more than 5 cm is ignored and named, and each
+  measurement is listed before and after. One undo step
 - Exports
   - merged point cloud (`.pts`, lossless; `.ply`, `.pcd`, `.xyz` also supported)
   - plan view as DXF, in metres, ready to draw a plot over
