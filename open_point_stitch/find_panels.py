@@ -148,7 +148,7 @@ def _best_upright_plane(pts: np.ndarray, nrm: np.ndarray, rng, tries: int = 300)
     if best is None or len(best[1]) < MIN_POINTS:
         return None
     n2, inl = best
-    n2 = np.linalg.svd(pts[inl, :2] - pts[inl, :2].mean(axis=0))[2][1]          # refit on the inliers
+    n2 = np.linalg.svd(pts[inl, :2] - pts[inl, :2].mean(axis=0), full_matrices=False)[2][1]          # refit on the inliers
     if n2 @ best[0] < 0:
         n2 = -n2
     dist = np.abs(pts[:, :2] @ n2 - pts[inl, :2].mean(axis=0) @ n2)
