@@ -70,14 +70,20 @@ def scan_table(project: str, work: str, skip=frozenset()) -> list[dict]:
                 hit |= shape_mask(scan.points, shape)
             label[hit] = names.index(lab["cls"])
             _check_height(name, lab, height[hit])
-        keep, _ = pl.thin(scan.points)
-        lev = levelled_points(scan.points[keep], s["level_rotation"], s.get("floor_z_local_m"))
-        x = pl.features(lev, None if scan.colors is None else scan.colors[keep], scan.points[keep])
+        keep, _, x = thinned_features(scan, s)
         y = label[keep]
         np.savez_compressed(cache, x=x, y=y, classes=np.array(names))
         out.append({"scan": name, "project": os.path.basename(project), "x": x, "y": y.tolist(), "classes": names})
         print(f"  {name}: {len(keep):,} thinned points, {100 * (y >= 0).mean():.0f}% labelled", flush=True)
     return out
+
+
+def thinned_features(scan, s: dict):
+    """(kept point index, their levelled points, their features) for one scan and its placement entry s."""
+    from open_point_stitch.lib.poses import levelled_points
+    keep, _ = pl.thin(scan.points)
+    lev = levelled_points(scan.points[keep], s["level_rotation"], s.get("floor_z_local_m"))
+    return keep, lev, pl.features(lev, None if scan.colors is None else scan.colors[keep], scan.points[keep])
 
 
 def _check_height(scan: str, lab: dict, h) -> None:
