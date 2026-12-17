@@ -90,7 +90,7 @@ export const SETTINGS_HELP = [
  {
   anchor: "cbCollateralGuard",
   heading: "Keep back a move that makes a good match worse",
-  html: "On by default. After a run, the tool checks every scan it moved against all its neighbours. If the move made a match that was good before clearly worse, that scan is put back where it was, the check is repeated until no moved scan hurts a good match, and each move kept back is listed as a suggestion with what it would have done. This is what stops one scan lining up with another at the cost of a third."
+  html: "On by default. After a run, the tool checks every scan it moved against all its neighbours. If the move made a match that was good before clearly worse, that scan is put back where it was, the check is repeated until no moved scan hurts a good match, and each move kept back is listed as a suggestion with what it would have done. This is what stops one scan lining up with another at the cost of a third. <br><br><b>Review held-back moves</b> (Edit menu) shows each one: <b>A</b> is where the scan stayed, <b>B</b> where the run wanted it. The slider slides the scan anywhere in between, and <b>50/50</b> puts it halfway. Under it, each neighbour's fit at that pose: how much of the overlap is within 5 cm, and the median gap, green when better than at A, red when worse. <b>Best blend</b> finds the pose in between that fits the neighbours best, trusting thin, crisp surfaces more than thick, fuzzy ones. If both neighbours' surfaces are crisp and they still disagree, no blend can fix it: one scan may be bent, so the panel says so and offers Review and clean up instead. <b>Accept this</b> moves the scan to the pose shown, as one step Undo takes back."
  },
  {
   anchor: "linksMaxShift",

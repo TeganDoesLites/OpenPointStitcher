@@ -67,7 +67,10 @@ scans overlap and how closely they fit; with "Trust thin, crisp surfaces" on (th
 fuzzy surfaces count for less. The reference scan and any locked scans never move, no scan may move further than
 the movement limits, and a move that makes a good match with a neighbour worse is kept back as a suggestion instead:
 after the run a panel steps through each one, flipping the scan between where it stayed (A) and where the run
-wanted it (B), so you can accept or keep it (Edit > Review held-back moves brings it back later).
+wanted it (B). A slider, a 50/50 button and Best blend (which trusts thin, crisp surfaces over thick, fuzzy ones)
+put it anywhere in between, with each neighbour's fit shown live; when both sides are crisp and still disagree, the
+panel says one scan may be bent instead. Accept the pose shown or keep A (Edit > Review held-back moves brings it
+back later).
 Dashed lines are the detectors that feed alignment and drawings.
 
 ## Supported scans
