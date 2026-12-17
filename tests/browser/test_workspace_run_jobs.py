@@ -1,8 +1,6 @@
 """Browser tests: Starting, cancelling and reading the result of a run."""
 from __future__ import annotations
 
-import json
-import os
 import re
 import time
 import pytest
@@ -10,8 +8,7 @@ import pytest
 from helpers import (
     BENCH_URL,
     LOAD_TIMEOUT_MS,
-    PROJECT_DIR,
-    _drag_finish_anchor_region,
+    _draw_anchor_boxes,
     _goto,
     _pick_run,
     _pose,
@@ -23,16 +20,12 @@ from helpers import (
 
 
 @pytest.mark.timeout(480)
-def test_cancel_running_job_stops_at_once_keeps_poses_and_looks_live(page):
+def test_cancel_running_job_stops_at_once_keeps_poses_and_looks_live(page, project_file):
     """While a job runs Cancel looks live; pressed, the banner says Cancelling then Cancelled, the job stops within
     3 s whatever it was doing, nothing is kept, poses are unchanged, and a second job starts and cancels the same way."""
-    if not PROJECT_DIR:
-        print("SKIP: PROJECT_DIR not set - this check needs direct file access to the project")
-        return
-    placement_path = os.path.join(PROJECT_DIR, "placement.json")
-    with open(placement_path) as fh:
-        before_poses = {s["name"]: (s["x_m"], s["y_m"], s["yaw_deg"], s["z_m"])
-                        for s in json.load(fh)["scans"]}
+    def poses():
+        return {s["name"]: (s["x_m"], s["y_m"], s["yaw_deg"], s["z_m"]) for s in project_file.read()["scans"]}
+    before_poses = poses()
 
     def start_and_cancel():
         # Match on path too, so a cancel POST to .../cancel is not mistaken for the start response.
@@ -66,12 +59,7 @@ def test_cancel_running_job_stops_at_once_keeps_poses_and_looks_live(page):
     assert job["result"]["cancelled"] is True and job["result"]["stopped_during"], job["result"]
     assert job["stop_s"] < 3.0, f"took {job['stop_s']:.1f} s to stop during {job['result']['stopped_during']!r}"
 
-    with open(placement_path) as fh:
-        after_poses = {s["name"]: (s["x_m"], s["y_m"], s["yaw_deg"], s["z_m"])
-                       for s in json.load(fh)["scans"]}
-    assert after_poses == before_poses, (
-        "cancel changed a pose - it must leave every scan exactly where it was"
-    )
+    assert poses() == before_poses, "cancel changed a pose - it must leave every scan exactly where it was"
 
     # The job store must not be left phantom-"running" - a second job must
     # start and be cancellable the same way the first was.
@@ -161,35 +149,28 @@ def test_a_scan_that_did_not_connect_is_pointed_at_review(page):
     print(f"    {shown}: notice shown, Review it opened review on it")
 
 
-def test_a_re_check_where_no_link_held_says_so_and_moves_nothing(page):
+def test_a_re_check_where_no_link_held_says_so_and_moves_nothing(page, project_file):
     """Re-check its links with no link holding reports that plainly and moves nothing. Server answer faked."""
-    placement_path = os.path.join(PROJECT_DIR, "placement.json") if PROJECT_DIR else None
-    original = open(placement_path, "rb").read() if placement_path else None
-    try:
-        _goto(page)
-        scan_i = _select_scan_row(page, 0)
-        name, shown = page.evaluate("(i) => [S[i].name, displayName(S[i])]", scan_i)
-        before = _pose(page, scan_i)
-        result = {"no_link_held": name, "pairs": [{"source_name": name, "target_name": "other scan", "accepted": False,
-                                                   "fitness": 0.01, "rmse_m": 0.05, "reason": "fitness below the gate"}]}
-        page.route("**/api/jobs", lambda route: route.fulfill(json={"id": "fakejob"}) if route.request.method == "POST"
-                   else route.continue_())
-        page.route("**/api/jobs/fakejob", lambda route: route.fulfill(json={"id": "fakejob", "state": "done",
-                                                                           "progress": None, "result": result}))
-        page.locator('.menubtn[data-menu="menuEdit"]').click()
-        page.locator("#mReviewScan").click()
-        page.locator("#rvRecheck").click()
-        page.wait_for_function("() => /held up, so nothing moved/.test($('out').value)", timeout=30_000)
-        out = page.locator("#out").input_value()
-        assert f"none of the 1 link(s) of {shown} held up" in out and "FAILED" not in out, out[-600:]
-        assert _pose(page, scan_i) == before, "the scan moved"
-        page.unroute("**/api/jobs"); page.unroute("**/api/jobs/fakejob")
-        page.locator("#rvDone").click()
-        print(f"    {shown}: 'none of the 1 link(s) ... held up, so nothing moved', the scan stayed put")
-    finally:
-        if placement_path:
-            with open(placement_path, "wb") as fh:
-                fh.write(original)
+    _goto(page)
+    scan_i = _select_scan_row(page, 0)
+    name, shown = page.evaluate("(i) => [S[i].name, displayName(S[i])]", scan_i)
+    before = _pose(page, scan_i)
+    result = {"no_link_held": name, "pairs": [{"source_name": name, "target_name": "other scan", "accepted": False,
+                                               "fitness": 0.01, "rmse_m": 0.05, "reason": "fitness below the gate"}]}
+    page.route("**/api/jobs", lambda route: route.fulfill(json={"id": "fakejob"}) if route.request.method == "POST"
+               else route.continue_())
+    page.route("**/api/jobs/fakejob", lambda route: route.fulfill(json={"id": "fakejob", "state": "done",
+                                                                       "progress": None, "result": result}))
+    page.locator('.menubtn[data-menu="menuEdit"]').click()
+    page.locator("#mReviewScan").click()
+    page.locator("#rvRecheck").click()
+    page.wait_for_function("() => /held up, so nothing moved/.test($('out').value)", timeout=30_000)
+    out = page.locator("#out").input_value()
+    assert f"none of the 1 link(s) of {shown} held up" in out and "FAILED" not in out, out[-600:]
+    assert _pose(page, scan_i) == before, "the scan moved"
+    page.unroute("**/api/jobs"); page.unroute("**/api/jobs/fakejob")
+    page.locator("#rvDone").click()
+    print(f"    {shown}: 'none of the 1 link(s) ... held up, so nothing moved', the scan stayed put")
 
 
 def test_run_result_says_each_height_change_in_plain_words(page):
@@ -213,15 +194,9 @@ def test_run_result_says_each_height_change_in_plain_words(page):
 
 
 @pytest.mark.timeout(900)
-def test_reprocess_a_scan_says_what_changed_and_rechecks_only_its_links(page):
+def test_reprocess_a_scan_says_what_changed_and_rechecks_only_its_links(page, project_file):
     """After removing points, Re-process rebuilds the scan without them and says what changed; a reload keeps the
     re-processed scan; Re-check its links runs only pairs with this scan. Restores the file."""
-    if not PROJECT_DIR:
-        print("SKIP: PROJECT_DIR not set")
-        return
-    placement_path = os.path.join(PROJECT_DIR, "placement.json")
-    with open(placement_path, "rb") as fh:
-        original = fh.read()
     name = None
     try:
         _goto(page)
@@ -273,11 +248,8 @@ def test_reprocess_a_scan_says_what_changed_and_rechecks_only_its_links(page):
         print(f"    re-processed: {full_before:,} -> {full_after:,} points; '{info[:90]}...'; "
               f"re-check queued {total} pair(s), the ones running all with this scan; cancelled")
     finally:
-        if name:
-            _restore_and_rebuild_plain(placement_path, original, name)
-        else:
-            with open(placement_path, "wb") as fh:
-                fh.write(original)
+        if name:                                       # the fixture puts the file back; this rebuilds the scan
+            _restore_and_rebuild_plain(project_file.path, project_file.original, name)
 
 
 @pytest.mark.timeout(320)
@@ -285,15 +257,7 @@ def test_align_from_links_says_what_each_scan_was_matched_on(page):
     """Align from links matches the points inside the boxes, and the status log says so per scan (or why it fell back
     to the whole scan). Builds a real two-scan link by mouse, presses Run, and reads the log. Align writes poses."""
     _goto(page)
-    rows = page.locator("#scanlist .scan")
-    assert rows.count() >= 2, "need at least 2 scans to build an anchor"
-    i0, i1 = (int(rows.nth(k).get_attribute("data-i")) for k in (0, 1))
-    page.locator('[data-view="plan"]').click()
-    page.locator('[data-tool="anchor"]').click()
-    rows.nth(0).click()
-    _drag_finish_anchor_region(page, i0)
-    rows.nth(1).click()
-    _drag_finish_anchor_region(page, i1)
+    _draw_anchor_boxes(page)
     page.locator("#bFinishAnchor").click()
     assert page.evaluate("() => anchors.length") >= 1, "building a 2-member anchor did not add it to anchors[]"
 

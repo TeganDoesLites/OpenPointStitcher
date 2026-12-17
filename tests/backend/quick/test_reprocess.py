@@ -8,7 +8,9 @@ import tempfile
 import numpy as np
 
 import build_bench  # noqa: E402
+from rooms import box_room_parts
 from open_point_stitch.placement import Exclusion  # noqa: E402
+from open_point_stitch.pts_file import write_pts
 from open_point_stitch.server import _describe_reprocess, _reprocessed_exclusions  # noqa: E402
 
 
@@ -20,18 +22,13 @@ PLAN_B = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]]
 def _write_room_with_sofa(path: str) -> None:
     """A 6 x 4 m room (floor, four walls) with a 2.5 m long, 1 m high sofa back standing across the middle."""
     rng = np.random.default_rng(5)
-    n = 6000
-    parts = [np.column_stack([rng.uniform(0, 6, n), rng.uniform(0, 4, n), rng.normal(0, 0.004, n)])]
-    for (x0, y0, x1, y1) in ((0, 0, 6, 0), (0, 4, 6, 4), (0, 0, 0, 4), (6, 0, 6, 4)):
-        t = rng.uniform(0, 1, n)
-        parts.append(np.column_stack([x0 + t * (x1 - x0) + rng.normal(0, .004, n),
-                                      y0 + t * (y1 - y0) + rng.normal(0, .004, n), rng.uniform(0, 2.6, n)]))
-    parts.append(np.column_stack([rng.uniform(1.75, 4.25, n), 2.0 + rng.normal(0, .004, n), rng.uniform(0, 1.0, n)]))
-    pts = np.vstack(parts)
-    with open(path, "w") as fh:
-        fh.write(f"{len(pts)}\n")
-        for p in pts:
-            fh.write(f"{p[0]:.4f} {p[1]:.4f} {p[2]:.4f} -1 128 128 128\n")
+    parts = box_room_parts(rng)
+    parts.append(np.column_stack([rng.uniform(1.75, 4.25, 6000), 2.0 + rng.normal(0, .004, 6000), rng.uniform(0, 1.0, 6000)]))
+    _write_grey(path, np.vstack(parts))
+
+
+def _write_grey(path: str, pts) -> None:
+    write_pts(path, pts, np.full((len(pts), 3), 128 / 255))
 
 
 def _sofa_removal() -> Exclusion:
@@ -72,21 +69,12 @@ def _write_room_with_stairs(path: str) -> None:
     """A 6 x 4 m room (floor, four walls) with eight 20 cm steps going DOWN (a stair to a basement) along x from 1.0
     to 3.0 m, y 0.5 to 1.5 m."""
     rng = np.random.default_rng(6)
-    n = 6000
-    parts = [np.column_stack([rng.uniform(0, 6, n), rng.uniform(0, 4, n), rng.normal(0, 0.004, n)])]
-    for (x0, y0, x1, y1) in ((0, 0, 6, 0), (0, 4, 6, 4), (0, 0, 0, 4), (6, 0, 6, 4)):
-        t = rng.uniform(0, 1, n)
-        parts.append(np.column_stack([x0 + t * (x1 - x0) + rng.normal(0, .004, n),
-                                      y0 + t * (y1 - y0) + rng.normal(0, .004, n), rng.uniform(0, 2.6, n)]))
+    parts = box_room_parts(rng)
     for k in range(8):
         x = 1.0 + 0.25 * k
         parts.append(np.column_stack([rng.uniform(x, x + 0.25, 1500), rng.uniform(0.5, 1.5, 1500),
                                       np.full(1500, -0.2 * (k + 1)) + rng.normal(0, .003, 1500)]))
-    pts = np.vstack(parts)
-    with open(path, "w") as fh:
-        fh.write(f"{len(pts)}\n")
-        for p in pts:
-            fh.write(f"{p[0]:.4f} {p[1]:.4f} {p[2]:.4f} -1 128 128 128\n")
+    _write_grey(path, np.vstack(parts))
 
 
 def _stairs_mark() -> Exclusion:

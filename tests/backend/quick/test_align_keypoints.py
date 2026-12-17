@@ -3,6 +3,8 @@ from __future__ import annotations
 
 
 import numpy as np
+
+from open_point_stitch.lib.poses import yaw_matrix3
 import open3d as o3d
 
 from open_point_stitch.align_keypoints import (consistency_graph, greedy_clique, keypoint_candidates,  # noqa: E402
@@ -10,16 +12,11 @@ from open_point_stitch.align_keypoints import (consistency_graph, greedy_clique,
 from open_point_stitch.config import PipelineConfig  # noqa: E402
 
 
-def _yaw(deg):
-    r = np.radians(deg)
-    return np.array([[np.cos(r), -np.sin(r), 0], [np.sin(r), np.cos(r), 0], [0, 0, 1.0]])
-
-
 def test_solver_survives_mostly_wrong_matches():
     rng = np.random.default_rng(3)
     n_good, n_bad = 40, 160                      # 80% of matches wrong
     a = rng.uniform([-4, -4, 0], [4, 4, 2.5], (n_good + n_bad, 3))
-    r, t = _yaw(37.0), np.array([1.2, -0.7, 0.05])
+    r, t = yaw_matrix3(37.0), np.array([1.2, -0.7, 0.05])
     b = a @ r.T + t + rng.normal(0, 0.01, a.shape)
     b[n_good:] = rng.uniform([-6, -6, 0], [6, 6, 2.5], (n_bad, 3))   # wrong matches land anywhere
     sol = solve_4dof(a, b, noise=0.03)
@@ -34,7 +31,7 @@ def test_yaw_near_the_seam():
     rng = np.random.default_rng(4)
     a = rng.uniform([-3, -3, 0], [3, 3, 2], (30, 3))
     for deg in (179.6, -179.6):
-        b = a @ _yaw(deg).T
+        b = a @ yaw_matrix3(deg).T
         sol = solve_4dof(a, b, noise=0.02)
         assert sol is not None
         err = (np.degrees(sol.yaw) - deg + 180) % 360 - 180
@@ -85,13 +82,13 @@ def _prep(points, voxel=0.05):
 def test_keypoint_candidates_recover_a_turned_and_shifted_scan():
     room = _room()
     yaw, shift = 63.0, np.array([2.0, -1.0, 0.0])
-    moved = room @ _yaw(yaw).T + shift
+    moved = room @ yaw_matrix3(yaw).T + shift
     src, sf = _prep(room)
     tgt, tf = _prep(moved)
     cands = keypoint_candidates(src, tgt, sf, tf, noise=0.05)
     assert cands, "the solver should find at least one pose"
     want = np.eye(4)
-    want[:3, :3] = _yaw(yaw)
+    want[:3, :3] = yaw_matrix3(yaw)
     want[:3, 3] = shift
     best = min(cands, key=lambda c: np.linalg.norm(c[:3, 3] - shift))
     ang = np.degrees(np.arctan2(best[1, 0], best[0, 0]))

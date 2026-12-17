@@ -1,6 +1,7 @@
 """Browser tests: Moving and undoing by hand, and the key bindings."""
 from __future__ import annotations
 
+import math
 
 from helpers import (_click_empty_props_area, _goto, _pose, _select_scan_row)
 
@@ -23,17 +24,43 @@ def _rot_step_deg(page):
     return page.evaluate("() => rotStepDeg()")
 
 
-def test_undo_after_nudges(page):
+def _focus_first_scan(page):
+    """Select the top scan, then move focus off the sidebar onto something that is not an <input> (the page ignores
+    nudge keys while an <input> has focus). Returns the scan's s.i."""
     _goto(page)
     scan_i = _select_scan_row(page, 0)
-    # Move focus off the sidebar row onto something that is not an <input>,
-    # matching the page's own guard (nudge keys are ignored while an <input>
-    # has focus).
     _click_empty_props_area(page)
-    before = _pose(page, scan_i)
+    return scan_i
 
-    for _ in range(20):
-        page.keyboard.press("ArrowRight")
+
+def _press(page, key, times):
+    for _ in range(times):
+        page.keyboard.press(key)
+
+
+def _turned_deg(before, after, axis):
+    return math.degrees(after[axis] - before[axis])
+
+
+def _assert_pivot_held(page, scan_i, centre_before, what):
+    centre = _world_centre(page, scan_i)
+    for a, b in zip(centre_before, centre):
+        assert abs(a - b) < 1e-6, f"{what} moved the pivot: {centre_before} -> {centre}"
+
+
+def _s_then_a(page):
+    """Press s then a: the scan list's next and previous. Returns the selection before, after s and after a."""
+    start_i = page.evaluate("() => sel")
+    page.keyboard.press("s")
+    after_s = page.evaluate("() => sel")
+    page.keyboard.press("a")
+    return start_i, after_s, page.evaluate("() => sel")
+
+
+def test_undo_after_nudges(page):
+    scan_i = _focus_first_scan(page)
+    before = _pose(page, scan_i)
+    _press(page, "ArrowRight", 20)
     moved = _pose(page, scan_i)
     assert moved["x"] != before["x"], "20 presses of ArrowRight did not move the scan at all"
 
@@ -80,22 +107,18 @@ def test_multiselect_move_same_delta(page):
 
 
 def test_plain_arrows_move_xy(page):
-    _goto(page)
-    scan_i = _select_scan_row(page, 0)
-    _click_empty_props_area(page)
+    scan_i = _focus_first_scan(page)
     step = _keyboard_step_m(page)
     before = _pose(page, scan_i)
 
-    for _ in range(5):
-        page.keyboard.press("ArrowRight")
+    _press(page, "ArrowRight", 5)
     after_right = _pose(page, scan_i)
     assert abs((after_right["x"] - before["x"]) - 5 * step) < 1e-6, (
         f"5x ArrowRight moved x by {after_right['x']-before['x']!r}, expected exactly 5*{step!r}"
     )
     assert after_right["y"] == before["y"], "ArrowRight changed y too"
 
-    for _ in range(3):
-        page.keyboard.press("ArrowUp")
+    _press(page, "ArrowUp", 3)
     after_up = _pose(page, scan_i)
     assert abs((after_up["y"] - after_right["y"]) - 3 * step) < 1e-6, (
         f"3x ArrowUp moved y by {after_up['y']-after_right['y']!r}, expected exactly 3*{step!r}"
@@ -106,41 +129,26 @@ def test_plain_arrows_move_xy(page):
 
 def test_ctrl_arrows_yaw_and_height(page):
     """Yaw pivots on the cloud's 3D centre, so x/y change while the pivot's world position does not."""
-    _goto(page)
-    scan_i = _select_scan_row(page, 0)
-    _click_empty_props_area(page)
-    step = _keyboard_step_m(page)
-    rot_deg = _rot_step_deg(page)
+    scan_i = _focus_first_scan(page)
+    step, rot_deg = _keyboard_step_m(page), _rot_step_deg(page)
     before = _pose(page, scan_i)
     centre_before = _world_centre(page, scan_i)
 
-    for _ in range(3):
-        page.keyboard.press("Control+ArrowRight")
+    _press(page, "Control+ArrowRight", 3)
     after_yaw = _pose(page, scan_i)
-    got_deg = (after_yaw["yaw"] - before["yaw"]) * 180 / 3.141592653589793
-    assert abs(got_deg - 3 * rot_deg) < 1e-6, (
-        f"3x Ctrl+ArrowRight turned yaw by {got_deg!r} deg, expected exactly 3*{rot_deg!r}"
-    )
-    centre_after_yaw = _world_centre(page, scan_i)
-    for a, b in zip(centre_before, centre_after_yaw):
-        assert abs(a - b) < 1e-6, (
-            f"Ctrl+ArrowRight (yaw) moved the pivot: {centre_before} -> {centre_after_yaw}"
-        )
+    got_deg = _turned_deg(before, after_yaw, "yaw")
+    assert abs(got_deg - 3 * rot_deg) < 1e-6, f"3x Ctrl+ArrowRight turned yaw by {got_deg!r} deg, expected 3*{rot_deg!r}"
+    _assert_pivot_held(page, scan_i, centre_before, "Ctrl+ArrowRight (yaw)")
 
-    for _ in range(2):
-        page.keyboard.press("Control+ArrowUp")
+    _press(page, "Control+ArrowUp", 2)
     after_z = _pose(page, scan_i)
     assert abs((after_z["dz"] - after_yaw["dz"]) - 2 * step) < 1e-6, (
         f"2x Ctrl+ArrowUp moved height by {after_z['dz']-after_yaw['dz']!r}, expected exactly 2*{step!r}"
     )
 
-    for _ in range(4):
-        page.keyboard.press("Control+ArrowLeft")
-    after_yaw2 = _pose(page, scan_i)
-    got_deg2 = (after_yaw2["yaw"] - after_z["yaw"]) * 180 / 3.141592653589793
-    assert abs(got_deg2 - (-4 * rot_deg)) < 1e-6, (
-        f"4x Ctrl+ArrowLeft turned yaw by {got_deg2!r} deg, expected exactly -4*{rot_deg!r}"
-    )
+    _press(page, "Control+ArrowLeft", 4)
+    got_deg2 = _turned_deg(after_z, _pose(page, scan_i), "yaw")
+    assert abs(got_deg2 - (-4 * rot_deg)) < 1e-6, f"4x Ctrl+ArrowLeft turned yaw by {got_deg2!r} deg, expected -4*{rot_deg!r}"
     print(f"    turn step={rot_deg}deg, keyboard step={step:.4f}m: "
           f"3xCtrl+Right -> {got_deg:.3f}deg, 2xCtrl+Up -> dz={after_z['dz']-after_yaw['dz']:.4f}m, "
           f"4xCtrl+Left -> {got_deg2:.3f}deg")
@@ -149,41 +157,29 @@ def test_ctrl_arrows_yaw_and_height(page):
 def test_alt_arrows_tilt_pitch_and_roll(page):
     """Pitch and roll by key press. They pivot on the cloud's 3D centre, so x/y/dz change while the pivot's world
     position does not."""
-    _goto(page)
-    scan_i = _select_scan_row(page, 0)
-    _click_empty_props_area(page)
+    scan_i = _focus_first_scan(page)
     rot_deg = _rot_step_deg(page)
     before = _pose(page, scan_i)
     centre_before = _world_centre(page, scan_i)
 
-    for _ in range(4):
-        page.keyboard.press("Alt+ArrowUp")
+    _press(page, "Alt+ArrowUp", 4)
     after_pitch = _pose(page, scan_i)
-    got_pitch_deg = (after_pitch["pitch"] - before["pitch"]) * 180 / 3.141592653589793
+    got_pitch_deg = _turned_deg(before, after_pitch, "pitch")
     assert abs(got_pitch_deg - 4 * rot_deg) < 1e-6, (
         f"4x Alt+ArrowUp changed pitch by {got_pitch_deg!r} deg, expected exactly 4*{rot_deg!r}"
     )
     assert after_pitch["roll"] == before["roll"], "Alt+ArrowUp (pitch) changed roll too"
     assert after_pitch["yaw"] == before["yaw"], "Alt+ArrowUp (pitch) changed yaw too"
-    centre_after_pitch = _world_centre(page, scan_i)
-    for a, b in zip(centre_before, centre_after_pitch):
-        assert abs(a - b) < 1e-6, (
-            f"Alt+ArrowUp (pitch) moved the pivot: {centre_before} -> {centre_after_pitch}"
-        )
+    _assert_pivot_held(page, scan_i, centre_before, "Alt+ArrowUp (pitch)")
 
-    for _ in range(2):
-        page.keyboard.press("Alt+ArrowRight")
+    _press(page, "Alt+ArrowRight", 2)
     after_roll = _pose(page, scan_i)
-    got_roll_deg = (after_roll["roll"] - after_pitch["roll"]) * 180 / 3.141592653589793
+    got_roll_deg = _turned_deg(after_pitch, after_roll, "roll")
     assert abs(got_roll_deg - 2 * rot_deg) < 1e-6, (
         f"2x Alt+ArrowRight changed roll by {got_roll_deg!r} deg, expected exactly 2*{rot_deg!r}"
     )
     assert after_roll["pitch"] == after_pitch["pitch"], "Alt+ArrowRight (roll) changed pitch too"
-    centre_after_roll = _world_centre(page, scan_i)
-    for a, b in zip(centre_before, centre_after_roll):
-        assert abs(a - b) < 1e-6, (
-            f"Alt+ArrowRight (roll) moved the pivot: {centre_before} -> {centre_after_roll}"
-        )
+    _assert_pivot_held(page, scan_i, centre_before, "Alt+ArrowRight (roll)")
     print(f"    turn step={rot_deg}deg: 4xAlt+Up -> pitch={got_pitch_deg:.3f}deg, "
           f"2xAlt+Right -> roll={got_roll_deg:.3f}deg, pivot held at {centre_before}")
 
@@ -191,19 +187,12 @@ def test_alt_arrows_tilt_pitch_and_roll(page):
 def test_a_and_s_cycle_scan_list_not_wasd_move(page):
     """A/S cycle the scan list, and W and D are unbound: checks both, so an old binding still live underneath would be
     caught."""
-    _goto(page)
-    _select_scan_row(page, 0)
-    _click_empty_props_area(page)
+    _focus_first_scan(page)
     n = len(page.locator("#scanlist .scan").all())
     assert n >= 2, "need at least 2 scans to test list cycling"
 
-    start_i = page.evaluate("() => sel")
-    page.keyboard.press("s")
-    after_s = page.evaluate("() => sel")
+    start_i, after_s, after_a = _s_then_a(page)
     assert after_s != start_i, "'s' did not change the selection at all"
-
-    page.keyboard.press("a")
-    after_a = page.evaluate("() => sel")
     assert after_a == start_i, (
         f"'a' should undo the 's' move (previous in the list); started at {start_i}, "
         f"after s+a landed at {after_a}"
@@ -283,12 +272,9 @@ def test_letter_hotkeys_match_their_buttons(page):
     # feature that forced Z/L to be picked instead of S/A in the first place.
     _select_scan_row(page, 0)
     _click_empty_props_area(page)
-    start_i = page.evaluate("() => sel")
-    page.keyboard.press("s")
-    after_s = page.evaluate("() => sel")
+    start_i, after_s, after_a = _s_then_a(page)
     assert after_s != start_i, "'s' must still cycle the scan list, unaffected by the Z reassignment"
-    page.keyboard.press("a")
-    assert page.evaluate("() => sel") == start_i, "'a' must still cycle back, unaffected by the L reassignment"
+    assert after_a == start_i, "'a' must still cycle back, unaffected by the L reassignment"
 
     help_text = page.locator("#hotkeyHelp").inner_text()
     for letter in "NMRLEXYZVHGCTKW":

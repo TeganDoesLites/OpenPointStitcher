@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 
 import numpy as np
+import pytest
 
 from open_point_stitch.placement import Placement  # noqa: E402
 from open_point_stitch.lib.poses import yaw_matrix3  # noqa: E402
@@ -12,67 +13,42 @@ from open_point_stitch.server import (  # noqa: E402
 )
 
 
+def _root_and_child():
+    """The root's placed pose (tilted), the pose graph's own arbitrary solved frame for it, the child's solved pose and
+    the correction that lands the root on its placement. The child's TRUE relative pose is pure yaw + translation,
+    matching the "4 DOF, not 6" architecture."""
+    root_target = Placement(name="root", pitch_deg=8.0, roll_deg=-5.0, yaw_deg=30.0, tx=1.0, ty=2.0, tz=0.3).matrix()
+    root_solved = np.eye(4)
+    root_solved[:3, 3] = [0.4, -0.6, 0.1]
+    child_rel = np.eye(4)
+    child_rel[:3, :3] = yaw_matrix3(15.0)
+    child_rel[:3, 3] = [3.0, -1.0, 0.0]
+    return root_target, root_solved, root_solved @ child_rel, root_target @ np.linalg.inv(root_solved)
+
+
 def test_uncorrected_correction_leaks_the_root_tilt_into_the_child():
     """Applying the full correction (root's tilt included) to a child with zero relative tilt leaves the root's tilt
     as a residual on the child. Confirms the failure the fix addresses."""
-    root_target = Placement(name="root", pitch_deg=8.0, roll_deg=-5.0, yaw_deg=30.0,
-                            tx=1.0, ty=2.0, tz=0.3).matrix()
-    # The pose graph's own arbitrary solved frame for the root - not the same
-    # as root_target, which is exactly the point of needing a correction.
-    root_solved = np.eye(4)
-    root_solved[:3, 3] = [0.4, -0.6, 0.1]
-
-    # Child's TRUE relative pose to the root is pure yaw + translation - no
-    # tilt at all, matching the "4 DOF, not 6" architecture.
-    child_rel = np.eye(4)
-    child_rel[:3, :3] = yaw_matrix3(15.0)
-    child_rel[:3, 3] = [3.0, -1.0, 0.0]
-    child_solved = root_solved @ child_rel
-
-    correction = root_target @ np.linalg.inv(root_solved)
-    world_child_uncorrected = correction @ child_solved
-
-    _, _, _, _, tilt_deg = _decompose_pose(world_child_uncorrected, np.eye(3))
+    root_target, _, child_solved, correction = _root_and_child()
+    _, _, _, _, tilt_deg = _decompose_pose(correction @ child_solved, np.eye(3))
     root_tilt_magnitude = np.degrees(np.arccos(np.clip(root_target[2, 2], -1.0, 1.0)))
     assert tilt_deg > 5.0, "expected the child to inherit a large residual tilt from the root"
-    assert abs(tilt_deg - root_tilt_magnitude) < 1.0, (
-        "the leaked tilt should track the root's own tilt magnitude"
-    )
+    assert abs(tilt_deg - root_tilt_magnitude) < 1.0, "the leaked tilt should track the root's own tilt magnitude"
 
 
 def test_yaw_only_correction_gives_the_child_a_near_zero_residual():
-    """The fix: applying only the yaw+translation part of `correction` to the
-    child leaves its reported residual tilt near zero, matching its true
-    (zero-tilt) relative pose - not the root's tilt."""
-    root_target = Placement(name="root", pitch_deg=8.0, roll_deg=-5.0, yaw_deg=30.0,
-                            tx=1.0, ty=2.0, tz=0.3).matrix()
-    root_solved = np.eye(4)
-    root_solved[:3, 3] = [0.4, -0.6, 0.1]
-
-    child_rel = np.eye(4)
-    child_rel[:3, :3] = yaw_matrix3(15.0)
-    child_rel[:3, 3] = [3.0, -1.0, 0.0]
-    child_solved = root_solved @ child_rel
-
-    correction = root_target @ np.linalg.inv(root_solved)
-    correction_yaw_only = _yaw_and_translation_only(correction)
-    world_child_fixed = correction_yaw_only @ child_solved
-
-    _, _, _, _, tilt_deg = _decompose_pose(world_child_fixed, np.eye(3))
+    """The fix: applying only the yaw+translation part of `correction` to the child leaves its reported residual tilt
+    near zero, matching its true (zero-tilt) relative pose - not the root's tilt."""
+    _, _, child_solved, correction = _root_and_child()
+    _, _, _, _, tilt_deg = _decompose_pose(_yaw_and_translation_only(correction) @ child_solved, np.eye(3))
     assert tilt_deg < 1e-6, f"child's true-zero tilt should survive the fix, got {tilt_deg}deg"
 
 
 def test_root_itself_still_lands_exactly_on_its_placed_pose():
-    """The root needs no correction at all - it is already exactly its own
-    placed pose by construction, with or without the fix."""
-    root_target = Placement(name="root", pitch_deg=8.0, roll_deg=-5.0, yaw_deg=30.0,
-                            tx=1.0, ty=2.0, tz=0.3).matrix()
-    root_solved = np.eye(4)
-    root_solved[:3, 3] = [0.4, -0.6, 0.1]
-
-    correction = root_target @ np.linalg.inv(root_solved)
-    world_root = correction @ root_solved
-    assert np.allclose(world_root, root_target, atol=1e-9)
+    """The root needs no correction at all - it is already exactly its own placed pose by construction, with or
+    without the fix."""
+    root_target, root_solved, _, correction = _root_and_child()
+    assert np.allclose(correction @ root_solved, root_target, atol=1e-9)
 
 
 def test_yaw_and_translation_only_preserves_pure_yaw_transforms():
@@ -151,37 +127,20 @@ def test_a_dropped_tilt_keeps_the_scans_centre_not_its_origin():
     assert np.allclose(same, 0.0) and none < 1e-6
 
 
-def test_layout_bound_trips_when_the_mean_seed_shift_is_too_large():
-    """Several scans each moving a little can be a systemic problem even when none breaks its per-scan bound."""
-    shifts = {"a": 0.30, "b": 0.25, "c": 0.35, "d": 0.0}  # d: root, or already capped
-    tripped, mean_m = _layout_bound_check(shifts, bound_mean_m=0.20)
-    assert tripped is True
-    assert abs(mean_m - 0.225) < 1e-9
-
-
-def test_layout_bound_does_not_trip_under_the_mean():
-    """A handful of genuinely small moves must not decline the whole run - the
-    bound is a real bound, not a de facto always-off switch."""
-    shifts = {"a": 0.05, "b": 0.02, "c": 0.10, "d": 0.0}
-    tripped, mean_m = _layout_bound_check(shifts, bound_mean_m=0.20)
-    assert tripped is False
-    assert abs(mean_m - 0.0425) < 1e-9
-
-
-def test_layout_bound_zero_scans_never_trips():
-    """No candidate scans (e.g. every scan in the run was locked) - nothing to
-    average, so the bound cannot fire on an empty run."""
-    tripped, mean_m = _layout_bound_check({}, bound_mean_m=0.20)
-    assert tripped is False
-    assert mean_m == 0.0
-
-
-def test_layout_bound_already_capped_scans_pull_the_mean_down_not_out():
-    """A capped scan contributes its real 0.0 to the mean rather than being dropped from it."""
-    shifts = {"wild": 0.60, "steady_1": 0.0, "steady_2": 0.0, "steady_3": 0.0}
-    tripped, mean_m = _layout_bound_check(shifts, bound_mean_m=0.20)
-    assert abs(mean_m - 0.15) < 1e-9
-    assert tripped is False  # 0.15 < 0.20: diluted by the steady scans, as intended
+@pytest.mark.parametrize("shifts, mean, tripped", [
+    ({"a": 0.30, "b": 0.25, "c": 0.35, "d": 0.0}, 0.225, True),      # d: root, or already capped
+    ({"a": 0.05, "b": 0.02, "c": 0.10, "d": 0.0}, 0.0425, False),
+    ({}, 0.0, False),
+    ({"wild": 0.60, "steady_1": 0.0, "steady_2": 0.0, "steady_3": 0.0}, 0.15, False),
+], ids=["trips_when_the_mean_seed_shift_is_too_large", "does_not_trip_under_the_mean", "zero_scans_never_trips",
+        "already_capped_scans_pull_the_mean_down_not_out"])
+def test_layout_bound(shifts, mean, tripped):
+    """Several scans each moving a little can be a systemic problem even when none breaks its per-scan bound; a
+    handful of small moves must not decline the run; an empty run (every scan locked) cannot fire it; a capped scan
+    adds its real 0.0 to the mean rather than being dropped from it."""
+    got_tripped, mean_m = _layout_bound_check(shifts, bound_mean_m=0.20)
+    assert got_tripped is tripped
+    assert abs(mean_m - mean) < 1e-9
 
 
 def test_the_shipped_settings_name_no_venues_scans():
@@ -226,8 +185,5 @@ def test_preview_workers_stop_when_idle_and_start_again_for_new_work():
         assert pool.submit(pow, 3, 2).result(timeout=60) == 9, "the pool did not start again for new work"
     finally:
         pool.shutdown(wait=True)
-    try:
+    with pytest.raises(RuntimeError):
         pool.submit(pow, 2, 2)
-        raise AssertionError("a closed pool accepted work")
-    except RuntimeError:
-        pass

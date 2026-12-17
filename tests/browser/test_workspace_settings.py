@@ -1,9 +1,8 @@
 """Browser tests: The settings panel: help, explanations and what saves."""
 from __future__ import annotations
 
-import os
 
-from helpers import (BENCH_URL, LOAD_TIMEOUT_MS, PROJECT_DIR, _goto, _saved_settings, call)
+from helpers import (_open_settings, _reload, BENCH_URL, _goto, _saved_settings, call)
 
 
 def test_note_toggles_hide_explanations_by_default_and_remember_state(page):
@@ -26,15 +25,7 @@ def test_note_toggles_hide_explanations_by_default_and_remember_state(page):
     assert excl_hidden, "revealing one section's note must not reveal another's"
 
     # Wait for scans to finish loading, as _goto does: the static .note element exists before initNoteToggles runs.
-    page.reload(wait_until="domcontentloaded")
-    page.wait_for_function(
-        """() => {
-            const rows = document.querySelectorAll('#scanlist .scan');
-            if (!rows.length) return false;
-            return [...rows].every(r => !r.textContent.includes('building preview'));
-        }""",
-        timeout=LOAD_TIMEOUT_MS,
-    )
+    _reload(page)
     still_open = page.evaluate(
         '() => !document.querySelector(\'.note[data-notegroup="floorHeight"]\').hidden'
     )
@@ -93,8 +84,7 @@ def test_settings_help_link_opens_help_at_that_settings_own_entry(page):
     """A setting's "?" opens Help on the "Settings, explained" tab, scrolled to that setting's entry. Checked on
     Detector voting, which is on a different Settings tab from the default."""
     _goto(page)
-    page.locator('.menubtn[data-menu="menuSettings"]').click()
-    page.locator('button[role="tab"]:has-text("Aligning")').click()
+    _open_settings(page, "Aligning")
     assert not page.locator('[data-menu-modal="menuHelp"]').is_visible(), "Help is already open before the '?' is clicked"
 
     page.locator('[data-setting="cbDetectorVote"] .mc-help-link').click()
@@ -115,12 +105,10 @@ def test_settings_help_link_opens_help_at_that_settings_own_entry(page):
     print("    Detector voting's '?' (Aligning tab) opened Help on Settings-explained, scrolled to its own entry")
 
 
-def test_exclusions_and_removals_list_apart_and_the_export_setting_saves_with_its_help(page):
+def test_exclusions_and_removals_list_apart_and_the_export_setting_saves_with_its_help(page, project_file):
     """An exclude region and a review removal each show in their own list; the export setting has hover text, saves to
     the project, survives a reload, and its "?" opens its Help entry."""
-    # The page autosaves settled changes, so the two made-up regions can reach the file: put it back after.
-    placement_path = os.path.join(PROJECT_DIR, "placement.json") if PROJECT_DIR else ""
-    original = open(placement_path, "rb").read() if placement_path and os.path.exists(placement_path) else None
+    # The page autosaves settled changes, so the two made-up regions can reach the file: project_file puts it back.
     _goto(page)
     page.evaluate("""() => {
         const s = S[0], box = {scan: s.name, points: [], centroid: [0, 0, 0], extent: [0.5, 0.5, 0.5], n_points: 3};
@@ -131,8 +119,7 @@ def test_exclusions_and_removals_list_apart_and_the_export_setting_saves_with_it
     assert page.locator("#exclusionsList .projectRow").count() == 1, "the exclusions list did not hold exactly the region"
 
     settings_url = f"{BENCH_URL}/api/settings"
-    page.locator('.menubtn[data-menu="menuSettings"]').click()
-    page.locator('button[role="tab"]:has-text("Exporting")').click()
+    _open_settings(page, "Exporting")
     setting = page.locator('[data-setting="cbExportKeepsExcluded"]')
     assert "still exported" in (setting.get_attribute("title") or ""), "the setting has no hover description"
     box = page.locator("#cbExportKeepsExcluded")
@@ -143,20 +130,15 @@ def test_exclusions_and_removals_list_apart_and_the_export_setting_saves_with_it
         assert call(settings_url, "GET", timeout=10).get("export_keeps_excluded") is False, (
             "unticking did not reach the project")
         _goto(page)
-        page.locator('.menubtn[data-menu="menuSettings"]').click()
-        page.locator('button[role="tab"]:has-text("Exporting")').click()
+        _open_settings(page, "Exporting")
         assert not page.locator("#cbExportKeepsExcluded").is_checked(), "the setting did not survive a reload"
         page.locator('[data-setting="cbExportKeepsExcluded"] .mc-help-link').click()
         entry = page.locator("#help-cbExportKeepsExcluded")
         assert entry.is_visible() and "thick band" in entry.inner_text(), "the '?' did not open this setting's Help entry"
     finally:
-        if original is not None:
-            page.goto("about:blank")                  # off the page first, so it cannot autosave over the restore
-            with open(placement_path, "wb") as fh:
-                fh.write(original)
+        project_file.put_back(page)
         _goto(page)
-        page.locator('.menubtn[data-menu="menuSettings"]').click()
-        page.locator('button[role="tab"]:has-text("Exporting")').click()
+        _open_settings(page, "Exporting")
         if not page.locator("#cbExportKeepsExcluded").is_checked():
             with page.expect_response(lambda r: r.url == settings_url and r.request.method == "POST"):
                 page.locator("#cbExportKeepsExcluded").click()
@@ -205,8 +187,7 @@ def test_settings_by_stage_save_reload_and_reach_the_server(page):
     assert str(saved.get("range_limit_m")) == "6" and str(saved.get("stray_std_ratio")) == "2.0", saved
     try:
         _goto(page)
-        page.locator('.menubtn[data-menu="menuSettings"]').click()
-        page.locator('button[role="tab"]:has-text("Preparing scans")').click()
+        _open_settings(page, "Preparing scans")
         assert page.locator("#rangeLimit").input_value() == "6" and page.locator("#levelTilt").input_value() == "15", (
             "the settings did not come back after a reload"
         )

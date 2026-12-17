@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 
+import pytest
 import numpy as np
 
 from open_point_stitch.report import transform_error_against  # noqa: E402
@@ -37,8 +38,5 @@ def test_a_real_directional_mismatch_still_reads_as_a_real_error():
 
 def test_mismatched_pair_names_raise_rather_than_silently_compare():
     T = yaw_transform(0.0, [0.0, 0.0, 0.0])
-    try:
+    with pytest.raises(ValueError):
         transform_error_against(T, "a", "b", T, "a", "c")
-        raise AssertionError("expected a ValueError for comparing unrelated pairs")
-    except ValueError:
-        pass

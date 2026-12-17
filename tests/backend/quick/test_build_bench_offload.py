@@ -10,25 +10,13 @@ import tempfile
 import numpy as np
 
 import build_bench  # noqa: E402
-
-
-def _write_room(path: str, seed: int) -> None:
-    rng = np.random.default_rng(seed)
-    floor = np.column_stack([rng.uniform(0, 6, 5000), rng.uniform(0, 4, 5000), rng.normal(0, 0.004, 5000)])
-    wall_a = np.column_stack([rng.uniform(0, 6, 3000), rng.normal(0, 0.004, 3000), rng.uniform(0, 2.6, 3000)])
-    wall_b = np.column_stack([rng.normal(0, 0.004, 3000), rng.uniform(0, 4, 3000), rng.uniform(0, 2.6, 3000)])
-    pts = np.vstack([floor, wall_a, wall_b])
-    rgb = rng.integers(0, 256, size=(len(pts), 3))
-    with open(path, "w") as fh:
-        fh.write(f"{len(pts)}\n")
-        for p, c in zip(pts, rgb):
-            fh.write(f"{p[0]:.4f} {p[1]:.4f} {p[2]:.4f} {c[0]} {c[1]} {c[2]}\n")
+from rooms import write_corner_room as _write_room
 
 
 def test_offloaded_payload_is_identical_to_in_process():
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "room.pts")
-        _write_room(path, seed=1)
+        _write_room(path, 1)
         cache_a = os.path.join(tmp, "cache_a")
         cache_b = os.path.join(tmp, "cache_b")
 
@@ -52,7 +40,7 @@ def test_offloaded_payload_is_identical_to_in_process():
 def test_a_second_call_through_the_pool_hits_the_cache():
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "room.pts")
-        _write_room(path, seed=2)
+        _write_room(path, 2)
         cache_dir = os.path.join(tmp, "cache")
 
         ctx = multiprocessing.get_context("spawn")
@@ -66,24 +54,10 @@ def test_a_second_call_through_the_pool_hits_the_cache():
         assert first == second
 
 
-def _write_tipped_room(path: str, deg: float) -> None:
-    """The room with its floor 1.2 m below the scanner, then tipped `deg` about x, as a raked floor would look."""
-    _write_room(path, seed=4)
-    with open(path) as fh:
-        rows = [ln.split() for ln in fh.read().splitlines()[1:]]
-    pts = np.array([[float(v) for v in r[:3]] for r in rows]) - [0.0, 0.0, 1.2]
-    a = np.radians(deg)
-    pts = pts @ np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]]).T
-    with open(path, "w") as fh:
-        fh.write(f"{len(pts)}\n")
-        for p, r in zip(pts, rows):
-            fh.write(f"{p[0]:.4f} {p[1]:.4f} {p[2]:.4f} {r[3]} {r[4]} {r[5]}\n")
-
-
 def test_keeping_the_iphones_level_leaves_the_scan_unturned_and_still_finds_its_floor():
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "room.pts")
-        _write_tipped_room(path, 2.0)
+        _write_room(path, 4, drop=1.2, tip_deg=2.0)
         plain = build_bench.preview_options({})
         kept = build_bench.preview_options({}, keep_level_scans=["room"])
         p_plain, _ = build_bench.build_scan_payload_cached(path, os.path.join(tmp, "a"), None, None, plain)
@@ -103,7 +77,7 @@ def test_keeping_the_iphones_level_leaves_the_scan_unturned_and_still_finds_its_
 def test_levelling_off_for_the_project_keeps_every_scan_at_the_iphones_level():
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "room.pts")
-        _write_tipped_room(path, 2.0)
+        _write_room(path, 4, drop=1.2, tip_deg=2.0)
         off = build_bench.preview_options({"level_tilt_deg": 0})
         p_off, _ = build_bench.build_scan_payload_cached(path, os.path.join(tmp, "a"), None, None, off)
         assert np.allclose(p_off["level_rotation"], np.eye(3)), p_off["level_rotation"]
@@ -115,16 +89,7 @@ def test_the_levelling_setting_reaches_the_worker_and_its_saved_preview_is_found
     # be passed in and be part of the cache key.
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "room.pts")
-        _write_room(path, seed=3)
-        with open(path) as fh:
-            rows = [ln.split() for ln in fh.read().splitlines()[1:]]
-        pts = np.array([[float(v) for v in r[:3]] for r in rows])
-        a = np.radians(5.0)                                   # the whole room tipped 5 degrees
-        pts = pts @ np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]]).T
-        with open(path, "w") as fh:
-            fh.write(f"{len(pts)}\n")
-            for p, r in zip(pts, rows):
-                fh.write(f"{p[0]:.4f} {p[1]:.4f} {p[2]:.4f} {r[3]} {r[4]} {r[5]}\n")
+        _write_room(path, 3, tip_deg=5.0)                     # the whole room tipped 5 degrees
         strict = build_bench.preview_options({"level_tilt_deg": 3})
         loose = build_bench.preview_options({})
         ctx = multiprocessing.get_context("spawn")

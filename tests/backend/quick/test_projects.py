@@ -1,6 +1,7 @@
 """project.py: project folders, imports and uploads, and removing a scan from a project and putting it back."""
 from __future__ import annotations
 
+import pytest
 import json
 import os
 import tempfile
@@ -20,11 +21,8 @@ def _make_pts(path: str, n: int = 3) -> None:
 
 def test_sanitize_rejects_traversal_and_empty():
     for bad in ("", "   ", "../evil", "/etc/passwd", "a" * 65, "..", "."):
-        try:
+        with pytest.raises(pj.InvalidProjectName):
             pj.sanitize_project_name(bad)
-            raise AssertionError(f"expected {bad!r} to be rejected")
-        except pj.InvalidProjectName:
-            pass
 
 
 def test_sanitize_accepts_ordinary_names():
@@ -46,11 +44,8 @@ def test_create_project_makes_scans_raw_and_empty_file():
 def test_create_project_twice_refuses():
     with tempfile.TemporaryDirectory() as root:
         pj.create_project(root, "My Venue")
-        try:
+        with pytest.raises(FileExistsError):
             pj.create_project(root, "My Venue")
-            raise AssertionError("expected FileExistsError on the second create")
-        except FileExistsError:
-            pass
 
 
 def test_import_copies_without_touching_source():
@@ -134,12 +129,8 @@ def test_a_project_with_no_scans_says_so_and_stays_closed():
     with tempfile.TemporaryDirectory() as root:
         pj.create_project(root, "empty")
         s = Session(root, root, root)
-        try:
+        with pytest.raises(ProjectHasNoScans):
             s.open_project("empty")
-        except ProjectHasNoScans:
-            pass
-        else:
-            raise AssertionError("an empty project opened")
         assert s.app is None and s.active_project is None
         try:
             s.open_project("missing")
@@ -430,11 +421,8 @@ def test_a_removed_scan_file_is_moved_never_deleted_and_comes_back_under_its_own
         with open(os.path.join(raw, "kitchen.pts"), "rb") as fh:
             body = fh.read()
         for bad in ("../kitchen", "kitchen.pts", "nope", ""):
-            try:
+            with pytest.raises(KeyError):
                 pj.move_scan_out(pdir, bad)
-                raise AssertionError(f"{bad!r} was taken out")
-            except KeyError:
-                pass
         src, dest = pj.move_scan_out(pdir, "kitchen")
         assert not os.path.exists(src) and os.path.dirname(dest) == pj.removed_scans_dir(pdir)
         pj.write_removal_note(dest, "kitchen", "kitchen.pts", {"scans": [{"name": "kitchen"}]}, None)
@@ -447,21 +435,15 @@ def test_a_removed_scan_file_is_moved_never_deleted_and_comes_back_under_its_own
         assert {r["file"] for r in listed} == {"kitchen.pts", "kitchen (2).pts"}
         assert {r["name"] for r in listed} == {"kitchen"}
         for bad in ("../scans-raw/x.pts", "kitchen.pts.json", "missing.pts"):
-            try:
+            with pytest.raises(KeyError):
                 pj.move_scan_back(pdir, bad)
-                raise AssertionError(f"{bad!r} was put back")
-            except KeyError:
-                pass
         name, removed, note = pj.move_scan_back(pdir, "kitchen.pts")
         assert name == "kitchen" and removed == {"scans": [{"name": "kitchen"}]}
         with open(os.path.join(raw, "kitchen.pts"), "rb") as fh:
             assert fh.read() == body
         # The second copy cannot come back while one called kitchen is in the project.
-        try:
+        with pytest.raises(pj.DuplicateScan):
             pj.move_scan_back(pdir, "kitchen (2).pts")
-            raise AssertionError("put back over a scan already there")
-        except pj.DuplicateScan:
-            pass
         assert [r["taken"] for r in pj.list_removed_scans(pdir)] == [True]
 
 
@@ -492,11 +474,8 @@ def test_removing_a_scan_from_the_open_project_saves_a_version_first_and_restori
             dry = s.remove_scan("a", dry_run=True)
             assert dry["n_left"] == 1 and dry["summary"]["links"] == 1
             assert os.path.exists(os.path.join(pj.scans_raw_dir(pdir), "a.pts")), "a dry run moved the file"
-            try:
+            with pytest.raises(KeyError):
                 s.remove_scan("nope")
-                raise AssertionError("an unknown scan was removed")
-            except KeyError:
-                pass
             got = s.remove_scan("a")
             assert got["n_left"] == 1 and got["summary"]["links_dropped"] == 1
             assert sorted(os.listdir(pj.removed_scans_dir(pdir))) == ["a.pts", "a.pts.json"]
@@ -533,11 +512,8 @@ def test_removing_is_refused_while_a_job_runs_and_the_last_scan_closes_the_proje
             app = s.app
             app.jobs.any_running = lambda: True
             for attempt in (lambda: s.remove_scan("a"), lambda: s.restore_scan("p", "a.pts")):
-                try:
+                with pytest.raises(RuntimeError):
                     attempt()
-                    raise AssertionError("not refused while a job runs")
-                except RuntimeError:
-                    pass
             assert sorted(os.listdir(pj.scans_raw_dir(pdir))) == ["a.pts", "b.pts"]
             app.jobs.any_running = lambda: False
             s.remove_scan("a")
@@ -545,11 +521,8 @@ def test_removing_is_refused_while_a_job_runs_and_the_last_scan_closes_the_proje
             assert s.app is None and s.active_project is None
             app.wait_for_all()
             assert pj.list_projects(root)[0]["n_scans_raw"] == 0
-            try:
+            with pytest.raises(FileNotFoundError):
                 s.open_project("p")
-                raise AssertionError("an emptied project opened")
-            except FileNotFoundError:
-                pass
             s.restore_scan("p", "b.pts")                          # works with the project closed
             s.open_project("p")
             s.app.wait_for_all()
