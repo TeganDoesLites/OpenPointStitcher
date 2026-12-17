@@ -1,19 +1,15 @@
 """The pair screen (OPS-09): score every pair cheaply, try only each scan's best partners, keep the graph connected."""
 from __future__ import annotations
 
-import os
-import sys
 from types import SimpleNamespace
 
 import numpy as np
 import open3d as o3d
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-
-from open_point_stitch.align_grid import screen_pairs, screen_points, screen_score  # noqa: E402
-from open_point_stitch.config import PipelineConfig  # noqa: E402
-from open_point_stitch.lib.groups import connected_groups  # noqa: E402
-from open_point_stitch.pipeline import screen_candidate_pairs  # noqa: E402
+from open_point_stitch.align_grid import screen_pairs, screen_points, screen_score
+from open_point_stitch.config import PipelineConfig
+from open_point_stitch.lib.groups import connected_groups
+from open_point_stitch.pipeline import screen_candidate_pairs
 
 
 def _yaw(deg):
@@ -164,7 +160,3 @@ def test_per_scan_work_runs_once_per_cloud():
     work(a, np.eye(3), k=2)
     assert len(calls) == 5
 
-
-if __name__ == "__main__":
-    from support import run_tests
-    raise SystemExit(run_tests(globals()))
