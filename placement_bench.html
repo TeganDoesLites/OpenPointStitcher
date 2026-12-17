@@ -4586,7 +4586,7 @@ function revertSelectedToAsImported(){
 // Set yaw/pitch/roll to exactly 0 for every selected scan, about its own centre (so the stored x/y move): an absolute
 // reset per scan. setPose() skips locked scans.
 function resetRotationSelected(){
-  const scans=[...selection].map(i=>S[i]).filter(Boolean);
+  const scans=selectedScansList();
   if(!scans.length)return;
   if(jobRunning)return; // see bRevertOne's handler above
   if(viewAsImported)return; // setPose() would no-op anyway, but pushUndo() must not run
@@ -4834,29 +4834,24 @@ $('mDeselect').onclick=()=>{
 };
 // Batch actions on the multi-selection. Hide/show and lock/unlock: any on -> all off, else all on.
 function selectedScansList(){ return [...selection].map(i=>S[i]).filter(Boolean); }
-$('mBatchVis').onclick=()=>{
-  closeAllMenus();
-  const scans=selectedScansList(); if(!scans.length)return;
+// An Edit menu item that acts on the selected scans: closes the menus, and does nothing when none is selected.
+function batchMenuItem(id,act){
+  $(id).onclick=()=>{
+    closeAllMenus();
+    const scans=selectedScansList(); if(scans.length) act(scans);
+  };
+}
+// Majority rule: bring the whole selection to the state most of it is already in, then flip.
+function flipByMajority(scans,key){
   pushUndo();
-  // Majority rule: bring the whole selection to the state most of it is already in, then flip.
-  const showAll=scans.filter(s=>s.vis).length*2<=scans.length;
-  scans.forEach(s=>{ s.vis=showAll; });
-  glRebuildPoints();
-  renderAll();
-};
-$('mBatchLock').onclick=()=>{
-  closeAllMenus();
-  const scans=selectedScansList(); if(!scans.length)return;
-  pushUndo();
-  const lockAll=scans.filter(s=>s.lock).length*2<=scans.length;  // majority rule, as above
-  scans.forEach(s=>{ s.lock=lockAll; });
-  renderAll();
-};
+  const on=scans.filter(s=>s[key]).length*2<=scans.length;
+  scans.forEach(s=>{ s[key]=on; });
+}
+batchMenuItem('mBatchVis',scans=>{ flipByMajority(scans,'vis'); glRebuildPoints(); renderAll(); });
+batchMenuItem('mBatchLock',scans=>{ flipByMajority(scans,'lock'); renderAll(); });
 if($('mHeldBack')) $('mHeldBack').onclick=()=>{ closeAllMenus();
   if(heldBack.length) heldBackShow(0); else appendStatus('no held-back moves from the last run (or every one has been accepted or moved since).'); };
-$('mBatchReset').onclick=()=>{
-  closeAllMenus();
-  const scans=selectedScansList(); if(!scans.length)return;
+batchMenuItem('mBatchReset',scans=>{
   if(viewAsImported)return; // setPose() would no-op anyway, but pushUndo() must not run
   pushUndo();
   // Reset means back to the hand placement (s.human*), never the world origin.
@@ -4865,11 +4860,9 @@ $('mBatchReset').onclick=()=>{
     setPose(s,{x:s.humanX, y:s.humanY, yaw:s.humanYaw, dz:s.humanDz, pitch:s.humanPitch, roll:s.humanRoll});
   });
   renderAll();
-};
-$('mBatchRemove').onclick=()=>{
-  closeAllMenus();
-  const scans=selectedScansList(); if(!scans.length)return;
-  // Removal from the bench's sidebar and viewport for this session only; not a run exclusion.
+});
+batchMenuItem('mBatchRemove',scans=>{
+  // Removal from the workspace's sidebar and viewport for this session only; not a run exclusion.
   pushUndo();
   scans.forEach(s=>{ s.deleted=true; s.vis=false; });
   // Something must always be selected: if every remaining scan left the selection, fall back to the first in
@@ -4883,12 +4876,12 @@ $('mBatchRemove').onclick=()=>{
   }
   glRebuildPoints();
   renderAll();
-};
+});
 
 // Right-click menu: one menu, two triggers, both via openScanContextMenu. Items reuse the Edit menu buttons
 // (.click()).
 function revertSelectionToAsImported(){
-  const scans=[...selection].map(i=>S[i]).filter(Boolean);
+  const scans=selectedScansList();
   if(!scans.length)return;
   if(jobRunning)return;
   if(viewAsImported)return; // setPose() would no-op anyway, but pushUndo() must not run
