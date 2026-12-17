@@ -98,10 +98,12 @@ def test_settle_to_measurements_moves_the_other_scan_until_the_tape_reads_true(p
     _goto(page)
     got = page.evaluate("""() => {
       const keepS = S, keepM = measurements, keepO = drawOrder;
-      const pts = []; for (let i = 0; i < 400; i++) pts.push([0.1 + 3.8 * (i % 20) / 20, 0.1 + 3.8 * (i / 20 | 0) / 20]);
+      // Floor points (h = 0) across the room, so each wall's face is read from the floor, not guessed: a guessed face
+      // can point out of the room, and settle leaves out a measurement to a wall seen from behind.
+      const pts = []; for (let i = 0; i < 1600; i++) pts.push([0.1 + 3.8 * (i % 40) / 40, 0.1 + 3.8 * (i / 40 | 0) / 40]);
       const seg = (x1, y1, x2, y2) => ({x1, y1, x2, y2, kind: 'full'});
       const scan = (name, x, walls) => ({name, ready: true, deleted: false, lock: false, x, y: 0, yaw: 0, humanX: x,
-        humanY: 0, humanYaw: 0, walls, wall_edits: [], xy: new Float32Array(pts.flat())});
+        humanY: 0, humanYaw: 0, walls, wall_edits: [], xy: new Float32Array(pts.flat()), h: new Float32Array(pts.length)});
       S = [scan('a', 0, [seg(0, 0, 0, 4), seg(0, 0, 4, 0)]), scan('b', 0.03, [seg(4, 0, 4, 4), seg(0, 0, 4, 0)])];
       drawOrder = [0, 1];
       measurements = [{id: 'm', a: {scan: 'a', wall: [0, 0, 0, 4], at: [0, 2]}, b: {scan: 'b', wall: [4, 0, 4, 4], at: [4, 2]},
@@ -123,6 +125,74 @@ def test_settle_to_measurements_moves_the_other_scan_until_the_tape_reads_true(p
     # with the matching sideways shift that keeps the shared south wall in place.
     assert abs(got["after"] - 4.0) < 0.002 and abs(got["dy"]) < 0.005 and abs(got["yaw"]) < 0.0035, got
     print(f"    layout read {got['before']:.3f} m, tape 4.000 m; settled to {got['after']:.4f} m by moving the other scan")
+
+
+# Three made-up scans in one 4 m room (floor points, so each wall's face is sure). Each sees the west, south and east
+# walls; b's copy of the east wall is BAD_M too far east. `body` runs with S, measurements and drawOrder swapped in
+# and appendStatus collecting into `said`; everything is put back after.
+_SETTLE_ROOM_JS = """
+      const keep = {S, measurements, drawOrder, appendStatus, draw, renderAll, pushUndo};
+      const floor = []; for (let i = 0; i < 30; i++) for (let j = 0; j < 30; j++) floor.push([0.1 + 3.8 * (i + 0.5) / 30, 0.1 + 3.8 * (j + 0.5) / 30]);
+      const seg = (x1, y1, x2, y2) => ({x1, y1, x2, y2, kind: 'full'});
+      const scan = (name, eastX) => madeUpScan(name, floor, new Array(floor.length).fill(0),
+        [seg(0, 0, 0, 4), seg(0, 0, 4, 0), seg(eastX, 0, eastX, 4)]);
+      S = [scan('a', 4), scan('b', 4 + BAD_M), scan('c', 4)];
+      drawOrder = [0, 1, 2];
+      const said = []; appendStatus = t => said.push(t); draw = () => {}; renderAll = () => {}; pushUndo = () => {};
+      _vwCache = null;
+      try { return body(); }
+      finally { ({S, measurements, drawOrder, appendStatus, draw, renderAll, pushUndo} = keep); _vwCache = null; }"""
+
+
+def _settle_room(page, bad_m, body):
+    return page.evaluate("() => {" + _MADE_UP_SCAN_JS + "\n      const BAD_M = " + repr(bad_m) +
+                         ";\n      const body = () => {" + body + "};" + _SETTLE_ROOM_JS + "\n    }")
+
+
+def test_settle_ignores_a_wall_copy_that_disagrees_and_says_so(page):
+    """Robust settle: three scans placed right, but b's copy of the east wall reads 6 cm too far east (clutter, or a
+    face that is not the wall). Without a robust loss that copy drags b (and c, which shares the wall) by centimetres.
+    Settle re-weighs it away: no scan moves more than 5 mm, the copy is reported as ignored, and the status says so."""
+    _goto(page)
+    got = _settle_room(page, 0.06, """
+        measurements = [{id: 'm', a: {scan: 'a', wall: [0, 0, 0, 4], at: [0, 2]}, b: {scan: 'c', wall: [4, 0, 4, 4], at: [4, 2]},
+                         site_m: 4.0}];
+        const joined = venueWalls().byMember.get('b#2').members.length;
+        const r = settlePoses(null);
+        const moved = [...r.poses].map(([s, p]) => [s.name, Math.hypot(p.x - s.x, p.y - s.y), Math.abs(p.yaw - s.yaw)]);
+        settleToMeasurements();
+        return {joined, moved, dropped: r.dropped, said};""")
+    assert got["joined"] == 3, f"b's off copy should still be joined to the east wall, or there is nothing to test: {got}"
+    for name, d, yaw in got["moved"]:
+        assert d < 0.005 and yaw < 0.002, f"scan {name} moved {d * 1000:.1f} mm, {yaw:.4f} rad: the bad copy still pulls: {got}"
+    assert [(x["scan"], x["k"]) for x in got["dropped"]] == [("b", 2)] and 0.05 < got["dropped"][0]["off_m"] < 0.07, got
+    assert any("ignored 1 wall copy that disagrees" in t and "B scan wall 3" in t for t in got["said"]), got["said"]
+    print(f"    b's 6 cm-off copy ignored; scans moved at most {max(d for _, d, _ in got['moved']) * 1000:.1f} mm")
+
+
+def test_settle_leaves_out_a_measurement_to_a_wall_seen_from_behind(page):
+    """A measurement whose second end is on a face seen from the room behind it (facesAway: the tape met that wall's
+    other face) pulls nothing, and settle says why; one-scan entries stay out of the 'typically off' figure. The
+    measurement it does use is reported with its before and after."""
+    _goto(page)
+    got = _settle_room(page, 0, """
+        // a and b also see a wall 1 m beyond the east one. M2 runs from it back to b's east wall, whose face looks
+        // into the room, away from M2's other end: the tape met the east wall's far face. M3 has both ends on a.
+        S[0].walls.push(seg(5, 0, 5, 4)); S[1].walls.push(seg(5, 0, 5, 4)); _vwCache = null;
+        const end = (scan, x, y) => ({scan, wall: [x, 0, x, 4], at: [x, y]});
+        measurements = [{id: 'ok', a: end('a', 0, 2), b: end('c', 4, 2), site_m: 4.02},
+                        {id: 'away', a: end('a', 5, 1), b: end('b', 4, 1), site_m: 1.0},
+                        {id: 'one', a: end('a', 0, 3), b: end('a', 4, 3), site_m: 3.0}];
+        const away = measureReading(measurements[1]).facesAway;
+        const r = settlePoses(null);
+        settleToMeasurements();
+        return {away, used: r.used, left: r.away, said};""")
+    assert got["away"], f"the fixture's second measurement should read a wall from behind: {got}"
+    assert got["left"] == [1] and got["used"] == [0], got
+    assert any("M2 left out" in t and "seen from behind" in t for t in got["said"]), got["said"]
+    assert any(t.startswith("settled to 1 measurement") and "typically 20 mm off before" in t for t in got["said"]), got["said"]
+    assert any(t.strip().startswith("M1 (4.020 m on site): -20 mm before") for t in got["said"]), got["said"]
+    print("    the seen-from-behind measurement is left out and named; M1 reported before and after")
 
 
 def test_a_measurements_two_ends_are_pinned_to_two_different_scans_and_tab_picks_the_copy(page):
