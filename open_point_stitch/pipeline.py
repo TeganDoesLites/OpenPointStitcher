@@ -199,8 +199,8 @@ def screen_candidate_pairs(
     prepared: list[Prepared],
     pairs: list[tuple[int, int]],
     cfg: PipelineConfig,
-    keep: Optional[set] = None,
-    progress_cb: Optional[Callable[[int, int], None]] = None,
+    keep: set | None = None,
+    progress_cb: Callable[[int, int], None] | None = None,
 ) -> tuple[list[tuple[int, int]], dict]:
     """Trim `pairs` to each scan's best cfg.pair_screen_k partners by the grid screen (align_grid.screen_pairs),
     kept connected. Pairs in `keep` (seeded ones) are never screened or dropped. Returns (pairs, info for the
