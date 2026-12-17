@@ -1,5 +1,5 @@
 """A generated family flat scanned room by room the way a phone scans it: the browser QA's scans, the same on any
-machine, so the bench needs no real scans to be tested.
+machine, so the workspace needs no real scans to be tested.
 
 An L-shaped flat after an architect's cut-away drawing: a living room with a brown accent wall, a green sofa and a rug,
 opening onto a decked terrace with a garden 1.2 m below it down a short stair; a hall and an entry with a black and

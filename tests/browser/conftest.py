@@ -4,15 +4,15 @@ import os
 
 import pytest
 from folders import mark_folder
-from helpers import PAGE_LOADS, PROJECT_DIR, ProjectFile, _js_coverage_save, _js_coverage_start
+from helpers import PAGE_LOADS, env, PROJECT_DIR, ProjectFile, _js_coverage_save, _js_coverage_start
 
 
 def pytest_collection_modifyitems(items):
     mark_folder(__file__, items, pytest.mark.medium, pytest.mark.browser, pytest.mark.timeout(60))
 
 
-# One fresh page per test. BENCH_BROWSER=firefox runs the suite in Firefox (its Playwright build must be installed).
-BENCH_BROWSER = os.environ.get("BENCH_BROWSER", "chromium")
+# One fresh page per test. WORKSPACE_BROWSER=firefox runs the suite in Firefox (its Playwright build must be installed).
+WORKSPACE_BROWSER = env("WORKSPACE_BROWSER", "chromium")
 _CHROMIUM_LAUNCH_ARGS = [
     "--use-gl=angle",
     "--use-angle=swiftshader",
@@ -24,12 +24,12 @@ _CHROMIUM_LAUNCH_ARGS = [
 
 @pytest.fixture(scope="session")
 def browser():
-    if "BENCH_URL" not in os.environ:
+    if not env("WORKSPACE_URL"):
         pytest.skip("needs a running workspace server: use stitch.ps1 qa frontend")
     from playwright.sync_api import sync_playwright
     with sync_playwright() as pw:
-        args = _CHROMIUM_LAUNCH_ARGS if BENCH_BROWSER == "chromium" else []
-        launched = getattr(pw, BENCH_BROWSER).launch(headless=True, args=args)
+        args = _CHROMIUM_LAUNCH_ARGS if WORKSPACE_BROWSER == "chromium" else []
+        launched = getattr(pw, WORKSPACE_BROWSER).launch(headless=True, args=args)
         yield launched
         launched.close()
     if PAGE_LOADS:

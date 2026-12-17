@@ -110,7 +110,7 @@ def pytest_collection_modifyitems(config, items):
         k, n = (int(x) for x in part.split("/"))
         _narrow(config, items, items[k::n])
 
-    # ONLY_TESTS / SKIP_TESTS (comma-separated names) narrow the browser suite; BROWSER_SHARD "k/n" is this bench's
+    # ONLY_TESTS / SKIP_TESTS (comma-separated names) narrow the browser suite; BROWSER_SHARD "k/n" is this workspace's
     # share of it, with the long tests dealt out evenly. tools/qa.py checks the shares add up.
     browser = [i for i in items if i.get_closest_marker("browser")]
     if not browser:

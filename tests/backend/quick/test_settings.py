@@ -57,13 +57,13 @@ def test_an_explicit_limit_beats_the_default_and_nonsense_is_refused():
 
 
 def test_previews_built_under_one_tilt_limit_are_not_reused_under_another():
-    import build_bench
+    import build_workspace
     here = os.path.abspath(__file__)
     try:
         set_default_max_tilt(15.0)
-        a = build_bench._cache_key(here)
+        a = build_workspace._cache_key(here)
         set_default_max_tilt(3.0)
-        b = build_bench._cache_key(here)
+        b = build_workspace._cache_key(here)
     finally:
         set_default_max_tilt(15.0)
     assert a != b and a["level_tilt_deg"] == 15.0 and b["level_tilt_deg"] == 3.0

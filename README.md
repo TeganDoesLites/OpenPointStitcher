@@ -19,7 +19,7 @@ It was built for lighting designers who survey venues, but works for any room-sc
 
 ## Features
 
-- Browser-based placement bench with plan, side and isometric views: drag, spin and lift scans into place
+- Browser-based workspace with plan, side and isometric views: drag, spin and lift scans into place
 - Automatic alignment from your placement, using walls, floors, ceilings, corners and shared surfaces
 - Links: mark regions two scans share and align from them
 - Wall finder and review tools: correct, label and measure walls; tag doorways and fixtures
@@ -43,7 +43,7 @@ It was built for lighting designers who survey venues, but works for any room-sc
 flowchart TD
     A[".pts scans<br/>(read only)"] --> B["Prepare<br/>level each scan, thin,<br/>normals, FPFH"]
     B --> K["Clean up scans (you)<br/>review view: cut out people,<br/>clutter and noise with box,<br/>lasso or brush; mark exclude<br/>regions; remove or put back a scan"]
-    K --> C["Your rough placement<br/>(bench: drag, spin, lift)"]
+    K --> C["Your rough placement<br/>(workspace: drag, spin, lift)"]
     C --> D["Starting poses per pair<br/>walls, gravity sweep, RANSAC;<br/>optional: corner keypoints,<br/>density grid, landmarks"]
     D --> E["Refine and judge<br/>ICP, surface agreement,<br/>tilt and overlap gates"]
     E --> F["Weighted placement<br/>every scan solved together;<br/>well-overlapping, crisp pairs count most;<br/>locked scans stay put;<br/>movement limits"]
@@ -60,7 +60,7 @@ clean each scan in the review view: points you remove (people, stray furniture, 
 and the export but never deleted from the scan, and exclude regions keep flawed but real areas, such as a wall that
 scanned as a thick band, out of alignment only.
 
-Alignment is a loop, not a one-shot. After a run, check the result in the bench and fix anything it got wrong by
+Alignment is a loop, not a one-shot. After a run, check the result in the workspace and fix anything it got wrong by
 hand: move or spin a scan, lock the ones you trust, add links between scans, name landmarks, or enter distances you
 measured on site. **Run from my alignment** then starts again from your corrected layout and only refines near it,
 and a scan whose best answer is where you put it simply stays there. Repeat until you are happy, then export.
@@ -100,12 +100,14 @@ Docker Compose runs the same image if you prefer it; set your folders in a `.env
 |---|---|---|---|
 | get the code | `git clone https://github.com/TeganDoesLites/OpenPointStitcher.git` | same | same |
 | build | `.\stitch.ps1 build` | `./stitch.sh build` | `docker compose build` |
-| open the bench | `.\stitch.ps1 bench` | `./stitch.sh bench` | `docker compose up bench` |
-| stop the bench | `.\stitch.ps1 bench-stop` | `./stitch.sh bench-stop` | `docker compose down` |
+| open the workspace | `.\stitch.ps1 workspace` | `./stitch.sh workspace` | `docker compose up workspace` |
+| stop the workspace | `.\stitch.ps1 workspace-stop` | `./stitch.sh workspace-stop` | `docker compose down` |
 | stitch from the command line | `.\stitch.ps1 stitch` | `./stitch.sh stitch` | `docker compose run --rm stitcher stitch` |
 | GPU check | `.\stitch.ps1 gpu-info` | `./stitch.sh gpu-info` | `docker compose run --rm gpu gpu-info` |
 
-Then open <http://localhost:8080>, create a project and import your scans. The bench only listens on your own
+The workspace was called the "bench" before 0.70.0. `stitch.ps1 bench`, `bench-stop`, `bench-logs` and `bench-update` still work for one release: they print a warning and run the renamed command.
+
+Then open <http://localhost:8080>, create a project and import your scans. The workspace only listens on your own
 machine, never your network.
 
 No NVIDIA card, or no NVIDIA container support? Set `OPENPOINT_NO_GPU=1` before running the script and
@@ -129,7 +131,7 @@ memory=24GB
 
 None of these are tracked by git. Set `SCANS`, `PROJECTS` or `OUT` to use other locations.
 
-To take a scan out of a project, right-click it in the bench and choose **Remove from project**. Nothing is
+To take a scan out of a project, right-click it in the workspace and choose **Remove from project**. Nothing is
 deleted: its file moves from the project's `scans-raw/` folder to `removed-scans/`, next to a small `.json` note of
 everything the placement said about it (its position, links, exclusions, landmarks, measurements). The placement is
 saved as a version first, as with any save. File > Import scans lists removed scans with a **Put back** button that
@@ -139,12 +141,12 @@ and putting back both wait until a running job has finished.
 ## Sample data
 
 A sample project (a wedding venue, 14 scans) will be published as a separate download on the
-[Releases](../../releases) page, with its SHA-256 checksum. Unzip it into `scans/` and import it from the bench.
+[Releases](../../releases) page, with its SHA-256 checksum. Unzip it into `scans/` and import it from the workspace.
 The tool itself never downloads anything.
 
 ## Command line
 
-Everything the bench does is also available without the browser:
+Everything the workspace does is also available without the browser:
 
 ```powershell
 .\stitch.ps1 inspect                    # load every scan in scans/ and print its stats
@@ -158,7 +160,7 @@ Everything the bench does is also available without the browser:
 Useful `stitch` options (all off or at their defaults unless given): `--voxel-size`, `--min-fitness`, `--max-rmse`,
 `--keypoints` (also try wall-corner keypoints with a robust 4-degree-of-freedom solver, for pairs that share little
 surface), `--grid-align` (also compare point-density boxes of the two scans band by band at every turn, then finer
-boxes where they agree), `--landmarks`. Both experimental aligners are also checkboxes in the bench's Settings.
+boxes where they agree), `--landmarks`. Both experimental aligners are also checkboxes in the workspace's Settings.
 `--pairs-per-scan K` (default 4): before the slow pair-by-pair matching, every pair gets a quick density-box score,
 and only each scan's K best partners are matched, plus any pair needed to keep every scan joined up. `0` matches
 every pair, as before.
@@ -168,7 +170,7 @@ FAILURE_MODES.md has a tuning table and Docker troubleshooting.
 
 Some steps can use a small trained model: the point classifier (wall, floor, ceiling, furniture, door and more),
 the door and cabinet judge, and the trust map. The repo ships them as JSON networks trained on labels drawn in the
-bench's review view, run with numpy. Nothing is ever downloaded.
+workspace's review view, run with numpy. Nothing is ever downloaded.
 
 - `python -m open_point_stitch.cli ml-status` says which model each step would use on this machine: a quantized
   TensorFlow Lite file if one is present and a TFLite runtime is installed, otherwise the JSON network, otherwise
@@ -243,7 +245,7 @@ saying what to do.
 
 None of the layers needs scans of your own. The browser layer runs on a generated family flat
 (`tests/support/synthetic_apartment.py`): eight phone-style scans of its rooms, terrace and garden, each with its own paint,
-floors and furniture, built into `out-qa/` the first time (about 70 MB, 20 seconds) and reused after. Every bench in
+floors and furniture, built into `out-qa/` the first time (about 70 MB, 20 seconds) and reused after. Every workspace in
 the run starts from the same saved layout, with each scan where it really is in the flat.
 
 The slow layer always runs `tests/backend/slow/test_regression_synth.py`, which aligns two generated scans of a two-room venue
@@ -262,10 +264,10 @@ in registration.
 
 | path | contents |
 |---|---|
-| `open_point_stitch/` | the Python package: loading, alignment, wall finding, export, and the bench server |
+| `open_point_stitch/` | the Python package: loading, alignment, wall finding, export, and the workspace server |
 | `open_point_stitch/ml/` | optional learned helpers: model loading with fallback, structure vs clutter, self-training |
-| `placement_bench.html` | the browser bench |
-| `ui-src/` | source for the bench's React panels (built into `placement_bench.html`) |
+| `workspace.html` | the browser workspace |
+| `ui-src/` | source for the workspace's React panels (built into `workspace.html`) |
 | `tests/` | the test suite |
 | `tools/` | QA runner and development tools |
 | `stitch.ps1`, `stitch.sh` | launchers for Windows and Linux |

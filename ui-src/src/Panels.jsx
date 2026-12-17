@@ -1,6 +1,6 @@
 import { Fragment, createContext, useContext, useEffect, useState } from "react";
 import { ActionIcon, Box, Button, ColorSwatch, Group, Stack, Table, Tabs, Text, Textarea } from "@mantine/core";
-import { useBenchChanges, benchReady } from "./bridge.js";
+import { useWorkspaceChanges, workspaceReady } from "./bridge.js";
 import PropsPanel from "./PropsPanel.jsx";
 import SettingSlider from "./SettingSlider.jsx";
 import { FloorBands, ExclusionsList, LandmarksList, LabelsList, MeasurementsList } from "./SmallLists.jsx";
@@ -137,8 +137,8 @@ const STATE_COLOR = { ok: "var(--good)", weak: "var(--warn)", declined: "var(--a
 
 // Four tabs. Building a link switches to Anchors, where its finish and cancel buttons are.
 export function BottomPanel() {
-  useBenchChanges();
-  const ready = benchReady();
+  useWorkspaceChanges();
+  const ready = workspaceReady();
   const [tab, setTab] = useState("links");
   const building = ready && !!pendingAnchor;
   useEffect(() => { if (building) setTab("anchors"); }, [building]);

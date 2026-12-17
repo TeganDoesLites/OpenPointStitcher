@@ -20,11 +20,11 @@ services:
       - MKL_NUM_THREADS=${THREADS:-32}
       - NUMEXPR_NUM_THREADS=${THREADS:-32}
 
-  # The bench: http://localhost:8080. /scans is the read-only import source; /projects is read-write.
-  bench:
+  # The workspace: http://localhost:8080. /scans is the read-only import source; /projects is read-write.
+  workspace:
     build: .
     image: open-point-stitcher:${STITCH_VERSION:-0.60.1}
-    command: bench
+    command: workspace
     volumes:
       - "${SCANS:-./scans}:/scans:ro"
       - "${OUT:-./out}:/out"

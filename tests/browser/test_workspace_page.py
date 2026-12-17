@@ -6,7 +6,7 @@ import pytest
 
 from helpers import (
     _open_settings,
-    BENCH_URL,
+    WORKSPACE_URL,
     SEEDED_LAST_RUN,
     _canvas_rect,
     _goto,
@@ -193,7 +193,7 @@ def test_console_clean(page):
 
 def test_scan_list_matches_api(page):
     _goto(page)
-    api_scans = call(f"{BENCH_URL}/api/scans", "GET", timeout=10)["scans"]
+    api_scans = call(f"{WORKSPACE_URL}/api/scans", "GET", timeout=10)["scans"]
     rows = page.locator("#scanlist .scan")
     n_rows = rows.count()
     assert n_rows == len(api_scans), (
@@ -215,7 +215,7 @@ def test_webgl_renderer(page):
 def test_build_info_matches_server(page):
     _goto(page)
     page_info = page.evaluate("() => window.BUILD_INFO")
-    server_info = call(f"{BENCH_URL}/api/version", "GET", timeout=10)
+    server_info = call(f"{WORKSPACE_URL}/api/version", "GET", timeout=10)
     assert page_info["build_time"] == server_info["build_time"], (
         f"page build_time {page_info['build_time']!r} != "
         f"server build_time {server_info['build_time']!r}"
@@ -226,7 +226,7 @@ def test_gpu_status_matches_reality(page):
     """The Settings GPU checkbox matches what /api/gpu-status reports, whichever way that goes, so the test passes with
     or without a GPU but fails on a disagreement."""
     _goto(page)
-    status = call(f"{BENCH_URL}/api/gpu-status", "GET", timeout=10)
+    status = call(f"{WORKSPACE_URL}/api/gpu-status", "GET", timeout=10)
     page.wait_for_function(
         "() => $('gpuStatusNote').textContent !== 'checking GPU status…'",
         timeout=10_000,

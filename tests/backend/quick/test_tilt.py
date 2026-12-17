@@ -30,7 +30,7 @@ def _room(x0, x1, y0, y1, rake=0.0, step_region=None, seed=0):
 
 
 def _payload(world, pose: ScanPose):
-    """What the bench stores for a scan whose TRUE pose is `pose`: its points in its own local frame."""
+    """What the workspace stores for a scan whose TRUE pose is `pose`: its points in its own local frame."""
     rot = tilt_matrix3(pose.pitch_deg, pose.roll_deg, pose.yaw_deg)
     local = (world - np.array([pose.x_m, pose.y_m, pose.z_m])) @ rot
     return {"xy": local[:, :2].tolist(), "h": local[:, 2].tolist()}

@@ -120,7 +120,7 @@ def build_parser() -> argparse.ArgumentParser:
     al = sub.add_parser(
         "align",
         help="LEGACY: pre-align one pair by clicking matching points. Needs a display, so it cannot run in "
-             "the container; use the placement bench, or --wall-pair, which needs no display",
+             "the container; use the workspace, or --wall-pair, which needs no display",
     )
     _add_common(al)
     al.add_argument("--source", required=True, help="Scan name (filename without .pts)")
@@ -139,14 +139,14 @@ def build_parser() -> argparse.ArgumentParser:
 
     pm = sub.add_parser(
         "place-merge",
-        help="Apply a saved placement (from the browser bench) to the full "
+        help="Apply a saved placement (from the browser workspace) to the full "
              "resolution scans and merge them. No RANSAC, no wall matching, "
              "no gravity search: a person already solved coarse registration "
              "by placing the scans.",
     )
     _add_common(pm)
     pm.add_argument("--placements", required=True,
-                    help="Placement JSON saved from the bench (open_point_stitch.placement.v1)")
+                    help="Placement JSON saved from the workspace (open_point_stitch.placement.v1)")
     pm.add_argument("-o", "--output", default="merged.pts",
                     help="Merged output path (.pts, .ply, .pcd, .xyz)")
     pm.add_argument("--report", default=None,

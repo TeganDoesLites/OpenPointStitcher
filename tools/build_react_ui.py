@@ -1,4 +1,4 @@
-"""Splice ui-src/dist/open-point-ui.js into placement_bench.html between its REACT_UI_START/END markers. Build the
+"""Splice ui-src/dist/open-point-ui.js into workspace.html between its REACT_UI_START/END markers. Build the
 bundle first (npm run build in ui-src)."""
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-TEMPLATE = os.path.join(ROOT, "placement_bench.html")
+TEMPLATE = os.path.join(ROOT, "workspace.html")
 BUNDLE = os.path.join(ROOT, "ui-src", "dist", "open-point-ui.js")
 
 START_MARKER = "<!--REACT_UI_START-->"

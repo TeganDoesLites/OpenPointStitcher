@@ -43,7 +43,7 @@ class PlanCut:
 
 
 def default_band(placements: dict[str, Placement]) -> tuple[float, float]:
-    """1.0 to 1.6 m above the typical scan's floor, in the bench's world height."""
+    """1.0 to 1.6 m above the typical scan's floor, in the workspace's world height."""
     floors = [p.tz for p in placements.values()]
     base = float(np.median(floors)) if floors else 0.0
     return base + DEFAULT_ABOVE_FLOOR_M[0], base + DEFAULT_ABOVE_FLOOR_M[1]
@@ -94,7 +94,7 @@ def trace_outlines(xy: np.ndarray, cell_m: float = CELL_M, min_points: int = MIN
 def plan_cut(scans: list[Scan], placements: dict[str, Placement], exclusions: list[Exclusion],
              z_lo: float, z_hi: float, crop: tuple | None = None, progress_cb=None,
              should_cancel: Callable[[], bool] | None = None) -> PlanCut:
-    """The whole cut: every placed scan, at full resolution, through the placement the bench draws.
+    """The whole cut: every placed scan, at full resolution, through the placement the workspace draws.
     `should_cancel`, if given, is checked once per scan - the loop below reads every one at full
     resolution, which is where a large plan export actually spends its time."""
     parts = []
@@ -122,7 +122,7 @@ def plan_cut(scans: list[Scan], placements: dict[str, Placement], exclusions: li
 
 
 def footprints_from_payloads(payloads: dict[str, dict], placements: dict[str, Placement]) -> list[np.ndarray]:
-    """Each scan's rough floor outline (already found for the bench), placed like the scan itself."""
+    """Each scan's rough floor outline (already found for the workspace), placed like the scan itself."""
     out = []
     for name, payload in payloads.items():
         p = placements.get(name)

@@ -108,7 +108,7 @@ export default function ClipRangeTrack({
       <Box className="clipBand" style={{
         position: "absolute", [across]: "50%", [along]: bandStart, [vertical ? "height" : "width"]: bandLen,
         [vertical ? "width" : "height"]: 8, transform: vertical ? "translateX(-50%)" : "translateY(-50%)",
-        borderRadius: 3, background: "var(--mantine-color-bench-5)", cursor: "grab",
+        borderRadius: 3, background: "var(--mantine-color-workspace-5)", cursor: "grab",
       }} />
       {[["lo", lo], ["hi", hi]].map(([id, v]) => (
         <Box
@@ -124,7 +124,7 @@ export default function ClipRangeTrack({
           style={{
             position: "absolute", [across]: "50%", [along]: toPx(v) - THUMB / 2, width: THUMB, height: THUMB,
             transform: vertical ? "translateX(-50%)" : "translateY(-50%)", borderRadius: "50%",
-            background: "var(--mantine-color-bench-5)", border: "2px solid var(--mantine-color-dark-8)",
+            background: "var(--mantine-color-workspace-5)", border: "2px solid var(--mantine-color-dark-8)",
             boxSizing: "border-box",
           }}
         />

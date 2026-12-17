@@ -1,4 +1,4 @@
-"""Jobs for the bench server: what is running, what has finished, and a small record on disk so a restart does not
+"""Jobs for the workspace server: what is running, what has finished, and a small record on disk so a restart does not
 make a job vanish; and running each job in its own process so Cancel can stop it at any point."""
 from __future__ import annotations
 

@@ -46,22 +46,22 @@ OpenPointStitcher
                fallback); never downloads anything
   test         run the quick and real-scan test layers
   hunt         run the same alignment in many processes and compare the results
-  build-bench  build a standalone placement_bench.html from /scans, write to /out
+  build-workspace  build a standalone workspace.html from /scans, write to /out
   place-merge  apply a saved placement to /scans and merge, write to /out
-  bench        the placement bench: a project picker, then the open project.
+  workspace    the workspace (alias: bench): a project picker, then the open project.
                Projects live under /projects, each with its own copy of its
                scans, its saved placement and its output. /scans is only an
-               import source for bench.
+               import source for the workspace.
   qa           run every test layer (Python, real scans, browser) and print
                one verdict. Needs the QA image (Dockerfile.qa).
   shell        open a shell inside the container
 
 Your scans are mounted read only at /scans; nothing here ever writes to them.
 stitch, inspect, hunt and place-merge read them from there and write to /out.
-bench copies scans into a project under /projects on import, so /projects
+The workspace copies scans into a project under /projects on import, so /projects
 must be mounted read-write.
 
-bench listens on 0.0.0.0 inside the container's own network. The launchers
+The workspace listens on 0.0.0.0 inside the container's own network. The launchers
 publish it on 127.0.0.1:8080 only, so nothing else on your network can reach it.
 TXT
     ;;
@@ -72,9 +72,9 @@ TXT
   # quick + slow layers from the one list in tools/qa_layers.py; no browser in this image
   test)     shift; exec python tools/qa.py --quick --slow --no-canaries --out /out "$@" ;;
   hunt)     shift; exec python tools/hunt_nondeterminism.py --scans /scans --log /out/hunt_log.jsonl "$@" ;;
-  build-bench) shift; exec python tools/build_bench.py /scans -o /out/placement_bench.html "$@" ;;
+  build-workspace|build-bench) shift; exec python tools/build_workspace.py /scans -o /out/workspace.html "$@" ;;
   place-merge) shift; exec python -m open_point_stitch.cli place-merge /scans -o /out/merged.pts --report /out/place_merge_report.json "$@" ;;
-  bench)    shift; exec python -m open_point_stitch.server --projects /projects --scans /scans --out /out "$@" ;;
+  workspace|bench) shift; exec python -m open_point_stitch.server --projects /projects --scans /scans --out /out "$@" ;;
   qa)       shift; exec python tools/qa.py --scans /scans --out /out "$@" ;;
   shell)    shift; exec /bin/bash "$@" ;;
   *)        exec "$@" ;;

@@ -1,4 +1,4 @@
-"""Build scan previews for the placement bench from .pts scans. Previews are reduced for the browser only (real
+"""Build scan previews for the workspace from .pts scans. Previews are reduced for the browser only (real
 points, random, with a density floor); nothing here feeds the merged output, which re-reads full resolution.
 """
 from __future__ import annotations
@@ -86,13 +86,22 @@ def quick_bbox_payload(path: str) -> dict:
     }
 
 
-TEMPLATE = os.path.join(ROOT, "placement_bench.html")
+TEMPLATE = os.path.join(ROOT, "workspace.html")
 
 # Bump whenever build_scan_payload's OUTPUT SHAPE changes, so old caches are not reused.
 BUILDER_VERSION = 12  # bump whenever the wall finder's or the bands' output changes, so cached previews rebuild
 WALL_FINDER_SINCE = 11  # previews older than this had another wall finder: hand wall edits on them are frozen first.
                         # Raise it with BUILDER_VERSION whenever the walls change (test_wall_finder_fingerprint)
-CACHE_DIRNAME = ".bench_cache"
+CACHE_DIRNAME = ".workspace_cache"
+
+
+
+def cache_dir_for(out_dir: str) -> str:
+    """The preview cache folder in out_dir. A project's cache from before the rename (.bench_cache) is moved, not rebuilt."""
+    new, old = os.path.join(out_dir, CACHE_DIRNAME), os.path.join(out_dir, ".bench_cache")
+    if os.path.isdir(old) and not os.path.exists(new):
+        os.rename(old, new)
+    return new
 
 
 PREVIEW_MAX_WALLS = 8        # "standard" or "thorough" (looks further)
@@ -405,7 +414,7 @@ def build(scans_folder: str, output_path: str, pattern: str = "*.pts",
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("scans_folder")
-    ap.add_argument("-o", "--output", default="placement_bench.html")
+    ap.add_argument("-o", "--output", default="workspace.html")
     ap.add_argument("--pattern", default="*.pts")
     ap.add_argument("--cache-dir", default=None,
                     help="reuse cached previews from a prior server run or build")

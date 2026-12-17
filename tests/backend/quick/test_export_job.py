@@ -1,4 +1,4 @@
-"""The bench's "Export merged .pts" job, run to the end on the three synthetic acceptance scans: the file it writes,
+"""The workspace's "Export merged .pts" job, run to the end on the three synthetic acceptance scans: the file it writes,
 the project's export setting, the record it leaves, and a plain failure with nothing saved. The merge itself is
 tested in test_acceptance.py."""
 from __future__ import annotations

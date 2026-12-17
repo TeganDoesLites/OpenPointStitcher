@@ -1,5 +1,5 @@
 """The point classifier (open_point_stitch/point_labels.py): its network runs as trained, every point of a scan gets
-an answer, the shipped model tells floor, ceiling, walls and a bed apart in a plain generated room, and the bench offers
+an answer, the shipped model tells floor, ceiling, walls and a bed apart in a plain generated room, and the workspace offers
 person and animal labels."""
 from __future__ import annotations
 
@@ -69,8 +69,8 @@ def test_the_shipped_model_knows_a_plain_room():
         assert share > least, f"{k}: only {share:.0%} of its points called {k}"
 
 
-def test_the_bench_offers_person_and_animal_labels():
-    with open(os.path.join(ROOT, "placement_bench.html"), encoding="utf-8") as fh:
+def test_the_workspace_offers_person_and_animal_labels():
+    with open(os.path.join(ROOT, "workspace.html"), encoding="utf-8") as fh:
         page = fh.read()
     listed = re.search(r"const LABEL_CLASSES=\[(.*?)\];", page, re.S).group(1)
     for cls in ("person", "animal"):

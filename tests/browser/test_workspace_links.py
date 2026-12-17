@@ -9,7 +9,7 @@ import time
 
 from helpers import (
     _draw_anchor_boxes,
-    BENCH_URL,
+    WORKSPACE_URL,
     PROJECT_DIR,
     SEEDED_LAST_RUN,
     _drag_finish_anchor_region,
@@ -152,7 +152,7 @@ def test_clear_links_zero_anchors(page):
     assert page.evaluate("() => anchors.length") == 0, "anchors[] was not cleared client-side"
 
     def server_anchors():
-        return call(f"{BENCH_URL}/api/placement", "GET", timeout=10).get("anchors", [])
+        return call(f"{WORKSPACE_URL}/api/placement", "GET", timeout=10).get("anchors", [])
     # An earlier save can still be landing under load: wait for the clear, then check nothing brings links back.
     deadline = time.time() + 15
     while server_anchors() and time.time() < deadline:

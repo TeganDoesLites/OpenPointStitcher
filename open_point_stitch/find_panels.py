@@ -453,7 +453,7 @@ def project_cloud(scans: list[dict], voxel: float = 0.03) -> dict:
 
 
 def label_shape(p: Panel, raw_to_world: tuple, slab: float = 0.04) -> dict:
-    """A review-label outline for one scan covering panel p: the bench and shape_mask read it as they read a drawn
+    """A review-label outline for one scan covering panel p: the workspace and shape_mask read it as they read a drawn
     one. a maps raw points to (along the panel, height), b to (along, out of its plane, height), clipped to slab."""
     m, c = raw_to_world
     av = np.array([-p.normal[1], p.normal[0], 0.0])

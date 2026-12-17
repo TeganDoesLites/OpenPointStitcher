@@ -233,7 +233,7 @@ def match_landmarks(
 
 
 def build_scan_landmarks(features, down, level_rotation: np.ndarray, floor_z: float, **kwargs) -> None:
-    """Fill features.landmarks in place, in the bench's own level (payload level_rotation and floor_z), like
+    """Fill features.landmarks in place, in the workspace's own level (payload level_rotation and floor_z), like
     build_scan_corners; organic shapes rejected; each landmark also gets raw_xyz. Recomputes its own residual for
     this down cloud and never raises: a missing landmark list must never stop an alignment."""
     try:

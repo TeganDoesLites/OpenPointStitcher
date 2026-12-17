@@ -1,4 +1,4 @@
-"""Moves the collateral guard kept back are saved with the run (last_run.held_back) for the bench's A/B panel."""
+"""Moves the collateral guard kept back are saved with the run (last_run.held_back) for the workspace's A/B panel."""
 from __future__ import annotations
 
 
@@ -73,7 +73,7 @@ def test_sigma_per_neighbour_tells_a_crisp_overlap_from_a_fuzzy_one():
 
 
 def test_sigma_is_left_out_when_not_measured():
-    """Old runs and a failed thickness pass: no sigma key, and the bench falls back to equal weights."""
+    """Old runs and a failed thickness pass: no sigma key, and the workspace falls back to equal weights."""
     by_name = {"a": {"yaw_deg": 0.0, "x_m": 0.0, "y_m": 0.0, "z_m": 0.0}}
     assert "sigma" not in _held_back_rows(_report(), by_name)[0]
     assert "sigma" not in _held_back_rows(_report(), by_name, {})[0]

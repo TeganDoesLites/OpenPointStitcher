@@ -467,7 +467,7 @@ def on_pieces(xy: np.ndarray, h: np.ndarray, pieces: list[dict], band_m: float,
 
 # -------------------------------------------------------------------------------------------------------------------
 # One scan's floor and ceiling pieces, worked out once from every point and kept in the project's preview cache.
-# Shared by the bench (to draw them), the height settle (to match on them) and the 3D export.
+# Shared by the workspace (to draw them), the height settle (to match on them) and the 3D export.
 # -------------------------------------------------------------------------------------------------------------------
 
 CACHE_VERSION = 2     # bump when the pieces found change, so old saved pieces are not reused

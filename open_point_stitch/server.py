@@ -1,4 +1,4 @@
-"""The local web server behind the placement bench: serves the page and a JSON API.
+"""The local web server behind the workspace: serves the page and a JSON API.
 
 Long jobs run in their own process; the page polls for progress. Binds 0.0.0.0 inside the container; what keeps
 it off the network is publishing the port on 127.0.0.1 only.
@@ -68,7 +68,7 @@ from open_point_stitch import export_3d, find_walls
 from open_point_stitch import explain
 from open_point_stitch import wall_checks
 from open_point_stitch import point_trust
-import build_bench  # tools/build_bench.py: the one place a preview payload is built
+import build_workspace  # tools/build_workspace.py: the one place a preview payload is built
 
 log = logging.getLogger(__name__)
 
@@ -90,7 +90,7 @@ def build_info() -> dict:
 # job bookkeeping
 # ---------------------------------------------------------------------------
 
-# Payloads stay nested in memory; only the HTTP response flattens them (build_bench.flatten_xy_for_wire).
+# Payloads stay nested in memory; only the HTTP response flattens them (build_workspace.flatten_xy_for_wire).
 
 
 # ---------------------------------------------------------------------------
@@ -262,7 +262,7 @@ def _stamp_align(data: dict, kind: str) -> None:
 
 
 def _stamp_last_run(data: dict, kind: str, summary: dict) -> None:
-    """Write the short last-run summary into the project file so the bench can show it on open."""
+    """Write the short last-run summary into the project file so the workspace can show it on open."""
     data["last_run"] = {"kind": kind, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                         **summary}
 
@@ -290,7 +290,7 @@ def _apply_process_settings(settings: dict) -> None:
 
 def _attach_openings_and_landmarks(app: App, features, scan, prepared) -> None:
     """Attach doors and windows, and landmarks (furniture and fixtures; organic shapes already rejected), to one
-    scan's features, found in the levelled frame the bench shows. A scan without a built preview gets none and does
+    scan's features, found in the levelled frame the workspace shows. A scan without a built preview gets none and does
     not vote."""
     with app._lock:
         payload = app.payloads.get(scan.name)
@@ -319,7 +319,7 @@ def _compute_deviation(app: App) -> dict:
     if len(names) < 2:
         return {"ready": False, "reason": "need at least two placed, built scans"}
 
-    # World-frame preview points per scan, hand tilt included, so the heatmap matches what the bench draws.
+    # World-frame preview points per scan, hand tilt included, so the heatmap matches what the workspace draws.
     world = {n: world_cloud_points_as_drawn(payloads[n], poses[n]) for n in names}
 
     deviation_m: dict[str, list] = {}
@@ -496,7 +496,7 @@ def _write_whole_placement(out_dir: str, data: dict) -> dict:
 
 def _normalise_incoming_placement(data: dict) -> dict:
     """Fill in human_* on first save, leave it alone after; the backstop for a fresh page or an
-    old bench build that never sends it."""
+    old workspace build that never sends it."""
     for s in data.get("scans", []):
         if "human_yaw_deg" not in s:
             s["human_yaw_deg"] = s.get("yaw_deg", 0.0)
@@ -819,7 +819,7 @@ def _reprocessed_exclusions(saved: dict, name: str, key: str = "exclusions") -> 
 
 def _preview_options_for(saved: dict) -> dict:
     """The preview options a project file asks for: its settings plus the scans that keep the scanner's level."""
-    return build_bench.preview_options(saved.get("settings", {}),
+    return build_workspace.preview_options(saved.get("settings", {}),
                                        [s["name"] for s in saved.get("scans", []) if s.get("keep_scanner_level")])
 
 
@@ -832,14 +832,14 @@ def _freeze_wall_edits(out_dir: str, saved: dict, paths: dict, cache_dir: str) -
         edits = s.get("wall_edits") or []
         if not edits or edits[0].get("op") == "set" or s["name"] not in paths:
             continue
-        _, cpath = build_bench._cache_key_and_path(paths[s["name"]], cache_dir, _reprocessed_exclusions(saved, s["name"]),
+        _, cpath = build_workspace._cache_key_and_path(paths[s["name"]], cache_dir, _reprocessed_exclusions(saved, s["name"]),
                                                    _reprocessed_exclusions(saved, s["name"], "stairs"), options)
         try:
             with open(cpath) as fh:
                 cached = json.load(fh)
         except (OSError, ValueError):
             continue
-        if cached.get("_cache_key", {}).get("version", 0) >= build_bench.WALL_FINDER_SINCE:
+        if cached.get("_cache_key", {}).get("version", 0) >= build_workspace.WALL_FINDER_SINCE:
             continue
         frozen[s["name"]] = (edits, wall_checks.frozen(cached["payload"].get("walls", []), edits,
                                                       f"wall finder changed in {__version__}"))
@@ -941,7 +941,7 @@ def _explain_run_moves(placements: dict, pose_updates: dict, prepared: list, res
 
 def _held_back_sigma(move_report: dict, prepared: list, poses: dict, cfg: PipelineConfig) -> dict:
     """Per held-back scan, per neighbour in its helped and hurt fits: how thick the two scans' surfaces are where they
-    overlap (point_trust.overlap_thickness), with every scan at `poses`. The bench weighs each neighbour's vote by
+    overlap (point_trust.overlap_thickness), with every scan at `poses`. The workspace weighs each neighbour's vote by
     it when it looks for a pose between A and B. Thickness only, so it never fails the run: {} on any error."""
     try:
         from open_point_stitch import point_trust
@@ -1014,7 +1014,7 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
         for s in data["scans"]:
             placements[s["name"]] = Placement.from_dict(s, strict=True)   # hand tilt kept for the root's target
 
-        # The exclusion list the bench draws, parsed the same way as load_placements.
+        # The exclusion list the workspace draws, parsed the same way as load_placements.
         exclusions = [Exclusion.from_dict(e) for e in data.get("exclusions", [])]
 
         # For the "moved from where you put it" diagnostic only - see below.
@@ -1107,7 +1107,7 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
 
         t_align_start = time.time()
         marks = [("start", t_align_start)]       # stage timings for the report
-        # Prepare in worker processes: several Open3D calls hold the GIL for seconds, which would freeze the bench.
+        # Prepare in worker processes: several Open3D calls hold the GIL for seconds, which would freeze the workspace.
         # Stoppable between scans.
         app.jobs.set_progress(job_id, "preparing scans", f"0/{len(scans)}")
         prepared = preprocess_all_offloaded(
@@ -1440,7 +1440,7 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
             settle_pieces = None
             if params.get("settle_on_pieces", False):            # off by default
                 settle_pieces = find_floors_ceilings.pieces_for_scans(
-                    app.scans_dir, os.path.join(app.out_dir, build_bench.CACHE_DIRNAME), app.payloads, data,
+                    app.scans_dir, build_workspace.cache_dir_for(app.out_dir), app.payloads, data,
                     [s["name"] for s in data["scans"]],
                     progress=lambda i, n, name: app.jobs.set_progress(
                         job_id, "finding each scan's floors and ceilings", f"{i + 1}/{n}: {name}"))
@@ -1464,7 +1464,7 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
             s = by_name[name]
             pose_updates[name] = {**pose_updates[name], "yaw_deg": s["yaw_deg"], "x_m": s["x_m"],
                                   "y_m": s["y_m"], "z_m": s["z_m"]}
-        # Surface thickness where each held-back scan meets the neighbours involved, for the bench's best blend.
+        # Surface thickness where each held-back scan meets the neighbours involved, for the workspace's best blend.
         held_sigma = (_held_back_sigma(move_report, prepared, _final_placements(placements, pose_updates), cfg)
                       if move_report["kept_back"] else {})
 
@@ -1513,7 +1513,7 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
                 **run_settings,
                 "n_anchors": (anchor_stage or {}).get("n_anchors", 0),
                 "bent_scans": [{"scan": f["scan"], "kind": f["kind"], "text": f["text"]} for f in bent_report["flags"]],
-                # Moves the guard kept back, so the bench can show them A/B after a reload: where the scan stayed,
+                # Moves the guard kept back, so the workspace can show them A/B after a reload: where the scan stayed,
                 # where the run wanted it, and the fits (other scan, before, after) the move helped and hurt.
                 "held_back": _held_back_rows(move_report, by_name, held_sigma),
             })
@@ -1633,7 +1633,7 @@ def _run_export(app: App, job_id: str, params: dict) -> None:
 @_job("plan export failed", needs="exporting a plan view")
 def _run_export_plan(app: App, job_id: str, params: dict) -> None:
     """The plan-view drawing: a horizontal cut through the placed scans at full resolution, as a DXF and a preview
-    picture in the project folder. The band is the bench's Z clip if the page sends one, otherwise 1.0 to 1.6 m
+    picture in the project folder. The band is the workspace's Z clip if the page sends one, otherwise 1.0 to 1.6 m
     above the typical floor."""
     placement_path = _placement_path(app.out_dir)
     loaded = load_placements(placement_path)
@@ -1681,10 +1681,10 @@ def _run_export_3d(app: App, job_id: str, params: dict) -> None:
         payloads = wall_checks.with_wall_edits(dict(app.payloads), wall_checks.edits_by_scan(data))
     names = [n for n in loaded.placements if n in payloads]
     pieces = find_floors_ceilings.pieces_for_scans(
-        app.scans_dir, os.path.join(app.out_dir, build_bench.CACHE_DIRNAME), payloads, data, names,
+        app.scans_dir, build_workspace.cache_dir_for(app.out_dir), payloads, data, names,
         progress=lambda i, n, name: app.jobs.set_progress(job_id, "finding floors and ceilings",
                                                           f"{i + 1}/{n}: {name}"))
-    paths = {os.path.splitext(os.path.basename(p))[0]: p for p in build_bench.find_scans(app.scans_dir)}
+    paths = {os.path.splitext(os.path.basename(p))[0]: p for p in build_workspace.find_scans(app.scans_dir)}
     walls = {}
     for i, n in enumerate(names):                       # each wall cut to where the scan really has wall
         app.jobs.set_progress(job_id, "finding where each wall starts and stops", f"{i + 1}/{len(names)}: {n}")
@@ -1737,8 +1737,8 @@ def _run_wall_report(app: App, job_id: str, params: dict) -> None:
 # ---------------------------------------------------------------------------
 
 def _build_page_html() -> bytes:
-    """Build the bench page once at startup (nothing in it is project-specific)."""
-    with open(build_bench.TEMPLATE, encoding="utf-8") as fh:
+    """Build the workspace page once at startup (nothing in it is project-specific)."""
+    with open(build_workspace.TEMPLATE, encoding="utf-8") as fh:
         template = fh.read()
     # count=1: the marker text also appears in a JS comment further down the template.
     template = template.replace(
@@ -1752,7 +1752,7 @@ def _build_page_html() -> bytes:
 def _scans_fingerprint(scans_dir: str, pattern: str) -> tuple:
     """Each scan file's name, size and time: what a project's loaded previews were built from."""
     out = []
-    for p in sorted(build_bench.find_scans(scans_dir, pattern)):
+    for p in sorted(build_workspace.find_scans(scans_dir, pattern)):
         st = os.stat(p)
         out.append((os.path.basename(p), st.st_size, int(st.st_mtime)))
     return tuple(out)
@@ -1898,8 +1898,8 @@ class App:
 
         saved = _read_placement(out_dir) or {}
         _apply_process_settings(saved.get("settings", {}))   # before any preview builds
-        paths = build_bench.find_scans(scans_dir, pattern)
-        self._cache_dir = os.path.join(out_dir, build_bench.CACHE_DIRNAME)
+        paths = build_workspace.find_scans(scans_dir, pattern)
+        self._cache_dir = build_workspace.cache_dir_for(out_dir)
         self._paths = {os.path.splitext(os.path.basename(p))[0]: p for p in paths}
         if not paths:
             raise FileNotFoundError(f"No .pts files in {scans_dir}")
@@ -1917,13 +1917,13 @@ class App:
         log.info("serving instantly: %d scan(s) found in %s, previews building in the background",
                  len(paths), scans_dir)
 
-        cache_dir = os.path.join(out_dir, build_bench.CACHE_DIRNAME)
-        # One worker per scan up to the CPU count; BENCH_PREVIEW_BUILD_WORKERS caps it for QA.
-        env_cap = os.environ.get("BENCH_PREVIEW_BUILD_WORKERS")
+        cache_dir = build_workspace.cache_dir_for(out_dir)
+        # One worker per scan up to the CPU count; WORKSPACE_PREVIEW_BUILD_WORKERS caps it for QA.
+        env_cap = os.environ.get("WORKSPACE_PREVIEW_BUILD_WORKERS") or os.environ.get("BENCH_PREVIEW_BUILD_WORKERS")  # BENCH_*: old name
         n_workers = (max(1, int(env_cap)) if env_cap
                      else max(1, min(len(paths), os.cpu_count() or 4)))
         self._executor = concurrent.futures.ThreadPoolExecutor(
-            max_workers=n_workers, thread_name_prefix="bench-build")
+            max_workers=n_workers, thread_name_prefix="workspace-build")
         # Real builds (cache misses) run in worker processes, not these threads, because Open3D calls hold the GIL
         # for seconds. spawn, so a worker never inherits a running OpenMP pool.
         self._preview_pool = _IdleStoppingPool(n_workers)
@@ -1952,7 +1952,7 @@ class App:
         name = os.path.splitext(os.path.basename(path))[0]
         t0 = time.time()
         try:
-            payload = build_bench.load_cached_payload(path, cache_dir, exclusions, stairs, self.preview_options())
+            payload = build_workspace.load_cached_payload(path, cache_dir, exclusions, stairs, self.preview_options())
         except Exception:  # noqa: BLE001 - the real build below still runs
             log.exception("%s: reading the saved preview failed, building it instead", name)
             payload = None
@@ -1982,7 +1982,7 @@ class App:
         name = os.path.splitext(os.path.basename(path))[0]
         t0 = time.time()
         try:
-            payload = build_bench.quick_bbox_payload(path)
+            payload = build_workspace.quick_bbox_payload(path)
             with self._lock:
                 self.quick_bbox[name] = payload
             # Log the full-resolution point count here too, the first thing known about a scan's size.
@@ -2012,7 +2012,7 @@ class App:
         """(old payload, new payload): one scan's preview rebuilt with the exclusions and stairs `saved` re-processes
         it with, stored, and its tilt-solve points dropped since its levelling may have changed."""
         before = self.payloads.get(name) or {}
-        payload, _ = self._preview_pool.submit(build_bench.build_scan_payload_cached, self._paths[name],
+        payload, _ = self._preview_pool.submit(build_workspace.build_scan_payload_cached, self._paths[name],
                                                self._cache_dir, _reprocessed_exclusions(saved, name),
                                                _reprocessed_exclusions(saved, name, "stairs"),
                                                self.preview_options()).result()
@@ -2062,7 +2062,7 @@ class App:
         try:
             # Runs in self._preview_pool, not this thread.
             payload, was_cached = self._preview_pool.submit(
-                build_bench.build_scan_payload_cached, path, cache_dir, exclusions, stairs,
+                build_workspace.build_scan_payload_cached, path, cache_dir, exclusions, stairs,
                 self.preview_options()).result()
             self._record_payload(name, payload, was_cached, t0)
         except Exception as exc:  # noqa: BLE001 - one bad scan must not take the others down
@@ -2139,7 +2139,7 @@ class Session:
                 log.exception("%s: folder tidy-up failed, keeping the old layout (not fatal)", name)
             _auto_tidy_backups(pdir)
             # Checked here rather than by catching App's FileNotFoundError, which a missing cache file also raises.
-            if not build_bench.find_scans(raw_dir, self.pattern):
+            if not build_workspace.find_scans(raw_dir, self.pattern):
                 raise ProjectHasNoScans(f"project {name!r} has no scans yet - add some to open it")
             new_app = App(raw_dir, pdir, self.pattern)
             old_app = self.app
@@ -2349,7 +2349,7 @@ def make_handler(session: Session):
                         kept = app.wire_cache.get(name)
                     if payload is not None:
                         if kept is None or kept[0] is not payload:     # encoded once per preview
-                            kept = (payload, json.dumps(build_bench.flatten_xy_for_wire(payload),
+                            kept = (payload, json.dumps(build_workspace.flatten_xy_for_wire(payload),
                                                         allow_nan=False).encode("utf-8"))
                             with app._lock:
                                 app.wire_cache[name] = kept

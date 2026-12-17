@@ -347,7 +347,7 @@ def _still_scan(group: list[str], reference: str | None) -> str:
 
 
 def align_from_anchors(
-    payloads: dict[str, dict],       # scan name -> the bench preview payload
+    payloads: dict[str, dict],       # scan name -> the workspace preview payload
     poses: dict[str, ScanPose],      # scan name -> its CURRENT pose (mutated copy returned)
     anchors: list,                   # placement.Anchor objects
     locked: dict[str, bool],

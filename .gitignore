@@ -34,7 +34,7 @@ projects-labels/
 # Folders created by a mistyped Windows path
 *;C
 
-# UI build: node_modules is reinstalled by npm; dist/ is spliced into placement_bench.html, which is tracked
+# UI build: node_modules is reinstalled by npm; dist/ is spliced into workspace.html, which is tracked
 ui-src/node_modules/
 ui-src/dist/
 

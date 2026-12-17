@@ -1,4 +1,4 @@
-"""The offline export (tools/build_bench.py build): a self-contained page with every preview baked in, in the flat
+"""The offline export (tools/build_workspace.py build): a self-contained page with every preview baked in, in the flat
 coordinate format the page reads."""
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import tempfile
 
 import numpy as np
 
-import build_bench  # noqa: E402
+import build_workspace  # noqa: E402
 from rooms import write_corner_room as _write_room
 
 
@@ -18,7 +18,7 @@ def test_the_offline_file_carries_flat_finite_coordinates_the_page_reads():
         os.makedirs(scans)
         counts = [_write_room(os.path.join(scans, "room a.pts"), 1), _write_room(os.path.join(scans, "room b.pts"), 2)]
         out = os.path.join(folder, "offline.html")
-        build_bench.build(scans, out)
+        build_workspace.build(scans, out)
         with open(out, encoding="utf-8") as fh:
             html = fh.read()
     start = html.index("window.SCANDATA=") + len("window.SCANDATA=")

@@ -1,4 +1,4 @@
-"""Per-scan placement: the data model behind the placement bench.
+"""Per-scan placement: the data model behind the workspace.
 
 Each scan has x, y, z, yaw, hand-set pitch/roll and its levelling rotation, and converts to a 4x4 transform.
 Absolute placements are per scan; relative placements are per pair."""
@@ -29,7 +29,7 @@ class Placement:
     tx: float = 0.0
     ty: float = 0.0
     tz: float = 0.0
-    # hand tilt correction (Alt+arrow in the bench); the solver never sets these
+    # hand tilt correction (Alt+arrow in the workspace); the solver never sets these
     pitch_deg: float = 0.0
     roll_deg: float = 0.0
     locked: bool = False
@@ -51,7 +51,7 @@ class Placement:
 
     @property
     def pose(self) -> ScanPose:
-        """Where the bench draws this scan; pose.place() moves levelled, floor-relative points into the venue."""
+        """Where the workspace draws this scan; pose.place() moves levelled, floor-relative points into the venue."""
         return ScanPose(yaw_deg=self.yaw_deg, x_m=self.tx, y_m=self.ty, z_m=self.tz,
                         pitch_deg=self.pitch_deg, roll_deg=self.roll_deg)
 
@@ -62,7 +62,7 @@ class Placement:
         # world Y whatever the scan's yaw.
         tilt = tilt_matrix3(self.pitch_deg, self.roll_deg, self.yaw_deg)
         m[:3, :3] = tilt @ self.level_rotation
-        # The bench draws a scan's height above its own floor and tips it about that floor, so the floor level comes
+        # The workspace draws a scan's height above its own floor and tips it about that floor, so the floor level comes
         # off before rotating.
         m[:3, 3] = np.array([self.tx, self.ty, self.tz]) - tilt @ np.array([0.0, 0.0, self.floor_z])
         return m
@@ -248,9 +248,9 @@ def load_placements(path: str) -> LoadedPlacements:
     if out and all_identity:
         log.warning(
             "%s: every scan has an identity level_rotation. That is what a "
-            "placement saved BEFORE the bench started exporting level_rotation "
+            "placement saved BEFORE the workspace started exporting level_rotation "
             "looks like, not necessarily "
-            "correct data. If this file came from the bench, re-save it; if "
+            "correct data. If this file came from the workspace, re-save it; if "
             "every one of these scans is genuinely unrotated, ignore this.",
             path,
         )
@@ -261,7 +261,7 @@ def load_placements(path: str) -> LoadedPlacements:
     if old_pins:
         log.warning(
             "%s: %d anchor(s) saved in the old point-pin format. Converting "
-            "each to a 2-member region anchor now; re-save from the bench to "
+            "each to a 2-member region anchor now; re-save from the workspace to "
             "make this permanent.",
             path, len(old_pins),
         )

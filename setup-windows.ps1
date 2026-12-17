@@ -232,7 +232,7 @@ Write-Host @"
          .\stitch.ps1 qa-quick
 
     3. Run it:
-         .\stitch.ps1 bench           placement bench at http://localhost:8080
+         .\stitch.ps1 workspace           workspace at http://localhost:8080
          .\stitch.ps1 stitch          command-line run; results appear in .\out
 
 "@ -ForegroundColor White

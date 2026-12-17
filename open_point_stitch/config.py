@@ -88,7 +88,7 @@ class PipelineConfig:
     # Mean shift over every scan searched; above it the whole run's geometry search is declined.
     local_only_layout_bound_mean_m: float = 1.0
     # Outside proposals (seed_key -> 4x4 raw source to raw target) that join a seeded pair's candidates when
-    # within the placement gate, and a wider per-scan bound for them. Not set by the bench.
+    # within the placement gate, and a wider per-scan bound for them. Not set by the workspace.
     proposals: dict = field(default_factory=dict)
     proposal_agree: dict = field(default_factory=dict)   # seed_key -> how many of the proposer's matches agreed
     proposal_gate_m: float = 1.5

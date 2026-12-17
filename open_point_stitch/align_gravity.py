@@ -16,7 +16,7 @@ from .lib.poses import yaw_matrix2, yaw_transform
 
 log = logging.getLogger(__name__)
 
-# The largest floor tilt estimate_level will straighten unless a caller says otherwise. The bench's Settings change
+# The largest floor tilt estimate_level will straighten unless a caller says otherwise. The workspace's Settings change
 # it for the whole process (set_default_max_tilt).
 DEFAULT_MAX_TILT_DEG = 15.0
 

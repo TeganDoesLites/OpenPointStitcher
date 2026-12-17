@@ -111,7 +111,7 @@ def _disagreement(layers: dict[str, tuple]) -> tuple[dict[str, float], float]:
 
 
 def _segments(payloads: dict[str, dict], placements: dict[str, Placement]) -> list[dict]:
-    """Every wall the bench found in every scan as a plan line in the world frame: the plane lines (planes), or the
+    """Every wall the workspace found in every scan as a plan line in the world frame: the plane lines (planes), or the
     hand-corrected walls where there are any."""
     out = []
     for name, payload in payloads.items():
@@ -498,7 +498,7 @@ def as_report(verdicts: list[ScanVerdict], info: dict | None = None) -> dict:
 # Hand corrections to walls from the review view: delete a false wall, move one in or out, set its end points,
 # add one the finder missed, say what it contains. Stored per scan as wall_edits in placement.json, in the scan's
 # plan frame, and applied on top of whatever the finder found, so a re-detected scan keeps them. applyWallEdits in
-# placement_bench.html applies the same rules.
+# workspace.html applies the same rules.
 # -------------------------------------------------------------------------------------------------------------------
 
 MATCH_M = 0.15      # a stored wall and a detected one this close (across the wall) ...

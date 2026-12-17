@@ -7,7 +7,7 @@
 #   ./stitch.sh qa <suite> [-KeepGoing] [-Changed] [-FreshImage]
 #   ./stitch.sh stitch
 #   ./stitch.sh hunt --runs 40
-#   ./stitch.sh bench | bench-update | bench-stop | bench-logs   (add -Dev for dev mode)
+#   ./stitch.sh workspace | workspace-update | workspace-stop | workspace-logs   (add -Dev for dev mode)
 #   ./stitch.sh gpu-info
 #   ./stitch.sh ml-status
 #
@@ -39,7 +39,7 @@ golden="$root/golden"
 version="$(sed -n 's/^__version__[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$root/open_point_stitch/__init__.py")"
 [ -n "$version" ] || { echo "Could not find __version__ in open_point_stitch/__init__.py" >&2; exit 1; }
 image="open-point-stitcher:$version"
-bench_name="open-point-bench"
+workspace_name="open-point-workspace"
 
 if [ "${OPENPOINT_NO_GPU:-0}" = "1" ]; then gpu_args=(); else gpu_args=(--gpus all); fi
 
@@ -96,46 +96,60 @@ mounts=(-v "$scans:/scans:ro" -v "$out:/out"
 golden_mounts=()
 [ -d "$golden" ] && golden_mounts=(-v "$golden:/golden:ro" -e OPENPOINT_GOLDEN_DIR=/golden)
 
-# Dev mode: source bind-mounted read only, container open-point-bench-dev.
+# Dev mode: source bind-mounted read only, container open-point-workspace-dev.
 is_dev=0; has_flag -Dev "${rest[@]+"${rest[@]}"}" && is_dev=1
-bench_container="$bench_name"; bench_extra=()
+workspace_container="$workspace_name"; workspace_extra=()
 if [ "$is_dev" = "1" ]; then
-  bench_container="$bench_name-dev"
-  bench_extra=(-v "$root/open_point_stitch:/app/open_point_stitch:ro" -v "$root/tools:/app/tools:ro"
-               -v "$root/tests:/app/tests:ro" -v "$root/placement_bench.html:/app/placement_bench.html:ro"
+  workspace_container="$workspace_name-dev"
+  workspace_extra=(-v "$root/open_point_stitch:/app/open_point_stitch:ro" -v "$root/tools:/app/tools:ro"
+               -v "$root/tests:/app/tests:ro" -v "$root/workspace.html:/app/workspace.html:ro"
                -e OPENPOINT_DEV_MODE=1)
 fi
 
-run_bench() {
+run_workspace() {
   # Loopback only, detached and named.
-  docker run -d "${gpu_args[@]+"${gpu_args[@]}"}" --name "$bench_container" \
+  docker run -d "${gpu_args[@]+"${gpu_args[@]}"}" --name "$workspace_container" \
     -v "$scans:/scans:ro" -v "$out:/out" -v "$projects:/projects" \
-    -p 127.0.0.1:8080:8080 "${golden_mounts[@]+"${golden_mounts[@]}"}" "${bench_extra[@]+"${bench_extra[@]}"}" "$image" bench
+    -p 127.0.0.1:8080:8080 "${golden_mounts[@]+"${golden_mounts[@]}"}" "${workspace_extra[@]+"${workspace_extra[@]}"}" "$image" workspace
 }
 
+# The container's names before 0.70.0 (bench) and before 0.50.0 (nomad-bench); removed so they do not fight over port 8080.
+remove_legacy_containers() {
+  for old in open-point-bench nomad-bench; do
+    docker rm -f "${workspace_container/open-point-workspace/$old}" >/dev/null 2>&1 || true
+  done
+}
+
+# The launcher commands before 0.70.0, kept for one release: warn, then run the renamed one.
 case "$cmd" in
-  bench)
-    if [ -n "$(docker ps -a -q -f "name=^$bench_container\$")" ]; then
-      echo "A container named $bench_container already exists. Use './stitch.sh bench-update' or './stitch.sh bench-stop' first." >&2
+  bench|bench-stop|bench-logs|bench-update)
+    cmd="workspace${cmd#bench}"
+    echo "warning: renamed to '$cmd'; the 'bench' commands are deprecated and will be removed in the next release." >&2 ;;
+esac
+
+case "$cmd" in
+  workspace)
+    if [ -n "$(docker ps -a -q -f "name=^$workspace_container\$")" ]; then
+      echo "A container named $workspace_container already exists. Use './stitch.sh workspace-update' or './stitch.sh workspace-stop' first." >&2
       exit 1
     fi
     echo "OpenPointStitcher ($version): http://localhost:8080"
-    run_bench
-    echo "running as '$bench_container'. './stitch.sh bench-logs' to watch it, './stitch.sh bench-stop' to stop it."
+    run_workspace
+    echo "running as '$workspace_container'. './stitch.sh workspace-logs' to watch it, './stitch.sh workspace-stop' to stop it."
     exit 0 ;;
-  bench-stop)
-    docker rm -f "$bench_container" >/dev/null 2>&1 || true
-    echo "stopped and removed '$bench_container' (if it existed)."
+  workspace-stop)
+    docker rm -f "$workspace_container" >/dev/null 2>&1 || true
+    remove_legacy_containers
+    echo "stopped and removed '$workspace_container' (if it existed)."
     exit 0 ;;
-  bench-logs)
-    exec docker logs -f "$bench_container" ;;
-  bench-update)
+  workspace-logs)
+    exec docker logs -f "$workspace_container" ;;
+  workspace-update)
     do_build
-    docker rm -f "$bench_container" >/dev/null 2>&1 || true
-    # The bench's name before 0.50.0; remove it so the two do not fight over port 8080.
-    docker rm -f "${bench_container/open-point-bench/nomad-bench}" >/dev/null 2>&1 || true
-    run_bench
-    echo "replaced '$bench_container': now running $version. Reload the browser tab to pick it up."
+    docker rm -f "$workspace_container" >/dev/null 2>&1 || true
+    remove_legacy_containers
+    run_workspace
+    echo "replaced '$workspace_container': now running $version. Reload the browser tab to pick it up."
     exit 0 ;;
 esac
 
@@ -177,7 +191,7 @@ case "$action" in
     fi
     src=(-v "$root/open_point_stitch:/app/open_point_stitch:ro" -v "$root/tools:/app/tools:ro"
          -v "$root/tests:/app/tests:ro" -v "$root/pyproject.toml:/app/pyproject.toml:ro" -v "$root/ui-src/src:/app/ui-src/src:ro"
-         -v "$root/placement_bench.html:/app/placement_bench.html:ro")
+         -v "$root/workspace.html:/app/workspace.html:ro")
     if [ -n "$suite" ]; then qa_args=(--suite "$suite"); else qa_args=("--$speed"); fi
     qa_args+=("${extra[@]+"${extra[@]}"}")
     if has_flag -Changed "${rest[@]+"${rest[@]}"}"; then

@@ -6,7 +6,7 @@ import time
 import pytest
 
 from helpers import (
-    BENCH_URL,
+    WORKSPACE_URL,
     LOAD_TIMEOUT_MS,
     _draw_anchor_boxes,
     _goto,
@@ -45,7 +45,7 @@ def test_cancel_running_job_stops_at_once_keeps_poses_and_looks_live(page, proje
         t0 = time.time()
         assert page.locator("#jobNotice").inner_text() == "Cancelling...", "no Cancelling banner at once"
         while time.time() - t0 < 30:                # the job API, not the button, says whether it stopped
-            job = call(f"{BENCH_URL}/api/jobs/{job_id}", "GET", timeout=10)
+            job = call(f"{WORKSPACE_URL}/api/jobs/{job_id}", "GET", timeout=10)
             if job["state"] != "running":
                 break
             time.sleep(0.1)
@@ -82,7 +82,7 @@ def test_job_running_confirm_modal_stops_and_opens(page):
     assert resp_info.value.status == 202
     page.wait_for_function("() => !$('bCancelJob').disabled", timeout=10_000)
 
-    page.goto(BENCH_URL, wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
+    page.goto(WORKSPACE_URL, wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
     page.wait_for_function(
         "() => getComputedStyle($('projectGate')).display !== 'none'", timeout=LOAD_TIMEOUT_MS)
     page.locator("#startContinue").click()
@@ -232,7 +232,7 @@ def test_reprocess_a_scan_says_what_changed_and_rechecks_only_its_links(page, pr
         n_scans, seen, total = page.evaluate("() => S.length"), set(), None
         deadline = time.time() + 300
         while time.time() < deadline and len(seen) < 2:
-            job = call(f"{BENCH_URL}/api/jobs/{job_id}", "GET", timeout=10)
+            job = call(f"{WORKSPACE_URL}/api/jobs/{job_id}", "GET", timeout=10)
             assert job["state"] == "running", f"the re-check ended {job['state']}: {job.get('error')}"
             m = re.match(r"(\d+)/(\d+): (.+ <-> .+?)(?:: |$)", (job.get("progress") or {}).get("detail") or "")
             if m:
@@ -291,6 +291,6 @@ def test_automatic_align_starts(page):
     assert job_id, f"no job id in the start response: {resp.json()}"
     assert page.locator("#bRunMenu").is_disabled(), "resource controls did not lock while the job runs"
 
-    job = call(f"{BENCH_URL}/api/jobs/{job_id}", "GET", timeout=10)
+    job = call(f"{WORKSPACE_URL}/api/jobs/{job_id}", "GET", timeout=10)
     assert job["state"] == "running", f"job {job_id} was already {job['state']!r}, expected still running"
     print(f"    job {job_id} started and is running (left running in the background, not awaited)")

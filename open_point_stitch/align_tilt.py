@@ -388,7 +388,7 @@ def summarise(before: list[PairReport], after: list[PairReport]) -> dict:
 
 
 def near_share(payloads: dict[str, dict], poses: dict[str, ScanPose], within_m: float = 0.05) -> dict[str, float]:
-    """Per scan, the share of its preview points within `within_m` of any OTHER scan, as the bench draws
+    """Per scan, the share of its preview points within `within_m` of any OTHER scan, as the workspace draws
     them. The solve does not optimise this, so it is an independent check on the suggestion."""
     from .lib.poses import world_cloud_points_as_drawn
     from .overlap import nearest_distances

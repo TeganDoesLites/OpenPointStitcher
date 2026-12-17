@@ -12,13 +12,13 @@ import ScanList from "./ScanList.jsx";
 import MenuBar, { TopBarRight } from "./MenuBar.jsx";
 import { RightSidebar, SelBar, BottomPanel } from "./Panels.jsx";
 
-// The look, mirrored from placement_bench.html's :root variables (graphite neutrals, one blue accent, square
+// The look, mirrored from workspace.html's :root variables (graphite neutrals, one blue accent, square
 // corners, the OS UI font). Those variables are the source of truth; change both together.
 const theme = createTheme({
-  primaryColor: "bench",
+  primaryColor: "workspace",
   primaryShade: 5,
   colors: {
-    bench: [
+    workspace: [
       "#e8f1ff", "#cfe1ff", "#9fc3ff", "#6da4ff", "#4a8fff",
       "#3d8bfd", "#2f76e0", "#2461c0", "#1a4c9c", "#103878",
     ],

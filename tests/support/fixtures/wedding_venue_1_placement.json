@@ -1,6 +1,6 @@
 {
   "schema": "open_point_stitch.placement.v1",
-  "note": "per-scan yaw and position from the placement bench; scans are gravity levelled",
+  "note": "per-scan yaw and position from the workspace; scans are gravity levelled",
   "scans": [
     {
       "name": "GR from entry",

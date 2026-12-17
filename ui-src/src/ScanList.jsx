@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { ActionIcon, TextInput } from "@mantine/core";
-import { useBenchChanges, benchReady } from "./bridge.js";
+import { useWorkspaceChanges, workspaceReady } from "./bridge.js";
 
 // Scan rows. Re-reads the page globals (S, drawOrder, sel, selection) each render; copies no state.
 
@@ -128,10 +128,10 @@ function RowToggle({ warn, act, children, ...props }) {
 }
 
 export default function ScanList() {
-  useBenchChanges();
+  useWorkspaceChanges();
   const [renaming, setRenaming] = useState(null);
   const dragPos = useRef(null);
-  if (!benchReady()) return null;
+  if (!workspaceReady()) return null;
 
   // Hidden scans are skipped, not spliced out of drawOrder, so pos stays a true index for the drag handler.
   return (

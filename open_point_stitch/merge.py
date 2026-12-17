@@ -148,7 +148,7 @@ def export(result: MergeResult, path: str, cfg: PipelineConfig) -> None:
 # -------------------------------------------------------------------------------------------------------------------
 # Turn a hand placement into a merged cloud.
 #
-# Applies the saved bench placement to the full-resolution scans and merges them, with no coarse search. Optional
+# Applies the saved workspace placement to the full-resolution scans and merges them, with no coarse search. Optional
 # refine runs ICP between linked scans, bounded by the placement.
 # -------------------------------------------------------------------------------------------------------------------
 
@@ -340,7 +340,7 @@ def place_merge(
         if not loaded.anchors:
             log.info("--refine was requested but the placement has no anchors, "
                       "so there is nothing to refine against. Add anchor "
-                      "regions in the bench for the scans you want checked.")
+                      "regions in the workspace for the scans you want checked.")
         tick("refining", f"{len(loaded.anchors)} anchor(s)")
         refine_log = _refine_from_anchors(loaded.anchors, align_scans, poses, cfg, refine_max_shift_m,
                                           should_cancel=should_cancel)

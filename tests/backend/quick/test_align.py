@@ -224,7 +224,7 @@ def test_agreement_weights_change_the_result():
 
 
 def test_points_as_drawn_include_hand_tilt_and_match_the_placement_matrix():
-    """The heatmap's points sit where the bench draws them: tilt included, identical to Placement.matrix()."""
+    """The heatmap's points sit where the workspace draws them: tilt included, identical to Placement.matrix()."""
     from open_point_stitch.lib.poses import world_cloud_points, world_cloud_points_as_drawn
     from open_point_stitch.placement import Placement
 
@@ -244,8 +244,8 @@ def test_points_as_drawn_include_hand_tilt_and_match_the_placement_matrix():
     assert off > 0.05, f"the untilted helper is only {off:.3f} m off for a 2/-3.5 degree tilt: the test proves nothing"
 
 
-def test_the_placement_matrix_puts_raw_points_where_the_bench_draws_them_with_a_floor_level():
-    """The export and the seeded align use Placement.matrix(), and the bench draws height above the scan's own floor;
+def test_the_placement_matrix_puts_raw_points_where_the_workspace_draws_them_with_a_floor_level():
+    """The export and the seeded align use Placement.matrix(), and the workspace draws height above the scan's own floor;
     the two must agree when the floor level is not zero."""
     from open_point_stitch.lib.poses import world_cloud_points_as_drawn
     from open_point_stitch.placement import Placement
@@ -257,11 +257,11 @@ def test_the_placement_matrix_puts_raw_points_where_the_bench_draws_them_with_a_
     levelled = raw @ level.T
     payload = {"xy": levelled[:, :2].tolist(), "h": (levelled[:, 2] - floor_z).tolist()}
     pose = ScanPose(yaw_deg=37.0, x_m=2.5, y_m=-1.0, z_m=0.4, pitch_deg=2.0, roll_deg=-3.5)
-    bench = world_cloud_points_as_drawn(payload, pose)
+    workspace = world_cloud_points_as_drawn(payload, pose)
     m = Placement(name="t", level_rotation=level, floor_z=floor_z, yaw_deg=37.0, tx=2.5, ty=-1.0, tz=0.4,
                   pitch_deg=2.0, roll_deg=-3.5).matrix()
     exported = raw @ m[:3, :3].T + m[:3, 3]
-    assert np.allclose(bench, exported, atol=1e-9), f"export and bench differ by up to {np.abs(bench - exported).max():.3f} m"
+    assert np.allclose(workspace, exported, atol=1e-9), f"export and workspace differ by up to {np.abs(workspace - exported).max():.3f} m"
 
 
 def _true_local(world, pose):
@@ -532,7 +532,7 @@ def _drawn_local(world_pts, pose):
 
 
 def test_links_on_hand_tilted_scans_land_where_the_scans_are_drawn():
-    """The link solve uses hand pitch/roll, so link ends meet where the bench draws them."""
+    """The link solve uses hand pitch/roll, so link ends meet where the workspace draws them."""
     from open_point_stitch.lib.poses import world_cloud_points_as_drawn
     for preview_only in (False, True):
         with tempfile.TemporaryDirectory() as folder:

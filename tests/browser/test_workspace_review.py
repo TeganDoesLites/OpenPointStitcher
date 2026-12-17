@@ -9,7 +9,7 @@ import pytest
 from helpers import (
     _save,
     _reload,
-    BENCH_URL,
+    WORKSPACE_URL,
     PROJECT_DIR,
     _canvas_rect,
     _goto,
@@ -52,7 +52,7 @@ def test_exclude_region_roundtrip(page):
     page.locator("#bSave").click()
     page.wait_for_function("() => $('out').value.includes('saved to')", timeout=10_000)
 
-    saved = call(f"{BENCH_URL}/api/placement", "GET", timeout=10)
+    saved = call(f"{WORKSPACE_URL}/api/placement", "GET", timeout=10)
     saved_exclusions = saved.get("exclusions", [])
     assert len(saved_exclusions) == 1, (
         f"server saved {len(saved_exclusions)} exclusion(s), expected 1: {saved_exclusions}"
@@ -73,7 +73,7 @@ def test_exclude_region_roundtrip(page):
     # Save again so the restore reaches the server, and the exclusion does not leak into later tests.
     page.locator("#bSave").click()
     page.wait_for_function("() => $('out').value.includes('saved to')", timeout=10_000)
-    saved_after = call(f"{BENCH_URL}/api/placement", "GET", timeout=10)
+    saved_after = call(f"{WORKSPACE_URL}/api/placement", "GET", timeout=10)
     assert saved_after.get("exclusions", []) == [], (
         "restored exclusion is still on the server after saving"
     )

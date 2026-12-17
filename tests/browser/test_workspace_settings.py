@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 
-from helpers import (_open_settings, _reload, BENCH_URL, _goto, _saved_settings, call)
+from helpers import (_open_settings, _reload, WORKSPACE_URL, _goto, _saved_settings, call)
 
 
 def test_note_toggles_hide_explanations_by_default_and_remember_state(page):
@@ -118,7 +118,7 @@ def test_exclusions_and_removals_list_apart_and_the_export_setting_saves_with_it
     page.wait_for_function("() => document.querySelectorAll('#removalsList .projectRow').length === 1")
     assert page.locator("#exclusionsList .projectRow").count() == 1, "the exclusions list did not hold exactly the region"
 
-    settings_url = f"{BENCH_URL}/api/settings"
+    settings_url = f"{WORKSPACE_URL}/api/settings"
     _open_settings(page, "Exporting")
     setting = page.locator('[data-setting="cbExportKeepsExcluded"]')
     assert "still exported" in (setting.get_attribute("title") or ""), "the setting has no hover description"

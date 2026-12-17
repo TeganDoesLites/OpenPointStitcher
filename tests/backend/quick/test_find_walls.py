@@ -1,4 +1,4 @@
-"""find_walls.py: the plane search, curtains moved back to the real wall, and the walls the bench draws."""
+"""find_walls.py: the plane search, curtains moved back to the real wall, and the walls the workspace draws."""
 from __future__ import annotations
 
 import hashlib
@@ -270,14 +270,14 @@ FINGERPRINT = (11, "4e233670e862")   # (WALL_FINDER_SINCE it was taken on, the m
 
 def test_wall_finder_fingerprint():
     # Changing the walls without raising WALL_FINDER_SINCE would put hand wall edits on the wrong walls.
-    import build_bench
+    import build_workspace
     pts, nrm = _room()
     walls = drawn_walls(_cloud(pts, nrm), FLOOR_Z, max_planes=4) + _poke_through()
     got = hashlib.sha1(json.dumps([[round(w[k] / 0.02) for k in ("x1", "y1", "x2", "y2")] for w in walls])
                        .encode()).hexdigest()[:12]
     assert got == FINGERPRINT[1], (f"the walls found changed: raise BUILDER_VERSION and WALL_FINDER_SINCE (now "
-                                   f"{build_bench.WALL_FINDER_SINCE}), then set FINGERPRINT to (that, {got!r})")
-    assert FINGERPRINT[0] <= build_bench.WALL_FINDER_SINCE, FINGERPRINT
+                                   f"{build_workspace.WALL_FINDER_SINCE}), then set FINGERPRINT to (that, {got!r})")
+    assert FINGERPRINT[0] <= build_workspace.WALL_FINDER_SINCE, FINGERPRINT
 
 
 def test_a_from_above_wall_poking_through_a_plane_search_wall_is_cut_back_to_it():
