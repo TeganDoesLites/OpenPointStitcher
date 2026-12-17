@@ -4,12 +4,15 @@ falls back to the CPU when there is no GPU or it fails. Tests that need a GPU sk
 from __future__ import annotations
 
 
+import functools
+
 import numpy as np
 import open3d as o3d
 
 from open_point_stitch import align_pair  # noqa: E402
 from open_point_stitch.align_pair import register_pair  # noqa: E402
 from open_point_stitch.config import PipelineConfig  # noqa: E402
+from open_point_stitch.lib.poses import yaw_matrix3
 from open_point_stitch.prepare import preprocess_scan  # noqa: E402
 from open_point_stitch.pts_file import Scan  # noqa: E402
 
@@ -26,6 +29,24 @@ def _card() -> bool:
         return False
 
 
+def _no_card() -> bool:
+    """True (and says it skips) when there is no usable GPU here."""
+    if _card():
+        return False
+    print("    SKIP: no usable GPU here")
+    return True
+
+
+def _turned(yaw_deg, shift):
+    m = np.eye(4)
+    m[:3, :3] = yaw_matrix3(yaw_deg)
+    m[:3, 3] = shift
+    return m
+
+
+OFF = _turned(0.0, (0.12, -0.05, 0.0))                             # a placement that is a little off
+
+
 def _room(rng, n=7000):
     """A floor and two walls with a little furniture, jittered a few mm like a real scan."""
     floor = np.column_stack([rng.uniform(0, 8, n), rng.uniform(0, 6, n), rng.normal(0, 0.004, n)])
@@ -35,12 +56,11 @@ def _room(rng, n=7000):
     return np.vstack([floor, wall_a, wall_b, box])
 
 
+@functools.cache
 def _pair(shift=(0.25, -0.15, 0.0), yaw_deg=2.0):
-    rng = np.random.default_rng(5)
-    pts = _room(rng)
-    c, s = np.cos(np.radians(yaw_deg)), np.sin(np.radians(yaw_deg))
-    rot = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
-    moved = pts @ rot.T + np.array(shift)
+    """The room and a copy turned and moved, both prepared: built once per process, the tests only read them."""
+    pts = _room(np.random.default_rng(5))
+    moved = pts @ yaw_matrix3(yaw_deg).T + np.array(shift)
     cfg = PipelineConfig()
     return (preprocess_scan(Scan(name="A", path="A.pts", points=pts), 0, cfg),
             preprocess_scan(Scan(name="B", path="B.pts", points=moved), 1, cfg), cfg)
@@ -54,8 +74,7 @@ def _cpu_icp(a, b, init, dist, cfg):
 
 
 def test_the_gpu_icp_agrees_with_the_cpu_icp():
-    if not _card():
-        print("    SKIP: no usable GPU here")
+    if _no_card():
         return
     from open_point_stitch.align_gpu import cloud_for, icp_point_to_plane
     a, b, cfg = _pair()
@@ -71,19 +90,14 @@ def test_the_gpu_icp_agrees_with_the_cpu_icp():
 
 
 def test_a_batch_gives_each_start_the_answer_it_would_get_alone_and_repeats_exactly():
-    if not _card():
-        print("    SKIP: no usable GPU here")
+    if _no_card():
         return
     from open_point_stitch.align_gpu import cloud_for, icp_point_to_plane, icp_point_to_plane_batch
     a, b, cfg = _pair()
     cs, ct = cloud_for(a), cloud_for(b)
     starts = [np.eye(4)]
     for dx, dy, yaw in ((0.1, 0.05, 1.0), (-0.1, 0.1, -2.0), (0.05, -0.1, 3.0)):
-        m = np.eye(4)
-        c, s = np.cos(np.radians(yaw)), np.sin(np.radians(yaw))
-        m[:2, :2] = [[c, -s], [s, c]]
-        m[:2, 3] = (dx, dy)
-        starts.append(m)
+        starts.append(_turned(yaw, (dx, dy, 0.0)))
     once = icp_point_to_plane_batch(cs, ct, starts, 0.1, cfg.icp_max_iteration)
     twice = icp_point_to_plane_batch(cs, ct, starts, 0.1, cfg.icp_max_iteration)
     for x, y in zip(once, twice):
@@ -96,15 +110,13 @@ def test_a_batch_gives_each_start_the_answer_it_would_get_alone_and_repeats_exac
 def test_the_full_gpu_ladder_weights_pairings_the_way_the_cpu_ladder_does():
     """With thickness trust the card's full-resolution ladder is Open3D's Tukey ICP to rounding, and with mid-air trust
     too it is the CPU's own weighted step to rounding: both build each step's rotation the same way."""
-    if not _card():
-        print("    SKIP: no usable GPU here")
+    if _no_card():
         return
     import dataclasses
     from open_point_stitch.align_gpu import ladder_batch
     from open_point_stitch.align_pair import fine_register_ladder
     a, b, cfg = _pair()
-    off = np.eye(4)
-    off[:2, 3] = (0.12, -0.05)
+    off = OFF
     for kw, tol_cm in (({"thickness_trust": True}, 1e-6), ({"thickness_trust": True, "midair_trust": True}, 1e-6)):
         c = dataclasses.replace(cfg, **kw)
         cpu = np.asarray(fine_register_ladder(a, b, off, c).transformation)
@@ -121,12 +133,10 @@ def _run(a, b, cfg, init):
 
 
 def test_the_cards_answer_is_final_unless_the_cpu_is_asked_to_check_it():
-    if not _card():
-        print("    SKIP: no usable GPU here")
+    if _no_card():
         return
     a, b, cfg = _pair()
-    off = np.eye(4)
-    off[:2, 3] = (0.12, -0.05)                                    # a placement that is a little off
+    off = OFF
     cpu = _run(a, b, cfg, off)
     gpu = _run(a, b, PipelineConfig(use_gpu_ladder=True), off)
     assert gpu.gpu_screened is True and gpu.gpu_verified == 0, (gpu.gpu_screened, gpu.gpu_verified)
@@ -137,12 +147,10 @@ def test_the_cards_answer_is_final_unless_the_cpu_is_asked_to_check_it():
 
 
 def test_the_screen_and_confirm_path_returns_the_cpus_answer_for_its_winner():
-    if not _card():
-        print("    SKIP: no usable GPU here")
+    if _no_card():
         return
     a, b, cfg = _pair()
-    off = np.eye(4)
-    off[:2, 3] = (0.12, -0.05)                                    # a placement that is a little off
+    off = OFF
     cpu = _run(a, b, cfg, off)
     gpu = _run(a, b, PipelineConfig(use_gpu_ladder=True, gpu_cpu_check=True), off)
     align_pair._gpu_ready, real_ready = (lambda: False), align_pair._gpu_ready
@@ -162,18 +170,13 @@ def test_the_screen_and_confirm_path_returns_the_cpus_answer_for_its_winner():
 
 def test_the_from_scratch_gpu_pipeline_finds_a_synthetic_pair():
     """align_gpu's CUDA pair pipeline, the path "Run automatic" takes with no placement and a card: no other test finishes it."""
-    if not _card():
-        print("    SKIP: no usable GPU here")
+    if _no_card():
         return
     from open_point_stitch.align_gpu import prepare_all_gpu, register_pair_cuda_gated
     a, b, cfg = _pair(shift=(0.6, -0.4, 0.0), yaw_deg=20.0)
     ga, gb = prepare_all_gpu([a, b], cfg)
     r = register_pair_cuda_gated(a, b, ga, gb, cfg)
-    c, s = np.cos(np.radians(20.0)), np.sin(np.radians(20.0))
-    truth = np.eye(4)
-    truth[:3, :3] = [[c, -s, 0], [s, c, 0], [0, 0, 1]]
-    truth[:3, 3] = (0.6, -0.4, 0.0)
-    delta = np.linalg.inv(truth) @ r.transform
+    delta = np.linalg.inv(_turned(20.0, (0.6, -0.4, 0.0))) @ r.transform
     off_cm = np.linalg.norm(delta[:3, 3]) * 100
     off_deg = np.degrees(np.arccos(np.clip((np.trace(delta[:3, :3]) - 1) / 2, -1, 1)))
     print(f"    accepted {r.accepted}, {off_cm:.2f} cm and {off_deg:.3f} deg from the truth")
@@ -182,8 +185,7 @@ def test_the_from_scratch_gpu_pipeline_finds_a_synthetic_pair():
 
 def test_with_no_card_the_pair_runs_wholly_on_the_cpu():
     a, b, cfg = _pair()
-    off = np.eye(4)
-    off[:2, 3] = (0.12, -0.05)
+    off = OFF
     cpu = _run(a, b, cfg, off)
     align_pair._gpu_ready.cache_clear()
     real = align_pair._gpu_ready
@@ -198,8 +200,7 @@ def test_with_no_card_the_pair_runs_wholly_on_the_cpu():
 
 def test_a_gpu_failure_falls_back_to_the_cpu_instead_of_failing_the_pair():
     a, b, cfg = _pair()
-    off = np.eye(4)
-    off[:2, 3] = (0.12, -0.05)
+    off = OFF
     cpu = _run(a, b, cfg, off)
     import open_point_stitch.align_gpu as icp_gpu
     real_ready, real_ladder = align_pair._gpu_ready, icp_gpu.ladder_batch
@@ -217,8 +218,7 @@ def test_a_gpu_failure_falls_back_to_the_cpu_instead_of_failing_the_pair():
 
 def test_a_full_card_sends_each_pair_to_the_cpu_until_it_frees_up():
     a, b, cfg = _pair()
-    off = np.eye(4)
-    off[:2, 3] = (0.12, -0.05)
+    off = OFF
     cpu = _run(a, b, cfg, off)
     from open_point_stitch import limits
     real_ready, real_full = align_pair._gpu_ready, limits.card_too_full
@@ -263,8 +263,7 @@ def test_the_card_check_says_nothing_when_the_card_cannot_be_read_or_has_room():
 
 def test_a_real_card_reports_its_memory_for_every_program_on_it():
     from open_point_stitch.limits import card_memory
-    if not _card():
-        print("    SKIP: no CUDA device visible here")
+    if _no_card():
         return
     mem = card_memory()
     assert mem is not None and 0 < mem[0] < mem[1], mem

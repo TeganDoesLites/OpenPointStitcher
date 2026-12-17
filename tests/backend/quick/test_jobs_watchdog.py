@@ -6,14 +6,15 @@ from __future__ import annotations
 import logging
 import os
 import tempfile
-import threading
 import time
+from unittest.mock import patch
 from types import SimpleNamespace
+
+from job_harness import JobApp, launch
 
 from open_point_stitch import jobs  # noqa: E402
 from open_point_stitch import pipeline  # noqa: E402
 from open_point_stitch.config import PipelineConfig  # noqa: E402
-from open_point_stitch.jobs import JobStore, run_job_in_process  # noqa: E402
 
 
 ME = "test_jobs_watchdog"            # this file, as the job processes import it
@@ -43,54 +44,19 @@ def quiet_while_saving(app, job_id, params):
 
 
 # ---- the server side ----------------------------------------------------------------------------------------------
-class _App:
-    def __init__(self, out_dir):
-        self.scans_dir, self.out_dir = out_dir, out_dir
-        self.payloads, self.build_errors, self.build_events = {}, {}, {}
-        self._lock = threading.Lock()
-        self.jobs = JobStore()
+def _App(tmp):
+    return JobApp(tmp)
 
 
-class _Env:
-    """Set the watchdog's environment variables for one test."""
-
-    def __init__(self, **values):
-        self.values, self.saved = values, {}
-
-    def __enter__(self):
-        for k, v in self.values.items():
-            self.saved[k] = os.environ.get(k)
-            os.environ[k] = v
-        return self
-
-    def __exit__(self, *exc):
-        for k, v in self.saved.items():
-            if v is None:
-                os.environ.pop(k, None)
-            else:
-                os.environ[k] = v
-
-
-def _start(app, fn):
-    job = app.jobs.create("test")
-    th = threading.Thread(target=run_job_in_process, args=(app, job, f"{ME}:{fn}", {}))
-    th.start()
-    return job, th
-
-
-def _wait_phase(app, job, phase, limit=60):
-    t0 = time.time()
-    while app.jobs.get(job)["progress"]["phase"] != phase:
-        assert time.time() - t0 < limit, app.jobs.get(job)
-        time.sleep(0.05)
+def _start(app, fn, wait_for=None, params=None):
+    return launch(app, f"{ME}:{fn}", wait_for, params)
 
 
 # ---- the tests -----------------------------------------------------------------------------------------------------
 def test_a_quiet_job_is_reported_as_stuck_and_keeps_running():
-    with tempfile.TemporaryDirectory() as tmp, _Env(OPENPOINT_STALL_S="2", OPENPOINT_STALL_KILL="0"):
+    with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, OPENPOINT_STALL_S="2", OPENPOINT_STALL_KILL="0"):
         app = _App(tmp)
-        job, th = _start(app, "quiet_job")
-        _wait_phase(app, job, "one long step")
+        job, th = _start(app, "quiet_job", "one long step")
         t0 = time.time()
         while not app.jobs.get(job).get("stalled"):
             assert time.time() - t0 < 4, app.jobs.get(job)
@@ -107,10 +73,9 @@ def test_a_quiet_job_is_reported_as_stuck_and_keeps_running():
 
 
 def test_with_stall_kill_a_quiet_job_ends_failed_within_a_few_seconds():
-    with tempfile.TemporaryDirectory() as tmp, _Env(OPENPOINT_STALL_S="2", OPENPOINT_STALL_KILL="1"):
+    with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, OPENPOINT_STALL_S="2", OPENPOINT_STALL_KILL="1"):
         app = _App(tmp)
-        job, th = _start(app, "quiet_job")
-        _wait_phase(app, job, "one long step")
+        job, th = _start(app, "quiet_job", "one long step")
         t0 = time.time()
         th.join(10)
         took = time.time() - t0
@@ -121,7 +86,7 @@ def test_with_stall_kill_a_quiet_job_ends_failed_within_a_few_seconds():
 
 
 def test_a_job_that_keeps_reporting_is_never_flagged():
-    with tempfile.TemporaryDirectory() as tmp, _Env(OPENPOINT_STALL_S="2", OPENPOINT_STALL_KILL="1"):
+    with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, OPENPOINT_STALL_S="2", OPENPOINT_STALL_KILL="1"):
         app = _App(tmp)
         job, th = _start(app, "chatty_job")
         flagged = False
@@ -135,7 +100,7 @@ def test_a_job_that_keeps_reporting_is_never_flagged():
 
 
 def test_a_job_saving_its_results_is_never_stopped_by_the_watchdog():
-    with tempfile.TemporaryDirectory() as tmp, _Env(OPENPOINT_STALL_S="1", OPENPOINT_STALL_KILL="1"):
+    with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, OPENPOINT_STALL_S="1", OPENPOINT_STALL_KILL="1"):
         app = _App(tmp)
         job, th = _start(app, "quiet_while_saving")
         th.join(30)
@@ -144,9 +109,9 @@ def test_a_job_saving_its_results_is_never_stopped_by_the_watchdog():
 
 
 def test_stall_settings_read_the_environment():
-    with _Env(OPENPOINT_STALL_S="45", OPENPOINT_STALL_KILL="1"):
+    with patch.dict(os.environ, OPENPOINT_STALL_S="45", OPENPOINT_STALL_KILL="1"):
         assert jobs.stall_settings() == (45.0, True)
-    with _Env(OPENPOINT_STALL_S="not a number", OPENPOINT_STALL_KILL=""):
+    with patch.dict(os.environ, OPENPOINT_STALL_S="not a number", OPENPOINT_STALL_KILL=""):
         assert jobs.stall_settings() == (jobs.STALL_S_DEFAULT, False)
     assert "10 min" in jobs.stall_message(600, "pair 3/9", True)
     assert "stopped answering" in jobs.stall_message(5, "x", False)
