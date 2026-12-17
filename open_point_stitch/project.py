@@ -11,7 +11,7 @@ import os
 import re
 import shutil
 import time
-from typing import Callable, Optional
+from collections.abc import Callable
 
 from open_point_stitch.lib.files import write_json_atomic
 from open_point_stitch.placement import SCHEMA
@@ -225,7 +225,7 @@ def removed_scans_dir(pdir: str) -> str:
     return os.path.join(pdir, REMOVED_SCANS_DIRNAME)
 
 
-def find_scan_file(pdir: str, name: str) -> Optional[str]:
+def find_scan_file(pdir: str, name: str) -> str | None:
     """The file in scans-raw/ for the scan called `name` (its file name without .pts), or None. Matched against the
     folder listing, so a name from a URL can never reach outside it."""
     raw = scans_raw_dir(pdir)
@@ -359,7 +359,7 @@ def move_scan_out(pdir: str, name: str) -> tuple[str, str]:
 
 
 def write_removal_note(removed_path: str, name: str, original_file: str, removed: dict,
-                       saved_version: Optional[str]) -> None:
+                       saved_version: str | None) -> None:
     write_json_atomic(removed_path + ".json", {
         "name": name, "file": original_file,
         "removed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -367,7 +367,7 @@ def write_removal_note(removed_path: str, name: str, original_file: str, removed
     }, indent=1)
 
 
-def _removed_file_path(pdir: str, removed_file: str) -> Optional[str]:
+def _removed_file_path(pdir: str, removed_file: str) -> str | None:
     """The path of a removed scan from its name in removed-scans/ (from a URL), or None; matched against the
     listing, so it never reaches outside the folder."""
     folder = removed_scans_dir(pdir)
@@ -591,7 +591,7 @@ def _names_in_tree(root: str) -> set[str]:
     return found
 
 
-def referenced_ids(pdir: str, golden_dir: Optional[str] = None) -> set[str]:
+def referenced_ids(pdir: str, golden_dir: str | None = None) -> set[str]:
     """Every saved version a report, job, export, removed scan's note or the golden folder names."""
     found: set[str] = set()
     for sub in (reports_dir(pdir), exports_dir(pdir), os.path.join(pdir, "jobs"), removed_scans_dir(pdir)):
@@ -600,11 +600,11 @@ def referenced_ids(pdir: str, golden_dir: Optional[str] = None) -> set[str]:
 
 
 def _parse_at(at: str) -> datetime.datetime:
-    return datetime.datetime.strptime(at, "%Y-%m-%dT%H:%M:%S.%fZ").replace(tzinfo=datetime.timezone.utc)
+    return datetime.datetime.strptime(at, "%Y-%m-%dT%H:%M:%S.%fZ").replace(tzinfo=datetime.UTC)
 
 
 def plan_tidy(pdir: str, listing: list[dict], now: datetime.datetime, keep_all_hours: float, hourly_days: float,
-         golden_dir: Optional[str] = None) -> dict:
+         golden_dir: str | None = None) -> dict:
     """What a tidy would remove, without touching anything. `listing` is the server's backup list."""
     pins = read_pins(pdir)
     infos = [BackupInfo(id=b["id"], at=_parse_at(b["at"]), size=int(b["size"]), pinned=b["id"] in pins)
@@ -621,8 +621,8 @@ def plan_tidy(pdir: str, listing: list[dict], now: datetime.datetime, keep_all_h
     return summary
 
 
-def tidy_backups(pdir: str, listing: list[dict], resolve: Callable[[str], Optional[str]], now: datetime.datetime,
-         keep_all_hours: float, hourly_days: float, golden_dir: Optional[str] = None) -> dict:
+def tidy_backups(pdir: str, listing: list[dict], resolve: Callable[[str], str | None], now: datetime.datetime,
+         keep_all_hours: float, hourly_days: float, golden_dir: str | None = None) -> dict:
     """Remove what `plan_tidy` says. `resolve` maps an id to its file inside this project, or None."""
     summary = plan_tidy(pdir, listing, now, keep_all_hours, hourly_days, golden_dir)
     removed, freed = [], 0
@@ -659,13 +659,13 @@ HAND_MOVE_HOWS = ("drag", "arrow keys", "typed number", "nudge button", "reset t
 HAND_MOVE_SOURCES = ("hand", "automatic run", "as imported", "unknown")
 
 
-def _hand_pose(p) -> Optional[dict]:
+def _hand_pose(p) -> dict | None:
     if not isinstance(p, dict) or not all(isinstance(p.get(k), (int, float)) for k in HAND_MOVE_POSE_KEYS):
         return None
     return {k: round(float(p[k]), 5) for k in HAND_MOVE_POSE_KEYS}
 
 
-def clean_hand_move(move: dict) -> Optional[dict]:
+def clean_hand_move(move: dict) -> dict | None:
     """One line as it will be written, or None when it is not a valid move. Unknown fields are dropped."""
     if not isinstance(move, dict) or not isinstance(move.get("scan"), str) or not move["scan"]:
         return None
@@ -674,7 +674,7 @@ def clean_hand_move(move: dict) -> Optional[dict]:
         return None
     src = move.get("before_source") if isinstance(move.get("before_source"), dict) else {}
     return {
-        "at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "at": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "scan": move["scan"][:200],
         "kind": move.get("kind") if move.get("kind") in HAND_MOVE_KINDS else "nudge",
         "how": move.get("how") if move.get("how") in HAND_MOVE_HOWS else "other",

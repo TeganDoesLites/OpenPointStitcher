@@ -6,7 +6,7 @@ from __future__ import annotations
 import math
 from concurrent.futures import CancelledError
 from dataclasses import dataclass, field
-from typing import Callable, Optional
+from collections.abc import Callable
 
 import numpy as np
 
@@ -43,7 +43,7 @@ class WallReport:
     length_m: float
     angle_deg: float
     thickness_in: float        # how far apart the scans put this face, plus surface_scatter_in
-    body_in: Optional[float]   # the other face was seen too (its own report): the distance between the two faces,
+    body_in: float | None   # the other face was seen too (its own report): the distance between the two faces,
                                # which includes the wall itself
     points: int
     scans: list[ScanOnWall] = field(default_factory=list)
@@ -147,7 +147,7 @@ def _consensus(cluster: list[dict]):
 
 
 def measure_walls(scans: list[Scan], placements: dict[str, Placement], payloads: dict[str, dict],
-                  progress_cb=None, should_cancel: Optional[Callable[[], bool]] = None) -> list[WallReport]:
+                  progress_cb=None, should_cancel: Callable[[], bool] | None = None) -> list[WallReport]:
     """One report per face of a wall that at least one scan detected, worst first. Detections are grouped as in
     group_walls: the face each scan saw is read from its floor points, so a wall seen from both rooms is two reports,
     one per face, and each of them carries body_in, the distance between the two faces. `should_cancel`, if given, is

@@ -11,4 +11,26 @@ markers = [
     "split(n): a long file whose tests are shared between n processes",
     "isolated: runs in its own browser process",
     "run_late(n): runs after the unmarked tests, in ascending n",
+    "memory_heavy(reason): may use more than the 3 GB per-test budget; the reason says why",
 ]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["ui-src", "projects", "projects-qa", "out", "out-qa", "scans", "scans-regression"]
+
+[tool.ruff.lint]
+# ruff's defaults (E4, E7, E9, F) plus B (bugbear) and UP (pyupgrade). The ignores are habits already all over the code,
+# not bugs, and fixing them is not mechanical: take one out of this list only together with its fixes.
+select = ["E4", "E7", "E9", "F", "B", "UP"]
+ignore = [
+    "E702",  # several statements on one line with ;
+    "E741",  # one-letter names such as l
+    "E731",  # lambda assigned to a name
+    "E402",  # imports after a sys.path line
+    "B905",  # zip() without strict=: strict can raise where it used to cut short
+    "B023",  # a function that uses a loop variable
+    "B008",  # a call in an argument default
+]
+
+# `ruff format` is configured by line-length above but not enforced: it would rewrite 151 of the 161 files.

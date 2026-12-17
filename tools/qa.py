@@ -19,9 +19,13 @@ from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import qa_layers  # noqa: E402
+import quality  # noqa: E402
 from bench_api import call, request, wait_for_http  # noqa: E402
 
 QA_PROJECT_NAME = "qa"
+# Test processes running at once. The Docker VM has 15 GB and a test may use 3 GB (quality.MEMORY_BUDGET_MB): 5 of them.
+MAX_LANES = 5
+_lanes = threading.BoundedSemaphore(MAX_LANES)
 
 HERE = "/app"  # matches WORKDIR in the Dockerfile; qa.py always runs inside the container
 _print_lock = threading.Lock()
@@ -99,11 +103,16 @@ def run_python_test_file(path: str, layer: str, tests: list[dict], stream: bool 
     t0 = time.time()
     parts = min(tests[0]["split"], len(tests))
     cmd = qa_layers.PYTEST + [path, "-m", layer, "-q", "-s", "--tb=short"]
+
+    def one_process(extra: list[str], live: bool) -> tuple[int, str]:
+        with _lanes:                            # however many files and parts are waiting, MAX_LANES run
+            return _run(cmd + extra, stream=live)
+
     if parts == 1:
-        rc, out = _run(cmd, stream=stream)
+        rc, out = one_process([], stream)
     else:                                       # every n-th test per process; the count below adds the parts up
         with ThreadPoolExecutor(max_workers=parts) as pool:
-            got = list(pool.map(lambda k: _run(cmd + ["--part", f"{k}/{parts}"], stream=False), range(parts)))
+            got = list(pool.map(lambda k: one_process(["--part", f"{k}/{parts}"], False), range(parts)))
         rc, out = max(r for r, _ in got), "".join(o for _, o in got)
         if stream:
             print(out, end="", flush=True)
@@ -129,8 +138,8 @@ def run_python_test_file(path: str, layer: str, tests: list[dict], stream: bool 
 
 
 def run_files_side_by_side(files: dict[str, list[dict]], layer: str, lanes: int) -> list[Check]:
-    """Shared-nothing files on `lanes` workers at once; the files marked gpu one after another on one more lane, so
-    two of them never share the graphics card."""
+    """Shared-nothing files on `lanes` workers at once (never more than MAX_LANES processes); the files marked gpu one
+    after another on a lane of their own, so two of them never share the graphics card."""
     own = [f for f in files if "gpu" in files[f][0]["marks"]]
     shared = [f for f in files if f not in own]
     print(f"{len(shared)} file(s) side by side on {lanes} lanes; {len(own)} on a lane of their own "
@@ -488,7 +497,7 @@ def main() -> int:
     ap.add_argument("--quick", action="store_true", help="pure checks only")
     ap.add_argument("--medium", action="store_true", help="the browser suite")
     ap.add_argument("--slow", action="store_true", help="the real scans: regression, acceptance, canaries")
-    ap.add_argument("--lanes", type=int, default=12, help="quick-layer files run side by side")
+    ap.add_argument("--lanes", type=int, default=MAX_LANES, help="quick-layer files run side by side (at most 5)")
     ap.add_argument("--browser-shards", type=int, default=2, help="benches the browser suite is split across")
     ap.add_argument("--touched", default="", help="comma-separated changed files: quick runs only what they reach (PARTIAL)")
     ap.add_argument("--no-canaries", action="store_true", help="slow layer without the venue canaries (PARTIAL)")
@@ -500,7 +509,7 @@ def main() -> int:
     ap.add_argument("--suite", default="", help="a suite from tests/suites.toml: its steps in order")
     ap.add_argument("--keep-going", action="store_true", help="with --suite, run the later steps after a failing one")
     args = ap.parse_args()
-    steps = []
+    steps, quick_coverage = [], False
     if args.suite:
         with open(os.path.join(HERE, "tests", "suites.toml"), "rb") as fh:
             toml = tomllib.load(fh)
@@ -509,7 +518,8 @@ def main() -> int:
         steps = [toml["step"][name] for name in toml["suite"][args.suite]["steps"]]
         args.quick, args.medium, args.slow = (any(s["layer"] == n for s in steps) for n in qa_layers.LAYERS)
         for step in steps:
-            args.lanes = step.get("lanes", args.lanes)
+            args.lanes = min(step.get("lanes", args.lanes), MAX_LANES)
+            quick_coverage |= step.get("coverage", False) and step["layer"] == "quick"
             args.browser_shards = step.get("shards", args.browser_shards)
     _TIMINGS_PATH = os.path.join(args.out, "qa_timings.json")
     if args.browser_only:
@@ -528,7 +538,11 @@ def main() -> int:
     if args.no_canaries:
         partial.append("the venue canaries were skipped (--no-canaries)")
 
-    cov_folder = _start_coverage(args.out) if args.coverage else None
+    cov_folder = _start_coverage(args.out) if args.coverage or quick_coverage else None
+    memory_log = os.path.join(args.out, "qa_memory.tsv")   # every pytest process appends to it (tests/conftest.py)
+    with open(memory_log, "w"):
+        pass
+    os.environ["QA_MEMORY_LOG"] = memory_log
     t_start = time.time()
     checks: list[Check] = []
 
@@ -551,6 +565,8 @@ def main() -> int:
                 print(f"--touched: {len(files)} of {len(quick)} quick files reach the change", flush=True)
         t0 = time.time()
         out = run_files_side_by_side(files, "quick", args.lanes)
+        if not args.coverage:                   # the suite asked for the quick layer's coverage only
+            os.environ.pop("COVERAGE_PROCESS_START", None)
         print(f"quick layer: {time.time() - t0:.1f}s wall clock", flush=True)
         return out
 
@@ -581,7 +597,7 @@ def main() -> int:
         run = dict.fromkeys(qa_layers.LAYERS, False)
         for step in steps:
             if not args.keep_going and any(not c.ok for c in checks):
-                print(f"stopping: an earlier step failed (-KeepGoing runs the rest)", flush=True)
+                print("stopping: an earlier step failed (-KeepGoing runs the rest)", flush=True)
                 break
             run[step["layer"]] = True
             checks += layers[step["layer"]]()
@@ -613,6 +629,13 @@ def main() -> int:
             json.dump(prev, fh, indent=1)
     except OSError:
         pass
+    print("\nheaviest ten tests (MB above where each started; over 3072 fails unless marked memory_heavy):")
+    for mb, name in quality.heaviest_tests(memory_log):
+        print(f"  {mb:7d}  {name}")
+    big = quality.size_report()[0]
+    if big:
+        print(f"\nWARNING: {len(big)} source file(s) over {quality.SOURCE_WARN_LINES} lines, split them when you next touch them:")
+        print("  " + "\n  ".join(big))
     if n_fail:
         print("\nFAILURES, in full:")
         for c in checks:
@@ -625,6 +648,12 @@ def main() -> int:
               "--py-data", os.path.join(cov_folder, "data"), "--rc", os.path.join(cov_folder, "coveragerc"),
               "--js", os.path.join(cov_folder, "js"), "--html", os.path.join(HERE, "placement_bench.html"),
               "--out", os.path.join(cov_folder, "report.json")])
+    elif cov_folder:
+        os.environ.pop("COVERAGE_PROCESS_START", None)
+        rc = os.path.join(cov_folder, "coveragerc")
+        print("\n" + "=" * 70 + "\nCOVERAGE: lines run by the tests, open_point_stitch and tools\n" + "=" * 70, flush=True)
+        _run([sys.executable, "-m", "coverage", "combine", "--rcfile", rc, "--quiet"])
+        _run([sys.executable, "-m", "coverage", "report", "--rcfile", rc, "--skip-covered", "--sort=cover"])
     text, code = verdict(checks, run, partial, elapsed)
     print("\n" + text)
     try:

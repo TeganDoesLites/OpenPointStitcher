@@ -6,7 +6,6 @@ multiway registration example."""
 from __future__ import annotations
 
 from dataclasses import dataclass, asdict, field
-from typing import Optional
 
 
 @dataclass
@@ -43,7 +42,7 @@ class PipelineConfig:
     # RANSAC matches features on a copy of each scan thinned to this size (metres), when coarser than the search size.
     # Feature matching, not the tries, is what costs: on TEST at 5 cm a pair spent 1-9 min in it whatever the try
     # cap, at 15 cm seconds, and the start it finds is as close or closer. None matches at the search size.
-    ransac_voxel_size: Optional[float] = 0.15
+    ransac_voxel_size: float | None = 0.15
 
     # --- Fine registration (ICP) ---------------------------------------
     icp_distance_mult: float = 0.4     # tighter than RANSAC, by design
@@ -94,8 +93,8 @@ class PipelineConfig:
     proposal_agree: dict = field(default_factory=dict)   # seed_key -> how many of the proposer's matches agreed
     proposal_gate_m: float = 1.5
     proposal_gate_deg: float = 15.0
-    scan_bound_m: Optional[float] = 1.5
-    scan_bound_deg: Optional[float] = 15.0
+    scan_bound_m: float | None = 1.5
+    scan_bound_deg: float | None = 15.0
 
     # Coarse-to-fine ICP windows for seeded runs, as multiples of voxel_size.
     local_only_icp_distance_mults: tuple = (6.0, 2.0, 0.8, 0.4)
@@ -106,7 +105,7 @@ class PipelineConfig:
 
     # Coarse search resolution. None uses voxel_size. Only candidate generation (RANSAC, walls, gravity) uses
     # it; fine ICP always uses voxel_size.
-    search_voxel_size: Optional[float] = None
+    search_voxel_size: float | None = None
     # Off: a pair's search voxel is search_voxel_size. On: never finer than this many point spacings of the
     # sparser scan.
     adaptive_search_voxel: bool = False
@@ -246,12 +245,12 @@ class PipelineConfig:
     # Input limits
     # Alignment only, never the export: ignore points further than this from the scan's origin, measured across
     # the floor. None keeps everything. Off by default, since a walked scan has good points far from its origin.
-    max_range_m: Optional[float] = None
+    max_range_m: float | None = None
 
     # Output. Both of these discard points, so both are off by default: reduction belongs downstream, where a
     # person can see what is being removed.
-    merge_voxel_size: Optional[float] = None   # metres; None keeps every point
-    outlier_nb_neighbors: Optional[int] = None  # None keeps every point
+    merge_voxel_size: float | None = None   # metres; None keeps every point
+    outlier_nb_neighbors: int | None = None  # None keeps every point
     outlier_std_ratio: float = 2.0
     # Six decimals is well under a micron and keeps the file a sensible size.
     output_precision: int = 6
@@ -262,7 +261,7 @@ class PipelineConfig:
     random_seed: int = 42
 
     # --- Resources ---------------------------------------------------------
-    threads: Optional[int] = None      # None means "let the libraries decide"
+    threads: int | None = None      # None means "let the libraries decide"
 
     # Run the expensive stages through Open3D's tensor API (the CUDA-capable path). Off by default: its results
     # differ slightly from the legacy path.

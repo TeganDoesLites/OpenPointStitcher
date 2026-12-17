@@ -8,7 +8,6 @@ import contextlib
 import hashlib
 import logging
 from dataclasses import dataclass
-from typing import Optional
 
 import numpy as np
 import open3d as o3d
@@ -215,8 +214,8 @@ def _rebuild_prepared(name: str, index: int, arrays: dict, cfg: PipelineConfig) 
 
 
 def preprocess_all_offloaded(scans: list[Scan], cfg: PipelineConfig, workers: int = 4,
-                             threads: Optional[int] = None, should_cancel=None,
-                             progress_cb=None) -> Optional[list[Prepared]]:
+                             threads: int | None = None, should_cancel=None,
+                             progress_cb=None) -> list[Prepared] | None:
     """preprocess_all in worker processes, so the server's threads keep answering, stoppable between scans. Same
     results bit for bit. Returns None if should_cancel() said stop. threads is the run's CPU cap, shared between the
     workers."""

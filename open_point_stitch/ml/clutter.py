@@ -12,7 +12,6 @@ Two ways to decide, the learned one used only when it can be:
 Points are levelled with the floor at 0 (lib.poses.levelled_points)."""
 from __future__ import annotations
 
-from typing import Optional
 
 import numpy as np
 
@@ -25,8 +24,8 @@ UPRIGHT_NZ = 0.35            # a point is on an upright surface when |normal z| 
 STRUCTURE_CLASSES = frozenset({"wall", "floor", "ceiling", "half wall"})
 
 
-def geometric_structure(levelled: np.ndarray, normals: Optional[np.ndarray] = None,
-                        ceiling: Optional[float] = None,
+def geometric_structure(levelled: np.ndarray, normals: np.ndarray | None = None,
+                        ceiling: float | None = None,
                         floor_band: float = FLOOR_BAND_M, ceiling_band: float = CEILING_BAND_M,
                         cell: float = WALL_CELL_M, wall_min_span: float = WALL_MIN_SPAN_M) -> np.ndarray:
     """(n,) bool: True for floor, ceiling and wall points. normals are estimated when not given."""
@@ -60,8 +59,8 @@ def geometric_structure(levelled: np.ndarray, normals: Optional[np.ndarray] = No
     return floor | ceil | wall
 
 
-def structure_mask(levelled: np.ndarray, raw: Optional[np.ndarray] = None, colors: Optional[np.ndarray] = None,
-                   normals: Optional[np.ndarray] = None, use_learned: bool = True,
+def structure_mask(levelled: np.ndarray, raw: np.ndarray | None = None, colors: np.ndarray | None = None,
+                   normals: np.ndarray | None = None, use_learned: bool = True,
                    min_confidence: float = 0.8) -> tuple[np.ndarray, str]:
     """(mask, how): structure points, and "learned+geometric" or "geometric" for which path decided.
 

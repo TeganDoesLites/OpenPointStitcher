@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from concurrent.futures import CancelledError
 from dataclasses import dataclass, field
-from typing import Callable, Optional
+from collections.abc import Callable
 
 import cv2
 import numpy as np
@@ -32,7 +32,7 @@ class PlanCut:
     polylines: list[np.ndarray] = field(default_factory=list)   # closed outlines, (n, 2) world metres
     footprints: list[np.ndarray] = field(default_factory=list)  # each scan's rough floor outline, world metres
     labels: list[tuple[str, float, float]] = field(default_factory=list)
-    preview: Optional[np.ndarray] = None                         # uint8 image of the cut
+    preview: np.ndarray | None = None                         # uint8 image of the cut
     z_lo: float = 0.0
     z_hi: float = 0.0
     cell_m: float = CELL_M
@@ -50,7 +50,7 @@ def default_band(placements: dict[str, Placement]) -> tuple[float, float]:
 
 
 def cut_points(scan: Scan, placement: Placement, z_lo: float, z_hi: float,
-               crop: Optional[tuple] = None) -> np.ndarray:
+               crop: tuple | None = None) -> np.ndarray:
     """The scan's points inside the band, as world x, y. Every point is considered, none are thinned."""
     m = placement.matrix()
     world = scan.points @ m[:3, :3].T + m[:3, 3]
@@ -92,8 +92,8 @@ def trace_outlines(xy: np.ndarray, cell_m: float = CELL_M, min_points: int = MIN
 
 
 def plan_cut(scans: list[Scan], placements: dict[str, Placement], exclusions: list[Exclusion],
-             z_lo: float, z_hi: float, crop: Optional[tuple] = None, progress_cb=None,
-             should_cancel: Optional[Callable[[], bool]] = None) -> PlanCut:
+             z_lo: float, z_hi: float, crop: tuple | None = None, progress_cb=None,
+             should_cancel: Callable[[], bool] | None = None) -> PlanCut:
     """The whole cut: every placed scan, at full resolution, through the placement the bench draws.
     `should_cancel`, if given, is checked once per scan - the loop below reads every one at full
     resolution, which is where a large plan export actually spends its time."""

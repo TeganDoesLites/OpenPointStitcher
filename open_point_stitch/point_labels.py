@@ -7,7 +7,6 @@ cube; every point of the full scan then takes the answer of the point kept from 
 from __future__ import annotations
 
 import os
-from typing import Optional
 
 import numpy as np
 from scipy.spatial import cKDTree
@@ -76,7 +75,7 @@ def _columns(levelled: np.ndarray) -> np.ndarray:
     return np.column_stack([lo[inv], hi[inv], np.log(cnt[inv])])
 
 
-def features(levelled: np.ndarray, colors: Optional[np.ndarray], raw: np.ndarray) -> np.ndarray:
+def features(levelled: np.ndarray, colors: np.ndarray | None, raw: np.ndarray) -> np.ndarray:
     """(n, len(FEATURES)) for thinned points: levelled (floor at 0), their colours 0..1 (or None) and raw positions
     (the range is measured from the raw origin, a stand-in for where the phone was)."""
     tree = cKDTree(levelled)
@@ -97,7 +96,7 @@ def features(levelled: np.ndarray, colors: Optional[np.ndarray], raw: np.ndarray
     ])
 
 
-def load_model(path: Optional[str] = None) -> dict:
+def load_model(path: str | None = None) -> dict:
     return _MODEL.load(path)
 
 
@@ -114,8 +113,8 @@ def probabilities(feats: np.ndarray, model: dict) -> np.ndarray:
     return e / e.sum(axis=1, keepdims=True)
 
 
-def classify(raw: np.ndarray, colors: Optional[np.ndarray], level_rotation, floor_z: Optional[float],
-             model: Optional[dict] = None) -> tuple[list[str], np.ndarray, np.ndarray]:
+def classify(raw: np.ndarray, colors: np.ndarray | None, level_rotation, floor_z: float | None,
+             model: dict | None = None) -> tuple[list[str], np.ndarray, np.ndarray]:
     """(class names, class index per point of raw, confidence per point)."""
     from .lib.poses import levelled_points
     model = model or load_model()

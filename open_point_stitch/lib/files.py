@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import os
 import threading
-from typing import Callable, Optional
+from collections.abc import Callable
 
 
 class TrainedModel:
@@ -14,9 +14,9 @@ class TrainedModel:
 
     def __init__(self, path: str, features, what: str) -> None:
         self.path, self.features, self.what = path, list(features), what
-        self.cached: Optional[dict] = None
+        self.cached: dict | None = None
 
-    def load(self, path: Optional[str] = None) -> dict:
+    def load(self, path: str | None = None) -> dict:
         """The default file's model, kept after the first read; any other path is read fresh."""
         if path is not None and path != self.path:
             return self._read(path)
@@ -54,7 +54,7 @@ def write_json_atomic(path: str, obj, **dump_kwargs) -> None:
     _write_atomic(path, "w", lambda fh: json.dump(obj, fh, **dump_kwargs))
 
 
-def write_text_atomic(path: str, text: str, encoding: str = "utf-8", newline: Optional[str] = None) -> None:
+def write_text_atomic(path: str, text: str, encoding: str = "utf-8", newline: str | None = None) -> None:
     _write_atomic(path, "w", lambda fh: fh.write(text), encoding=encoding, newline=newline)
 
 
@@ -62,7 +62,7 @@ def write_bytes_atomic(path: str, data: bytes) -> None:
     _write_atomic(path, "wb", lambda fh: fh.write(data))
 
 
-def write_drawing(folder: str, stem: str, dxf: str, png: bytes) -> tuple[str, Optional[str]]:
+def write_drawing(folder: str, stem: str, dxf: str, png: bytes) -> tuple[str, str | None]:
     """<stem>.dxf (ASCII, CRLF line ends as CAD programs expect) and, when png is not empty, <stem>.png beside it.
     Returns the two paths, the second None when no picture was written."""
     dxf_path = os.path.join(folder, stem + ".dxf")

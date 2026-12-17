@@ -416,7 +416,7 @@ def test_context_menu_right_click(page):
         "(i) => { const s = S.find(x => x.i === i); setPose(s, {yaw: s.yaw + 0.3, x: s.x + 1.0}); }",
         target_i,
     )
-    moved = _pose(page, target_i)
+    _pose(page, target_i)
     centre_before = page.evaluate(
         "(i) => { const s = S.find(x => x.i === i);"
         "  return worldCentre3(localCentre3(s), s.yaw, s.pitch, s.roll, s.x, s.y, s.dz); }",
@@ -458,7 +458,7 @@ def test_context_menu_right_click(page):
         f"Revert to my placement through the menu did not restore the pre-align pose: "
         f"{after_revert} != {placed}"
     )
-    print(f"    right-click menu: empty-space items, selects on click, Isolate/Hide/Lock/Reset/Revert all wired")
+    print("    right-click menu: empty-space items, selects on click, Isolate/Hide/Lock/Reset/Revert all wired")
 
 
 def _contrast_ratio(fg, bg):

@@ -37,7 +37,8 @@ steps = ["backend-quick", "browser", "backend-slow"]
 [step.backend-quick]
 folder = "tests/backend/quick"
 layer = "quick"
-lanes = 12
+lanes = 5
+coverage = true
 
 [step.browser]
 folder = "tests/browser"

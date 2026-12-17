@@ -11,7 +11,6 @@ import os
 import numpy as np
 from folders import FIXTURES
 
-import pytest
 
 
 FIXTURE = os.path.join(FIXTURES, "ampbar_confirmed.json")

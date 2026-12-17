@@ -5,6 +5,8 @@ patch for fixes. One line per change.
 
 ## Unreleased
 
+- The fast suite also checks lint (ruff), that near-copy code does not go up, a 3 GB memory limit per test and a file size
+  limit, and prints coverage. QA runs at most five test processes at once.
 - Tests run under pytest, with named suites: `stitch.ps1 qa` lists them, `stitch.ps1 qa <suite>` runs one.
 - Site measurements read the right walls. Each scan's copy of a wall now knows the side it was seen from, so a
   wall's two faces are no longer joined into one (copies used to be turned one way round and joined within 5 cm,

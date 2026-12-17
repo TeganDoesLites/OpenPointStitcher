@@ -14,7 +14,6 @@ import signal
 import threading
 import time
 import uuid
-from typing import Optional
 
 from .lib.files import write_json_atomic
 
@@ -37,7 +36,7 @@ def _trace(job: dict, what: str) -> None:
 
 
 class JobStore:
-    def __init__(self, persist_dir: Optional[str] = None, keep: int = KEEP_FINISHED):
+    def __init__(self, persist_dir: str | None = None, keep: int = KEEP_FINISHED):
         self._lock = threading.Lock()
         self._jobs: dict[str, dict] = {}
         self._dir = persist_dir
@@ -92,7 +91,7 @@ class JobStore:
                 except OSError:
                     pass
 
-    def _end(self, job_id: str, state: str, result=None, error: Optional[str] = None) -> None:
+    def _end(self, job_id: str, state: str, result=None, error: str | None = None) -> None:
         with self._lock:
             job = self._jobs[job_id]
             job["state"] = state
@@ -124,7 +123,7 @@ class JobStore:
         with self._lock:
             return any(j["state"] == "running" for j in self._jobs.values())
 
-    def try_start(self, kind: str) -> Optional[str]:
+    def try_start(self, kind: str) -> str | None:
         """Check and create under one lock, so two POSTs cannot both start. None if a job is already running."""
         job = self._new(kind)
         with self._lock:
@@ -156,7 +155,7 @@ class JobStore:
             if job_id in self._jobs:
                 self._jobs[job_id]["committing"] = True
 
-    def set_stalled(self, job_id: str, info: Optional[dict]) -> None:
+    def set_stalled(self, job_id: str, info: dict | None) -> None:
         """The watchdog's view: a dict while the job has gone quiet for too long, None once it moves again."""
         with self._lock:
             if job_id in self._jobs:
@@ -174,7 +173,7 @@ class JobStore:
         self._end(job_id, "cancelled", result=result)
 
     # -- asking -----------------------------------------------------------------------------------
-    def running_job(self) -> Optional[dict]:
+    def running_job(self) -> dict | None:
         """A job running server-side, described well enough that the picker's banner can name it."""
         with self._lock:
             for j in self._jobs.values():

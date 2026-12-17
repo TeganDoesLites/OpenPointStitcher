@@ -176,7 +176,7 @@ case "$action" in
       docker build -t "$qa_image" --build-arg "STITCH_VERSION=$tag" -f "$root/Dockerfile.qa" "$root"
     fi
     src=(-v "$root/open_point_stitch:/app/open_point_stitch:ro" -v "$root/tools:/app/tools:ro"
-         -v "$root/tests:/app/tests:ro" -v "$root/pyproject.toml:/app/pyproject.toml:ro"
+         -v "$root/tests:/app/tests:ro" -v "$root/pyproject.toml:/app/pyproject.toml:ro" -v "$root/ui-src/src:/app/ui-src/src:ro"
          -v "$root/placement_bench.html:/app/placement_bench.html:ro")
     if [ -n "$suite" ]; then qa_args=(--suite "$suite"); else qa_args=("--$speed"); fi
     qa_args+=("${extra[@]+"${extra[@]}"}")

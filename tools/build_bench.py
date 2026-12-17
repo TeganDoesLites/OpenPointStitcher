@@ -10,7 +10,6 @@ import logging
 import os
 import re
 import sys
-from typing import Optional
 
 import numpy as np
 import open3d as o3d
@@ -100,7 +99,7 @@ PREVIEW_MAX_WALLS = 8        # "standard" or "thorough" (looks further)
 THOROUGH_MAX_WALLS = 24
 
 
-def preview_options(settings: Optional[dict] = None, keep_level_scans: Optional[list] = None) -> dict:
+def preview_options(settings: dict | None = None, keep_level_scans: list | None = None) -> dict:
     """The project settings a preview is built with. Passed to every build explicitly: builds run in worker
     processes, which never see a setting changed in the server process. A levelling limit of 0 means no scan is
     levelled to its floor; keep_level_scans names the scans that keep the scanner's level anyway."""
@@ -120,7 +119,7 @@ def _keeps_scanner_level(path: str, options: dict) -> bool:
     return options["level_tilt_deg"] == 0 or name in options.get("keep_level_scans", ())
 
 
-def _cache_key(path: str, options: Optional[dict] = None) -> dict:
+def _cache_key(path: str, options: dict | None = None) -> dict:
     """Cache validity key: file name, size, mtime, BUILDER_VERSION and the settings it was built with."""
     options = options or preview_options()
     st = os.stat(path)
@@ -143,7 +142,7 @@ def _cache_path(cache_dir: str, path: str) -> str:
 
 
 def _cache_key_and_path(path: str, cache_dir: str, exclusions=None, stairs=None,
-                        options: Optional[dict] = None) -> tuple[dict, str]:
+                        options: dict | None = None) -> tuple[dict, str]:
     """A re-processed scan (`exclusions`, `stairs`) is cached under `edited/`, keyed on those too, so the plain
     cache stays as it was."""
     key = _cache_key(path, options)
@@ -158,7 +157,7 @@ def _cache_key_and_path(path: str, cache_dir: str, exclusions=None, stairs=None,
 
 
 def load_cached_payload(path: str, cache_dir: str, exclusions=None, stairs=None,
-                        options: Optional[dict] = None) -> Optional[dict]:
+                        options: dict | None = None) -> dict | None:
     """The saved preview if it is still valid, else None. Plain file reading, no Open3D."""
     key, cpath = _cache_key_and_path(path, cache_dir, exclusions, stairs, options)
     if not os.path.exists(cpath):
@@ -174,7 +173,7 @@ def load_cached_payload(path: str, cache_dir: str, exclusions=None, stairs=None,
 
 
 def build_scan_payload_cached(path: str, cache_dir: str, exclusions=None, stairs=None,
-                              options: Optional[dict] = None) -> tuple[dict, bool]:
+                              options: dict | None = None) -> tuple[dict, bool]:
     """`build_scan_payload`, skipping the work if a valid cache exists. Returns (payload, was_cached)."""
     options = options or preview_options()
     cached = load_cached_payload(path, cache_dir, exclusions, stairs, options)
@@ -225,7 +224,7 @@ def _floor_bands(height_above_floor: np.ndarray) -> list[dict]:
 
 
 def build_scan_payload(path: str, preview_max_points: int = PREVIEW_MAX_POINTS, exclusions=None, stairs=None,
-                       options: Optional[dict] = None) -> dict:
+                       options: dict | None = None) -> dict:
     """exclusions (this scan's, from the project file) are cut first when the scan was re-processed, so levelling,
     walls and bands are found without them. stairs (marked areas) stay in the preview but are left out of levelling,
     walls and bands, and are flagged in stairs. options comes from preview_options()."""
@@ -338,7 +337,7 @@ def flatten_xy_for_wire(payload: dict) -> dict:
 
 
 def build(scans_folder: str, output_path: str, pattern: str = "*.pts",
-         cache_dir: Optional[str] = None) -> None:
+         cache_dir: str | None = None) -> None:
     """Bake a self-contained offline HTML file with every preview inlined as window.SCANDATA. Not used by the live
     server."""
     paths = find_scans(scans_folder, pattern)
@@ -360,13 +359,13 @@ def build(scans_folder: str, output_path: str, pattern: str = "*.pts",
     data = {"scans": scans}
     payload_block = "<script>window.SCANDATA=" + json.dumps(data, separators=(",", ":")) + ";</script>\n"
 
-    with open(TEMPLATE, "r", encoding="utf-8") as fh:
+    with open(TEMPLATE, encoding="utf-8") as fh:
         html = fh.read()
 
     # Same build-identity badge as the live server; mode says standalone.
     build_info = {
         "version": __version__,
-        "build_time": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "build_time": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "mode": "standalone (offline export, no server)",
     }
     html = html.replace(

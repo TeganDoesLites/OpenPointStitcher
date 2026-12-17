@@ -22,7 +22,6 @@ import threading
 import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Optional
 
 import numpy as np
 
@@ -120,14 +119,14 @@ def _stamped_path(folder: str, prefix: str, ext: str) -> str:
     return path
 
 
-def _same_bytes(a: str, b: Optional[str]) -> bool:
+def _same_bytes(a: str, b: str | None) -> bool:
     if not b or os.path.getsize(a) != os.path.getsize(b):
         return False
     with open(a, "rb") as fa, open(b, "rb") as fb:
         return fa.read() == fb.read()
 
 
-def _backup_placement(out_dir: str) -> Optional[str]:
+def _backup_placement(out_dir: str) -> str | None:
     """Copy placement.json into backups/ before any overwrite; called from _write_placement so every writer is
     covered. None on a first save, or when the newest backup already holds these exact bytes."""
     path = _placement_path(out_dir)
@@ -169,7 +168,7 @@ def _list_backups(out_dir: str) -> list[dict]:
     return rows
 
 
-def _backup_file_path(out_dir: str, backup_id: str) -> Optional[str]:
+def _backup_file_path(out_dir: str, backup_id: str) -> str | None:
     """The full path for a backup id from a URL, or None if it is not a real backup of THIS project.
     The id must match the exact backup filename shape, so it can never reach outside the project."""
     if not project_mod.BACKUP_RE.match(backup_id):
@@ -181,24 +180,24 @@ def _backup_file_path(out_dir: str, backup_id: str) -> Optional[str]:
     return None
 
 
-def _tidy_rules(settings: Optional[dict]) -> tuple[float, float]:
+def _tidy_rules(settings: dict | None) -> tuple[float, float]:
     s = settings or {}
     return float(s.get("backup_keep_all_hours", 1.0)), float(s.get("backup_hourly_days", 1.0))
 
 
-def _tidy_backups(out_dir: str, dry_run: bool, settings: Optional[dict] = None) -> dict:
+def _tidy_backups(out_dir: str, dry_run: bool, settings: dict | None = None) -> dict:
     """Plan (dry run) or carry out a tidy of saved versions by the project's rules."""
     if settings is None:
         settings = (_read_placement(out_dir) or {}).get("settings", {})
     keep_all, hourly = _tidy_rules(settings)
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = datetime.datetime.now(datetime.UTC)
     listing = _list_backups(out_dir)
     got = (project_mod.plan_tidy(out_dir, listing, now, keep_all, hourly) if dry_run else
            project_mod.tidy_backups(out_dir, listing, lambda i: _backup_file_path(out_dir, i), now, keep_all, hourly))
     return dict(got, keep_all_hours=keep_all, hourly_days=hourly)
 
 
-def _auto_tidy_backups(out_dir: str, settings: Optional[dict] = None) -> None:
+def _auto_tidy_backups(out_dir: str, settings: dict | None = None) -> None:
     """The automatic tidy after a save or on open, when the setting is on. Never raises into its caller."""
     try:
         if settings is None:
@@ -289,7 +288,7 @@ def _apply_process_settings(settings: dict) -> None:
         log.warning("ignoring an unusable levelling tilt setting: %r", settings.get("level_tilt_deg"))
 
 
-def _attach_openings_and_landmarks(app: "App", features, scan, prepared) -> None:
+def _attach_openings_and_landmarks(app: App, features, scan, prepared) -> None:
     """Attach doors and windows, and landmarks (furniture and fixtures; organic shapes already rejected), to one
     scan's features, found in the levelled frame the bench shows. A scan without a built preview gets none and does
     not vote."""
@@ -302,7 +301,7 @@ def _attach_openings_and_landmarks(app: "App", features, scan, prepared) -> None
     find_landmarks.build_scan_landmarks(features, prepared.down, level, floor_z)
 
 
-def _compute_deviation(app: "App") -> dict:
+def _compute_deviation(app: App) -> dict:
     """Deviation heatmap: distance from each preview point to the nearest point of any other scan, in the world
     frame, from the saved placement."""
     data = _read_placement(app.out_dir)
@@ -333,7 +332,7 @@ def _compute_deviation(app: "App") -> dict:
     return {"ready": True, "deviation_m": deviation_m}
 
 
-def _tilt_inputs(app: "App", payloads: dict, exclusions: list) -> dict:
+def _tilt_inputs(app: App, payloads: dict, exclusions: list) -> dict:
     """Every point of each scan, not the thinned preview, exclusions and review removals cut; loaded once per open
     project and again for a scan whose exclusions changed. The tilt solve needs full resolution."""
     def cut_by(n: str) -> tuple:
@@ -346,7 +345,7 @@ def _tilt_inputs(app: "App", payloads: dict, exclusions: list) -> dict:
         return {n: app._tilt_inputs[n][1] for n in payloads if n in app._tilt_inputs}
 
 
-def _compute_tilt_suggestion(app: "App", body: dict) -> dict:
+def _compute_tilt_suggestion(app: App, body: dict) -> dict:
     """Suggested height, pitch and roll per scan from floor and ceiling agreement, starting from the poses the page
     holds now (body["scans"]) or else the saved placement. Writes nothing."""
     saved = _read_placement(app.out_dir) or {}
@@ -524,17 +523,17 @@ def _thread_cap(params: dict):
     return limits.limited_to(int(threads)) if threads else contextlib.nullcontext()
 
 
-def _finish_cancelled(app: "App", job_id: str, what: str, exc: BaseException) -> None:
+def _finish_cancelled(app: App, job_id: str, what: str, exc: BaseException) -> None:
     log.info("%s cancelled: %s", what, exc)
     app.jobs.finish_cancelled(job_id, {"cancelled": True, "reason": str(exc)})
 
 
-def _job(failed: str, needs: Optional[str] = None):
+def _job(failed: str, needs: str | None = None):
     """The frame every job function shares: when `needs` names the action, a saved placement must exist first; any
     error reaches the job, not the log alone. Cancelling stays inside each job, where it knows what is written."""
     def wrap(fn):
         @functools.wraps(fn)
-        def run(app: "App", job_id: str, params: dict) -> None:
+        def run(app: App, job_id: str, params: dict) -> None:
             try:
                 if needs and not os.path.exists(_placement_path(app.out_dir)):
                     app.jobs.fail(job_id, f"No saved placement yet. Save a placement before {needs}.")
@@ -555,7 +554,7 @@ def _anchors_from_placement(data: dict) -> list:
 
 
 @_job("align job failed")
-def _run_align(app: "App", job_id: str, params: dict) -> None:
+def _run_align(app: App, job_id: str, params: dict) -> None:
     data = _read_placement(app.out_dir)
     if data is None:
         app.jobs.fail(job_id, "No saved placement yet. Save a placement before aligning.")
@@ -571,8 +570,7 @@ def _run_align(app: "App", job_id: str, params: dict) -> None:
 
     subset = params.get("scan_names")
     subset_set = set(subset) if subset else None
-    gpu = bool(params.get("gpu", False))  # accepted for interface completeness;
-    # align runs on the browser-preview point clouds, a few thousand
+    # The "gpu" parameter is accepted but not used: align runs on the browser-preview point clouds, a few thousand
     # points per scan, which is not the workload the GPU tensor path
     # (open_point_stitch/align_gpu.py) was built for. Not wired up.
     max_shift = float(params.get("max_shift_m", LINKS_MAX_SHIFT_M))
@@ -686,7 +684,7 @@ def _yaw_and_translation_only(transform: np.ndarray) -> np.ndarray:
     return yaw_transform(yaw_of(transform), transform[:3, 3])
 
 
-def _pick_root(largest: list[int], names: list[str], reference: Optional[str]) -> int:
+def _pick_root(largest: list[int], names: list[str], reference: str | None) -> int:
     """The scan a run is pinned to: the reference scan when it is in the joined-up group, else that group's first."""
     if reference in names and names.index(reference) in largest:
         return names.index(reference)
@@ -711,7 +709,7 @@ class MoveCheck:
     payload: dict
     anchor: bool = False
     locked: bool = False
-    fitness: Optional[float] = None      # best accepted pair fit touching this scan, for the report
+    fitness: float | None = None      # best accepted pair fit touching this scan, for the report
 
 
 @dataclasses.dataclass
@@ -722,7 +720,7 @@ class LimitOutcome:
     mean_shift_m: float
     shifts: dict                         # name -> (m, deg) as judged; 0 for a refused scan; locked scans absent
     rejected: list                       # one row per correction a limit threw away
-    common: Optional[tuple] = None       # relative only: the whole layout's (yaw deg, [dx, dy, dz])
+    common: tuple | None = None       # relative only: the whole layout's (yaw deg, [dx, dy, dz])
 
 
 def _limit_moves(checks: list[MoveCheck], bound_m: float, bound_deg: float, layout_bound_m: float,
@@ -733,7 +731,7 @@ def _limit_moves(checks: list[MoveCheck], bound_m: float, bound_deg: float, layo
     final = {c.name: c.proposed for c in checks}
     shifts, capped, rejected = {}, set(), []
 
-    def refuse(c: MoveCheck, limit: str, m: float, d: float, lim_m: float, lim_deg: Optional[float]) -> None:
+    def refuse(c: MoveCheck, limit: str, m: float, d: float, lim_m: float, lim_deg: float | None) -> None:
         rejected.append({"scan": c.name, "limit": limit, "measured": measured, "correction_m": m, "correction_deg": d,
                          "limit_m": lim_m, "limit_deg": lim_deg, "fitness": c.fitness})
 
@@ -810,7 +808,7 @@ def _final_placements(placements: dict, pose_updates: dict) -> dict[str, Placeme
     return out
 
 
-def _reprocessed_exclusions(saved: dict, name: str, key: str = "exclusions") -> Optional[list]:
+def _reprocessed_exclusions(saved: dict, name: str, key: str = "exclusions") -> list | None:
     """The exclusions (or, with key="stairs", the marked stairs) a scan was last re-processed with (its
     `reprocessed_with` ids), or None for a plain build."""
     ids = next((s.get("reprocessed_with") for s in saved.get("scans", []) if s.get("name") == name), None)
@@ -974,7 +972,7 @@ def _held_back_sigma(move_report: dict, prepared: list, poses: dict, cfg: Pipeli
         return {}
 
 
-def _held_back_rows(move_report: dict, by_name: dict, sigma: Optional[dict] = None) -> list:
+def _held_back_rows(move_report: dict, by_name: dict, sigma: dict | None = None) -> list:
     """One row per scan the collateral guard kept back: kept and suggested poses, and what the move would change.
     sigma (from _held_back_sigma), when given, adds each neighbour's surface thickness in the overlap."""
     why = {m["scan"]: m for m in move_report["moves"]}
@@ -994,7 +992,7 @@ def _held_back_rows(move_report: dict, by_name: dict, sigma: Optional[dict] = No
     return rows
 
 
-def _run_align_auto(app: "App", job_id: str, params: dict) -> None:
+def _run_align_auto(app: App, job_id: str, params: dict) -> None:
     """Automatic align: solve from full-resolution geometry with the same registration as the stitch CLI, then
     carry the result so the root scan keeps its placed pose. With use_anchors set, a second stage runs
     align_from_anchors on this stage's result before anything is written, as one combined run."""
@@ -1479,7 +1477,7 @@ def _run_align_auto(app: "App", job_id: str, params: dict) -> None:
                     continue
                 s.update(update)
             # Persist each link's outcome and both sides' poses at landing time, so a reload can show them.
-            def _pose_at_landing(name: str) -> Optional[list]:
+            def _pose_at_landing(name: str) -> list | None:
                 s = fresh_by_name.get(name)
                 if s is None:
                     return None
@@ -1584,7 +1582,7 @@ def _landmarks_for_drawings(out_dir: str) -> list[dict]:
 
 
 @_job("export job failed", needs="exporting")
-def _run_export(app: "App", job_id: str, params: dict) -> None:
+def _run_export(app: App, job_id: str, params: dict) -> None:
     placement_path = _placement_path(app.out_dir)
     gpu_requested = bool(params.get("gpu", False))
     cfg = PipelineConfig(use_gpu=limits.resolve_use_gpu(gpu_requested),
@@ -1636,7 +1634,7 @@ def _run_export(app: "App", job_id: str, params: dict) -> None:
 
 
 @_job("plan export failed", needs="exporting a plan view")
-def _run_export_plan(app: "App", job_id: str, params: dict) -> None:
+def _run_export_plan(app: App, job_id: str, params: dict) -> None:
     """The plan-view drawing: a horizontal cut through the placed scans at full resolution, as a DXF and a preview
     picture in the project folder. The band is the bench's Z clip if the page sends one, otherwise 1.0 to 1.6 m
     above the typical floor."""
@@ -1674,7 +1672,7 @@ def _run_export_plan(app: "App", job_id: str, params: dict) -> None:
 
 
 @_job("3D export failed", needs="exporting")
-def _run_export_3d(app: "App", job_id: str, params: dict) -> None:
+def _run_export_3d(app: App, job_id: str, params: dict) -> None:
     """Floors, ceilings and walls of the placed scans as 3D planes in one DXF (and a top-down picture) in the
     project's exports folder."""
     placement_path = _placement_path(app.out_dir)
@@ -1708,7 +1706,7 @@ def _run_export_3d(app: "App", job_id: str, params: dict) -> None:
 
 
 @_job("wall thickness report failed", needs="measuring walls")
-def _run_wall_report(app: "App", job_id: str, params: dict) -> None:
+def _run_wall_report(app: App, job_id: str, params: dict) -> None:
     """How thick each wall reads on the placed scans, in inches, and which scan is off by how much."""
     placement_path = _placement_path(app.out_dir)
     loaded = load_placements(placement_path)
@@ -1743,7 +1741,7 @@ def _run_wall_report(app: "App", job_id: str, params: dict) -> None:
 
 def _build_page_html() -> bytes:
     """Build the bench page once at startup (nothing in it is project-specific)."""
-    with open(build_bench.TEMPLATE, "r", encoding="utf-8") as fh:
+    with open(build_bench.TEMPLATE, encoding="utf-8") as fh:
         template = fh.read()
     # count=1: the marker text also appears in a JS comment further down the template.
     template = template.replace(
@@ -1766,7 +1764,7 @@ def _scans_fingerprint(scans_dir: str, pattern: str) -> tuple:
 THUMBNAIL_FILENAME = "thumbnail.png"
 
 
-def _render_project_thumbnail(app: "App", out_dir: str) -> bool:
+def _render_project_thumbnail(app: App, out_dir: str) -> bool:
     """Write a small top-down thumbnail from the preview arrays (the one render allowed to be thinned; never touches
     exports). True if written."""
     payloads = dict(app.payloads)  # snapshot: builds may still be running for other scans
@@ -1829,9 +1827,9 @@ class _IdleStoppingPool:
 
     def __init__(self, max_workers: int):
         self._n = max_workers
-        self._pool: Optional[concurrent.futures.ProcessPoolExecutor] = None
+        self._pool: concurrent.futures.ProcessPoolExecutor | None = None
         self._busy = 0
-        self._timer: Optional[threading.Timer] = None
+        self._timer: threading.Timer | None = None
         self._closed = False
         self._lock = threading.Lock()
 
@@ -1952,8 +1950,8 @@ class App:
         except Exception:  # noqa: BLE001 - a missing thumbnail is not worth failing anything over
             log.exception("project thumbnail render failed (not fatal)")
 
-    def _cached_or_quick_bbox_one(self, path: str, cache_dir: str, exclusions: Optional[list] = None,
-                                  stairs: Optional[list] = None) -> None:
+    def _cached_or_quick_bbox_one(self, path: str, cache_dir: str, exclusions: list | None = None,
+                                  stairs: list | None = None) -> None:
         name = os.path.splitext(os.path.basename(path))[0]
         t0 = time.time()
         try:
@@ -2042,7 +2040,7 @@ class App:
         return {"name": name, "tilt_before": before.get("tilt"), "tilt": payload.get("tilt"),
                 "levelled_to_floor": not np.allclose(payload["level_rotation"], np.eye(3))}
 
-    def floors_ceilings(self, name: str) -> Optional[list]:
+    def floors_ceilings(self, name: str) -> list | None:
         """This scan's floor and ceiling pieces (computed in a worker process the first time, then read from the cache).
         None while its preview is still building."""
         if name not in self._paths:
@@ -2056,8 +2054,8 @@ class App:
             find_floors_ceilings.cached_pieces, self._paths[name], self._cache_dir, payload["level_rotation"],
             payload["floor_z"], find_floors_ceilings.scan_exclusions(saved, name)).result()
 
-    def _build_one(self, path: str, cache_dir: str, exclusions: Optional[list] = None,
-                   stairs: Optional[list] = None) -> None:
+    def _build_one(self, path: str, cache_dir: str, exclusions: list | None = None,
+                   stairs: list | None = None) -> None:
         name = os.path.splitext(os.path.basename(path))[0]
         # Queued after every first pass, so this wait never blocks on a task that has not started.
         self._first_pass_done[name].wait()
@@ -2077,7 +2075,7 @@ class App:
         finally:
             self.build_events[name].set()
 
-    def wait_for_all(self, timeout: Optional[float] = None) -> None:
+    def wait_for_all(self, timeout: float | None = None) -> None:
         """Block until every scan has built or failed. Alignment needs every preview; export does not call this,
         since place_merge reads full-resolution scans from disk."""
         for ev in self.build_events.values():
@@ -2104,8 +2102,8 @@ class Session:
         self.legacy_out_dir = legacy_out_dir
         self.pattern = pattern
         self._page_html_cached = _build_page_html()
-        self.app: Optional[App] = None
-        self.active_project: Optional[str] = None
+        self.app: App | None = None
+        self.active_project: str | None = None
         self._lock = threading.Lock()
         os.makedirs(projects_root, exist_ok=True)
 
@@ -2248,7 +2246,7 @@ def make_handler(session: Session):
             raw = self.rfile.read(length) if length else b"{}"
             return json.loads(raw or b"{}")
 
-        def _open_app(self) -> Optional[App]:
+        def _open_app(self) -> App | None:
             """Every route below that needs a project open goes through
             this - one place that writes the 409, instead of nine copies of
             the same three lines."""

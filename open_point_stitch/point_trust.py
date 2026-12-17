@@ -5,7 +5,6 @@ weight the noise_trust option gives it."""
 from __future__ import annotations
 
 import os
-from typing import Optional
 
 import numpy as np
 import open3d as o3d
@@ -29,7 +28,7 @@ def surface_thickness(p: Prepared, cfg: PipelineConfig) -> np.ndarray:
     return _THICKNESS[key]
 
 
-def ladder_tukey_base(tgt: Prepared, cfg: PipelineConfig) -> Optional[float]:
+def ladder_tukey_base(tgt: Prepared, cfg: PipelineConfig) -> float | None:
     """Twice the target's typical surface thickness, the base of every ICP step's Tukey window, or None with
     thickness trust off. Each step uses max(this, step reach / 3) so coarse steps can still close a big gap."""
     if not cfg.thickness_trust or cfg.icp_method == "point_to_point":
@@ -132,7 +131,7 @@ def learned_weight(p: Prepared, cfg: PipelineConfig) -> np.ndarray:
     return _LEARNED[key]
 
 
-def point_weight(p: Prepared, cfg: PipelineConfig) -> Optional[np.ndarray]:
+def point_weight(p: Prepared, cfg: PipelineConfig) -> np.ndarray | None:
     """The per-point weight the switched-on settings ask for, or None when none of them is on."""
     w = None
     if cfg.midair_trust:
@@ -243,7 +242,7 @@ OVERLAP_REACH_M = 0.10      # a point counts as overlap when the other scan has 
 
 
 def overlap_thickness(a_pts: np.ndarray, a_thick: np.ndarray, b_pts: np.ndarray, b_thick: np.ndarray,
-                      reach: float = OVERLAP_REACH_M) -> Optional[dict]:
+                      reach: float = OVERLAP_REACH_M) -> dict | None:
     """Typical surface thickness (m) where two scans overlap, both given in one frame with per-point thickness from
     surface_thickness: the median over a's overlapping points (scan_m), over b's (other_m), and the two combined as
     sqrt((scan_m^2 + other_m^2) / 2) (sigma_m). Not a pooled median: that would just pick whichever side has more

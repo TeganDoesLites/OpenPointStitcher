@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from typing import Optional
 
 import numpy as np
 
@@ -57,10 +56,10 @@ class PairReport:
     kind: str                     # "floor" or "ceiling"
     cells: int
     step_m: float                 # most common height difference
-    slope_deg: Optional[float]    # relative tilt between the two surfaces, None when no plane fits
-    rms_m: Optional[float]        # scatter about that plane
+    slope_deg: float | None    # relative tilt between the two surfaces, None when no plane fits
+    rms_m: float | None        # scatter about that plane
     share: float                  # share of the shared cells the plane explains
-    disagree_m: Optional[float] = None   # RMS height difference about ZERO over those cells: step and slope together
+    disagree_m: float | None = None   # RMS height difference about ZERO over those cells: step and slope together
 
 
 @dataclass
@@ -270,8 +269,8 @@ def _solve(rows: list[_Rows], centres: np.ndarray, fixed: np.ndarray, n: int) ->
     return theta
 
 
-def suggest_tilt(payloads: dict[str, dict], poses: dict[str, ScanPose], locked: Optional[dict] = None,
-                 subset: Optional[set] = None, max_change_deg: float = 6.0, max_lift_m: float = 2.0,
+def suggest_tilt(payloads: dict[str, dict], poses: dict[str, ScanPose], locked: dict | None = None,
+                 subset: set | None = None, max_change_deg: float = 6.0, max_lift_m: float = 2.0,
                  iterations: int = 8, surfaces: tuple = ("floor", "ceiling"), settle_after: int = 4) -> TiltSolveResult:
     """Suggested pitch, roll and position per scan. Locked scans and scans outside subset stay put as references. A
     scan whose fix needs more than max_change_deg of tip or max_lift_m of lift is left alone and listed in skipped.
@@ -351,7 +350,7 @@ def suggest_tilt(payloads: dict[str, dict], poses: dict[str, ScanPose], locked: 
 
 
 def full_resolution_inputs(scans_dir: str, payloads: dict[str, dict], names, workers: int = 4,
-                           exclusions: Optional[list] = None) -> dict[str, dict]:
+                           exclusions: list | None = None) -> dict[str, dict]:
     """Every point of each named scan, exclusions and review removals cut, in the levelled frame the preview uses,
     for suggest_tilt. The solve must not run on the thinned preview, which shifts the answer by tenths of a degree."""
     import os

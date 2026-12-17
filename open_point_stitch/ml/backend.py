@@ -17,7 +17,7 @@ import json
 import logging
 import os
 from dataclasses import dataclass, field
-from typing import Callable, Optional
+from collections.abc import Callable
 
 import numpy as np
 
@@ -30,7 +30,7 @@ def models_dir() -> str:
     return os.environ.get("OPENPOINT_MODELS") or PACKAGE_DIR
 
 
-def tflite_interpreter() -> Optional[type]:
+def tflite_interpreter() -> type | None:
     """The first TFLite Interpreter class that imports, or None."""
     for mod, attr in (("ai_edge_litert.interpreter", "Interpreter"),
                       ("tflite_runtime.interpreter", "Interpreter"),
@@ -105,7 +105,7 @@ def _json_predictor(name: str, path: str, model: dict) -> Predictor:
                      {k: v for k, v in model.items() if k not in ("layers", "mean", "scale")})
 
 
-def load(name: str, features: Optional[list] = None, prefer_tflite: bool = True) -> Optional[Predictor]:
+def load(name: str, features: list | None = None, prefer_tflite: bool = True) -> Predictor | None:
     """The model called name (e.g. "point_labels"), or None when neither file is there. features, if given, must
     match the list the model was trained on, or the model is refused (logged) rather than fed the wrong columns."""
     folder = models_dir()

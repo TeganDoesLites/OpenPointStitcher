@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Callable, Iterable, Optional
+from collections.abc import Callable, Iterable
 
 
 def connected_groups(n: int, edges: Iterable[tuple[int, int]] = (),
-                     linked: Optional[Callable[[int, int], bool]] = None) -> list[list[int]]:
+                     linked: Callable[[int, int], bool] | None = None) -> list[list[int]]:
     """Items 0..n-1 joined wherever an edge or linked(i, j) says so, chains included. linked is asked once for each
     pair i < j not already in one group. Groups come in the order of their first item, members in index order."""
     parent = list(range(n))

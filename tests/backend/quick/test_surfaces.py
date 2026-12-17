@@ -51,7 +51,7 @@ def test_segment_surfaces_finds_floor_and_both_walls_any_orientation():
     surfaces, _residual = segment_surfaces(_pcd(pts, rgb), min_support=200)
     assert len(surfaces) >= 3, f"expected floor + 2 walls, got {len(surfaces)}"
 
-    normals = sorted((tuple(np.round(np.abs(s.normal), 2)) for s in surfaces))
+    normals = sorted(tuple(np.round(np.abs(s.normal), 2)) for s in surfaces)
     # One surface normal to Z (the floor), two normal to X/Y (the walls) -
     # found with NO horizontal/vertical bias, unlike walls.extract_walls.
     have_z = any(abs(abs(s.normal[2]) - 1.0) < 0.05 for s in surfaces)

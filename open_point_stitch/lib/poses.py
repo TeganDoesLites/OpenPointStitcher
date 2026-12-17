@@ -4,7 +4,6 @@ closed-form yaw-and-shift fit between matched points. Every module that turns a 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional
 
 import numpy as np
 
@@ -93,7 +92,7 @@ def rotation_angle_deg(r: np.ndarray) -> float:
     return float(np.degrees(np.arccos(np.clip((np.trace(r) - 1.0) / 2.0, -1.0, 1.0))))
 
 
-def levelled_points(points: np.ndarray, level_rotation, floor_z: Optional[float] = None) -> np.ndarray:
+def levelled_points(points: np.ndarray, level_rotation, floor_z: float | None = None) -> np.ndarray:
     """Raw scan points in the scan's levelled frame; with floor_z, its detected floor moved to 0."""
     out = np.asarray(points, dtype=float) @ np.asarray(level_rotation, dtype=float).T
     if floor_z is not None:
@@ -135,7 +134,7 @@ def fit_yaw_shift_2d(src, tgt, weights=None, require_spread: bool = False) -> tu
 
 
 def solve_yaw_translation(src: np.ndarray, tgt: np.ndarray,
-                          weights: Optional[np.ndarray] = None) -> tuple[float, np.ndarray]:
+                          weights: np.ndarray | None = None) -> tuple[float, np.ndarray]:
     """Least-squares yaw (degrees) and 3D translation mapping src onto tgt, both levelled (N x 3, N >= 2). Height
     is the weighted mean height difference."""
     src = np.asarray(src, dtype=float).reshape(-1, 3)
@@ -160,7 +159,7 @@ class ScanPose:
     roll_deg: float = 0.0
 
     @classmethod
-    def from_dict(cls, s: dict, strict: bool = False, prefix: str = "") -> "ScanPose":
+    def from_dict(cls, s: dict, strict: bool = False, prefix: str = "") -> ScanPose:
         """One scan's pose from a placement entry. Missing tilt reads as zero (older files have none); missing yaw or
         position reads as zero too unless strict, which raises KeyError. prefix="human_" reads the hand placement
         saved beside the pose. Placement.from_dict reads the pose through this."""

@@ -21,7 +21,6 @@ top of each section and are the knobs to tune."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Optional
 
 import numpy as np
 from scipy import ndimage
@@ -56,7 +55,7 @@ class CeilingFeature:
     width_m: float
     slope_deg: float = 0.0
     axis_deg: float = 0.0        # plan direction of the long side, or of the slope's rise
-    cells: Optional[np.ndarray] = field(default=None, repr=False)   # (k, 2) plan cell indices
+    cells: np.ndarray | None = field(default=None, repr=False)   # (k, 2) plan cell indices
 
 
 def _main_level(cm: np.ndarray, bin_m: float = 0.05) -> float:
@@ -219,7 +218,7 @@ class CurvedWall:
     rms_m: float
 
 
-def wall_bands(stack: SliceStack, ceiling: Optional[float] = None) -> tuple[float, float]:
+def wall_bands(stack: SliceStack, ceiling: float | None = None) -> tuple[float, float]:
     """The heights walls are read between: above seats and furniture when the room is tall enough (2.2 m up in a
     space over 3.2 m), otherwise from 0.3 m; up to 0.2 m below the ceiling."""
     if ceiling is None or not np.isfinite(ceiling):
@@ -228,7 +227,7 @@ def wall_bands(stack: SliceStack, ceiling: Optional[float] = None) -> tuple[floa
     return lo, max(lo + 0.3, ceiling - 0.2)
 
 
-def wall_mask(stack: SliceStack, ceiling: Optional[float] = None) -> np.ndarray:
+def wall_mask(stack: SliceStack, ceiling: float | None = None) -> np.ndarray:
     lo, hi = wall_bands(stack, ceiling)
     a, b = stack.band_index(lo), stack.band_index(hi) + 1
     src = stack.upright if stack.upright.any() else stack.counts
@@ -247,7 +246,7 @@ def _circle(xy: np.ndarray) -> tuple[np.ndarray, float, float]:
     return c, rad, rms
 
 
-def curved_walls(stack: SliceStack, ceiling: Optional[float] = None) -> list[CurvedWall]:
+def curved_walls(stack: SliceStack, ceiling: float | None = None) -> list[CurvedWall]:
     """Walls whose plan outline an arc fits far better than a line. See the module notes."""
     mask = wall_mask(stack, ceiling)
     lab, n = ndimage.label(mask, structure=np.ones((3, 3)))
@@ -347,8 +346,8 @@ def _beyond(pts, t, off, t0, t1, side, cm_fn) -> tuple[str, float]:
     return "room", d
 
 
-def openings(levelled: np.ndarray, walls: list[dict], stack: Optional[SliceStack] = None,
-             ceiling: Optional[float] = None, viewpoint=(0.0, 0.0)) -> list[OpeningB]:
+def openings(levelled: np.ndarray, walls: list[dict], stack: SliceStack | None = None,
+             ceiling: float | None = None, viewpoint=(0.0, 0.0)) -> list[OpeningB]:
     """Doors, doorways and windows in the given wall lines ({x1, y1, x2, y2}, e.g. find_walls.walls_from_above).
     viewpoint: where the scanner stood, in plan (the levelled raw origin); "beyond" is the side away from it."""
     from .slice_stack import build

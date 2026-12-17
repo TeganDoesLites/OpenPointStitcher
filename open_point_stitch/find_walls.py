@@ -7,7 +7,6 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from itertools import permutations
-from typing import Optional
 
 import numpy as np
 import open3d as o3d
@@ -455,7 +454,7 @@ class TrueWall:
 
 
 def find_true_wall(pts: np.ndarray, nz: np.ndarray, normal: np.ndarray, offset: float, wall_pts: np.ndarray,
-                   origin_xy: np.ndarray = np.zeros(2), debug: bool = False) -> Optional[TrueWall]:
+                   origin_xy: np.ndarray = np.zeros(2), debug: bool = False) -> TrueWall | None:
     """`pts`: the whole levelled cloud and `nz` the |z| of each point's normal; `normal`, `offset`: a detected wall;
     `wall_pts`: its inliers. Returns the real wall where the ceiling ends behind it, or None (the usual case)."""
     n = np.asarray(normal, float)

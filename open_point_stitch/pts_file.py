@@ -8,7 +8,6 @@ from __future__ import annotations
 import logging
 import os
 from dataclasses import dataclass
-from typing import Optional
 
 import numpy as np
 import open3d as o3d
@@ -31,9 +30,9 @@ class Scan:
     name: str
     path: str
     points: np.ndarray                      # (N, 3) float64, metres
-    colors: Optional[np.ndarray] = None     # (N, 3) float64 in 0..1, or None
-    intensity: Optional[np.ndarray] = None  # (N,) float64, or None
-    header_count: Optional[int] = None      # what line 1 claimed
+    colors: np.ndarray | None = None     # (N, 3) float64 in 0..1, or None
+    intensity: np.ndarray | None = None  # (N,) float64, or None
+    header_count: int | None = None      # what line 1 claimed
 
     @property
     def n_points(self) -> int:
@@ -59,7 +58,7 @@ class Scan:
         )
 
 
-def _looks_like_count_header(first_line: str) -> Optional[int]:
+def _looks_like_count_header(first_line: str) -> int | None:
     """Return the integer point count if line 1 is a bare count, else None."""
     tokens = first_line.split()
     if len(tokens) != 1:
@@ -83,18 +82,18 @@ def _first_content_line(fh) -> tuple[int, str]:
 def quick_point_count(path: str) -> int:
     """The header's point count, untrusted and without reading the points; 0 if there is none or it cannot be read."""
     try:
-        with open(path, "r", errors="replace") as fh:
+        with open(path, errors="replace") as fh:
             return _looks_like_count_header(_first_content_line(fh)[1]) or 0
     except OSError:
         return 0
 
 
-def read_pts(path: str, name: Optional[str] = None) -> Scan:
+def read_pts(path: str, name: str | None = None) -> Scan:
     """Load a single .pts file into a Scan.
 
     Raises ValueError if the file has no parseable point rows.
     """
-    with open(path, "r", errors="replace") as fh:
+    with open(path, errors="replace") as fh:
         # Some exporters open with comment lines, e.g. ';{"GeoData":{...}}' ahead of the count.
         start, first_line = _first_content_line(fh)
         header_count = _looks_like_count_header(first_line)
@@ -176,8 +175,8 @@ def read_pts(path: str, name: Optional[str] = None) -> Scan:
 def write_pts(
     path: str,
     points: np.ndarray,
-    colors: Optional[np.ndarray] = None,
-    intensity: Optional[np.ndarray] = None,
+    colors: np.ndarray | None = None,
+    intensity: np.ndarray | None = None,
     precision: int = 4,
 ) -> None:
     """Write points to .pts: count header, 7 columns when colour is present (intensity -1 if none)."""

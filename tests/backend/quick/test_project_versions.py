@@ -14,7 +14,7 @@ from open_point_stitch.project import BackupInfo, backups_to_remove, dry_run_sum
 # --- which saved versions a tidy keeps -----------------------------------------------------------------------------
 
 
-NOW = datetime.datetime(2026, 9, 30, 12, 0, 0, tzinfo=datetime.timezone.utc)
+NOW = datetime.datetime(2026, 9, 30, 12, 0, 0, tzinfo=datetime.UTC)
 
 
 def _at(hours_ago: float) -> datetime.datetime:
@@ -227,7 +227,7 @@ def test_tidying_saved_versions_never_touches_the_log():
     try:
         pj.append_hand_moves(d, [move()])
         open(os.path.join(d, pj.HAND_MOVES_OLD_FILE), "w").write("{}\n")
-        now = datetime.datetime(2026, 10, 2, 22, 0, tzinfo=datetime.timezone.utc)
+        now = datetime.datetime(2026, 10, 2, 22, 0, tzinfo=datetime.UTC)
         old = "placement.backup-20260101T000000.000Z.json"
         open(os.path.join(d, old), "w").write("{}")
         listing = [{"id": pj.HAND_MOVES_FILE, "at": "2026-01-01T00:00:00.000Z", "size": 10},

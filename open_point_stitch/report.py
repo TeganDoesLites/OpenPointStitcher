@@ -6,8 +6,7 @@ from __future__ import annotations
 
 import csv
 import os
-from datetime import datetime, timezone
-from typing import Optional
+from datetime import datetime, UTC
 
 import numpy as np
 
@@ -65,17 +64,17 @@ def build_report(
     scan_names: list[str],
     scan_sizes: list[int],
     results: list[PairResult],
-    global_result: Optional[GlobalResult],
-    merged_points: Optional[int],
-    output_path: Optional[str],
+    global_result: GlobalResult | None,
+    merged_points: int | None,
+    output_path: str | None,
     elapsed_s: float,
-    scan_density: Optional[list[dict]] = None,
+    scan_density: list[dict] | None = None,
 ) -> dict:
     accepted = [r for r in results if r.accepted]
     rejected = [r for r in results if not r.accepted]
 
     report = {
-        "generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "generated_utc": datetime.now(UTC).isoformat(timespec="seconds"),
         "elapsed_seconds": round(elapsed_s, 2),
         "config": cfg.to_dict(),
         "derived_distances_m": cfg.scaled(),

@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import Optional
 
 import numpy as np
 import open3d as o3d
@@ -74,7 +73,7 @@ def _rotation_between(a: np.ndarray, b: np.ndarray) -> np.ndarray:
 
 def estimate_level(pcd: o3d.geometry.PointCloud,
                    distance_threshold: float = 0.03,
-                   max_tilt_deg: Optional[float] = None,
+                   max_tilt_deg: float | None = None,
                    seed: int = 42) -> LevelInfo:
     """Find the rotation that makes this cloud's floor exactly level, fitting planes only to points with
     near-vertical normals. Falls back to identity, marked unreliable."""

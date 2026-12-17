@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import Optional
 
 import numpy as np
 import open3d as o3d
@@ -49,7 +48,7 @@ def build_and_optimize(
     n_scans: int,
     results: list[PairResult],
     cfg: PipelineConfig,
-    trusted_pairs: Optional[set[tuple[int, int]]] = None,
+    trusted_pairs: set[tuple[int, int]] | None = None,
 ) -> GlobalResult:
     """trusted_pairs: set of (i, j), i < j, placement-adjacent scan-index pairs; an accepted edge in it is trusted.
     None falls back to consecutive indices."""

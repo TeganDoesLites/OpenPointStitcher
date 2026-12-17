@@ -164,7 +164,7 @@ def make_pair() -> tuple[Scan, Scan]:
     once per process; treat the scans as read-only."""
     rng = np.random.default_rng(SEED)
     big, small = _big_room(rng, 160), _small_room(rng, 260)
-    eye_big, eye_small = np.array([5.5, 4.6, 1.3]), np.array([14.4, 2.4, 1.3])
+    eye_big, _eye_small = np.array([5.5, 4.6, 1.3]), np.array([14.4, 2.4, 1.3])
     seen_by_big = np.vstack([big, _door_frame(rng, 160), small[_seen_through_door(small, eye_big, PEEK_M)]])
     # The walk-in corner is scanned at the small scan's own density, from a fresh sample of the same room.
     big_close = _big_room(rng, 260)

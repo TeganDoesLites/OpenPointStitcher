@@ -269,7 +269,7 @@ def find_closed_doors(levelled: np.ndarray, walls, ceiling: float | None = None,
                 cands.append((abs(step) / max(np.std(res), 1e-3), i, j, step, slope, icpt))
         cands.sort(reverse=True)
         taken = np.zeros(n, bool)
-        for score, i, j, step, slope, icpt in cands:
+        for _score, i, j, step, slope, icpt in cands:
             if taken[i:j + 1].any():
                 continue
             # Grow out to the door's edges: the steadiest stretch is often narrower than the door.

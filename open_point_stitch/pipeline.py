@@ -8,7 +8,7 @@ import logging
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
-from typing import Callable, Optional
+from collections.abc import Callable
 
 import numpy as np
 
@@ -31,10 +31,10 @@ class StitchOutcome:
     scans: list[Scan]
     prepared: list[Prepared]
     pairs: list[PairResult]
-    global_result: Optional[GlobalResult]
-    merged: Optional[MergeResult]
+    global_result: GlobalResult | None
+    merged: MergeResult | None
     report: dict
-    error: Optional[str] = None
+    error: str | None = None
 
 
 def _invert(result: PairResult) -> PairResult:
@@ -50,13 +50,13 @@ def run_pairwise(
     prepared: list[Prepared],
     pairs: list[tuple[int, int]],
     cfg: PipelineConfig,
-    seeds: Optional[dict[str, np.ndarray]] = None,
-    progress_cb: Optional[Callable[[int, int, str], None]] = None,
-    scans: Optional[list[Scan]] = None,
-    should_cancel: Optional[Callable[[], bool]] = None,
+    seeds: dict[str, np.ndarray] | None = None,
+    progress_cb: Callable[[int, int, str], None] | None = None,
+    scans: list[Scan] | None = None,
+    should_cancel: Callable[[], bool] | None = None,
     seeded_local_only: bool = False,
-    prepared_gpu: Optional[list] = None,
-    features: Optional[list] = None,
+    prepared_gpu: list | None = None,
+    features: list | None = None,
 ) -> list[PairResult]:
     """Register every planned pair; all keyword arguments are optional. progress_cb runs per pair and should_cancel
     between pairs; a pair's current stage (RANSAC, wall matching, corners, ...) is folded into desc as it runs."""
@@ -71,7 +71,7 @@ def run_pairwise(
     # only ever written from the loops at the bottom of this function.
     done_count = 0
 
-    def full_res_pair(prep: Prepared) -> Optional[Scan]:
+    def full_res_pair(prep: Prepared) -> Scan | None:
         return scans[prep.index] if scans is not None else None
 
     def feature_pair(prep: Prepared):
@@ -199,8 +199,8 @@ def screen_candidate_pairs(
     prepared: list[Prepared],
     pairs: list[tuple[int, int]],
     cfg: PipelineConfig,
-    keep: Optional[set] = None,
-    progress_cb: Optional[Callable[[int, int], None]] = None,
+    keep: set | None = None,
+    progress_cb: Callable[[int, int], None] | None = None,
 ) -> tuple[list[tuple[int, int]], dict]:
     """Trim `pairs` to each scan's best cfg.pair_screen_k partners by the grid screen (align_grid.screen_pairs),
     kept connected. Pairs in `keep` (seeded ones) are never screened or dropped. Returns (pairs, info for the
@@ -232,12 +232,12 @@ def screen_candidate_pairs(
 def stitch_folder(
     folder: str,
     cfg: PipelineConfig,
-    output_path: Optional[str] = None,
-    report_path: Optional[str] = None,
-    pair_csv_path: Optional[str] = None,
+    output_path: str | None = None,
+    report_path: str | None = None,
+    pair_csv_path: str | None = None,
     pattern: str = "*.pts",
     largest_component_only: bool = True,
-    seed_file: Optional[str] = None,
+    seed_file: str | None = None,
 ) -> StitchOutcome:
     t0 = time.time()
     apply_seed(cfg.random_seed)
@@ -272,9 +272,9 @@ def stitch_folder(
 
     results = run_pairwise(prepared, pairs, cfg, seeds, scans=scans, prepared_gpu=prepared_gpu)
 
-    global_result: Optional[GlobalResult] = None
-    merged: Optional[MergeResult] = None
-    error: Optional[str] = None
+    global_result: GlobalResult | None = None
+    merged: MergeResult | None = None
+    error: str | None = None
 
     # From here on, failures must still produce a report.
     try:

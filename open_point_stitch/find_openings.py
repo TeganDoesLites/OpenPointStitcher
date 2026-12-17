@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import Callable, Optional
+from collections.abc import Callable
 
 import numpy as np
 
@@ -28,9 +28,9 @@ class Opening:
     clear_fraction: float           # how empty the opening actually is, 0..1
     bounded: float                  # how much wall sits around it (above, and below a window), 0..1
     # Set by scan_openings, in the scan's RAW frame, which is what the vote compares:
-    position: Optional[np.ndarray] = None
-    direction: Optional[np.ndarray] = None    # unit vector along the wall
-    wall_normal: Optional[np.ndarray] = None  # unit vector across the wall
+    position: np.ndarray | None = None
+    direction: np.ndarray | None = None    # unit vector along the wall
+    wall_normal: np.ndarray | None = None  # unit vector across the wall
     cohesion: float = 0.0                     # clear_fraction * bounded
 
     def describe(self) -> str:

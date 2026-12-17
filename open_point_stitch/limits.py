@@ -11,7 +11,6 @@ import functools
 import logging
 import os
 import threading
-from typing import Optional
 
 log = logging.getLogger(__name__)
 
@@ -28,7 +27,7 @@ _THREAD_ENV_VARS = (
 )
 
 
-def apply_thread_cap(threads: Optional[int]) -> None:
+def apply_thread_cap(threads: int | None) -> None:
     """Cap CPU thread pools for this process. No-op when threads is None."""
     if threads is None:
         return
@@ -39,7 +38,7 @@ def apply_thread_cap(threads: Optional[int]) -> None:
     log.info("CPU thread cap set to %d", threads)
 
 
-def configure_open3d_threads(threads: Optional[int]) -> None:
+def configure_open3d_threads(threads: int | None) -> None:
     """Ask Open3D itself to limit CPU threads, where the build exposes it."""
     if threads is None:
         return
@@ -195,7 +194,7 @@ def _nvml():
         return None
 
 
-def card_memory() -> Optional[tuple[float, float]]:
+def card_memory() -> tuple[float, float] | None:
     """(used GB, total GB) for the whole card, every program on it counted, or None if it cannot be read. CUDA's own
     free-memory figure inside a container does not count other programs, so it is not used."""
     nv = _nvml()

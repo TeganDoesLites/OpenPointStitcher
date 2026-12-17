@@ -1,0 +1,133 @@
+"""How much of each area is near-copy code, and a ratchet so it can only go down. Stdlib only, offline.
+
+A "near-copy" line sits in a run of WINDOW code lines that appears more than once once names and numbers are
+blanked out. The percentage is per area (package, page, ui-src, tests, tools), against tools/quality_baseline.json.
+
+  python tools/dupscan.py                     print the numbers and the files with most near-copies
+  python tools/dupscan.py --check             fail if any area is above its baseline (the QA guard)
+  python tools/dupscan.py --update-baseline   lower the baseline; refuses if any area went up
+"""
+from __future__ import annotations
+
+import argparse
+import collections
+import hashlib
+import json
+import os
+import re
+import sys
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+BASELINE = os.path.join(ROOT, "tools", "quality_baseline.json")
+WINDOW = 6
+AREAS = ("package", "page", "ui-src", "tests", "tools")
+SOURCE_FOLDERS = ("open_point_stitch", "tools", "tests", "ui-src/src")
+EXTENSIONS = (".py", ".js", ".jsx", ".html")
+SKIP_FOLDERS = {"__pycache__", "node_modules", "dist", "fixtures"}
+NOT_CODE = ("#", "//", '"""', "import ", "from ")
+FILLER = {"}", "{", ")", "]", "});", "else:", "try:", "return"}
+KEEP_WORDS = r"if|for|in|def|return|and|or|not|else|elif|while|with|as|np|const|let|function"
+
+
+def source_files(root: str = ROOT) -> list[str]:
+    """The code files, as root-relative paths. The same list on the host and in the QA container (which has no git)."""
+    found = [f for f in os.listdir(root) if f.endswith(".html")]
+    for folder in SOURCE_FOLDERS:
+        for base, dirs, names in os.walk(os.path.join(root, folder)):
+            dirs[:] = [d for d in dirs if d not in SKIP_FOLDERS]
+            found += [os.path.relpath(os.path.join(base, n), root).replace(os.sep, "/") for n in names
+                      if n.endswith(EXTENSIONS)]
+    return sorted(found)
+
+
+def area_of(path: str) -> str:
+    first = path.split("/")[0]
+    return {"tests": "tests", "tools": "tools", "ui-src": "ui-src", "open_point_stitch": "package"}.get(first, "page")
+
+
+def normalise(line: str) -> str | None:
+    """The line with names and numbers blanked, or None for blanks, comments, imports and bare brackets."""
+    line = line.strip()
+    if not line or line.startswith(NOT_CODE) or line in FILLER:
+        return None
+    line = re.sub(r"\b\d+(\.\d+)?\b", "N", line)
+    line = re.sub(rf"\b(?!({KEEP_WORDS})\b)[A-Za-z_]\w*\b", "x", line)
+    return re.sub(r"\s+", " ", line)
+
+
+def scan(root: str = ROOT) -> tuple[dict[str, float], dict[str, int], dict[str, set[int]]]:
+    """(percent near-copy per area present, code lines per area, near-copy line numbers per file)."""
+    code: dict[str, list[str]] = {}
+    seen = collections.defaultdict(list)
+    for path in source_files(root):
+        with open(os.path.join(root, path), encoding="utf-8", errors="ignore") as fh:
+            lines = [(n, normalise(text)) for n, text in enumerate(fh.read().splitlines(), 1) if len(text) <= 2000]
+        code[path] = [(n, t) for n, t in lines if t]
+        for k in range(len(code[path]) - WINDOW + 1):
+            window = "\n".join(t for _, t in code[path][k:k + WINDOW])
+            seen[hashlib.md5(window.encode()).hexdigest()].append((path, k))
+    copied: dict[str, set[int]] = collections.defaultdict(set)
+    for places in seen.values():
+        if len(places) > 1:
+            for path, k in places:
+                copied[path].update(range(k, k + WINDOW))
+    total, dup = collections.Counter(), collections.Counter()
+    for path, rows in code.items():
+        total[area_of(path)] += len(rows)
+        dup[area_of(path)] += len(copied.get(path, ()))
+    percent = {a: round(100 * dup[a] / total[a], 1) for a in AREAS if total[a]}
+    return percent, dict(total), copied
+
+
+def load_baseline() -> dict[str, float]:
+    try:
+        with open(BASELINE, encoding="utf-8") as fh:
+            return json.load(fh)["near_copy_percent"]
+    except (OSError, ValueError, KeyError):
+        return {}
+
+
+def raised(percent: dict[str, float], baseline: dict[str, float]) -> list[str]:
+    """Areas above their baseline; an area the scan could not see (ui-src outside the repo checkout) is not judged."""
+    return [f"{a}: {percent[a]}% is above the baseline {baseline[a]}%" for a in baseline if a in percent
+            and percent[a] > baseline[a]]
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--check", action="store_true", help="exit 1 if any area is above the baseline")
+    ap.add_argument("--update-baseline", action="store_true", help="write the baseline; refuses a higher number")
+    ap.add_argument("--top", type=int, default=10, help="how many files with most near-copy lines to list")
+    args = ap.parse_args(argv)
+    percent, total, copied = scan()
+    baseline = load_baseline()
+    print(f"near-copy code ({WINDOW}-line runs, names and numbers blanked)   now   baseline")
+    for area in AREAS:
+        now = f"{percent[area]:5.1f}%" if area in percent else "  not in this checkout"
+        print(f"  {area:8} {total.get(area, 0):6} code lines {'':>22}{now}   {baseline.get(area, '-')}")
+    if args.top and not args.check:
+        print("files with most near-copy lines:")
+        for path, lines in sorted(copied.items(), key=lambda kv: -len(kv[1]))[:args.top]:
+            print(f"  {len(lines):5}  {path}")
+    worse = raised(percent, baseline)
+    if args.update_baseline:
+        if worse:
+            print("NOT updated, the baseline only moves down:\n  " + "\n  ".join(worse))
+            return 1
+        lowered = {**baseline, **percent}
+        with open(BASELINE, "w", encoding="utf-8", newline="\n") as fh:
+            json.dump({"window_lines": WINDOW, "near_copy_percent": lowered}, fh, indent=2)
+            fh.write("\n")
+        print("baseline written")
+        return 0
+    if worse:
+        print("DUPLICATION WENT UP: share the code instead of copying it, or delete what the change made dead.\n  "
+              + "\n  ".join(worse))
+        return 1
+    if any(percent.get(a, 1e9) < baseline[a] for a in baseline):
+        print("Lower than the baseline: run `python tools/dupscan.py --update-baseline` to keep the gain.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

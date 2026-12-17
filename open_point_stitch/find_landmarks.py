@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from typing import Optional
 
 import cv2
 import numpy as np
@@ -31,7 +30,7 @@ class Landmark:
     weight: float
     # Position in this scan's raw (unlevelled) frame, filled in by build_scan_landmarks; None from find_landmarks.
     # score.landmark_agreement needs it to apply a candidate's transform.
-    raw_xyz: Optional[np.ndarray] = None
+    raw_xyz: np.ndarray | None = None
 
 
 @dataclass
@@ -71,7 +70,7 @@ def _organic_fraction(p3: np.ndarray, k: int = 12, sample_cap: int = 250,
 
 
 def find_landmarks(
-    xy: np.ndarray, h: np.ndarray, gray: Optional[np.ndarray] = None,
+    xy: np.ndarray, h: np.ndarray, gray: np.ndarray | None = None,
     cell: float = 0.10, min_points: int = 10, min_height: float = 0.10, max_height: float = 2.6,
     min_size: float = 0.15, max_size: float = 6.0, join: int = 0,
     reject_organic: bool = False, organic_min_points: int = 40,
@@ -133,7 +132,7 @@ def _yaw_of(v: np.ndarray) -> np.ndarray:
 
 
 def _compatible(src: list[Landmark], tgt: list[Landmark], base_tol: float, top_tol: float, size_ratio: float,
-                brightness_tol: Optional[float] = None) -> np.ndarray:
+                brightness_tol: float | None = None) -> np.ndarray:
     """Which source landmark could be which target landmark: about the same height off the floor, the same size and,
     if `brightness_tol` is given, about the same brightness against its own scan. Loose on purpose: two scans see
     different sides of the same thing."""
@@ -166,7 +165,7 @@ def _lineup(p: np.ndarray, q: np.ndarray, compat: np.ndarray, yaw: float, shift:
 def match_landmarks(
     src: list[Landmark], tgt: list[Landmark], max_landmarks: int = 40, pair_tol_m: float = 0.4, inlier_tol_m: float = 0.6,
     min_separation_m: float = 1.0, max_separation_m: float = 25.0, base_tol_m: float = 0.4, top_tol_m: float = 0.6,
-    size_ratio: float = 2.5, min_pairs: int = 3, top_k: int = 10, brightness_tol: Optional[float] = None,
+    size_ratio: float = 2.5, min_pairs: int = 3, top_k: int = 10, brightness_tol: float | None = None,
 ) -> list[LandmarkMatch]:
     """Poses (plan rotation and shift) that line up at least min_pairs landmarks. Every pair of source landmarks is
     tried against every pair of target landmarks at the same separation; each agreeing pair votes for the pose it

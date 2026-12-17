@@ -212,4 +212,4 @@ def gps_fixes(origins_xy: np.ndarray, noise: PhoneNoise, rng) -> tuple[list[tupl
 
 
 def geodata_line(lat: float, lon: float) -> str:
-    return ';{"GeoData":{"Lat":%.7f,"Lon":%.7f}}\n' % (lat, lon)
+    return f';{{"GeoData":{{"Lat":{lat:.7f},"Lon":{lon:.7f}}}}}\n'

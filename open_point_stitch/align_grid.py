@@ -270,7 +270,7 @@ def screen_pairs(points: list[np.ndarray], pairs: list[tuple[int, int]], k: int,
     for p in ranked:
         for s in p:
             per_scan.setdefault(s, []).append(p)
-    for s, ps in per_scan.items():
+    for ps in per_scan.values():
         keep.update(ps[:k])
 
     # Best bridging pair first, until the kept pairs join everything the full list joins.
