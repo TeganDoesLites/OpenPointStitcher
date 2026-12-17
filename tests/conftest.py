@@ -9,6 +9,10 @@ import sys
 
 import pytest
 
+# Developer-only test files, not in the public repository. They used to sit in tests/; one still there is collected with
+# its old layer and a warning says where it belongs (a file is in a suite by its folder).
+LOCAL_ONLY = {"test_check_docs.py": "quick", "test_bug_library.py": "quick", "test_score_walls.py": "quick",
+              "test_cancel_stages.py": "slow"}
 ISOLATED_TIMEOUT_S = 90  # own browser launch adds a few seconds over the normal 60s cap
 
 
@@ -25,6 +29,20 @@ def _narrow(config, items, keep) -> None:
     dropped = [i for i in items if i not in keep]
     items[:] = keep
     config.hook.pytest_deselected(items=dropped)
+
+
+def pytest_itemcollected(item):
+    """A developer-only file still in the tests/ root gets its old layer, before -m picks tests by layer."""
+    layer = LOCAL_ONLY.get(item.path.name)
+    if layer and item.path.parent == item.config.rootpath / "tests":
+        item.add_marker(getattr(pytest.mark, layer))
+        if item.path not in _WARNED:
+            _WARNED.add(item.path)
+            print(f"WARNING: tests/{item.path.name} is still in the tests/ root: move it to tests/backend/{layer}/ "
+                  f"(it runs as a {layer} test until then)", flush=True)
+
+
+_WARNED: set = set()
 
 
 @pytest.hookimpl(trylast=True)   # after -m has deselected, so a part is a share of what will really run

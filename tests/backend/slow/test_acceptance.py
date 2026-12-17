@@ -4,15 +4,11 @@ from __future__ import annotations
 import glob
 import json
 import os
-import sys
 import tempfile
 
 import numpy as np
 from acceptance_scans import FIXTURE_DIR, _fixture_files, _validate_output
 from folders import FIXTURES
-
-
-sys.path.insert(0, os.path.join(HERE, ".."))
 
 
 def test_full_pipeline_output_is_correct_on_disk():

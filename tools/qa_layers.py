@@ -41,7 +41,7 @@ def layer_files(rows: list[dict], layer: str) -> dict[str, list[dict]]:
     folder = folders()[layer] + "/"
     files: dict[str, list[dict]] = {}
     for row in rows:
-        if row["file"].startswith(folder) and layer in row["marks"]:
+        if (row["file"].startswith(folder) or row["file"].count("/") == 1) and layer in row["marks"]:  # tests/x.py: see conftest
             files.setdefault(row["file"], []).append(row)
     return files
 
@@ -56,7 +56,7 @@ def unlisted(rows: list[dict], error: str) -> list[str]:
             path = os.path.relpath(os.path.join(base, name), ROOT).replace(os.sep, "/")
             if name.startswith("test_") and name.endswith(".py") and path not in found:
                 bad.append(f"{path} (no tests collected)")
-    bad += [f"{f} (not in a suite folder: {', '.join(folders().values())})" for f in sorted(found) if not f.startswith(homes)]
+    bad += [f"{f} (not in a suite folder: {', '.join(folders().values())})" for f in sorted(found) if not f.startswith(homes) and f.count("/") > 1]
     if error:
         bad.append("pytest could not collect:\n" + error[-3000:])
     return bad
@@ -107,4 +107,4 @@ def touched_tests(changed: list[str], quick: list[str]) -> list[str] | None:
             continue                                        # records, not code; check_docs still runs
         else:
             return None
-    return sorted(out | ({"tests/backend/quick/test_check_docs.py", "tests/backend/quick/test_bug_library.py"} & set(quick)))
+    return sorted(out | ({f"tests/{d}test_{n}.py" for d in ("", "backend/quick/") for n in ("check_docs", "bug_library")} & set(quick)))

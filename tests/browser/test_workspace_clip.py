@@ -59,6 +59,11 @@ def test_react_clip_sliders_all_visible_and_independent(page):
     assert heatmap_on, f"'h' hotkey did not fire after clicking X's clip checkbox (focus stuck on {active_tag!r})"
     page.keyboard.press("h")  # restore
     x_checkbox.click()  # restore
+    # A hotkey saves the view state with the project; press one more pair so the saved state is the restored one, not
+    # X switched on (a later test in this shard would start with the X slice on).
+    page.keyboard.press("h")
+    page.keyboard.press("h")
+    page.wait_for_timeout(500)
 
     print(f"    Z drag changed clip.z {before['z']} -> {after['z']}, X/Y untouched; "
           f"X checkbox toggled clip.x.on {x_on_before} -> {x_on_after} without stranding hotkeys")
