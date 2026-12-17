@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 // How React learns the page changed: notifyUI() bumps this store and components re-read globals. The listener
 // attaches at bundle load, not in an effect, because the bundle runs before the main script.
@@ -38,4 +38,18 @@ export const benchReady = () => window.benchReady === true;
 
 export function useBenchChanges() {
   useSyncExternalStore(subscribe, getVersion);
+}
+
+// Runs fn once per animation frame while mounted (restarting when deps change): how a component follows page state
+// that changes without a "bench:changed" event, such as the camera or a slider the page script moves.
+export function useEveryFrame(fn, deps = []) {
+  useEffect(() => {
+    let raf;
+    const tick = () => {
+      fn();
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, deps);
 }

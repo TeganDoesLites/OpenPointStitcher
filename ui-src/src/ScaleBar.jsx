@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Text } from "@mantine/core";
+import { useEveryFrame } from "./bridge.js";
 
 // Scale bar from the live cam.s (px per metre, read only). Orthographic camera, so it is right in every view.
 const ROUND_STEPS_M = [5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01];
@@ -28,15 +29,9 @@ function formatLength(m) {
 export default function ScaleBar() {
   const [pxPerM, setPxPerM] = useState(() => (typeof cam !== "undefined" ? cam.s : 14));
 
-  useEffect(() => {
-    let raf;
-    const tick = () => {
-      if (typeof cam !== "undefined" && cam.s !== undefined) setPxPerM(cam.s);
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, []);
+  useEveryFrame(() => {
+    if (typeof cam !== "undefined" && cam.s !== undefined) setPxPerM(cam.s);
+  });
 
   const { m, px } = pickRoundLength(pxPerM);
 
