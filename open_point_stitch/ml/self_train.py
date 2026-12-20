@@ -11,6 +11,7 @@ held out in turn, a network trained on the other labelled scans, and the same ag
 (pseudo-labels for that fold come from the fold's own network, so the held-out scan never leaks into them). The
 new model is written only if it is at least as accurate on the held-out scans, and its mean IoU no worse than
 IOU_SLACK below. tools/self_train_point_labels.py runs it."""
+
 from __future__ import annotations
 
 
@@ -22,8 +23,14 @@ PER_CLASS_PER_SCAN = 3000
 IOU_SLACK = 0.01
 
 
-def pseudo_labels(prob: np.ndarray, classes: list, geometric: np.ndarray, min_confidence: float = 0.9,
-                  per_class: int = PER_CLASS_PER_SCAN, rng: np.random.Generator | None = None) -> np.ndarray:
+def pseudo_labels(
+    prob: np.ndarray,
+    classes: list,
+    geometric: np.ndarray,
+    min_confidence: float = 0.9,
+    per_class: int = PER_CLASS_PER_SCAN,
+    rng: np.random.Generator | None = None,
+) -> np.ndarray:
     """(n,) class index for points both views agree on, -1 elsewhere. prob: (n, classes) from the classifier;
     geometric: (n,) bool structure answer for the same points."""
     rng = rng or np.random.default_rng(0)
@@ -44,8 +51,10 @@ def keep_new_model(baseline: dict, candidate: dict, iou_slack: float = IOU_SLACK
     """Whether a self-trained model replaces the current one, judged on held-out hand labels, and why."""
     da = candidate["accuracy"] - baseline["accuracy"]
     di = candidate["mean_iou"] - baseline["mean_iou"]
-    msg = (f"held-out accuracy {baseline['accuracy']:.1%} -> {candidate['accuracy']:.1%}, "
-           f"mean IoU {baseline['mean_iou']:.2f} -> {candidate['mean_iou']:.2f}")
+    msg = (
+        f"held-out accuracy {baseline['accuracy']:.1%} -> {candidate['accuracy']:.1%}, "
+        f"mean IoU {baseline['mean_iou']:.2f} -> {candidate['mean_iou']:.2f}"
+    )
     if da >= 0 and di >= -iou_slack:
         return True, "kept: " + msg
     return False, "not kept: " + msg

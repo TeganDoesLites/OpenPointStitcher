@@ -1,4 +1,5 @@
 """Tests for server.py's pose-graph landing maths (not the HTTP layer)."""
+
 from __future__ import annotations
 
 import os
@@ -9,7 +10,10 @@ import pytest
 from open_point_stitch.placement import Placement  # noqa: E402
 from open_point_stitch.lib.poses import yaw_matrix3  # noqa: E402
 from open_point_stitch.server import (  # noqa: E402
-    _decompose_pose, _yaw_and_translation_only, _layout_bound_check, _IdleStoppingPool,
+    _decompose_pose,
+    _yaw_and_translation_only,
+    _layout_bound_check,
+    _IdleStoppingPool,
 )
 
 
@@ -73,24 +77,27 @@ def test_deviation_heatmap_uses_the_saved_hand_tilt():
     from open_point_stitch.server import _compute_deviation
 
     gx, gy = np.meshgrid(np.arange(-3.0, 3.01, 0.25), np.arange(-3.0, 3.01, 0.25))
-    plane = np.column_stack([gx.ravel(), gy.ravel(), np.zeros(gx.size)])   # scan A: a flat plate at z=0
+    plane = np.column_stack([gx.ravel(), gy.ravel(), np.zeros(gx.size)])  # scan A: a flat plate at z=0
     rot = tilt_matrix3(2.0, 3.0, 0.0)
-    local_b = plane @ rot                                                   # rot.T applied to the world points
+    local_b = plane @ rot  # rot.T applied to the world points
     payloads = {
         "A": {"xy": plane[:, :2].tolist(), "h": plane[:, 2].tolist()},
         "B": {"xy": local_b[:, :2].tolist(), "h": local_b[:, 2].tolist()},
     }
     with tempfile.TemporaryDirectory() as out_dir:
-        scans = [{"name": "A", "yaw_deg": 0.0, "x_m": 0.0, "y_m": 0.0, "z_m": 0.0},
-                 {"name": "B", "yaw_deg": 0.0, "x_m": 0.0, "y_m": 0.0, "z_m": 0.0,
-                  "pitch_deg": 2.0, "roll_deg": 3.0}]
+        scans = [
+            {"name": "A", "yaw_deg": 0.0, "x_m": 0.0, "y_m": 0.0, "z_m": 0.0},
+            {"name": "B", "yaw_deg": 0.0, "x_m": 0.0, "y_m": 0.0, "z_m": 0.0, "pitch_deg": 2.0, "roll_deg": 3.0},
+        ]
         with open(os.path.join(out_dir, "placement.json"), "w") as fh:
             json.dump({"scans": scans}, fh)
         app = SimpleNamespace(out_dir=out_dir, _lock=threading.Lock(), payloads=payloads)
         got = _compute_deviation(app)
     assert got["ready"], got
     worst = max(v for v in got["deviation_m"]["B"] if v is not None)
-    assert worst < 1e-6, f"B is drawn exactly on A's plane, yet the heatmap puts it up to {worst:.3f} m off: tilt ignored"
+    assert worst < 1e-6, (
+        f"B is drawn exactly on A's plane, yet the heatmap puts it up to {worst:.3f} m off: tilt ignored"
+    )
 
 
 def test_decompose_pose_is_the_inverse_of_the_matrix_with_a_floor_level():
@@ -106,34 +113,56 @@ def test_a_dropped_tilt_keeps_the_scans_centre_not_its_origin():
     its origin, must stay where the solve put it."""
     from open_point_stitch.lib.poses import tilt_matrix3
     from open_point_stitch.server import _centre_shift_for_dropped_tilt
+
     level = np.eye(3)
-    hand = Placement(name="a", level_rotation=level, floor_z=-1.5, yaw_deg=40.0, tx=2.0, ty=1.0, tz=0.2,
-                     pitch_deg=1.0, roll_deg=2.0)
+    hand = Placement(
+        name="a", level_rotation=level, floor_z=-1.5, yaw_deg=40.0, tx=2.0, ty=1.0, tz=0.2, pitch_deg=1.0, roll_deg=2.0
+    )
     extra = np.eye(4)
-    extra[:3, :3] = tilt_matrix3(1.0, 0.0, 0.0)            # one more degree of pitch about the world origin
+    extra[:3, :3] = tilt_matrix3(1.0, 0.0, 0.0)  # one more degree of pitch about the world origin
     world = extra @ hand.matrix()
     centre = np.array([10.0, 0.0, 1.0])
     yaw, x, y, z, _ = _decompose_pose(world, level, hand.floor_z)
-    kept = Placement(name="a", level_rotation=level, floor_z=hand.floor_z, yaw_deg=yaw, tx=x, ty=y, tz=z,
-                     pitch_deg=1.0, roll_deg=2.0).matrix()
+    kept = Placement(
+        name="a", level_rotation=level, floor_z=hand.floor_z, yaw_deg=yaw, tx=x, ty=y, tz=z, pitch_deg=1.0, roll_deg=2.0
+    ).matrix()
     shift, dropped = _centre_shift_for_dropped_tilt(world, kept, centre)
     assert abs(dropped - 1.0) < 0.05, dropped
-    fixed = Placement(name="a", level_rotation=level, floor_z=hand.floor_z, yaw_deg=yaw, tx=x + shift[0],
-                      ty=y + shift[1], tz=z + shift[2], pitch_deg=1.0, roll_deg=2.0).matrix()
+    fixed = Placement(
+        name="a",
+        level_rotation=level,
+        floor_z=hand.floor_z,
+        yaw_deg=yaw,
+        tx=x + shift[0],
+        ty=y + shift[1],
+        tz=z + shift[2],
+        pitch_deg=1.0,
+        roll_deg=2.0,
+    ).matrix()
     solved_c = world[:3, :3] @ centre + world[:3, 3]
     assert np.allclose(fixed[:3, :3] @ centre + fixed[:3, 3], solved_c, atol=1e-9)
-    assert np.linalg.norm(kept[:3, :3] @ centre + kept[:3, 3] - solved_c) > 0.1, "keeping the origin should miss by more"
+    assert np.linalg.norm(kept[:3, :3] @ centre + kept[:3, 3] - solved_c) > 0.1, (
+        "keeping the origin should miss by more"
+    )
     same, none = _centre_shift_for_dropped_tilt(hand.matrix(), hand.matrix(), centre)
     assert np.allclose(same, 0.0) and none < 1e-6
 
 
-@pytest.mark.parametrize("shifts, mean, tripped", [
-    ({"a": 0.30, "b": 0.25, "c": 0.35, "d": 0.0}, 0.225, True),      # d: root, or already capped
-    ({"a": 0.05, "b": 0.02, "c": 0.10, "d": 0.0}, 0.0425, False),
-    ({}, 0.0, False),
-    ({"wild": 0.60, "steady_1": 0.0, "steady_2": 0.0, "steady_3": 0.0}, 0.15, False),
-], ids=["trips_when_the_mean_seed_shift_is_too_large", "does_not_trip_under_the_mean", "zero_scans_never_trips",
-        "already_capped_scans_pull_the_mean_down_not_out"])
+@pytest.mark.parametrize(
+    "shifts, mean, tripped",
+    [
+        ({"a": 0.30, "b": 0.25, "c": 0.35, "d": 0.0}, 0.225, True),  # d: root, or already capped
+        ({"a": 0.05, "b": 0.02, "c": 0.10, "d": 0.0}, 0.0425, False),
+        ({}, 0.0, False),
+        ({"wild": 0.60, "steady_1": 0.0, "steady_2": 0.0, "steady_3": 0.0}, 0.15, False),
+    ],
+    ids=[
+        "trips_when_the_mean_seed_shift_is_too_large",
+        "does_not_trip_under_the_mean",
+        "zero_scans_never_trips",
+        "already_capped_scans_pull_the_mean_down_not_out",
+    ],
+)
 def test_layout_bound(shifts, mean, tripped):
     """Several scans each moving a little can be a systemic problem even when none breaks its per-scan bound; a
     handful of small moves must not decline the run; an empty run (every scan locked) cannot fire it; a capped scan
@@ -145,11 +174,13 @@ def test_layout_bound(shifts, mean, tripped):
 
 def test_the_shipped_settings_name_no_venues_scans():
     from open_point_stitch.config import PipelineConfig
+
     assert PipelineConfig().excluded_pairs == frozenset(), PipelineConfig().excluded_pairs
 
 
 def test_a_project_names_its_own_pairs_never_to_try_and_a_save_keeps_them():
     from open_point_stitch.server import _SERVER_OWNED_KEYS, _project_excluded_pairs
+
     got = _project_excluded_pairs({"excluded_pairs": [["scan a", "scan b"], ["scan c", "scan a"]]})
     assert got == frozenset([frozenset(("scan a", "scan b")), frozenset(("scan a", "scan c"))]), got
     assert _project_excluded_pairs({}) == frozenset()
@@ -158,6 +189,7 @@ def test_a_project_names_its_own_pairs_never_to_try_and_a_save_keeps_them():
 
 def test_the_reference_scan_is_the_one_the_run_is_pinned_to():
     from open_point_stitch.server import _pick_root
+
     names = ["GR from entry", "green room", "stage", "seating 2"]
     largest = [0, 1, 3]
     assert _pick_root(largest, names, None) == 0, "no reference named: the first scan, as before"
@@ -168,6 +200,7 @@ def test_the_reference_scan_is_the_one_the_run_is_pinned_to():
 
 def test_a_links_group_keeps_the_reference_scan_still():
     from open_point_stitch.align_anchors import _still_scan
+
     assert _still_scan(["b", "c", "a"], None) == "b", "no reference: the first-listed scan, as before"
     assert _still_scan(["b", "c", "a"], "a") == "a"
     assert _still_scan(["b", "c"], "a") == "b"
@@ -175,6 +208,7 @@ def test_a_links_group_keeps_the_reference_scan_still():
 
 def test_preview_workers_stop_when_idle_and_start_again_for_new_work():
     import time
+
     pool = _IdleStoppingPool(2)
     pool.IDLE_S = 0.5
     try:

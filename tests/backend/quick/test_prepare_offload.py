@@ -1,5 +1,6 @@
 """Tests for prepare.preprocess_all_offloaded: same result as the in-process path, stoppable, and errors reach
 the caller."""
+
 from __future__ import annotations
 
 
@@ -17,19 +18,26 @@ pytestmark = pytest.mark.split(2)
 def _room(seed: int, n: int = 6000, colour: bool = True) -> Scan:
     rng = np.random.default_rng(seed)
     floor = np.column_stack([rng.uniform(-3, 3, n), rng.uniform(-3, 3, n), rng.normal(0, 0.003, n)])
-    wall = np.column_stack([np.full(n // 2, -3.0) + rng.normal(0, 0.003, n // 2), rng.uniform(-3, 3, n // 2),
-                            rng.uniform(0, 2.5, n // 2)])
+    wall = np.column_stack(
+        [np.full(n // 2, -3.0) + rng.normal(0, 0.003, n // 2), rng.uniform(-3, 3, n // 2), rng.uniform(0, 2.5, n // 2)]
+    )
     pts = np.vstack([floor, wall])
-    return Scan(name=f"room{seed}", path=f"room{seed}.pts", points=pts,
-                colors=rng.uniform(0, 1, pts.shape) if colour else None)
+    return Scan(
+        name=f"room{seed}", path=f"room{seed}.pts", points=pts, colors=rng.uniform(0, 1, pts.shape) if colour else None
+    )
 
 
 def _same(a, b) -> bool:
-    return (a.name == b.name and a.index == b.index and a.n_full == b.n_full and a.spacing_m == b.spacing_m
-            and np.array_equal(np.asarray(a.down.points), np.asarray(b.down.points))
-            and np.array_equal(np.asarray(a.down.normals), np.asarray(b.down.normals))
-            and np.array_equal(np.asarray(a.down.colors), np.asarray(b.down.colors))
-            and np.array_equal(np.asarray(a.fpfh.data), np.asarray(b.fpfh.data)))
+    return (
+        a.name == b.name
+        and a.index == b.index
+        and a.n_full == b.n_full
+        and a.spacing_m == b.spacing_m
+        and np.array_equal(np.asarray(a.down.points), np.asarray(b.down.points))
+        and np.array_equal(np.asarray(a.down.normals), np.asarray(b.down.normals))
+        and np.array_equal(np.asarray(a.down.colors), np.asarray(b.down.colors))
+        and np.array_equal(np.asarray(a.fpfh.data), np.asarray(b.fpfh.data))
+    )
 
 
 def test_offloaded_result_is_bit_identical_to_in_process():

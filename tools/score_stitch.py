@@ -7,6 +7,7 @@ Per report it prints a summary and writes <report>.score.json beside it. A scan'
 points between the run's pose and the placement's, after lining the run's frame up with the placement on whichever
 scan makes the median of those errors smallest. A link's error is the same for the source scan under the pair's own
 transform. Anything 10 cm or more off is named."""
+
 from __future__ import annotations
 
 import json
@@ -38,7 +39,7 @@ def score(report: dict, placements: dict, points: dict) -> dict:
     poses = {e["name"]: np.array(e["matrix"]) for e in pg.get("full_poses", []) if e["index"] in main}
     names = [n for n in poses if n in placements]
     best = None
-    for anchor in names:                                       # robust frame: try every scan as the anchor
+    for anchor in names:  # robust frame: try every scan as the anchor
         A = placements[anchor].matrix() @ np.linalg.inv(poses[anchor])
         errs = {n: _median_gap(A @ poses[n], placements[n].matrix(), points[n]) for n in names}
         med = float(np.median(list(errs.values())))
@@ -79,9 +80,11 @@ def main(argv: list[str]) -> int:
             s = score(json.load(fh), placements, points)
         with open(path.replace(".report.json", "") + ".score.json", "w") as fh:
             json.dump(s, fh, indent=1)
-        print(f"{path}: {s['n_pairs_tried']} pairs, {s['run_s']} s; {s['n_within_10cm']} of {s['n_scans']} scans "
-              f"within 10 cm, median {s['median_scan_error_m']} m; {len(s['links_off'])} of "
-              f"{s['n_links_accepted']} accepted links 10 cm or more off")
+        print(
+            f"{path}: {s['n_pairs_tried']} pairs, {s['run_s']} s; {s['n_within_10cm']} of {s['n_scans']} scans "
+            f"within 10 cm, median {s['median_scan_error_m']} m; {len(s['links_off'])} of "
+            f"{s['n_links_accepted']} accepted links 10 cm or more off"
+        )
         for n, e in s["scans_off"].items():
             print(f"    scan off: {n} {e:.2f} m")
     return 0

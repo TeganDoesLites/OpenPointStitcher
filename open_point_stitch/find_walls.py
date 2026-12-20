@@ -21,14 +21,14 @@ log = logging.getLogger(__name__)
 
 @dataclass
 class Wall:
-    normal: np.ndarray      # unit 2D normal in the levelled XY plane
-    offset: float           # plane is  normal . xy = offset
-    support: int            # inlier count
-    length: float           # extent along the wall, metres
-    height: float           # vertical extent, metres
-    centroid: np.ndarray    # 3D centroid of the inliers
+    normal: np.ndarray  # unit 2D normal in the levelled XY plane
+    offset: float  # plane is  normal . xy = offset
+    support: int  # inlier count
+    length: float  # extent along the wall, metres
+    height: float  # vertical extent, metres
+    centroid: np.ndarray  # 3D centroid of the inliers
     index: int = -1
-    behind_curtain_m: float = 0.0   # >0: the detected surface was a curtain; the wall is this far behind it
+    behind_curtain_m: float = 0.0  # >0: the detected surface was a curtain; the wall is this far behind it
 
     @property
     def area(self) -> float:
@@ -36,13 +36,15 @@ class Wall:
 
     def describe(self) -> str:
         ang = np.degrees(np.arctan2(self.normal[1], self.normal[0])) % 180.0
-        return (f"W{self.index}: normal {ang:6.1f} deg, offset {self.offset:7.2f} m, "
-                f"{self.length:4.1f} x {self.height:4.1f} m, {self.support:6,d} pts")
+        return (
+            f"W{self.index}: normal {ang:6.1f} deg, offset {self.offset:7.2f} m, "
+            f"{self.length:4.1f} x {self.height:4.1f} m, {self.support:6,d} pts"
+        )
 
 
-def fit_plane(points: np.ndarray, distance_threshold: float,
-              iterations: int = 1200, sample_size: int = 4000,
-              seed: int = 42):
+def fit_plane(
+    points: np.ndarray, distance_threshold: float, iterations: int = 1200, sample_size: int = 4000, seed: int = 42
+):
     """Deterministic numpy RANSAC plane fit. Returns (plane, inlier indices) or None, plane being (a, b, c, d)
     with a unit normal, a*x + b*y + c*z + d = 0.
 
@@ -54,8 +56,7 @@ def fit_plane(points: np.ndarray, distance_threshold: float,
 
     rng = np.random.default_rng(seed)
     tri = rng.integers(0, n, size=(iterations, 3))
-    ok = ((tri[:, 0] != tri[:, 1]) & (tri[:, 1] != tri[:, 2])
-          & (tri[:, 0] != tri[:, 2]))
+    ok = (tri[:, 0] != tri[:, 1]) & (tri[:, 1] != tri[:, 2]) & (tri[:, 0] != tri[:, 2])
     tri = tri[ok]
     if tri.shape[0] == 0:
         return None
@@ -78,8 +79,7 @@ def fit_plane(points: np.ndarray, distance_threshold: float,
     shortlist = np.argsort(rough)[::-1][:32]
     exact = np.empty(shortlist.size, dtype=np.int64)
     for k, j in enumerate(shortlist):
-        exact[k] = int(np.count_nonzero(
-            np.abs(pts @ normals[j] + d[j]) < distance_threshold))
+        exact[k] = int(np.count_nonzero(np.abs(pts @ normals[j] + d[j]) < distance_threshold))
     best = int(shortlist[int(np.argmax(exact))])
 
     plane = np.array([normals[best, 0], normals[best, 1], normals[best, 2], d[best]])
@@ -103,9 +103,9 @@ def _tightness_weights(pts: np.ndarray, n2: np.ndarray, bin_m: float = 0.15, min
     """How much each inlier counts toward the wall's fitted position, by how tightly its small patch scatters across
     the wall. A patch with fewer than min_bin points gets the median weight."""
     along = np.array([-n2[1], n2[0]])
-    tangent = pts[:, :2] @ along        # position along the wall
-    height = pts[:, 2]                  # position up the wall
-    normal_pos = pts[:, :2] @ n2        # position along the wall's own normal - scatter here is the signal
+    tangent = pts[:, :2] @ along  # position along the wall
+    height = pts[:, 2]  # position up the wall
+    normal_pos = pts[:, :2] @ n2  # position along the wall's own normal - scatter here is the signal
 
     bt = np.floor(tangent / bin_m).astype(np.int64)
     bh = np.floor(height / bin_m).astype(np.int64)
@@ -152,11 +152,9 @@ def extract_walls(
     if level_rotation is not None:
         work.rotate(level_rotation, center=(0, 0, 0))
     if not work.has_normals():
-        work.estimate_normals(
-            o3d.geometry.KDTreeSearchParamHybrid(radius=0.2, max_nn=30)
-        )
+        work.estimate_normals(o3d.geometry.KDTreeSearchParamHybrid(radius=0.2, max_nn=30))
     nz = np.abs(np.asarray(work.normals)[:, 2])
-    all_pts, all_nz = np.asarray(work.points).copy(), nz.copy()     # for find_true_wall, which needs the ceiling
+    all_pts, all_nz = np.asarray(work.points).copy(), nz.copy()  # for find_true_wall, which needs the ceiling
     vertical_idx = np.flatnonzero(nz < 0.30)
     if vertical_idx.size < min_support:
         return []
@@ -193,17 +191,24 @@ def extract_walls(
 
         behind = 0.0
         centroid = pts.mean(axis=0)
-        if find_behind_curtains:     # a curtain is not the wall: use where the ceiling ends
+        if find_behind_curtains:  # a curtain is not the wall: use where the ceiling ends
             tw = find_true_wall(all_pts, all_nz, n2, offset, pts)
             if tw is not None:
                 n2, offset, behind = tw.normal, tw.offset, tw.behind_m
                 centroid = centroid.copy()
-                centroid[:2] += (offset - float(n2 @ centroid[:2])) * n2     # onto the real wall, for drawing
-        walls.append(Wall(
-            normal=n2, offset=offset, support=int(inliers.size),
-            length=length, height=height, centroid=centroid,
-            index=len(walls), behind_curtain_m=behind,
-        ))
+                centroid[:2] += (offset - float(n2 @ centroid[:2])) * n2  # onto the real wall, for drawing
+        walls.append(
+            Wall(
+                normal=n2,
+                offset=offset,
+                support=int(inliers.size),
+                length=length,
+                height=height,
+                centroid=centroid,
+                index=len(walls),
+                behind_curtain_m=behind,
+            )
+        )
         if len(walls) >= max_walls:
             break
 
@@ -214,9 +219,7 @@ def extract_walls(
     return walls
 
 
-def merge_duplicate_walls(walls: list[Wall],
-                          angle_tol_deg: float = 6.0,
-                          offset_tol: float = 0.25) -> list[Wall]:
+def merge_duplicate_walls(walls: list[Wall], angle_tol_deg: float = 6.0, offset_tol: float = 0.25) -> list[Wall]:
     """Fold together planes that are really the same wall found twice (RANSAC splits long walls)."""
     merged: list[Wall] = []
     for w in sorted(walls, key=lambda x: -x.support):
@@ -243,13 +246,18 @@ def merge_duplicate_walls(walls: list[Wall],
 
 
 def solve_from_wall_pair(
-    src_a: Wall, src_b: Wall, tgt_a: Wall, tgt_b: Wall,
-    src_floor: float, tgt_floor: float,
+    src_a: Wall,
+    src_b: Wall,
+    tgt_a: Wall,
+    tgt_b: Wall,
+    src_floor: float,
+    tgt_floor: float,
     angle_tolerance_deg: float = 8.0,
     min_wall_angle_deg: float = 20.0,
 ) -> np.ndarray | None:
     """Transform sending src wall a onto tgt wall a and src b onto tgt b.
     None if the angles between the wall pairs disagree or the walls are near-parallel."""
+
     def signed_angle(u, v):
         return np.arctan2(u[0] * v[1] - u[1] * v[0], u @ v)
 
@@ -312,16 +320,13 @@ def wall_candidates(
     src_walls = extract_walls(src, src_level.rotation, max_walls=max_walls, tightness_weighted=tightness_weighted)
     tgt_walls = extract_walls(tgt, tgt_level.rotation, max_walls=max_walls, tightness_weighted=tightness_weighted)
     if len(src_walls) < 2 or len(tgt_walls) < 2:
-        log.warning("not enough walls found (%d source, %d target)",
-                    len(src_walls), len(tgt_walls))
+        log.warning("not enough walls found (%d source, %d target)", len(src_walls), len(tgt_walls))
         return [], src_walls, tgt_walls
 
     scored: list[tuple[float, np.ndarray]] = []
     for sa, sb in permutations(src_walls, 2):
         for ta, tb in permutations(tgt_walls, 2):
-            m = solve_from_wall_pair(
-                sa, sb, ta, tb, src_level.floor_z, tgt_level.floor_z
-            )
+            m = solve_from_wall_pair(sa, sb, ta, tb, src_level.floor_z, tgt_level.floor_z)
             if m is None:
                 continue
             # Prefer hypotheses built on large, well supported walls.
@@ -330,8 +335,10 @@ def wall_candidates(
 
     scored.sort(key=lambda x: -x[0])
 
-    rs = np.eye(4); rs[:3, :3] = src_level.rotation
-    rt_inv = np.eye(4); rt_inv[:3, :3] = tgt_level.rotation.T
+    rs = np.eye(4)
+    rs[:3, :3] = src_level.rotation
+    rt_inv = np.eye(4)
+    rt_inv[:3, :3] = tgt_level.rotation.T
 
     out: list[np.ndarray] = []
     for _, m in scored:
@@ -345,8 +352,7 @@ def wall_candidates(
         if len(out) >= max_candidates:
             break
 
-    log.info("wall matching: %d source walls, %d target walls, %d candidates",
-             len(src_walls), len(tgt_walls), len(out))
+    log.info("wall matching: %d source walls, %d target walls, %d candidates", len(src_walls), len(tgt_walls), len(out))
     return out, src_walls, tgt_walls
 
 
@@ -365,20 +371,26 @@ def solve_from_named_pairs(
 
     def get(walls, i, which):
         if i < 0 or i >= len(walls):
-            raise ValueError(
-                f"{which} has no wall W{i}. It has W0..W{len(walls) - 1}."
-            )
+            raise ValueError(f"{which} has no wall W{i}. It has W0..W{len(walls) - 1}.")
         return walls[i]
 
-    rs = np.eye(4); rs[:3, :3] = src_level.rotation
-    rt_inv = np.eye(4); rt_inv[:3, :3] = tgt_level.rotation.T
+    rs = np.eye(4)
+    rs[:3, :3] = src_level.rotation
+    rt_inv = np.eye(4)
+    rt_inv[:3, :3] = tgt_level.rotation.T
 
     combos: list[tuple[Wall, Wall, Wall, Wall, str]] = []
     if len(pairs) >= 2:
         (sa_i, ta_i), (sb_i, tb_i) = pairs[0], pairs[1]
-        combos.append((get(src_walls, sa_i, "source"), get(src_walls, sb_i, "source"),
-                       get(tgt_walls, ta_i, "target"), get(tgt_walls, tb_i, "target"),
-                       f"W{sa_i}=W{ta_i}, W{sb_i}=W{tb_i}"))
+        combos.append(
+            (
+                get(src_walls, sa_i, "source"),
+                get(src_walls, sb_i, "source"),
+                get(tgt_walls, ta_i, "target"),
+                get(tgt_walls, tb_i, "target"),
+                f"W{sa_i}=W{ta_i}, W{sb_i}=W{tb_i}",
+            )
+        )
     elif len(pairs) == 1:
         sa_i, ta_i = pairs[0]
         sa = get(src_walls, sa_i, "source")
@@ -389,8 +401,7 @@ def solve_from_named_pairs(
             for tb in tgt_walls:
                 if tb is ta:
                     continue
-                combos.append((sa, sb, ta, tb,
-                               f"W{sa_i}=W{ta_i}, W{sb.index}=W{tb.index}"))
+                combos.append((sa, sb, ta, tb, f"W{sa_i}=W{ta_i}, W{sb.index}=W{tb.index}"))
     else:
         raise ValueError("supply at least one wall pair")
 
@@ -416,26 +427,33 @@ def solve_from_named_pairs(
 # is. Used by both wall detectors.
 # -------------------------------------------------------------------------------------------------------------------
 
-CEILING_BAND_M = 0.06         # ceiling points: this close to the ceiling height, facing up or down
-BEHIND_M = (0.03, 0.30)       # the ceiling reaching this far past the detected wall means a wall behind it
-SECTION_M = 0.25              # the wall's length is checked in sections this long
-MIN_SECTIONS = 4              # at least this many sections must have ceiling points near the wall
-AGREE_M = 0.03                # sections whose ceiling edge is this close to the median agree
-AGREE_SHARE = 0.6             # and at least this share of sections must agree
-MAX_REFIT_DEG = 15.0          # the refit wall may turn this much from the detected one, no more
-FACE_PER_M = 30               # upright points per metre of wall the real wall must show just under the ceiling
+CEILING_BAND_M = 0.06  # ceiling points: this close to the ceiling height, facing up or down
+BEHIND_M = (0.03, 0.30)  # the ceiling reaching this far past the detected wall means a wall behind it
+SECTION_M = 0.25  # the wall's length is checked in sections this long
+MIN_SECTIONS = 4  # at least this many sections must have ceiling points near the wall
+AGREE_M = 0.03  # sections whose ceiling edge is this close to the median agree
+AGREE_SHARE = 0.6  # and at least this share of sections must agree
+MAX_REFIT_DEG = 15.0  # the refit wall may turn this much from the detected one, no more
+FACE_PER_M = 30  # upright points per metre of wall the real wall must show just under the ceiling
 
 
 @dataclass
 class TrueWall:
-    normal: np.ndarray        # unit 2D normal (same canonical sign as the detected wall)
-    offset: float             # plane: normal . xy = offset
-    behind_m: float           # how far behind the detected plane the ceiling ends
-    sections: int             # sections that agreed
+    normal: np.ndarray  # unit 2D normal (same canonical sign as the detected wall)
+    offset: float  # plane: normal . xy = offset
+    behind_m: float  # how far behind the detected plane the ceiling ends
+    sections: int  # sections that agreed
 
 
-def find_true_wall(pts: np.ndarray, nz: np.ndarray, normal: np.ndarray, offset: float, wall_pts: np.ndarray,
-                   origin_xy: np.ndarray = np.zeros(2), debug: bool = False) -> TrueWall | None:
+def find_true_wall(
+    pts: np.ndarray,
+    nz: np.ndarray,
+    normal: np.ndarray,
+    offset: float,
+    wall_pts: np.ndarray,
+    origin_xy: np.ndarray = np.zeros(2),
+    debug: bool = False,
+) -> TrueWall | None:
     """`pts`: the whole levelled cloud and `nz` the |z| of each point's normal; `normal`, `offset`: a detected wall;
     `wall_pts`: its inliers. Returns the real wall where the ceiling ends behind it, or None (the usual case)."""
     n = np.asarray(normal, float)
@@ -444,8 +462,8 @@ def find_true_wall(pts: np.ndarray, nz: np.ndarray, normal: np.ndarray, offset: 
     t0, t1 = float(t.min()), float(t.max())
     if t1 - t0 < MIN_SECTIONS * SECTION_M:
         return None
-    room_side = np.sign(float(origin_xy @ n) - offset) or 1.0       # the scan stood on this side
-    s = (pts[:, :2] @ n - offset) * -room_side                      # distance behind the detected plane
+    room_side = np.sign(float(origin_xy @ n) - offset) or 1.0  # the scan stood on this side
+    s = (pts[:, :2] @ n - offset) * -room_side  # distance behind the detected plane
     ta = pts[:, :2] @ along
     near = (ta > t0) & (ta < t1) & (s > -0.5) & (s < BEHIND_M[1] + 0.1)
     flat = near & (nz > 0.9)
@@ -458,15 +476,17 @@ def find_true_wall(pts: np.ndarray, nz: np.ndarray, normal: np.ndarray, offset: 
         sec = ceil & (ta >= a) & (ta < a + SECTION_M)
         if sec.sum() < 10:
             continue
-        e = float(np.percentile(s[sec], 97))                        # how far the ceiling reaches in this section
+        e = float(np.percentile(s[sec], 97))  # how far the ceiling reaches in this section
         edges.append(e)
         where.append(a + SECTION_M / 2)
     if len(edges) < MIN_SECTIONS:
         return None
     edges, where = np.array(edges), np.array(where)
     if debug:
-        print(f"    ceiling at {ceiling:.2f}; ceiling edge behind the wall per section (cm): "
-              + " ".join(f"{e * 100:.0f}" for e in edges))
+        print(
+            f"    ceiling at {ceiling:.2f}; ceiling edge behind the wall per section (cm): "
+            + " ".join(f"{e * 100:.0f}" for e in edges)
+        )
     # The ceiling edge need not be parallel to the detected surface (curtains hang at an angle): find the straight
     # line most sections agree on, trying the line through every pair of sections.
     best = None
@@ -491,14 +511,16 @@ def find_true_wall(pts: np.ndarray, nz: np.ndarray, normal: np.ndarray, offset: 
     s_line = a + b * ta
     upper = (nz < 0.3) & (ta > t0) & (ta < t1) & (pts[:, 2] > ceiling - 0.30) & (pts[:, 2] < ceiling - 0.02)
     close = upper & (np.abs(s - s_line) < 0.05)
-    if close.sum():                                                  # the wall face itself sets the exact position
+    if close.sum():  # the wall face itself sets the exact position
         a += float(np.median(s[close] - s_line[close]))
         s_line = a + b * ta
         behind_mid = float(a + b * mid_t)
     face = upper & (np.abs(s - s_line) < 0.025)
     if debug:
-        print(f"    edge line {behind_mid * 100:.0f} cm behind at the middle, {int(best.sum())} sections on it, "
-              f"{int(face.sum())} upright points at it under the ceiling")
+        print(
+            f"    edge line {behind_mid * 100:.0f} cm behind at the middle, {int(best.sum())} sections on it, "
+            f"{int(face.sum())} upright points at it under the ceiling"
+        )
     if face.sum() < FACE_PER_M * (t1 - t0):
         return None
     sd = (a + b * where[best]) * -room_side + offset
@@ -515,26 +537,27 @@ def find_true_wall(pts: np.ndarray, nz: np.ndarray, normal: np.ndarray, offset: 
 # bulkhead face is drawn as what it is. Used by the 3D export and the workspace's walls.
 # -------------------------------------------------------------------------------------------------------------------
 
-NEAR_M = 0.04          # a point this close to the wall line, seen from above, is on the wall
-BIN_M = 0.10           # the wall is looked at in 10 cm steps along its length
-RUN_LEVEL_M = 0.05     # ... and in 5 cm levels up it
-MIN_LEVEL_PTS = 2      # a level counts in a step when it holds this many points
-RUN_MIN_TALL_M = 0.4   # a step is wall when its points stand at least this tall, wherever that is; a floor or
-                       # ceiling edge alone is one or two levels, so it never counts
-REACH_M = 1.0          # a run may reach this far past the detected wall's ends
-RUN_CLOSE_M = 0.30     # gaps this short (a pipe, a dark patch) do not break a wall
-MIN_RUN_M = 0.5        # shorter runs are left out
-STACK_SHARE = 0.2      # a level is part of the run's wall when this share of its steps have it
-STACK_GAP = 2          # levels missing this many in a row still join one wall body (a shelf, a dark band)
-AROUND_M = 0.6         # floor and ceiling beside a run are read from points this close to it
-KIND_M = 0.4           # this close to the floor or ceiling counts as reaching it
-HANG_ABOVE_M = 1.5     # a wall starting this far above the floor, and reaching the ceiling, hangs from it
-HALF_BELOW_M = 1.6     # a wall standing on the floor and stopping below this is a half wall
-CROSS_CLEAR_M = 0.2    # two runs crossing further than this inside both are not two walls
+NEAR_M = 0.04  # a point this close to the wall line, seen from above, is on the wall
+BIN_M = 0.10  # the wall is looked at in 10 cm steps along its length
+RUN_LEVEL_M = 0.05  # ... and in 5 cm levels up it
+MIN_LEVEL_PTS = 2  # a level counts in a step when it holds this many points
+RUN_MIN_TALL_M = 0.4  # a step is wall when its points stand at least this tall, wherever that is; a floor or
+# ceiling edge alone is one or two levels, so it never counts
+REACH_M = 1.0  # a run may reach this far past the detected wall's ends
+RUN_CLOSE_M = 0.30  # gaps this short (a pipe, a dark patch) do not break a wall
+MIN_RUN_M = 0.5  # shorter runs are left out
+STACK_SHARE = 0.2  # a level is part of the run's wall when this share of its steps have it
+STACK_GAP = 2  # levels missing this many in a row still join one wall body (a shelf, a dark band)
+AROUND_M = 0.6  # floor and ceiling beside a run are read from points this close to it
+KIND_M = 0.4  # this close to the floor or ceiling counts as reaching it
+HANG_ABOVE_M = 1.5  # a wall starting this far above the floor, and reaching the ceiling, hangs from it
+HALF_BELOW_M = 1.6  # a wall standing on the floor and stopping below this is a half wall
+CROSS_CLEAR_M = 0.2  # two runs crossing further than this inside both are not two walls
 
 
-def wall_runs(points_levelled: np.ndarray, walls: list[dict], min_level_pts: int = MIN_LEVEL_PTS,
-              keep_past: bool = False) -> list[dict]:
+def wall_runs(
+    points_levelled: np.ndarray, walls: list[dict], min_level_pts: int = MIN_LEVEL_PTS, keep_past: bool = False
+) -> list[dict]:
     """The walls (payload rows: x1, y1, x2, y2, h, ...) cut to their solid runs, each with z_lo and z_hi (where the
     wall body starts and stops, scan frame) and kind: "full", "half wall", "hanging" or "behind curtain" (kept
     whole, since its own points are hidden). min_level_pts is 1 on the 3 cm preview grid, where one point per level
@@ -574,16 +597,30 @@ def wall_runs(points_levelled: np.ndarray, walls: list[dict], min_level_pts: int
             z_lo, z_hi = zmin + lo_l * RUN_LEVEL_M, zmin + (hi_l + 1) * RUN_LEVEL_M
             p, q = a + d * (start * BIN_M - REACH_M), a + d * (stop * BIN_M - REACH_M)
             near = span & (np.abs(off) < AROUND_M) & (t >= start * BIN_M - REACH_M) & (t < stop * BIN_M - REACH_M)
-            floor_here, ceil_here = (np.percentile(z[near], [2, 98]) if near.sum() > 20 else (z_lo, z_hi))
+            floor_here, ceil_here = np.percentile(z[near], [2, 98]) if near.sum() > 20 else (z_lo, z_hi)
             # Hanging: starts above head height and reaches the ceiling. Half wall: stands on the floor and stops low.
             # A wall whose foot is hidden behind furniture is still a full wall.
-            kind = ("hanging" if z_lo - floor_here > HANG_ABOVE_M and ceil_here - z_hi < KIND_M else
-                    "half wall" if z_lo - floor_here < KIND_M and z_hi - floor_here < HALF_BELOW_M else "full")
-            out.append({**w, "x1": round(float(p[0]), 3), "y1": round(float(p[1]), 3),
-                        "x2": round(float(q[0]), 3), "y2": round(float(q[1]), 3),
-                        "len": round(float((stop - start) * BIN_M), 2), "kind": kind,
-                        "z_lo": round(float(z_lo), 3), "z_hi": round(float(z_hi), 3),
-                        "_past": (max(0.0, REACH_M - start * BIN_M), max(0.0, stop * BIN_M - REACH_M - length))})
+            kind = (
+                "hanging"
+                if z_lo - floor_here > HANG_ABOVE_M and ceil_here - z_hi < KIND_M
+                else "half wall"
+                if z_lo - floor_here < KIND_M and z_hi - floor_here < HALF_BELOW_M
+                else "full"
+            )
+            out.append(
+                {
+                    **w,
+                    "x1": round(float(p[0]), 3),
+                    "y1": round(float(p[1]), 3),
+                    "x2": round(float(q[0]), 3),
+                    "y2": round(float(q[1]), 3),
+                    "len": round(float((stop - start) * BIN_M), 2),
+                    "kind": kind,
+                    "z_lo": round(float(z_lo), 3),
+                    "z_hi": round(float(z_hi), 3),
+                    "_past": (max(0.0, REACH_M - start * BIN_M), max(0.0, stop * BIN_M - REACH_M - length)),
+                }
+            )
     return drop_crossing(out) if keep_past else without_past(drop_crossing(out))
 
 
@@ -638,9 +675,13 @@ def _cut(w: dict, t: float) -> dict:
     length = float(np.hypot(w["x2"] - w["x1"], w["y2"] - w["y1"]))
     cx, cy = w["x1"] + t * (w["x2"] - w["x1"]), w["y1"] + t * (w["y2"] - w["y1"])
     end = ("x1", "y1") if t <= 0.5 else ("x2", "y2")
-    out = {**w, end[0]: round(float(cx), 3), end[1]: round(float(cy), 3),
-           "len": round((1 - t if t <= 0.5 else t) * length, 2)}
-    if "_past" in w:                                     # what is cut no longer counts as stretch
+    out = {
+        **w,
+        end[0]: round(float(cx), 3),
+        end[1]: round(float(cy), 3),
+        "len": round((1 - t if t <= 0.5 else t) * length, 2),
+    }
+    if "_past" in w:  # what is cut no longer counts as stretch
         lo, hi = w["_past"]
         out["_past"] = (max(0.0, lo - t * length), hi) if t <= 0.5 else (lo, max(0.0, hi - (1 - t) * length))
     return out
@@ -655,14 +696,14 @@ def drop_crossing(runs: list[dict]) -> list[dict]:
     kept: dict[int, dict] = {}
     for i in order:
         w = runs[i]
-        while True:                                      # every pass removes a crossing, so this ends
+        while True:  # every pass removes a crossing, so this ends
             hits = [(j, t) for j, k in kept.items() if (t := _inner_cross(w, k)) is not None]
             if not hits:
                 kept[i] = w
                 break
-            if not all(_shallow(w, t) for _, t in hits):   # crossed well inside: not a wall
+            if not all(_shallow(w, t) for _, t in hits):  # crossed well inside: not a wall
                 break
-            w = _cut(w, max((t for _, t in hits), key=lambda t: min(t, 1 - t)))   # the corner furthest in
+            w = _cut(w, max((t for _, t in hits), key=lambda t: min(t, 1 - t)))  # the corner furthest in
             if w["len"] < MIN_RUN_M:
                 break
     return [kept[i] for i in sorted(kept)]
@@ -684,23 +725,23 @@ def _close(solid: np.ndarray, gap: int) -> np.ndarray:
 # walls. Catches short pieces (returns, reveals, stubs) the plane search misses.
 # -------------------------------------------------------------------------------------------------------------------
 
-CELL_M = 0.05          # plan squares
-ABOVE_LEVEL_M = 0.05   # height levels inside a square
+CELL_M = 0.05  # plan squares
+ABOVE_LEVEL_M = 0.05  # height levels inside a square
 ABOVE_MIN_TALL_M = 0.8  # a square counts when its points span at least this many levels' worth of height
-MAX_NZ = 0.3           # a point faces sideways when its surface tips less than this from vertical
-ABOVE_FLOOR_M = 0.08   # floor points left out
-MIN_AGREE = 0.5        # a square's points must roughly agree on which way they face
-ANGLE_BIN_DEG = 1.0    # vote grid: direction ...
-SEAM_DEG = 45.0        # ... counted from -45 to 135 degrees, so walls along the grid never straddle its wrap
-OFFSET_BIN_M = 0.04    # ... and place across the line
-BAND_M = 0.05          # squares this close to a winning line belong to it
-ANGLE_TOL_DEG = 6.0    # ... when they face within this of it
-MIN_VOTES = 13.0       # weakest line kept (sum of its squares' heights in metres, smoothed)
+MAX_NZ = 0.3  # a point faces sideways when its surface tips less than this from vertical
+ABOVE_FLOOR_M = 0.08  # floor points left out
+MIN_AGREE = 0.5  # a square's points must roughly agree on which way they face
+ANGLE_BIN_DEG = 1.0  # vote grid: direction ...
+SEAM_DEG = 45.0  # ... counted from -45 to 135 degrees, so walls along the grid never straddle its wrap
+OFFSET_BIN_M = 0.04  # ... and place across the line
+BAND_M = 0.05  # squares this close to a winning line belong to it
+ANGLE_TOL_DEG = 6.0  # ... when they face within this of it
+MIN_VOTES = 13.0  # weakest line kept (sum of its squares' heights in metres, smoothed)
 MAX_LINES = 60
-ABOVE_CLOSE_M = 1.0    # gaps along a line shorter than this do not split it
+ABOVE_CLOSE_M = 1.0  # gaps along a line shorter than this do not split it
 MIN_LEN_M = 0.4
-FIT_MIN_M = 1.0       # lines longer than this take their direction from a straight-line fit
-SETTLE_M = 0.06       # a found line moves across to the middle of the sideways points this close to it
+FIT_MIN_M = 1.0  # lines longer than this take their direction from a straight-line fit
+SETTLE_M = 0.06  # a found line moves across to the middle of the sideways points this close to it
 
 
 def _squares(points: np.ndarray, normals: np.ndarray):
@@ -709,19 +750,19 @@ def _squares(points: np.ndarray, normals: np.ndarray):
     if len(xy) == 0:
         return np.zeros((0, 2)), np.zeros(0), np.zeros(0)
     n = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
-    ij = np.floor(xy / CELL_M).astype(np.int64) + 2 ** 20
-    key = ij[:, 0] * 2 ** 21 + ij[:, 1]
+    ij = np.floor(xy / CELL_M).astype(np.int64) + 2**20
+    key = ij[:, 0] * 2**21 + ij[:, 1]
     levels = np.clip(np.floor(z / ABOVE_LEVEL_M).astype(np.int64), 0, 4095)
     _, tall_count = np.unique(np.unique(key * 4096 + levels) // 4096, return_counts=True)
     order = np.argsort(key, kind="stable")
     ks = key[order]
     starts = np.r_[0, np.flatnonzero(np.diff(ks)) + 1]
-    doubled = 2 * np.arctan2(n[order, 1], n[order, 0])      # doubled, so a face seen from either side agrees
+    doubled = 2 * np.arctan2(n[order, 1], n[order, 0])  # doubled, so a face seen from either side agrees
     c, s = np.add.reduceat(np.cos(doubled), starts), np.add.reduceat(np.sin(doubled), starts)
     agree = np.hypot(c, s) / np.diff(np.r_[starts, len(ks)])
     angle = (np.degrees(np.arctan2(s, c)) / 2) % 180.0
     uk = ks[starts]
-    centres = np.column_stack([(uk // 2 ** 21 - 2 ** 20 + 0.5) * CELL_M, (uk % 2 ** 21 - 2 ** 20 + 0.5) * CELL_M])
+    centres = np.column_stack([(uk // 2**21 - 2**20 + 0.5) * CELL_M, (uk % 2**21 - 2**20 + 0.5) * CELL_M])
     tall = tall_count * ABOVE_LEVEL_M
     good = (tall >= ABOVE_MIN_TALL_M) & (agree > MIN_AGREE)
     return centres[good], angle[good], tall[good]
@@ -749,19 +790,26 @@ def walls_from_above(points: np.ndarray, normals: np.ndarray) -> list[dict]:
     side = (np.abs(normals[:, 2]) < MAX_NZ) & (points[:, 2] > ABOVE_FLOOR_M)
     if not side.any():
         return []
-    p, n = points[side], normals[side]                   # copies: only sideways points are used from here on
+    p, n = points[side], normals[side]  # copies: only sideways points are used from here on
     middle = p[:, :2].mean(axis=0)
-    four = 4 * np.arctan2(n[:, 1], n[:, 0])              # walls at right angles agree when x4
+    four = 4 * np.arctan2(n[:, 1], n[:, 0])  # walls at right angles agree when x4
     turn = float(np.arctan2(np.sin(four).sum(), np.cos(four).sum()) / 4)
-    rot = rot2(-turn)                                    # scan -> grid
+    rot = rot2(-turn)  # scan -> grid
     p[:, :2] = (p[:, :2] - middle) @ rot.T
     n[:, :2] = n[:, :2] @ rot.T
     out = []
     for w in _lines(p, n):
         a = rot.T @ [w["x1"], w["y1"]] + middle
         b = rot.T @ [w["x2"], w["y2"]] + middle
-        out.append({**w, "x1": round(float(a[0]), 3), "y1": round(float(a[1]), 3),
-                    "x2": round(float(b[0]), 3), "y2": round(float(b[1]), 3)})
+        out.append(
+            {
+                **w,
+                "x1": round(float(a[0]), 3),
+                "y1": round(float(a[1]), 3),
+                "x2": round(float(b[0]), 3),
+                "y2": round(float(b[1]), 3),
+            }
+        )
     return out
 
 
@@ -776,18 +824,21 @@ def _lines(points: np.ndarray, normals: np.ndarray) -> list[dict]:
         live = ~used
         if live.sum() < 3:
             break
-        shifted = (angle[live] + SEAM_DEG) % 180.0       # the seam sits between the grid's two wall directions
+        shifted = (angle[live] + SEAM_DEG) % 180.0  # the seam sits between the grid's two wall directions
         ai = np.round(shifted / ANGLE_BIN_DEG).astype(int)
-        seam = ai >= n_angles                            # just under the seam: the same as just over it
+        seam = ai >= n_angles  # just under the seam: the same as just over it
         ai[seam] = 0
         theta = np.radians(shifted - 180.0 * seam - SEAM_DEG)
         offset = centres[live, 0] * np.cos(theta) + centres[live, 1] * np.sin(theta)
         oi = np.round(offset / OFFSET_BIN_M).astype(int)
         o0 = oi.min()
-        votes = np.zeros((n_angles + 2, oi.max() - o0 + 3))           # a border of empty bins: no wrapping round
+        votes = np.zeros((n_angles + 2, oi.max() - o0 + 3))  # a border of empty bins: no wrapping round
         np.add.at(votes, (ai + 1, oi - o0 + 1), weight[live])
-        smooth = sum(votes[1 + da:n_angles + 1 + da, 1 + do:votes.shape[1] - 1 + do]
-                     for da in (-1, 0, 1) for do in (-1, 0, 1))
+        smooth = sum(
+            votes[1 + da : n_angles + 1 + da, 1 + do : votes.shape[1] - 1 + do]
+            for da in (-1, 0, 1)
+            for do in (-1, 0, 1)
+        )
         best = np.unravel_index(np.argmax(smooth), smooth.shape)
         if smooth[best] < MIN_VOTES:
             break
@@ -823,8 +874,15 @@ def _lines(points: np.ndarray, normals: np.ndarray) -> list[dict]:
             a = nv * place + along * (piece[0] - CELL_M / 2)
             b = nv * place + along * (piece[-1] + CELL_M / 2)
             a, b = _settle(a, b, side_xy)
-            walls.append({"x1": round(float(a[0]), 3), "y1": round(float(a[1]), 3),
-                          "x2": round(float(b[0]), 3), "y2": round(float(b[1]), 3), "votes": len(piece)})
+            walls.append(
+                {
+                    "x1": round(float(a[0]), 3),
+                    "y1": round(float(a[1]), 3),
+                    "x2": round(float(b[0]), 3),
+                    "y2": round(float(b[1]), 3),
+                    "votes": len(piece),
+                }
+            )
     return walls
 
 
@@ -834,13 +892,13 @@ def _lines(points: np.ndarray, normals: np.ndarray) -> list[dict]:
 # removed.
 # -------------------------------------------------------------------------------------------------------------------
 
-SAME_M = 0.10          # a line lies on another when within this across it ...
-SAME_DEG = 10.0        # ... and turned less than this from it
-STEP_M = 0.05          # lines are compared at points this far apart
-DOUBLE_GAP_M = 0.35    # two parallel lines closer than this ...
+SAME_M = 0.10  # a line lies on another when within this across it ...
+SAME_DEG = 10.0  # ... and turned less than this from it
+STEP_M = 0.05  # lines are compared at points this far apart
+DOUBLE_GAP_M = 0.35  # two parallel lines closer than this ...
 DOUBLE_DEG = 5.0
-DOUBLE_SHARE = 0.5     # ... overlapping along half the shorter are one wall: the better supported stays
-SUPPORT_M = 0.06       # points this close to a line support it
+DOUBLE_SHARE = 0.5  # ... overlapping along half the shorter are one wall: the better supported stays
+SUPPORT_M = 0.06  # points this close to a line support it
 
 
 def segment_row(w) -> dict:
@@ -848,11 +906,17 @@ def segment_row(w) -> dict:
     along = np.array([-w.normal[1], w.normal[0]])
     c = w.centroid[:2]
     p1, p2 = c - along * (w.length / 2.0), c + along * (w.length / 2.0)
-    return {"i": int(w.index),
-            "x1": round(float(p1[0]), 3), "y1": round(float(p1[1]), 3),
-            "x2": round(float(p2[0]), 3), "y2": round(float(p2[1]), 3),
-            "len": round(float(w.length), 2), "h": round(float(w.height), 2), "pts": int(w.support),
-            "behind_m": round(float(w.behind_curtain_m), 3)}   # >0: found behind a curtain
+    return {
+        "i": int(w.index),
+        "x1": round(float(p1[0]), 3),
+        "y1": round(float(p1[1]), 3),
+        "x2": round(float(p2[0]), 3),
+        "y2": round(float(p2[1]), 3),
+        "len": round(float(w.length), 2),
+        "h": round(float(w.height), 2),
+        "pts": int(w.support),
+        "behind_m": round(float(w.behind_curtain_m), 3),
+    }  # >0: found behind a curtain
 
 
 def _ends(w: dict) -> tuple[np.ndarray, np.ndarray]:
@@ -923,27 +987,37 @@ def plane_rows(structure: o3d.geometry.PointCloud, max_planes: int) -> list[dict
     return [segment_row(w) for w in extract_walls(structure, level_rotation=None, max_walls=max_planes)]
 
 
-def drawn_walls(structure: o3d.geometry.PointCloud, floor_z: float, max_planes: int,
-                rows: list[dict] | None = None) -> list[dict]:
+def drawn_walls(
+    structure: o3d.geometry.PointCloud, floor_z: float, max_planes: int, rows: list[dict] | None = None
+) -> list[dict]:
     """Walls (payload rows: i, x1, y1, x2, y2, len, h, pts, behind_m, kind, z_lo, z_hi) of one scan from its levelled
     cloud with normals. `max_planes`: how many planes the plane search may take (the wall search setting); `rows`:
     plane_rows already found for it."""
     pts = np.asarray(structure.points).copy()
     pts[:, 2] -= floor_z
-    walls = wall_runs(pts, plane_rows(structure, max_planes) if rows is None else rows, min_level_pts=1,
-                      keep_past=True)
-    above = [{**w, "i": -1, "h": 0.0, "pts": 0, "behind_m": 0.0}
-             for w in walls_from_above(pts, np.asarray(structure.normals))]
-    for w in sorted(wall_runs(pts, above, min_level_pts=1, keep_past=True),
-                    key=lambda w: -float(np.hypot(w["x2"] - w["x1"], w["y2"] - w["y1"]))):
-        if share_on(w, walls) < 0.5:                     # only what the plane search did not already find
+    walls = wall_runs(pts, plane_rows(structure, max_planes) if rows is None else rows, min_level_pts=1, keep_past=True)
+    above = [
+        {**w, "i": -1, "h": 0.0, "pts": 0, "behind_m": 0.0}
+        for w in walls_from_above(pts, np.asarray(structure.normals))
+    ]
+    for w in sorted(
+        wall_runs(pts, above, min_level_pts=1, keep_past=True),
+        key=lambda w: -float(np.hypot(w["x2"] - w["x1"], w["y2"] - w["y1"])),
+    ):
+        if share_on(w, walls) < 0.5:  # only what the plane search did not already find
             walls.append(w)
-    walls = without_past(drop_crossing(drop_doubles(walls, pts[:, :2])))   # crossings between the two finders too
+    walls = without_past(drop_crossing(drop_doubles(walls, pts[:, :2])))  # crossings between the two finders too
     out = []
     for k, w in enumerate(walls):
         z_lo, z_hi = w.get("z_lo"), w.get("z_hi")
         h = round(float(z_hi - z_lo), 2) if z_lo is not None and z_hi is not None else w.get("h", 0.0)
-        out.append({**{key: v for key, v in w.items() if key != "votes"}, "i": k, "h": h,
-                    "len": round(float(np.hypot(w["x2"] - w["x1"], w["y2"] - w["y1"])), 2),
-                    "pts": _support(w, pts[:, :2])})
+        out.append(
+            {
+                **{key: v for key, v in w.items() if key != "votes"},
+                "i": k,
+                "h": h,
+                "len": round(float(np.hypot(w["x2"] - w["x1"], w["y2"] - w["y1"])), 2),
+                "pts": _support(w, pts[:, :2]),
+            }
+        )
     return out

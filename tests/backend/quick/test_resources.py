@@ -9,6 +9,7 @@ from open_point_stitch import limits  # noqa: E402
 
 class _FakeGetMaxThreads:
     """A plain callable, not a bound method: single_threaded() sets `.restype` on it."""
+
     def __init__(self, lib):
         self.lib = lib
         self.restype = None

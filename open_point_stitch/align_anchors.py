@@ -3,6 +3,7 @@
 Each link is matched on the full-resolution points inside its two boxes; a box with too few points falls back to
 the whole scan's preview points. Corrections are 4 DOF (yaw, x, y, z): Open3D finds correspondences,
 lib.poses.solve_yaw_translation solves, and every link is then combined in one solve (align_graph.solve_4dof)."""
+
 from __future__ import annotations
 
 import logging
@@ -17,8 +18,17 @@ from . import align_graph as graph4
 from .lib.clouds import as_cloud
 from .lib.geometry import points_in_box
 from .lib.groups import connected_groups
-from .lib.poses import (ScanPose, raw_to_world_point, raw_to_world_points, solve_yaw_translation, tilt_of,
-                        world_cloud_points_as_drawn, yaw_gap_deg, yaw_of, yaw_transform)
+from .lib.poses import (
+    ScanPose,
+    raw_to_world_point,
+    raw_to_world_points,
+    solve_yaw_translation,
+    tilt_of,
+    world_cloud_points_as_drawn,
+    yaw_gap_deg,
+    yaw_of,
+    yaw_transform,
+)
 from .exclusions import filter_scan
 from .pts_file import find_scans, read_pts
 
@@ -27,19 +37,19 @@ log = logging.getLogger(__name__)
 reg = o3d.pipelines.registration
 
 # Boxed matching
-MIN_REGION_POINTS = 200     # a box needs this many full-resolution points, on BOTH scans, to be matched on its own
-REGION_MARGIN_M = 1.0       # the reference box is grown this much, so the other box's edge does not meet a cut,
-REGION_GROW_STEP_M = 0.15   # and a box short of MIN_REGION_POINTS is grown by this much at a time, up to that
-REGION_START_M = 2.0        # matching distance for the first round of a boxed match
-REGION_FINAL_M = 0.15       # ...shrinking to this
-INLIER_M = 0.05             # a boxed point "lines up" when the other scan has a point this close
-SEED_KEEP_MARGIN = 0.02     # matching must line up this much MORE of the box than the anchor seed alone to replace it
+MIN_REGION_POINTS = 200  # a box needs this many full-resolution points, on BOTH scans, to be matched on its own
+REGION_MARGIN_M = 1.0  # the reference box is grown this much, so the other box's edge does not meet a cut,
+REGION_GROW_STEP_M = 0.15  # and a box short of MIN_REGION_POINTS is grown by this much at a time, up to that
+REGION_START_M = 2.0  # matching distance for the first round of a boxed match
+REGION_FINAL_M = 0.15  # ...shrinking to this
+INLIER_M = 0.05  # a boxed point "lines up" when the other scan has a point this close
+SEED_KEEP_MARGIN = 0.02  # matching must line up this much MORE of the box than the anchor seed alone to replace it
 # A link's starting height comes from floors and ceilings, never from where its boxes were drawn.
-FLAT_NZ = 0.9               # a floor or ceiling: its surface faces within about 25 degrees of straight up or down
-FLAT_PAIR_M = 0.5           # the two scans' floors are paired when this close
-MIN_FLAT_PAIRS = 100        # fewer pairs than this and the link does not change height at the start
-PLANE_PAIR_M = 0.3          # along_normal: points paired within this, both on parallel flat surfaces
-PLANE_PARALLEL = 0.98       # ... whose normals agree within about 11 degrees
+FLAT_NZ = 0.9  # a floor or ceiling: its surface faces within about 25 degrees of straight up or down
+FLAT_PAIR_M = 0.5  # the two scans' floors are paired when this close
+MIN_FLAT_PAIRS = 100  # fewer pairs than this and the link does not change height at the start
+PLANE_PAIR_M = 0.3  # along_normal: points paired within this, both on parallel flat surfaces
+PLANE_PARALLEL = 0.98  # ... whose normals agree within about 11 degrees
 
 
 @dataclass
@@ -52,39 +62,45 @@ class AlignRow:
     discarded_tilt_deg: float
     applied: bool
     reason: str = ""
-    matched_on: str = ""        # what the match ran on: the boxes at full resolution, or the whole-scan preview and why
+    matched_on: str = ""  # what the match ran on: the boxes at full resolution, or the whole-scan preview and why
 
 
 @dataclass
 class AlignResult:
-    poses: dict[str, ScanPose]          # updated (or unchanged) current poses
+    poses: dict[str, ScanPose]  # updated (or unchanged) current poses
     rows: list[AlignRow] = field(default_factory=list)
     skipped: list[str] = field(default_factory=list)  # anchors that named an unknown scan
-    cancelled: bool = False             # stopped by should_cancel before every anchor was tried
-    n_anchors_completed: int = 0        # anchors actually processed, whether or not cancelled
+    cancelled: bool = False  # stopped by should_cancel before every anchor was tried
+    n_anchors_completed: int = 0  # anchors actually processed, whether or not cancelled
 
 
-def full_res_region(scans_folder: str, member, cache: dict, margin_m: float = 0.0,
-                    exclusions: list | None = None) -> np.ndarray | None:
+def full_res_region(
+    scans_folder: str, member, cache: dict, margin_m: float = 0.0, exclusions: list | None = None
+) -> np.ndarray | None:
     """Every full-resolution point (the scan file's raw frame) inside a link member's box, grown by margin_m on
     every side, exclusions and review removals cut. None if the scan file cannot be read (logged); the caller then
     uses the preview. cache maps scan name to its points, so each file is read once per run."""
     try:
         if member.scan not in cache:
-            matches = [p for p in find_scans(scans_folder, "*.pts")
-                       if os.path.splitext(os.path.basename(p))[0] == member.scan]
+            matches = [
+                p for p in find_scans(scans_folder, "*.pts") if os.path.splitext(os.path.basename(p))[0] == member.scan
+            ]
             if not matches:
-                log.warning("no scan file named %r in %s, so anchors on it use the preview points",
-                            member.scan, scans_folder)
+                log.warning(
+                    "no scan file named %r in %s, so anchors on it use the preview points", member.scan, scans_folder
+                )
             cache[member.scan] = filter_scan(read_pts(matches[0]), exclusions or []).points if matches else None
         pts = cache[member.scan]
         if pts is None:
             return None
         return pts[points_in_box(pts, member.centroid, np.asarray(member.extent, dtype=float) + 2.0 * margin_m)]
     except Exception:
-        cache[member.scan] = None   # do not retry, or log, on every anchor that names this scan
-        log.exception("could not read the full-resolution points of %s in %s, so anchors on it use the "
-                      "preview points instead", member.scan, scans_folder)
+        cache[member.scan] = None  # do not retry, or log, on every anchor that names this scan
+        log.exception(
+            "could not read the full-resolution points of %s in %s, so anchors on it use the preview points instead",
+            member.scan,
+            scans_folder,
+        )
         return None
 
 
@@ -99,7 +115,7 @@ def _agreement_weights(payload: dict) -> np.ndarray:
 
 @dataclass
 class _FourDofResult:
-    transform: np.ndarray       # 4x4, world frame, src points -> corrected src points
+    transform: np.ndarray  # 4x4, world frame, src points -> corrected src points
     fitness: float
     rmse: float
     discarded_tilt_deg: float
@@ -130,8 +146,9 @@ def _icp_4dof(
     current = np.eye(4) if init is None else np.array(init, dtype=float)
     corr = np.zeros((0, 2), dtype=int)
     for i in range(max_iteration):
-        thresh = (dist_threshold * max(1, 4 - i) if start_threshold is None
-                  else max(dist_threshold, start_threshold * 0.7 ** i))
+        thresh = (
+            dist_threshold * max(1, 4 - i) if start_threshold is None else max(dist_threshold, start_threshold * 0.7**i)
+        )
         found = reg.registration_icp(src_cloud, tgt_cloud, thresh, current, point_est, one_step)
         corr = np.asarray(found.correspondence_set)
         if corr.shape[0] < 2:
@@ -154,17 +171,23 @@ def _icp_4dof(
     if n_corr >= 2:
         matched_src = src_pts[corr[:, 0]]
         matched_tgt = tgt_pts[corr[:, 1]]
-        rmse = float(np.sqrt(np.mean(
-            np.sum(((current[:3, :3] @ matched_src.T).T + current[:3, 3] - matched_tgt) ** 2, axis=1)
-        )))
+        rmse = float(
+            np.sqrt(np.mean(np.sum(((current[:3, :3] @ matched_src.T).T + current[:3, 3] - matched_tgt) ** 2, axis=1)))
+        )
         tilt = _free_tilt_deg(matched_src, matched_tgt)
     else:
         rmse = 0.0
         tilt = 0.0
 
     fitness = n_corr / len(src_pts) if len(src_pts) else 0.0
-    return _FourDofResult(transform=current, fitness=fitness, rmse=rmse,
-                          discarded_tilt_deg=tilt, n_correspondences=n_corr, correspondences=corr)
+    return _FourDofResult(
+        transform=current,
+        fitness=fitness,
+        rmse=rmse,
+        discarded_tilt_deg=tilt,
+        n_correspondences=n_corr,
+        correspondences=corr,
+    )
 
 
 def _free_tilt_deg(matched_src: np.ndarray, matched_tgt: np.ndarray) -> float:
@@ -179,33 +202,45 @@ def _free_tilt_deg(matched_src: np.ndarray, matched_tgt: np.ndarray) -> float:
 
 @dataclass
 class _MatchSet:
-    src_pts: np.ndarray         # world frame: the scan being corrected
+    src_pts: np.ndarray  # world frame: the scan being corrected
     src_weights: np.ndarray
-    tgt_pts: np.ndarray         # world frame: the reference scan
-    matched_on: str             # plain words, for the log, the row and the report
-    used_regions: bool          # True when these are the boxes' full-resolution points
+    tgt_pts: np.ndarray  # world frame: the reference scan
+    matched_on: str  # plain words, for the log, the row and the report
+    used_regions: bool  # True when these are the boxes' full-resolution points
 
 
 @dataclass
 class _BoxPoints:
-    raw: np.ndarray | None   # full-resolution points in the scan file's raw frame; None if the file was not available
-    grown_m: float = 0.0        # how far the box had to be grown to reach MIN_REGION_POINTS
+    raw: np.ndarray | None  # full-resolution points in the scan file's raw frame; None if the file was not available
+    grown_m: float = 0.0  # how far the box had to be grown to reach MIN_REGION_POINTS
 
 
 def _preview_points_in_box(payload: dict, member, grown_m: float) -> int:
     """How many of the scan's browser PREVIEW points sit in an anchor member's box, grown by `grown_m`."""
-    leveled = np.column_stack([np.asarray(payload["xy"], dtype=float).reshape(-1, 2),
-                               np.asarray(payload["h"], dtype=float) + payload["floor_z"]])
-    return int(points_in_box(leveled @ np.asarray(payload["level_rotation"], dtype=float),
-                             member.centroid, np.asarray(member.extent, dtype=float) + 2.0 * grown_m).sum())
+    leveled = np.column_stack(
+        [
+            np.asarray(payload["xy"], dtype=float).reshape(-1, 2),
+            np.asarray(payload["h"], dtype=float) + payload["floor_z"],
+        ]
+    )
+    return int(
+        points_in_box(
+            leveled @ np.asarray(payload["level_rotation"], dtype=float),
+            member.centroid,
+            np.asarray(member.extent, dtype=float) + 2.0 * grown_m,
+        ).sum()
+    )
 
 
 def _grown_note(name: str, box: _BoxPoints) -> str:
-    return f", the box on {name} grown by {box.grown_m:.2f} m to reach {MIN_REGION_POINTS} points" if box.grown_m else ""
+    return (
+        f", the box on {name} grown by {box.grown_m:.2f} m to reach {MIN_REGION_POINTS} points" if box.grown_m else ""
+    )
 
 
-def _points_to_match(a_name, a_pl, a_pose, tgt: _BoxPoints, tgt_context, b_name, b_pl, b_pose, src: _BoxPoints,
-                     src_member) -> _MatchSet:
+def _points_to_match(
+    a_name, a_pl, a_pose, tgt: _BoxPoints, tgt_context, b_name, b_pl, b_pose, src: _BoxPoints, src_member
+) -> _MatchSet:
     """What ICP matches for one pair (a is the reference, b is corrected): b's full-resolution box points against
     a's box grown by REGION_MARGIN_M, or the whole-scan preview points if either box has fewer than
     MIN_REGION_POINTS or its scan file is unavailable. Each full-resolution point is weighted like the preview
@@ -218,28 +253,36 @@ def _points_to_match(a_name, a_pl, a_pose, tgt: _BoxPoints, tgt_context, b_name,
             src_pts=raw_to_world_points(src.raw, b_pl["level_rotation"], b_pl["floor_z"], b_pose),
             src_weights=np.full(n_src, min(1.0, n_preview / n_src)),
             tgt_pts=raw_to_world_points(tgt_context, a_pl["level_rotation"], a_pl["floor_z"], a_pose),
-            matched_on=(f"the boxes at full resolution ({n_src:,} points on {b_name}, {n_tgt:,} on {a_name}"
-                        f"{_grown_note(b_name, src)}{_grown_note(a_name, tgt)})"),
-            used_regions=True)
+            matched_on=(
+                f"the boxes at full resolution ({n_src:,} points on {b_name}, {n_tgt:,} on {a_name}"
+                f"{_grown_note(b_name, src)}{_grown_note(a_name, tgt)})"
+            ),
+            used_regions=True,
+        )
     if n_src is None or n_tgt is None:
         why = "the full-resolution scan was not available"
     else:
-        why = (f"a box held too few full-resolution points even grown by {REGION_MARGIN_M:.1f} m "
-               f"({n_src:,} on {b_name}, {n_tgt:,} on {a_name}, needs {MIN_REGION_POINTS})")
+        why = (
+            f"a box held too few full-resolution points even grown by {REGION_MARGIN_M:.1f} m "
+            f"({n_src:,} on {b_name}, {n_tgt:,} on {a_name}, needs {MIN_REGION_POINTS})"
+        )
     return _MatchSet(
-        src_pts=world_cloud_points_as_drawn(b_pl, b_pose), src_weights=_agreement_weights(b_pl),
+        src_pts=world_cloud_points_as_drawn(b_pl, b_pose),
+        src_weights=_agreement_weights(b_pl),
         tgt_pts=world_cloud_points_as_drawn(a_pl, a_pose),
-        matched_on=f"the whole scan at preview resolution, because {why}", used_regions=False)
+        matched_on=f"the whole scan at preview resolution, because {why}",
+        used_regions=False,
+    )
 
 
 @dataclass
 class _PairFit:
-    transform: np.ndarray               # the correction chosen for this pair, world frame
-    fitness: float                      # what the fitness gate reads (see `_fit_pair`)
+    transform: np.ndarray  # the correction chosen for this pair, world frame
+    fitness: float  # what the fitness gate reads (see `_fit_pair`)
     discarded_tilt_deg: float
-    correspondences: np.ndarray         # (source index, target index) pairs at `transform`
-    note: str = ""                      # plain words on how the transform was chosen, for the log and the report
-    kept_seed: bool = False             # boxes only: matching did not beat the anchor seed, so the seed stands
+    correspondences: np.ndarray  # (source index, target index) pairs at `transform`
+    note: str = ""  # plain words on how the transform was chosen, for the log and the report
+    kept_seed: bool = False  # boxes only: matching did not beat the anchor seed, so the seed stands
 
 
 def flat_height_gap(src_pts: np.ndarray, tgt_pts: np.ndarray, along_normal: bool = False) -> tuple[int, float]:
@@ -255,7 +298,9 @@ def flat_height_gap(src_pts: np.ndarray, tgt_pts: np.ndarray, along_normal: bool
         if not len(corr):
             return 0, float("nan")
         ns, nt = np.asarray(src.normals)[corr[:, 0]], np.asarray(tgt.normals)[corr[:, 1]]
-        keep = (np.abs(nt[:, 2]) >= FLAT_NZ) & (np.abs(ns[:, 2]) >= FLAT_NZ) & (np.abs((ns * nt).sum(1)) >= PLANE_PARALLEL)
+        keep = (
+            (np.abs(nt[:, 2]) >= FLAT_NZ) & (np.abs(ns[:, 2]) >= FLAT_NZ) & (np.abs((ns * nt).sum(1)) >= PLANE_PARALLEL)
+        )
         corr, nt = corr[keep], nt[keep]
         if not len(corr):
             return 0, float("nan")
@@ -299,24 +344,45 @@ def _fit_pair(match: _MatchSet, seed: np.ndarray, icp_distance_m: float, icp_max
     hold a flat or small box in place, so its answer is only taken if it lines up more of the box (within INLIER_M)
     than the seed alone, by SEED_KEEP_MARGIN; otherwise the seed stands."""
     if not match.used_regions:
-        fit = _icp_4dof(match.src_pts, match.src_weights, match.tgt_pts, icp_distance_m,
-                        max_iteration=icp_max_iteration, init=seed)
+        fit = _icp_4dof(
+            match.src_pts, match.src_weights, match.tgt_pts, icp_distance_m, max_iteration=icp_max_iteration, init=seed
+        )
         return _PairFit(fit.transform, fit.fitness, fit.discarded_tilt_deg, fit.correspondences)
-    fit = _icp_4dof(match.src_pts, match.src_weights, match.tgt_pts, REGION_FINAL_M,
-                    max_iteration=icp_max_iteration, init=seed, start_threshold=REGION_START_M)
+    fit = _icp_4dof(
+        match.src_pts,
+        match.src_weights,
+        match.tgt_pts,
+        REGION_FINAL_M,
+        max_iteration=icp_max_iteration,
+        init=seed,
+        start_threshold=REGION_START_M,
+    )
     seed_share = _inlier_share(match.src_pts, match.tgt_pts, seed, INLIER_M)
     icp_share = _inlier_share(match.src_pts, match.tgt_pts, fit.transform, INLIER_M)
     if icp_share >= seed_share + SEED_KEEP_MARGIN:
-        return _PairFit(fit.transform, icp_share, fit.discarded_tilt_deg, fit.correspondences,
-                        f"matching moved the boxes from {seed_share:.0%} to {icp_share:.0%} lined up within "
-                        f"{INLIER_M * 100:.0f} cm")
+        return _PairFit(
+            fit.transform,
+            icp_share,
+            fit.discarded_tilt_deg,
+            fit.correspondences,
+            f"matching moved the boxes from {seed_share:.0%} to {icp_share:.0%} lined up within "
+            f"{INLIER_M * 100:.0f} cm",
+        )
     src_c = as_cloud(match.src_pts)
     tgt_c = as_cloud(match.tgt_pts)
-    corr = np.asarray(reg.evaluate_registration(src_c, tgt_c, REGION_FINAL_M, np.asarray(seed, dtype=float)).correspondence_set)
+    corr = np.asarray(
+        reg.evaluate_registration(src_c, tgt_c, REGION_FINAL_M, np.asarray(seed, dtype=float)).correspondence_set
+    )
     tilt = _free_tilt_deg(match.src_pts[corr[:, 0]], match.tgt_pts[corr[:, 1]]) if len(corr) >= 2 else 0.0
-    return _PairFit(np.asarray(seed, dtype=float), seed_share, tilt, corr,
-                    f"matching did not line the boxes up better than your placement of them "
-                    f"({seed_share:.0%} within {INLIER_M * 100:.0f} cm), so that was kept", kept_seed=True)
+    return _PairFit(
+        np.asarray(seed, dtype=float),
+        seed_share,
+        tilt,
+        corr,
+        f"matching did not line the boxes up better than your placement of them "
+        f"({seed_share:.0%} within {INLIER_M * 100:.0f} cm), so that was kept",
+        kept_seed=True,
+    )
 
 
 def _say_how(match: _MatchSet, fit: _PairFit) -> str:
@@ -332,9 +398,9 @@ def _summarise_matched_on(edges: list[dict]) -> str:
     reasons = "; ".join(dict.fromkeys(e["matched_on"] for e in edges if not e["region"]))
     if n_region == len(edges):
         kept = sum(1 for e in edges if e["kept_seed"])
-        return (f"the boxes at full resolution, in all {len(edges)} anchor pairs"
-                + (f"; in {kept} of them matching did not beat your placement of the boxes, so that was kept"
-                   if kept else ""))
+        return f"the boxes at full resolution, in all {len(edges)} anchor pairs" + (
+            f"; in {kept} of them matching did not beat your placement of the boxes, so that was kept" if kept else ""
+        )
     if n_region == 0:
         return reasons
     return f"{n_region} of {len(edges)} anchor pairs on the boxes at full resolution; the others on {reasons}"
@@ -347,11 +413,11 @@ def _still_scan(group: list[str], reference: str | None) -> str:
 
 
 def align_from_anchors(
-    payloads: dict[str, dict],       # scan name -> the workspace preview payload
-    poses: dict[str, ScanPose],      # scan name -> its CURRENT pose (mutated copy returned)
-    anchors: list,                   # placement.Anchor objects
+    payloads: dict[str, dict],  # scan name -> the workspace preview payload
+    poses: dict[str, ScanPose],  # scan name -> its CURRENT pose (mutated copy returned)
+    anchors: list,  # placement.Anchor objects
     locked: dict[str, bool],
-    subset: set[str] | None,      # None means "everyone eligible", else only these may move
+    subset: set[str] | None,  # None means "everyone eligible", else only these may move
     scans_folder: str | None = None,
     icp_distance_m: float = 0.5,
     max_tilt_deg: float = 3.0,
@@ -361,7 +427,7 @@ def align_from_anchors(
     progress_cb: Callable[[int, int], None] | None = None,
     should_cancel: Callable[[], bool] | None = None,
     reference_scan: str | None = None,
-    exclusions: list | None = None,   # exclusion regions and review removals, cut from the full-resolution boxes
+    exclusions: list | None = None,  # exclusion regions and review removals, cut from the full-resolution boxes
 ) -> AlignResult:
     """Match every link pair (4 DOF ICP seeded from the link's region, on full-resolution box points when
     scans_folder has them) against the current poses, gate on tilt, fitness and a shift limit, then solve all
@@ -371,15 +437,17 @@ def align_from_anchors(
 
     progress_cb(done, total) runs after each link; should_cancel is checked at the same point. A cancel returns
     with cancelled=True before the next link, and the caller must not write any pose."""
-    start = {k: ScanPose(**vars(v)) for k, v in poses.items()}   # do not mutate caller's dict
+    start = {k: ScanPose(**vars(v)) for k, v in poses.items()}  # do not mutate caller's dict
     skipped: list[str] = []
-    appeared: list[str] = []                                     # scans in the order the anchors first name them
+    appeared: list[str] = []  # scans in the order the anchors first name them
     constraints: list[graph4.Constraint] = []
-    edge_facts: list[dict] = []                                  # per accepted pair, for the rows
+    edge_facts: list[dict] = []  # per accepted pair, for the rows
     failures: dict[str, AlignRow] = {}
     locked_partner: dict[str, str] = {}
-    scan_points_cache: dict[str, np.ndarray | None] = {}                # scan name -> its full-resolution points
-    region_cache: dict[tuple[str, int, float], np.ndarray | None] = {}  # (anchor, member, margin) -> raw points in its box
+    scan_points_cache: dict[str, np.ndarray | None] = {}  # scan name -> its full-resolution points
+    region_cache: dict[
+        tuple[str, int, float], np.ndarray | None
+    ] = {}  # (anchor, member, margin) -> raw points in its box
 
     def is_fixed(name: str) -> bool:
         return bool(locked.get(name, False)) or (subset is not None and name not in subset)
@@ -387,8 +455,9 @@ def align_from_anchors(
     def region_of(member, member_index_in_anchor, anchor_id, margin_m=0.0) -> np.ndarray | None:
         key = (anchor_id, member_index_in_anchor, margin_m)
         if key not in region_cache:
-            region_cache[key] = (full_res_region(scans_folder, member, scan_points_cache, margin_m, exclusions)
-                                 if scans_folder else None)
+            region_cache[key] = (
+                full_res_region(scans_folder, member, scan_points_cache, margin_m, exclusions) if scans_folder else None
+            )
         return region_cache[key]
 
     def grown_box(member, member_index_in_anchor, anchor_id) -> _BoxPoints:
@@ -403,8 +472,8 @@ def align_from_anchors(
     def resolved_centroid(member, member_index_in_anchor, anchor_id):
         region = region_of(member, member_index_in_anchor, anchor_id)
         if region is not None and len(region):
-            return region.mean(axis=0)                                     # the full-resolution centroid
-        return np.asarray(member.centroid, dtype=float)                   # else the one stored from the preview
+            return region.mean(axis=0)  # the full-resolution centroid
+        return np.asarray(member.centroid, dtype=float)  # else the one stored from the preview
 
     cancelled = False
     n_completed = 0
@@ -442,12 +511,23 @@ def align_from_anchors(
 
             a_pl, b_pl = payloads[a], payloads[b]
             a_centroid_world = raw_to_world_point(
-                resolved_centroid(ref, 0, anchor.id), a_pl["level_rotation"], a_pl["floor_z"], start[a])
+                resolved_centroid(ref, 0, anchor.id), a_pl["level_rotation"], a_pl["floor_z"], start[a]
+            )
             b_centroid_world = raw_to_world_point(
-                resolved_centroid(mem, m_idx, anchor.id), b_pl["level_rotation"], b_pl["floor_z"], start[b])
-            match = _points_to_match(a, a_pl, start[a], grown_box(ref, 0, anchor.id),
-                                     region_of(ref, 0, anchor.id, REGION_MARGIN_M),
-                                     b, b_pl, start[b], grown_box(mem, m_idx, anchor.id), mem)
+                resolved_centroid(mem, m_idx, anchor.id), b_pl["level_rotation"], b_pl["floor_z"], start[b]
+            )
+            match = _points_to_match(
+                a,
+                a_pl,
+                start[a],
+                grown_box(ref, 0, anchor.id),
+                region_of(ref, 0, anchor.id, REGION_MARGIN_M),
+                b,
+                b_pl,
+                start[b],
+                grown_box(mem, m_idx, anchor.id),
+                mem,
+            )
             src_pts, tgt_pts, src_weights = match.src_pts, match.tgt_pts, match.src_weights
 
             # Sideways from the box centres; height from floors and ceilings, never from the box centres.
@@ -466,9 +546,13 @@ def align_from_anchors(
             shift_max = float(disp.max()) if disp.size else 0.0
 
             row = AlignRow(
-                scan=b, against=a, fitness=round(float(fit.fitness), 4),
-                shift_mean_m=round(shift_mean, 4), shift_max_m=round(shift_max, 4),
-                discarded_tilt_deg=round(fit.discarded_tilt_deg, 3), applied=False,
+                scan=b,
+                against=a,
+                fitness=round(float(fit.fitness), 4),
+                shift_mean_m=round(shift_mean, 4),
+                shift_max_m=round(shift_max, 4),
+                discarded_tilt_deg=round(fit.discarded_tilt_deg, 3),
+                applied=False,
                 matched_on=f"{_say_how(match, fit)}; {height_note}",
             )
             if fit.discarded_tilt_deg > max_tilt_deg:
@@ -480,12 +564,12 @@ def align_from_anchors(
                     f"current pose."
                 )
             elif fit.fitness < min_fitness:
-                row.reason = (
-                    f"fitness {fit.fitness:.3f} is below the {min_fitness:.3f} gate "
-                    + (f"(only {fit.fitness:.1%} of the box lines up within {INLIER_M * 100:.0f} cm of the other "
-                       f"scan's). Keeping its current pose." if match.used_regions else
-                       f"({len(fit.correspondences)} of {len(src_pts)} points found "
-                       f"a match within {icp_distance_m:.2f} m). Keeping its current pose.")
+                row.reason = f"fitness {fit.fitness:.3f} is below the {min_fitness:.3f} gate " + (
+                    f"(only {fit.fitness:.1%} of the box lines up within {INLIER_M * 100:.0f} cm of the other "
+                    f"scan's). Keeping its current pose."
+                    if match.used_regions
+                    else f"({len(fit.correspondences)} of {len(src_pts)} points found "
+                    f"a match within {icp_distance_m:.2f} m). Keeping its current pose."
                 )
             elif shift_max > max_shift_m:
                 row.reason = (
@@ -493,9 +577,18 @@ def align_from_anchors(
                     f"past the generous {max_shift_m:.1f} m backstop, despite "
                     f"passing the tilt and fitness gates. Keeping its current pose."
                 )
-            log.info("align %s vs %s (anchor %s) on %s: fitness=%.3f shift mean=%.3f max=%.3f m "
-                     "discarded tilt=%.2f deg %s", b, a, anchor.id, row.matched_on, fit.fitness, shift_mean,
-                     shift_max, fit.discarded_tilt_deg, "accepted" if not row.reason else f"({row.reason})")
+            log.info(
+                "align %s vs %s (anchor %s) on %s: fitness=%.3f shift mean=%.3f max=%.3f m discarded tilt=%.2f deg %s",
+                b,
+                a,
+                anchor.id,
+                row.matched_on,
+                fit.fitness,
+                shift_mean,
+                shift_max,
+                fit.discarded_tilt_deg,
+                "accepted" if not row.reason else f"({row.reason})",
+            )
             if row.reason:
                 failures.setdefault(b, row)
                 continue
@@ -511,16 +604,27 @@ def align_from_anchors(
             tgt_cloud.estimate_normals(o3d.geometry.KDTreeSearchParamHybrid(radius=0.4, max_nn=30))
             matched_b, matched_a = moved_pts[corr[:, 0]], tgt_pts[corr[:, 1]]
             normals, weights = np.asarray(tgt_cloud.normals)[corr[:, 1]], src_weights[corr[:, 0]]
-            step, info = graph4.robust_edge(matched_b, matched_a, normals, weights, t_new,
-                                            np.array([start[a].x_m, start[a].y_m, start[a].z_m]))
-            step[3] = 0.0                       # height is already settled on the floors, or not this link's to set
+            step, info = graph4.robust_edge(
+                matched_b, matched_a, normals, weights, t_new, np.array([start[a].x_m, start[a].y_m, start[a].z_m])
+            )
+            step[3] = 0.0  # height is already settled on the floors, or not this link's to set
             if not has_floors:
                 info[[3, 7], :] = 0.0
                 info[:, [3, 7]] = 0.0
-            constraints.append(graph4.Constraint(b=b, a=a, target_b=np.concatenate([[yaw_delta], t_new - t_now]) + step,
-                                                 info=info))
-            edge_facts.append({"a": a, "b": b, "fitness": float(fit.fitness), "tilt": float(fit.discarded_tilt_deg),
-                               "region": match.used_regions, "kept_seed": fit.kept_seed, "matched_on": row.matched_on})
+            constraints.append(
+                graph4.Constraint(b=b, a=a, target_b=np.concatenate([[yaw_delta], t_new - t_now]) + step, info=info)
+            )
+            edge_facts.append(
+                {
+                    "a": a,
+                    "b": b,
+                    "fitness": float(fit.fitness),
+                    "tilt": float(fit.discarded_tilt_deg),
+                    "region": match.used_regions,
+                    "kept_seed": fit.kept_seed,
+                    "matched_on": row.matched_on,
+                }
+            )
 
     if cancelled:
         # Cancelled: discard everything, since the links are only meaningful solved together. start is the
@@ -543,22 +647,36 @@ def align_from_anchors(
     for name in free:
         d = deltas[name]
         p0 = start[name]
-        new = ScanPose(yaw_deg=float((p0.yaw_deg + np.degrees(d[0])) % 360.0), x_m=p0.x_m + float(d[1]),
-                       y_m=p0.y_m + float(d[2]), z_m=p0.z_m + float(d[3]),
-                       # the 4 DOF solve never touches pitch/roll; carry them forward
-                       pitch_deg=p0.pitch_deg, roll_deg=p0.roll_deg)
+        new = ScanPose(
+            yaw_deg=float((p0.yaw_deg + np.degrees(d[0])) % 360.0),
+            x_m=p0.x_m + float(d[1]),
+            y_m=p0.y_m + float(d[2]),
+            z_m=p0.z_m + float(d[3]),
+            # the 4 DOF solve never touches pitch/roll; carry them forward
+            pitch_deg=p0.pitch_deg,
+            roll_deg=p0.roll_deg,
+        )
         mine = [e for e in edge_facts if name in (e["a"], e["b"])]
         best = max(mine, key=lambda e: e["fitness"])
-        moved = np.linalg.norm(world_cloud_points_as_drawn(payloads[name], new)
-                               - world_cloud_points_as_drawn(payloads[name], p0), axis=1)
-        row = AlignRow(scan=name, against=best["a"] if best["b"] == name else best["b"],
-                       fitness=round(best["fitness"], 4), shift_mean_m=round(float(moved.mean()), 4),
-                       shift_max_m=round(float(moved.max()), 4), discarded_tilt_deg=round(best["tilt"], 3),
-                       applied=True, matched_on=_summarise_matched_on(mine))
+        moved = np.linalg.norm(
+            world_cloud_points_as_drawn(payloads[name], new) - world_cloud_points_as_drawn(payloads[name], p0), axis=1
+        )
+        row = AlignRow(
+            scan=name,
+            against=best["a"] if best["b"] == name else best["b"],
+            fitness=round(best["fitness"], 4),
+            shift_mean_m=round(float(moved.mean()), 4),
+            shift_max_m=round(float(moved.max()), 4),
+            discarded_tilt_deg=round(best["tilt"], 3),
+            applied=True,
+            matched_on=_summarise_matched_on(mine),
+        )
         if row.shift_max_m > max_shift_m:
             row.applied = False
-            row.reason = (f"solving every anchor together would move this scan's points up to {row.shift_max_m:.2f} m, "
-                          f"past the {max_shift_m:.1f} m backstop. Keeping its current pose.")
+            row.reason = (
+                f"solving every anchor together would move this scan's points up to {row.shift_max_m:.2f} m, "
+                f"past the {max_shift_m:.1f} m backstop. Keeping its current pose."
+            )
         else:
             poses_out[name] = new
         rows[name] = row
@@ -567,8 +685,16 @@ def align_from_anchors(
             rows[name] = row
     for name, partner in locked_partner.items():
         if name not in rows:
-            rows[name] = AlignRow(scan=name, against=partner, fitness=0.0, shift_mean_m=0.0, shift_max_m=0.0,
-                                  discarded_tilt_deg=0.0, applied=False,
-                                  reason="locked; align does not move a locked scan")
-    return AlignResult(poses=poses_out, rows=[rows[n] for n in appeared if n in rows], skipped=skipped,
-                       n_anchors_completed=n_completed)
+            rows[name] = AlignRow(
+                scan=name,
+                against=partner,
+                fitness=0.0,
+                shift_mean_m=0.0,
+                shift_max_m=0.0,
+                discarded_tilt_deg=0.0,
+                applied=False,
+                reason="locked; align does not move a locked scan",
+            )
+    return AlignResult(
+        poses=poses_out, rows=[rows[n] for n in appeared if n in rows], skipped=skipped, n_anchors_completed=n_completed
+    )

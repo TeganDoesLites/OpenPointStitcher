@@ -1,10 +1,19 @@
 """Browser tests: Run settings: their defaults, and that they reach the run the server starts."""
+
 from __future__ import annotations
 
 import pytest
 
-from helpers import (_draw_anchor_boxes, _goto, _open_settings, _pick_run, _press_run, _run_then_cancel, _saved_settings,
-                     _setting_reaches_run)
+from helpers import (
+    _draw_anchor_boxes,
+    _goto,
+    _open_settings,
+    _pick_run,
+    _press_run,
+    _run_then_cancel,
+    _saved_settings,
+    _setting_reaches_run,
+)
 
 
 def test_detector_voting_is_ticked_by_default_and_can_be_unticked(page):
@@ -29,15 +38,18 @@ def test_run_from_alignment_using_links_too_starts_with_the_right_params(page):
     page.locator("#bFinishAnchor").click()
     assert page.evaluate("() => anchors.length") >= 1, "building a 2-member anchor did not add it to anchors[]"
 
-    assert page.locator('[data-run-kind="align_auto_seeded_anchors"]').count() == 1, \
+    assert page.locator('[data-run-kind="align_auto_seeded_anchors"]').count() == 1, (
         "Run from my alignment, using my anchors too, is missing from the Run window"
+    )
     body = _run_then_cancel(page, "align_auto_seeded_anchors")
     assert body.get("seed_from_placement") is True, f"seed_from_placement missing/false in the request: {body}"
     assert body.get("use_anchors") is True, f"use_anchors missing/false in the request: {body}"
     log = page.locator("#out").input_value()
     assert "AUTOMATIC ALIGN FAILED" not in log, log[-600:]
-    print(f"    request carried seed_from_placement={body.get('seed_from_placement')}, "
-          f"use_anchors={body.get('use_anchors')}; job started, locked controls, cancelled cleanly")
+    print(
+        f"    request carried seed_from_placement={body.get('seed_from_placement')}, "
+        f"use_anchors={body.get('use_anchors')}; job started, locked controls, cancelled cleanly"
+    )
 
 
 @pytest.mark.timeout(180)
@@ -70,11 +82,14 @@ def test_the_processor_double_check_is_off_by_default_has_help_and_reaches_the_r
     _goto(page)
     _setting_reaches_run(page, "Resources", "cbGpuCpuCheck", "gpu_cpu_check", default=False)
     _open_settings(page, "Resources")
-    assert "Off by default" in (page.locator('[data-setting="cbGpuCpuCheck"]').get_attribute("title") or ""), \
+    assert "Off by default" in (page.locator('[data-setting="cbGpuCpuCheck"]').get_attribute("title") or ""), (
         "the setting has no hover description"
+    )
     page.locator('[data-setting="cbGpuCpuCheck"] .mc-help-link').click()
     entry = page.locator("#help-cbGpuCpuCheck")
-    assert entry.is_visible() and "two best answers" in entry.inner_text(), "the '?' did not open this setting's Help entry"
+    assert entry.is_visible() and "two best answers" in entry.inner_text(), (
+        "the '?' did not open this setting's Help entry"
+    )
     page.keyboard.press("Escape")
     print("    off by default, hover text, ticking reached the server and the run, put back off, '?' opened its Help")
 
@@ -83,23 +98,31 @@ def test_the_processor_double_check_is_off_by_default_has_help_and_reaches_the_r
 def test_a_run_that_moved_off_a_full_graphics_card_says_so_in_the_log(page):
     """A run that used the processor because the graphics card was full says why in the run log. Server answer faked."""
     _goto(page)
-    note = ("The graphics card is nearly full (9.9 of 10.7 GB in use, most likely by another program), so this run "
-            "used the processor instead, which is slower.")
+    note = (
+        "The graphics card is nearly full (9.9 of 10.7 GB in use, most likely by another program), so this run "
+        "used the processor instead, which is slower."
+    )
     result = {"pairs": [], "poses": [], "n_loop_edges": 0, "unregistered": [], "moves": [], "gpu_note": note}
-    page.route("**/api/jobs", lambda route: route.fulfill(json={"id": "fakejob"}) if route.request.method == "POST"
-               else route.continue_())
-    page.route("**/api/jobs/fakejob", lambda route: route.fulfill(json={"id": "fakejob", "state": "done",
-                                                                       "progress": None, "result": result}))
+    page.route(
+        "**/api/jobs",
+        lambda route: route.fulfill(json={"id": "fakejob"}) if route.request.method == "POST" else route.continue_(),
+    )
+    page.route(
+        "**/api/jobs/fakejob",
+        lambda route: route.fulfill(json={"id": "fakejob", "state": "done", "progress": None, "result": result}),
+    )
     try:
         page.evaluate("() => { document.getElementById('out').value = ''; }")
         _pick_run(page, "align_auto_seeded")
         _press_run(page)
-        page.wait_for_function("() => document.getElementById('out').value.includes('automatic align done')",
-                               timeout=60_000)
+        page.wait_for_function(
+            "() => document.getElementById('out').value.includes('automatic align done')", timeout=60_000
+        )
         out = page.locator("#out").input_value()
         assert note in out and "FAILED" not in out, out[-800:]
     finally:
-        page.unroute("**/api/jobs"); page.unroute("**/api/jobs/fakejob")
+        page.unroute("**/api/jobs")
+        page.unroute("**/api/jobs/fakejob")
     print("    the full-card note is in the run log")
 
 
@@ -110,9 +133,14 @@ def test_movement_limits_guard_and_link_distance_have_their_defaults_save_and_re
     server's answer to both runs is faked."""
     _goto(page)
     sent = []
-    page.route("**/api/jobs", lambda route: (sent.append(route.request.post_data_json),
-                                             route.fulfill(status=500, json={"error": "faked for the test"}))
-               if route.request.method == "POST" else route.continue_())
+    page.route(
+        "**/api/jobs",
+        lambda route: (
+            (sent.append(route.request.post_data_json), route.fulfill(status=500, json={"error": "faked for the test"}))
+            if route.request.method == "POST"
+            else route.continue_()
+        ),
+    )
     _open_settings(page, "Aligning")
     assert page.locator("#moveLimits").input_value() == "1.5|15|1", page.locator("#moveLimits").input_value()
     assert page.locator("#cbCollateralGuard").is_checked(), "the guard should be on by default"
@@ -126,12 +154,17 @@ def test_movement_limits_guard_and_link_distance_have_their_defaults_save_and_re
         page.keyboard.press("Escape")
         _pick_run(page, "align_auto_seeded")
         _press_run(page)
-        page.wait_for_function("() => document.getElementById('out').value.includes('AUTOMATIC ALIGN FAILED')",
-                               timeout=60_000)
+        page.wait_for_function(
+            "() => document.getElementById('out').value.includes('AUTOMATIC ALIGN FAILED')", timeout=60_000
+        )
         run = sent[-1]
-        assert (run.get("scan_bound_m"), run.get("scan_bound_deg"), run.get("layout_bound_mean_m"),
-                run.get("collateral_guard"), run.get("max_shift_m")) == (0.5, 5, 0.2, False, 1), \
-            f"the run was not told the settings: {run}"
+        assert (
+            run.get("scan_bound_m"),
+            run.get("scan_bound_deg"),
+            run.get("layout_bound_mean_m"),
+            run.get("collateral_guard"),
+            run.get("max_shift_m"),
+        ) == (0.5, 5, 0.2, False, 1), f"the run was not told the settings: {run}"
         page.evaluate("() => { document.getElementById('out').value = ''; }")
         _pick_run(page, "align")
         _press_run(page)
@@ -145,4 +178,6 @@ def test_movement_limits_guard_and_link_distance_have_their_defaults_save_and_re
         page.locator("#linksMaxShift").select_option("1.5")
         _saved_settings(page, move_limits="1.5|15|1", collateral_guard=True, links_max_shift_m=1.5)
         page.keyboard.press("Escape")
-    print("    defaults 1.5 m / 15 deg / 1 m, guard on, links 1.5 m; changed values saved and sent with both runs, put back")
+    print(
+        "    defaults 1.5 m / 15 deg / 1 m, guard on, links 1.5 m; changed values saved and sent with both runs, put back"
+    )

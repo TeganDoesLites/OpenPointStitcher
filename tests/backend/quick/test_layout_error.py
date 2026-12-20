@@ -1,4 +1,5 @@
 """Tests for layout_error: per-scan distance between two layouts, with the whole-layout move removed."""
+
 from __future__ import annotations
 
 import math
@@ -8,9 +9,12 @@ from open_point_stitch.layout_error import per_scan_error, summarise  # noqa: E4
 
 def _layout():
     """Five scans spread over a venue-sized area, each with its own turn and height."""
-    return {f"s{i}": {"name": f"s{i}", "x_m": x, "y_m": y, "z_m": z, "yaw_deg": yaw}
-            for i, (x, y, z, yaw) in enumerate([(0, 0, 0, 0), (8, 1, 0.3, 40), (3, 9, -0.2, 170),
-                                                (-6, 4, 0.1, -95), (5, -7, 0.0, 12)])}
+    return {
+        f"s{i}": {"name": f"s{i}", "x_m": x, "y_m": y, "z_m": z, "yaw_deg": yaw}
+        for i, (x, y, z, yaw) in enumerate(
+            [(0, 0, 0, 0), (8, 1, 0.3, 40), (3, 9, -0.2, 170), (-6, 4, 0.1, -95), (5, -7, 0.0, 12)]
+        )
+    }
 
 
 def _moved_as_one(layout, turn_deg, shift, lift):
@@ -18,9 +22,13 @@ def _moved_as_one(layout, turn_deg, shift, lift):
     out = {}
     for n, s in layout.items():
         x, y = s["x_m"], s["y_m"]
-        out[n] = dict(s, x_m=math.cos(th) * x - math.sin(th) * y + shift[0],
-                      y_m=math.sin(th) * x + math.cos(th) * y + shift[1],
-                      z_m=s["z_m"] + lift, yaw_deg=s["yaw_deg"] + turn_deg)
+        out[n] = dict(
+            s,
+            x_m=math.cos(th) * x - math.sin(th) * y + shift[0],
+            y_m=math.sin(th) * x + math.cos(th) * y + shift[1],
+            z_m=s["z_m"] + lift,
+            yaw_deg=s["yaw_deg"] + turn_deg,
+        )
     return out
 
 
@@ -55,7 +63,7 @@ def test_one_scan_out_of_place_is_the_one_blamed():
 def test_turn_error_wraps_across_180():
     gold = _layout()
     bad = {n: dict(s) for n, s in gold.items()}
-    bad["s2"]["yaw_deg"] = -178.0   # golden is 170, so the real difference is 12 degrees
+    bad["s2"]["yaw_deg"] = -178.0  # golden is 170, so the real difference is 12 degrees
     rows = {r["scan"]: r for r in per_scan_error(bad, gold, remove_layout_move=False)}
     assert abs(rows["s2"]["yaw_deg"] - 12.0) < 1e-9, rows["s2"]
 

@@ -1,5 +1,6 @@
 """Every test in this folder drives the workspace page in a real browser against a running server (tools/qa.py starts
 one: `stitch.ps1 qa frontend`). Each test gets a fresh page; the browser is started once."""
+
 import os
 
 import pytest
@@ -27,6 +28,7 @@ def browser():
     if not env("WORKSPACE_URL"):
         pytest.skip("needs a running workspace server: use stitch.ps1 qa frontend")
     from playwright.sync_api import sync_playwright
+
     with sync_playwright() as pw:
         args = _CHROMIUM_LAUNCH_ARGS if WORKSPACE_BROWSER == "chromium" else []
         launched = getattr(pw, WORKSPACE_BROWSER).launch(headless=True, args=args)
@@ -34,8 +36,11 @@ def browser():
         launched.close()
     if PAGE_LOADS:
         page_s, scans_s = sum(p for p, _ in PAGE_LOADS), sum(s for _, s in PAGE_LOADS)
-        print(f"TIMING page loads: {len(PAGE_LOADS)}, {page_s:.1f}s for the page, {scans_s:.1f}s for the scan "
-              f"previews, median {sorted(p + s for p, s in PAGE_LOADS)[len(PAGE_LOADS) // 2]:.1f}s each", flush=True)
+        print(
+            f"TIMING page loads: {len(PAGE_LOADS)}, {page_s:.1f}s for the page, {scans_s:.1f}s for the scan "
+            f"previews, median {sorted(p + s for p, s in PAGE_LOADS)[len(PAGE_LOADS) // 2]:.1f}s each",
+            flush=True,
+        )
 
 
 @pytest.fixture

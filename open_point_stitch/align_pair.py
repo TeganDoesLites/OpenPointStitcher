@@ -27,8 +27,15 @@ from .prepare import Prepared, aabb, density_preserving_thin, surface_sample, th
 from . import score as _verify
 from .overlap import direct_overlap
 from . import explain as _why
-from .point_trust import (_MIDAIR, MIDAIR_MIN_W, THICK_FLOOR_M, ladder_tukey_base, midair_weight,  # noqa: F401
-                          point_weight, surface_thickness)
+from .point_trust import (
+    _MIDAIR,
+    MIDAIR_MIN_W,
+    THICK_FLOOR_M,
+    ladder_tukey_base,
+    midair_weight,  # noqa: F401
+    point_weight,
+    surface_thickness,
+)
 
 log = logging.getLogger(__name__)
 
@@ -41,8 +48,8 @@ class PairResult:
     target: int
     source_name: str
     target_name: str
-    transform: np.ndarray                  # 4x4, maps source into target frame
-    information: np.ndarray                # 6x6, edge confidence for pose graph
+    transform: np.ndarray  # 4x4, maps source into target frame
+    information: np.ndarray  # 6x6, edge confidence for pose graph
     coarse_fitness: float = 0.0
     coarse_rmse: float = 0.0
     fitness: float = 0.0
@@ -50,12 +57,12 @@ class PairResult:
     n_correspondences: int = 0
     accepted: bool = False
     reason: str = ""
-    why: str = ""                          # `reason` in plain words, for the links table (explain.py)
+    why: str = ""  # `reason` in plain words, for the links table (explain.py)
     method: str = ""
-    seeded_from: str = "ransac"            # ransac | gravity | manual | identity
-    tilt_deg: float = 0.0                  # how far the result tips vertical
-    interpenetration: float = 0.0          # volume overlap, see interpenetration()
-    n_candidates: int = 0                  # coarse starting poses evaluated
+    seeded_from: str = "ransac"  # ransac | gravity | manual | identity
+    tilt_deg: float = 0.0  # how far the result tips vertical
+    interpenetration: float = 0.0  # volume overlap, see interpenetration()
+    n_candidates: int = 0  # coarse starting poses evaluated
     # Direct 15 cm overlap (smaller of the two directions) at the accepted transform, full resolution.
     # None when the overlap gate could not run (no full-resolution scans).
     overlap_min_frac: float | None = None
@@ -86,11 +93,11 @@ class PairResult:
     seed_score: float | None = None
     best_candidate_score: float | None = None
     declined_no_improvement: bool = False
-    vote_surface_fit: float | None = None   # winning candidate's score BEFORE the vote
-    vote_score: float | None = None         # winning candidate's score AFTER the vote
-    vote_rejected_count: int = 0               # candidates vetoed by the vote, this pair
-    confidence: str = ""                       # score.confidence(): clear, workable, ambiguous, unchecked or none
-    confidence_why: str = ""                   # the same, in plain words
+    vote_surface_fit: float | None = None  # winning candidate's score BEFORE the vote
+    vote_score: float | None = None  # winning candidate's score AFTER the vote
+    vote_rejected_count: int = 0  # candidates vetoed by the vote, this pair
+    confidence: str = ""  # score.confidence(): clear, workable, ambiguous, unchecked or none
+    confidence_why: str = ""  # the same, in plain words
 
     def as_row(self) -> dict:
         # NaN means no coarse stage ran; NaN and Infinity are not valid JSON, so both are refused here.
@@ -154,7 +161,10 @@ def coarse_register(src: Prepared, tgt: Prepared, cfg: PipelineConfig):
     Deliberately not re-seeded per call: Open3D's RNG is a shared stream and re-seeding here changes results."""
     dist = cfg.voxel_size * cfg.ransac_distance_mult
     result = reg.registration_ransac_based_on_feature_matching(
-        src.down, tgt.down, src.fpfh, tgt.fpfh,
+        src.down,
+        tgt.down,
+        src.fpfh,
+        tgt.fpfh,
         mutual_filter=True,
         max_correspondence_distance=dist,
         estimation_method=reg.TransformationEstimationPointToPoint(False),
@@ -163,9 +173,7 @@ def coarse_register(src: Prepared, tgt: Prepared, cfg: PipelineConfig):
             reg.CorrespondenceCheckerBasedOnEdgeLength(cfg.ransac_edge_length_ratio),
             reg.CorrespondenceCheckerBasedOnDistance(dist),
         ],
-        criteria=reg.RANSACConvergenceCriteria(
-            cfg.ransac_max_iteration, cfg.ransac_confidence
-        ),
+        criteria=reg.RANSACConvergenceCriteria(cfg.ransac_max_iteration, cfg.ransac_confidence),
     )
     return result
 
@@ -173,6 +181,7 @@ def coarse_register(src: Prepared, tgt: Prepared, cfg: PipelineConfig):
 class _TensorResult:
     """Stand-in for Open3D's legacy RegistrationResult (.transformation, .fitness, .inlier_rmse), so callers
     handle one result type from either ICP path."""
+
     __slots__ = ("transformation", "fitness", "inlier_rmse", "correspondence_set")
 
     def __init__(self, T, fitness, rmse, n_corr):
@@ -194,16 +203,14 @@ def fine_register(src: Prepared, tgt: Prepared, init: np.ndarray, cfg: PipelineC
     if cfg.use_gpu:
         try:
             from . import align_gpu as _gpu
+
             device = _gpu.resolve_device(True)
-            gs = _gpu.prepare_on_device(src.down, cfg, device, src.name,
-                                        src.index, with_features=False)
-            gt = _gpu.prepare_on_device(tgt.down, cfg, device, tgt.name,
-                                        tgt.index, with_features=False)
+            gs = _gpu.prepare_on_device(src.down, cfg, device, src.name, src.index, with_features=False)
+            gt = _gpu.prepare_on_device(tgt.down, cfg, device, tgt.name, tgt.index, with_features=False)
             T, fit, rmse = _gpu.icp_on_device(gs, gt, init, cfg)
             return _TensorResult(T, fit, rmse, fit * gs.n_down)
         except Exception as exc:
-            log.warning("tensor/GPU refinement failed (%s), using the CPU path",
-                        exc)
+            log.warning("tensor/GPU refinement failed (%s), using the CPU path", exc)
 
     if cfg.icp_method == "point_to_point":
         estimation = reg.TransformationEstimationPointToPoint(False)
@@ -211,7 +218,11 @@ def fine_register(src: Prepared, tgt: Prepared, init: np.ndarray, cfg: PipelineC
         estimation = reg.TransformationEstimationPointToPlane()
 
     result = reg.registration_icp(
-        src.down, tgt.down, dist, init, estimation,
+        src.down,
+        tgt.down,
+        dist,
+        init,
+        estimation,
         reg.ICPConvergenceCriteria(max_iteration=cfg.icp_max_iteration),
     )
     return result
@@ -228,17 +239,23 @@ def fine_register_ladder(src: Prepared, tgt: Prepared, init: np.ndarray, cfg: Pi
 
     current = np.asarray(init, dtype=np.float64)
     result = None
-    if (cfg.midair_trust or cfg.learned_trust) and cfg.icp_method != "point_to_point":   # per-point weights
+    if (cfg.midair_trust or cfg.learned_trust) and cfg.icp_method != "point_to_point":  # per-point weights
         for mult in cfg.local_only_icp_distance_mults:
             dist = cfg.voxel_size * mult
-            current = weighted_point_to_plane(src, tgt, current, dist, None if thick is None else max(thick, dist / 3), cfg)
+            current = weighted_point_to_plane(
+                src, tgt, current, dist, None if thick is None else max(thick, dist / 3), cfg
+            )
         return reg.evaluate_registration(src.down, tgt.down, dist, current)
     for mult in cfg.local_only_icp_distance_mults:
         dist = cfg.voxel_size * mult
         if thick is not None:
             estimation = reg.TransformationEstimationPointToPlane(reg.TukeyLoss(k=max(thick, dist / 3)))
         result = reg.registration_icp(
-            src.down, tgt.down, dist, current, estimation,
+            src.down,
+            tgt.down,
+            dist,
+            current,
+            estimation,
             reg.ICPConvergenceCriteria(max_iteration=cfg.icp_max_iteration),
         )
         current = np.asarray(result.transformation)
@@ -259,16 +276,15 @@ def colored_refine(src: Prepared, tgt: Prepared, init: np.ndarray, cfg: Pipeline
         s = src.down.voxel_down_sample(radius)
         t = tgt.down.voxel_down_sample(radius)
         for c in (s, t):
-            c.estimate_normals(
-                o3d.geometry.KDTreeSearchParamHybrid(radius=radius * 2, max_nn=30)
-            )
+            c.estimate_normals(o3d.geometry.KDTreeSearchParamHybrid(radius=radius * 2, max_nn=30))
         try:
             result = reg.registration_colored_icp(
-                s, t, radius, current,
+                s,
+                t,
+                radius,
+                current,
                 reg.TransformationEstimationForColoredICP(),
-                reg.ICPConvergenceCriteria(relative_fitness=1e-6,
-                                           relative_rmse=1e-6,
-                                           max_iteration=iters),
+                reg.ICPConvergenceCriteria(relative_fitness=1e-6, relative_rmse=1e-6, max_iteration=iters),
             )
         except RuntimeError as exc:
             log.debug("colored ICP failed at scale %.3f: %s", radius, exc)
@@ -277,8 +293,7 @@ def colored_refine(src: Prepared, tgt: Prepared, init: np.ndarray, cfg: Pipeline
     return result
 
 
-def full_res_refine(src_scan, tgt_scan, transform: np.ndarray,
-                    cfg: PipelineConfig) -> np.ndarray | None:
+def full_res_refine(src_scan, tgt_scan, transform: np.ndarray, cfg: PipelineConfig) -> np.ndarray | None:
     """One more ICP pass on full-resolution points cropped to the overlap box.
 
     src_scan/tgt_scan are Scan objects, not Prepared. Returns None (never raises) on failure or too little overlap;
@@ -297,8 +312,7 @@ def full_res_refine(src_scan, tgt_scan, transform: np.ndarray,
     lo = np.maximum(src_lo, tgt_lo)
     hi = np.minimum(src_hi, tgt_hi)
     if np.any(lo >= hi):
-        log.debug("full-res refine: %s / %s do not overlap in this transform, skipping",
-                  src_scan.name, tgt_scan.name)
+        log.debug("full-res refine: %s / %s do not overlap in this transform, skipping", src_scan.name, tgt_scan.name)
         return None
 
     box = o3d.geometry.AxisAlignedBoundingBox(lo, hi)
@@ -306,34 +320,38 @@ def full_res_refine(src_scan, tgt_scan, transform: np.ndarray,
     crop_tgt = full_tgt.crop(box)
     # Reuse the pipeline's own floor for "enough points to trust a fit".
     if len(crop_src.points) < cfg.min_correspondences or len(crop_tgt.points) < cfg.min_correspondences:
-        log.debug("full-res refine: %s / %s overlap crop too sparse (%d/%d pts), skipping",
-                  src_scan.name, tgt_scan.name, len(crop_src.points), len(crop_tgt.points))
+        log.debug(
+            "full-res refine: %s / %s overlap crop too sparse (%d/%d pts), skipping",
+            src_scan.name,
+            tgt_scan.name,
+            len(crop_src.points),
+            len(crop_tgt.points),
+        )
         return None
 
     normal_radius = cfg.voxel_size * cfg.normal_radius_mult
     for c in (crop_src, crop_tgt):
-        c.estimate_normals(
-            o3d.geometry.KDTreeSearchParamHybrid(radius=normal_radius, max_nn=cfg.normal_max_nn)
-        )
+        c.estimate_normals(o3d.geometry.KDTreeSearchParamHybrid(radius=normal_radius, max_nn=cfg.normal_max_nn))
 
     dist = cfg.voxel_size * cfg.icp_distance_mult
     try:
         result = reg.registration_icp(
-            crop_src, crop_tgt, dist, np.eye(4),
+            crop_src,
+            crop_tgt,
+            dist,
+            np.eye(4),
             reg.TransformationEstimationPointToPlane(),
             reg.ICPConvergenceCriteria(max_iteration=cfg.icp_max_iteration),
         )
     except RuntimeError as exc:
-        log.debug("full-res refine: ICP failed for %s / %s (%s)",
-                  src_scan.name, tgt_scan.name, exc)
+        log.debug("full-res refine: ICP failed for %s / %s (%s)", src_scan.name, tgt_scan.name, exc)
         return None
 
     # result is a small correction in the already-transformed frame, so compose it on top of the original.
     return np.asarray(result.transformation) @ transform
 
 
-def interpenetration(src: Prepared, tgt: Prepared, transform: np.ndarray,
-                     cell: float = 0.25) -> float:
+def interpenetration(src: Prepared, tgt: Prepared, transform: np.ndarray, cell: float = 0.25) -> float:
     """Fraction of the source cloud that lands inside the target's occupied volume, 0..1.
 
     Read it alongside fitness: scans of the same room legitimately score high."""
@@ -356,8 +374,9 @@ def _weights(p: Prepared, cfg: PipelineConfig) -> np.ndarray:
     return np.ones(len(p.down.points)) if w is None else w
 
 
-def weighted_point_to_plane(src: Prepared, tgt: Prepared, init: np.ndarray, dist: float,
-                            tukey_k: float | None, cfg: PipelineConfig) -> np.ndarray:
+def weighted_point_to_plane(
+    src: Prepared, tgt: Prepared, init: np.ndarray, dist: float, tukey_k: float | None, cfg: PipelineConfig
+) -> np.ndarray:
     """One point-to-plane ICP step, each pairing weighted by Tukey (if tukey_k) times both points' trust.
     Stops like Open3D's: max iterations, or fitness and RMSE change under 1e-6."""
     sp, tp = np.asarray(src.down.points), np.asarray(tgt.down.points)
@@ -366,8 +385,8 @@ def weighted_point_to_plane(src: Prepared, tgt: Prepared, init: np.ndarray, dist
     on_gpu = cfg.trust_search_on_gpu and o3d.core.cuda.is_available() and not card_full_now()
     dev = o3d.core.Device("CUDA:0" if on_gpu else "CPU:0")
     dtype = o3d.core.float32 if dev.get_type() == o3d.core.Device.DeviceType.CUDA else o3d.core.float64
-    nns = o3d.core.nns.NearestNeighborSearch(o3d.core.Tensor(tp, dtype=dtype, device=dev))   # once per rung
-    nns.hybrid_index(dist)                                             # radius-limited, like Open3D's own ICP
+    nns = o3d.core.nns.NearestNeighborSearch(o3d.core.Tensor(tp, dtype=dtype, device=dev))  # once per rung
+    nns.hybrid_index(dist)  # radius-limited, like Open3D's own ICP
     current = np.asarray(init, dtype=np.float64)
     prev = None
     for _ in range(cfg.icp_max_iteration):
@@ -399,8 +418,9 @@ def weighted_point_to_plane(src: Prepared, tgt: Prepared, init: np.ndarray, dist
     return current
 
 
-def _weighted_information(src: Prepared, tgt: Prepared, dist: float, transform: np.ndarray,
-                          cfg: PipelineConfig) -> np.ndarray:
+def _weighted_information(
+    src: Prepared, tgt: Prepared, dist: float, transform: np.ndarray, cfg: PipelineConfig
+) -> np.ndarray:
     """Open3D's information matrix (sum of G^T G over pairings at the target points), each pairing weighted."""
     corr = np.asarray(reg.evaluate_registration(src.down, tgt.down, dist, transform).correspondence_set)
     info = np.zeros((6, 6))
@@ -410,9 +430,14 @@ def _weighted_information(src: Prepared, tgt: Prepared, dist: float, transform: 
     w = _weights(src, cfg)[corr[:, 0]] * _weights(tgt, cfg)[corr[:, 1]]
     x, y, z = q[:, 0], q[:, 1], q[:, 2]
     zero, one = np.zeros_like(x), np.ones_like(x)
-    G = np.stack([np.stack([zero, z, -y, one, zero, zero], 1),
-                  np.stack([-z, zero, x, zero, one, zero], 1),
-                  np.stack([y, -x, zero, zero, zero, one], 1)], 1)         # (n, 3, 6)
+    G = np.stack(
+        [
+            np.stack([zero, z, -y, one, zero, zero], 1),
+            np.stack([-z, zero, x, zero, one, zero], 1),
+            np.stack([y, -x, zero, zero, zero, one], 1),
+        ],
+        1,
+    )  # (n, 3, 6)
     return np.einsum("n,nki,nkj->ij", w, G, G)
 
 
@@ -424,23 +449,19 @@ def _matched_thickness(src: Prepared, tgt: Prepared, transform: np.ndarray, dist
     return float(np.median(surface_thickness(tgt, cfg)[corr[:, 1]]))
 
 
-def _information_matrix(src: Prepared, tgt: Prepared, transform: np.ndarray,
-                        cfg: PipelineConfig) -> np.ndarray:
+def _information_matrix(src: Prepared, tgt: Prepared, transform: np.ndarray, cfg: PipelineConfig) -> np.ndarray:
     dist = cfg.voxel_size * cfg.posegraph_max_correspondence_distance_mult
-    if cfg.midair_trust or cfg.learned_trust:   # each pairing counts by both points' trust
+    if cfg.midair_trust or cfg.learned_trust:  # each pairing counts by both points' trust
         info = _weighted_information(src, tgt, dist, transform, cfg)
     else:
-        info = reg.get_information_matrix_from_point_clouds(
-            src.down, tgt.down, dist, transform
-        )
-    if cfg.thickness_trust:                 # a pair matched on thick surfaces pins its scans less
+        info = reg.get_information_matrix_from_point_clouds(src.down, tgt.down, dist, transform)
+    if cfg.thickness_trust:  # a pair matched on thick surfaces pins its scans less
         t = _matched_thickness(src, tgt, transform, dist, cfg)
         info = info * (THICK_FLOOR_M / max(t, THICK_FLOOR_M)) ** 2
     return info
 
 
-def achievable_overlap_frac(src_scan, tgt_scan, transform: np.ndarray,
-                             radius_m: float, cfg: PipelineConfig) -> float:
+def achievable_overlap_frac(src_scan, tgt_scan, transform: np.ndarray, radius_m: float, cfg: PipelineConfig) -> float:
     """Ceiling on fitness for this pair at transform: the fraction of one scan's surface within radius_m of the
     other, full resolution, on the same surface_sample pair_filter.surface_pairs measures."""
     src_pts, tgt_pts = surface_sample(src_scan, cfg), surface_sample(tgt_scan, cfg)
@@ -451,9 +472,16 @@ def achievable_overlap_frac(src_scan, tgt_scan, transform: np.ndarray,
 
 
 def _reject_reason_from_gates(
-    res: PairResult, fitness_reject_reason: str | None,
-    fitness: float, rmse: float, ncorr: int, transform: np.ndarray,
-    src_scan, tgt_scan, cfg: PipelineConfig, fitness_why: str = "",
+    res: PairResult,
+    fitness_reject_reason: str | None,
+    fitness: float,
+    rmse: float,
+    ncorr: int,
+    transform: np.ndarray,
+    src_scan,
+    tgt_scan,
+    cfg: PipelineConfig,
+    fitness_why: str = "",
 ) -> str | None:
     """Reject reason, checked in order: fitness, RMSE, correspondences, overlap gate; None if accepted. On a reject,
     res.why holds the failed check in plain words. Shared with align_gpu.py so both paths use the same
@@ -468,84 +496,103 @@ def _reject_reason_from_gates(
         res.why = _why.too_few_matched(ncorr, cfg.min_correspondences)
         return f"only {ncorr} correspondences < min {cfg.min_correspondences}"
     if cfg.overlap_gate_enabled and src_scan is not None and tgt_scan is not None:
-        fwd = direct_overlap(src_scan.points, transform, tgt_scan.points,
-                             thresholds=(cfg.overlap_gate_threshold_m,))
-        bwd = direct_overlap(tgt_scan.points, np.linalg.inv(transform), src_scan.points,
-                             thresholds=(cfg.overlap_gate_threshold_m,))
+        fwd = direct_overlap(src_scan.points, transform, tgt_scan.points, thresholds=(cfg.overlap_gate_threshold_m,))
+        bwd = direct_overlap(
+            tgt_scan.points, np.linalg.inv(transform), src_scan.points, thresholds=(cfg.overlap_gate_threshold_m,)
+        )
         key = f"within_{int(cfg.overlap_gate_threshold_m * 100)}cm_frac"
         res.overlap_min_frac = min(fwd[key], bwd[key])
         if res.overlap_min_frac < cfg.overlap_gate_min_frac:
-            res.why = _why.too_little_overlap(res.overlap_min_frac, cfg.overlap_gate_min_frac,
-                                              cfg.overlap_gate_threshold_m)
+            res.why = _why.too_little_overlap(
+                res.overlap_min_frac, cfg.overlap_gate_min_frac, cfg.overlap_gate_threshold_m
+            )
             return (
                 f"direct overlap {res.overlap_min_frac:.3f} < min "
-                f"{cfg.overlap_gate_min_frac} at {cfg.overlap_gate_threshold_m*100:.0f}cm "
+                f"{cfg.overlap_gate_min_frac} at {cfg.overlap_gate_threshold_m * 100:.0f}cm "
                 f"(fitness {fitness:.3f} passed on its own)"
             )
     return None
 
 
-def _score(src: Prepared, tgt: Prepared, init: np.ndarray, cfg: PipelineConfig,
-           local_only: bool = False):
+def _score(src: Prepared, tgt: Prepared, init: np.ndarray, cfg: PipelineConfig, local_only: bool = False):
     """Refine one starting pose and return (transform, fitness, rmse, ncorr). Seeded runs use the coarse-to-fine
     ladder instead of a single fixed window."""
-    fine = (fine_register_ladder(src, tgt, init, cfg) if local_only
-            else fine_register(src, tgt, init, cfg))
-    return (np.asarray(fine.transformation),
-            float(fine.fitness),
-            float(fine.inlier_rmse),
-            int(np.asarray(fine.correspondence_set).shape[0]))
+    fine = fine_register_ladder(src, tgt, init, cfg) if local_only else fine_register(src, tgt, init, cfg)
+    return (
+        np.asarray(fine.transformation),
+        float(fine.fitness),
+        float(fine.inlier_rmse),
+        int(np.asarray(fine.correspondence_set).shape[0]),
+    )
 
 
-def _apply_vote(verdict, transform, src_features, tgt_features, cfg,
-                 progress_cb: Callable[[str], None] | None = None) -> None:
+def _apply_vote(
+    verdict, transform, src_features, tgt_features, cfg, progress_cb: Callable[[str], None] | None = None
+) -> None:
     """Run all detectors at transform and fold them into verdict. The candidate loop and the placement baseline
     must be scored identically, so both use this. progress_cb, if given, receives each detector's name."""
     if progress_cb:
         progress_cb("matching planes")
     plane_agreement, colour_agreement, n_planes = _verify.plane_colour_agreement(
-        transform, src_features, tgt_features, cfg)
+        transform, src_features, tgt_features, cfg
+    )
     if progress_cb:
         progress_cb("matching corners")
-    corner_agree, corner_colour, n_corners = _verify.corner_agreement(
-        transform, src_features, tgt_features, cfg)
+    corner_agree, corner_colour, n_corners = _verify.corner_agreement(transform, src_features, tgt_features, cfg)
     if progress_cb:
         progress_cb("matching edges")
-    edge_agree, edge_colour, n_edges = _verify.edge_agreement(
-        transform, src_features, tgt_features, cfg)
+    edge_agree, edge_colour, n_edges = _verify.edge_agreement(transform, src_features, tgt_features, cfg)
     if progress_cb:
         progress_cb("matching doors and windows")
-    opening_agree, n_openings = _verify.opening_agreement(
-        transform, src_features, tgt_features, cfg)
+    opening_agree, n_openings = _verify.opening_agreement(transform, src_features, tgt_features, cfg)
     if progress_cb:
         progress_cb("matching landmarks")
-    landmark_agree, n_landmarks = _verify.landmark_agreement(
-        transform, src_features, tgt_features, cfg)
+    landmark_agree, n_landmarks = _verify.landmark_agreement(transform, src_features, tgt_features, cfg)
     _verify.apply_detector_vote(
-        verdict, plane_agreement, colour_agreement, n_planes, cfg,
-        corner_agreement=corner_agree, corner_colour_agreement=corner_colour,
-        n_corners=n_corners, edge_agreement=edge_agree,
-        edge_colour_agreement=edge_colour, n_edges=n_edges,
-        opening_agreement=opening_agree, n_openings=n_openings,
-        landmark_agreement=landmark_agree, n_landmarks=n_landmarks)
+        verdict,
+        plane_agreement,
+        colour_agreement,
+        n_planes,
+        cfg,
+        corner_agreement=corner_agree,
+        corner_colour_agreement=corner_colour,
+        n_corners=n_corners,
+        edge_agreement=edge_agree,
+        edge_colour_agreement=edge_colour,
+        n_edges=n_edges,
+        opening_agreement=opening_agree,
+        n_openings=n_openings,
+        landmark_agreement=landmark_agree,
+        n_landmarks=n_landmarks,
+    )
 
 
 _DUMP_LOCK = threading.Lock()
 
 
-def _dump_candidate(src: Prepared, tgt: Prepared, origin: str, status: str, verdict,
-                    extra: dict | None = None) -> None:
+def _dump_candidate(src: Prepared, tgt: Prepared, origin: str, status: str, verdict, extra: dict | None = None) -> None:
     """Diagnostics: with OPENPOINT_DUMP_CANDIDATES set, append this candidate and every clue it was scored on as
     one JSON line."""
     path = os.environ.get("OPENPOINT_DUMP_CANDIDATES")
     if not path:
         return
-    row = {k: (float(v) if isinstance(v, (int, float, np.floating, np.integer)) else v)
-           for k, v in vars(verdict).items() if k not in ("transform",)}
+    row = {
+        k: (float(v) if isinstance(v, (int, float, np.floating, np.integer)) else v)
+        for k, v in vars(verdict).items()
+        if k not in ("transform",)
+    }
     row.update(extra or {})
-    row.update({"src": src.name, "tgt": tgt.name, "origin": origin, "status": status,
-                "run": os.environ.get("OPENPOINT_DUMP_RUN", ""), "T": np.asarray(verdict.transform).tolist(),
-                "src_centre": np.asarray(src.down.points).mean(axis=0).tolist()})
+    row.update(
+        {
+            "src": src.name,
+            "tgt": tgt.name,
+            "origin": origin,
+            "status": status,
+            "run": os.environ.get("OPENPOINT_DUMP_RUN", ""),
+            "T": np.asarray(verdict.transform).tolist(),
+            "src_centre": np.asarray(src.down.points).mean(axis=0).tolist(),
+        }
+    )
     with _DUMP_LOCK, open(path, "a") as fh:
         fh.write(json.dumps(row, default=float) + "\n")
 
@@ -597,6 +644,7 @@ def _local_candidates(seed: np.ndarray, cfg: PipelineConfig) -> list[np.ndarray]
 def _gpu_ready() -> bool:
     """Whether a CUDA card can be used here, asked once per process."""
     from .limits import gpu_status
+
     return bool(gpu_status()["gpu_usable"])
 
 
@@ -629,6 +677,7 @@ def card_full_now(pair: bool = False) -> bool:
     """Whether the card is too full to share right now. Checked per pair, so work returns to the GPU once the
     other program lets go; before this run has used the card it must have room for the whole run."""
     from .limits import GPU_FULL_FREE_GB, GPU_RUN_NEEDS_GB, card_too_full
+
     reason = card_too_full(GPU_FULL_FREE_GB if _gpu_busy["used"] else GPU_RUN_NEEDS_GB)
     with _gpu_busy_lock:
         _gpu_busy["now"] = bool(reason)
@@ -648,7 +697,10 @@ def _gpu_screen(src: Prepared, tgt: Prepared, candidates: list, cfg: PipelineCon
         return None
     try:
         from .align_gpu import ladder_batch
-        got = ladder_batch(src, tgt, [start for _origin, start in candidates], cfg, max_iteration=cfg.gpu_screen_iterations)
+
+        got = ladder_batch(
+            src, tgt, [start for _origin, start in candidates], cfg, max_iteration=cfg.gpu_screen_iterations
+        )
         _gpu_busy["used"] = True
         return got
     except Exception as exc:  # noqa: BLE001 - a GPU problem must not fail the pair
@@ -662,6 +714,7 @@ def _careful_ladders(src: Prepared, tgt: Prepared, starts: list, cfg: PipelineCo
     if _gpu_ready() and not card_full_now():
         try:
             from .align_gpu import ladder_batch
+
             return [tuple(r) for r in ladder_batch(src, tgt, starts, cfg, coarse_from=float("inf"))]
         except Exception as exc:  # noqa: BLE001 - a GPU problem must not fail the pair
             log.warning("%s -> %s: GPU ladder failed (%s), using the CPU", src.name, tgt.name, exc)
@@ -681,12 +734,20 @@ def pair_search_voxel(src: Prepared, tgt: Prepared, cfg: PipelineConfig) -> floa
 def _search_prepared(base: Prepared, cfg: PipelineConfig) -> Prepared:
     """A coarser copy of a prepared scan, used only to find starting poses. Thinned with density_preserving_thin
     (real points, never voxel averages); fine ICP always uses base.down. Built once per scan and size, not per pair."""
-    down, fpfh = _search_cloud(base.down, base.name, cfg.search_voxel_size, cfg.search_thin_floor_n,
-                               cfg.normal_radius_mult, cfg.normal_max_nn, cfg.fpfh_radius_mult, cfg.fpfh_max_nn)
+    down, fpfh = _search_cloud(
+        base.down,
+        base.name,
+        cfg.search_voxel_size,
+        cfg.search_thin_floor_n,
+        cfg.normal_radius_mult,
+        cfg.normal_max_nn,
+        cfg.fpfh_radius_mult,
+        cfg.fpfh_max_nn,
+    )
     return Prepared(name=base.name, index=base.index, down=down, fpfh=fpfh, n_full=base.n_full)
 
 
-@memo_by_cloud(maxsize=64, copy_result=False)          # read only by every caller
+@memo_by_cloud(maxsize=64, copy_result=False)  # read only by every caller
 def _search_cloud(base_down, name, voxel, floor_n, normal_mult, normal_nn, fpfh_mult, fpfh_nn):
     target_n = len(base_down.voxel_down_sample(voxel).points)
     keep_idx, _thin_frac = density_preserving_thin(base_down, target_n, thin_rng(name), bin_m=voxel, floor_n=floor_n)
@@ -694,7 +755,8 @@ def _search_cloud(base_down, name, voxel, floor_n, normal_mult, normal_nn, fpfh_
     down.estimate_normals(o3d.geometry.KDTreeSearchParamHybrid(radius=voxel * normal_mult, max_nn=normal_nn))
     down.orient_normals_consistent_tangent_plane(k=10)
     fpfh = o3d.pipelines.registration.compute_fpfh_feature(
-        down, o3d.geometry.KDTreeSearchParamHybrid(radius=voxel * fpfh_mult, max_nn=fpfh_nn))
+        down, o3d.geometry.KDTreeSearchParamHybrid(radius=voxel * fpfh_mult, max_nn=fpfh_nn)
+    )
     return down, fpfh
 
 
@@ -724,9 +786,12 @@ def register_pair(
             progress_cb(stage)
 
     res = PairResult(
-        source=src.index, target=tgt.index,
-        source_name=src.name, target_name=tgt.name,
-        transform=np.eye(4), information=np.eye(6),
+        source=src.index,
+        target=tgt.index,
+        source_name=src.name,
+        target_name=tgt.name,
+        transform=np.eye(4),
+        information=np.eye(6),
         seeded_from=seeded_from,
     )
 
@@ -770,8 +835,9 @@ def register_pair(
                 # Matching features costs far more than the RANSAC tries, and grows with the points: match on a
                 # coarser copy (built once per scan). ICP below still refines at full detail.
                 r_cfg = _dc_replace(cfg, search_voxel_size=r_voxel)
-                coarse = coarse_register(_search_prepared(src, r_cfg), _search_prepared(tgt, r_cfg),
-                                         _dc_replace(cfg, voxel_size=r_voxel))
+                coarse = coarse_register(
+                    _search_prepared(src, r_cfg), _search_prepared(tgt, r_cfg), _dc_replace(cfg, voxel_size=r_voxel)
+                )
             else:
                 coarse = coarse_register(search_src, search_tgt, search_cfg)
             res.coarse_fitness = float(coarse.fitness)
@@ -782,32 +848,32 @@ def register_pair(
         if cfg.coarse_method in ("walls", "both") and cfg.assume_level:
             report("wall matching")
             try:
-                wall_cands, _, _ = wall_candidates(search_src.down, search_tgt.down,
-                                                   tightness_weighted=cfg.wall_tightness_weighting)
+                wall_cands, _, _ = wall_candidates(
+                    search_src.down, search_tgt.down, tightness_weighted=cfg.wall_tightness_weighting
+                )
                 candidates.extend(("walls", t) for t in wall_cands)
             except Exception as exc:
-                log.warning("%s -> %s: wall matching failed (%s)",
-                            src.name, tgt.name, exc)
+                log.warning("%s -> %s: wall matching failed (%s)", src.name, tgt.name, exc)
 
         if cfg.coarse_method in ("gravity", "both") and cfg.assume_level:
             report("gravity matching")
             try:
                 grav, src_level, tgt_level = coarse_candidates(
-                    search_src.down, search_tgt.down,
+                    search_src.down,
+                    search_tgt.down,
                     res=cfg.gravity_grid_res,
                     yaw_step_deg=cfg.gravity_yaw_step_deg,
                     top_k=cfg.gravity_top_k,
                 )
                 if not (src_level.reliable and tgt_level.reliable):
                     log.warning(
-                        "%s -> %s: could not level both clouds reliably, so the "
-                        "gravity candidates are unreliable too",
-                        src.name, tgt.name,
+                        "%s -> %s: could not level both clouds reliably, so the gravity candidates are unreliable too",
+                        src.name,
+                        tgt.name,
                     )
                 candidates.extend(("gravity", t) for t in grav)
             except Exception as exc:
-                log.warning("%s -> %s: gravity search failed (%s)",
-                            src.name, tgt.name, exc)
+                log.warning("%s -> %s: gravity search failed (%s)", src.name, tgt.name, exc)
 
         if cfg.use_landmarks and cfg.assume_level:
             # Off by default: landmarks alone rarely find the right placement.
@@ -823,11 +889,17 @@ def register_pair(
             report("keypoint matching")
             try:
                 from .align_keypoints import keypoint_candidates
+
                 kp_cands = keypoint_candidates(
-                    search_src.down, search_tgt.down, np.asarray(search_src.fpfh.data),
-                    np.asarray(search_tgt.fpfh.data), noise=search_cfg.voxel_size * cfg.keypoint_noise_mult,
-                    max_keypoints=cfg.keypoint_max, structure_only=cfg.keypoint_structure_only,
-                    top_k=cfg.keypoint_top_k)
+                    search_src.down,
+                    search_tgt.down,
+                    np.asarray(search_src.fpfh.data),
+                    np.asarray(search_tgt.fpfh.data),
+                    noise=search_cfg.voxel_size * cfg.keypoint_noise_mult,
+                    max_keypoints=cfg.keypoint_max,
+                    structure_only=cfg.keypoint_structure_only,
+                    top_k=cfg.keypoint_top_k,
+                )
                 candidates.extend(("keypoints", t) for t in kp_cands)
             except Exception as exc:
                 log.warning("%s -> %s: keypoint matching failed (%s)", src.name, tgt.name, exc)
@@ -837,8 +909,10 @@ def register_pair(
             report("grid matching")
             try:
                 from .align_grid import grid_candidates
-                candidates.extend(("grid", t) for t in grid_candidates(search_src.down, search_tgt.down,
-                                                                       top_k=cfg.grid_top_k))
+
+                candidates.extend(
+                    ("grid", t) for t in grid_candidates(search_src.down, search_tgt.down, top_k=cfg.grid_top_k)
+                )
             except Exception as exc:
                 log.warning("%s -> %s: grid matching failed (%s)", src.name, tgt.name, exc)
 
@@ -850,8 +924,7 @@ def register_pair(
 
     # Refine and score every candidate. Ranked by surface_fit, not raw fitness; the target index is built once.
     target_nns = _verify.build_target_index(tgt.down)
-    use_vote = bool(cfg.detector_vote_enabled and src_features is not None
-                     and tgt_features is not None)
+    use_vote = bool(cfg.detector_vote_enabled and src_features is not None and tgt_features is not None)
     best = None
     best_verdict = None  # the winning candidate's Verdict, for diagnostics
     best_vote_score = -1.0
@@ -863,11 +936,11 @@ def register_pair(
     seed_outcome = None
     # What the user's placement scores before refinement: the number every candidate has to beat.
     seed_baseline = None
-    judge_w = ({"src_w": _weights(src, cfg), "tgt_w": _weights(tgt, cfg)}
-               if cfg.learned_trust else {})
+    judge_w = {"src_w": _weights(src, cfg), "tgt_w": _weights(tgt, cfg)} if cfg.learned_trust else {}
     if local_only and init is not None:
         seed_baseline = _verify.score_candidate_fast(
-            src.down, tgt.down, target_nns, init, cfg, origin="manual", **judge_w)
+            src.down, tgt.down, target_nns, init, cfg, origin="manual", **judge_w
+        )
         if use_vote:
             _apply_vote(seed_baseline, init, src_features, tgt_features, cfg, progress_cb=progress_cb)
         if cfg.seed_judge:
@@ -880,9 +953,13 @@ def register_pair(
             return {}
         d_m, d_deg = _pose_delta(init, transform)
         agree = cfg.proposal_agree.get(f"{src.name}|{tgt.name}", cfg.proposal_agree.get(f"{tgt.name}|{src.name}", 0))
-        return {"move_m": d_m, "move_deg": d_deg, "is_proposer": float(origin == "proposer"),
-                "proposer_agree": float(agree if origin == "proposer" else 0),
-                "fit_gain": verdict.surface_fit - (seed_baseline.surface_fit if seed_baseline is not None else 0.0)}
+        return {
+            "move_m": d_m,
+            "move_deg": d_deg,
+            "is_proposer": float(origin == "proposer"),
+            "proposer_agree": float(agree if origin == "proposer" else 0),
+            "fit_gain": verdict.surface_fit - (seed_baseline.surface_fit if seed_baseline is not None else 0.0),
+        }
 
     def consider(origin, refined):
         """The gates and the score for one refined candidate: ("ok", entry, verdict), or the gate that refused it."""
@@ -897,8 +974,7 @@ def register_pair(
                     return "bound", None, None
             elif d_m > cfg.candidate_bound_m or d_deg > cfg.candidate_bound_deg:
                 return "bound", None, None
-        verdict = _verify.score_candidate_fast(src.down, tgt.down, target_nns, transform, cfg, origin=origin,
-                                               **judge_w)
+        verdict = _verify.score_candidate_fast(src.down, tgt.down, target_nns, transform, cfg, origin=origin, **judge_w)
         seed_facts = _seed_facts(origin, transform, verdict)
         if use_vote:
             _apply_vote(verdict, transform, src_features, tgt_features, cfg, progress_cb=progress_cb)
@@ -913,7 +989,7 @@ def register_pair(
         return "ok", (origin, transform, fitness, rmse, ncorr, tilt), verdict
 
     refusals = {"tilt": 0, "bound": 0, "vote": 0}
-    scored = []                                         # every surviving candidate's verdict, for score.confidence()
+    scored = []  # every surviving candidate's verdict, for score.confidence()
     use_gpu_screen = local_only and cfg.use_gpu_ladder
     if use_gpu_screen:
         report(f"GPU screening {len(candidates)} candidate(s)")
@@ -962,24 +1038,33 @@ def register_pair(
                 ladders += 1
                 status, entry, verdict = consider(candidates[k][0], refined)
                 if status != "ok":
-                    continue                                # the full ladder disagrees with the screen: try the next one
+                    continue  # the full ladder disagrees with the screen: try the next one
                 res.gpu_verified += 1
                 if best is None or verdict.vote_score > best_vote_score:
                     best, best_verdict, best_vote_score, _best_k = entry, verdict, verdict.vote_score, k
-                    res.gpu_vs_cpu_cm = float(np.linalg.norm(np.asarray(screen[k][0])[:3, 3] - refined[0][:3, 3])) * 100.0
+                    res.gpu_vs_cpu_cm = (
+                        float(np.linalg.norm(np.asarray(screen[k][0])[:3, 3] - refined[0][:3, 3])) * 100.0
+                    )
     rejected_for_tilt, rejected_for_bound, rejected_for_vote = refusals["tilt"], refusals["bound"], refusals["vote"]
     res.confidence, res.confidence_why = _verify.confidence(sorted(scored, key=lambda v: -v.vote_score))
 
     if rejected_for_vote:
-        log.info("%s -> %s: %d candidate(s) discarded, a matched surface or "
-                  "corner disagreed geometrically",
-                  src.name, tgt.name, rejected_for_vote)
+        log.info(
+            "%s -> %s: %d candidate(s) discarded, a matched surface or corner disagreed geometrically",
+            src.name,
+            tgt.name,
+            rejected_for_vote,
+        )
 
     if rejected_for_bound:
-        log.info("%s -> %s: %d local candidate(s) discarded, further than "
-                  "%.2fm/%.1fdeg from the placement",
-                  src.name, tgt.name, rejected_for_bound,
-                  cfg.candidate_bound_m, cfg.candidate_bound_deg)
+        log.info(
+            "%s -> %s: %d local candidate(s) discarded, further than %.2fm/%.1fdeg from the placement",
+            src.name,
+            tgt.name,
+            rejected_for_bound,
+            cfg.candidate_bound_m,
+            cfg.candidate_bound_deg,
+        )
 
     if best is None:
         if local_only and (seed_baseline is not None or seed_outcome is not None):
@@ -1021,11 +1106,15 @@ def register_pair(
     if local_only and seed_baseline is not None and best is not None:
         # Judge the move on the detectors, not vote_score: vote_score includes surface_fit, which ICP improves almost
         # by definition.
-        evidence = (seed_baseline.n_planes_considered + seed_baseline.n_corners_considered
-                    + seed_baseline.n_edges_considered
-                    + best_verdict.n_planes_considered + best_verdict.n_corners_considered
-                    + best_verdict.n_edges_considered)
-        if cfg.seed_judge:                   # the trained judge's probabilities decide
+        evidence = (
+            seed_baseline.n_planes_considered
+            + seed_baseline.n_corners_considered
+            + seed_baseline.n_edges_considered
+            + best_verdict.n_planes_considered
+            + best_verdict.n_corners_considered
+            + best_verdict.n_edges_considered
+        )
+        if cfg.seed_judge:  # the trained judge's probabilities decide
             seed_value, best_value = seed_baseline.vote_score, best_vote_score
         elif evidence > 0:
             seed_value, best_value = seed_baseline.detector_score, best_verdict.detector_score
@@ -1053,15 +1142,23 @@ def register_pair(
             res.reason = (
                 "kept your placement - no wall, corner or edge could be matched "
                 "between these two scans at all, so there is no evidence to move it on"
-                if evidence == 0 and use_vote else
-                f"kept your placement - the best candidate scored "
+                if evidence == 0 and use_vote
+                else f"kept your placement - the best candidate scored "
                 f"{best_value:.4f} against your own {seed_value:.4f}, not the "
                 f"{cfg.min_improvement_frac:.0%} better it needs to be worth moving"
             )
-            res.why = (_why.KEPT_NO_EVIDENCE if evidence == 0 and use_vote else
-                       _why.kept_no_better(best_value, seed_value, cfg.min_improvement_frac))
-            log.info("%s -> %s: declined, nothing beat the placement (%.4f vs %.4f)",
-                     src.name, tgt.name, best_value, seed_value)
+            res.why = (
+                _why.KEPT_NO_EVIDENCE
+                if evidence == 0 and use_vote
+                else _why.kept_no_better(best_value, seed_value, cfg.min_improvement_frac)
+            )
+            log.info(
+                "%s -> %s: declined, nothing beat the placement (%.4f vs %.4f)",
+                src.name,
+                tgt.name,
+                best_value,
+                seed_value,
+            )
             return res
         res.seed_score = seed_baseline.vote_score
         res.best_candidate_score = best_vote_score
@@ -1084,20 +1181,22 @@ def register_pair(
             # are actually comparable.
             ct, cf, cr, cn = _score(src, tgt, np.asarray(colored.transformation), cfg, local_only=local_only)
             ctilt = tilt_of(ct)
-            improved = (surface_fit_at(ct) >= surface_fit_at(transform)
-                        and not (cfg.assume_level and ctilt > cfg.max_tilt_deg))
+            improved = surface_fit_at(ct) >= surface_fit_at(transform) and not (
+                cfg.assume_level and ctilt > cfg.max_tilt_deg
+            )
             if improved:
                 transform, fitness, rmse, ncorr, tilt = ct, cf, cr, cn, ctilt
                 method = "colored+" + cfg.icp_method
             else:
-                log.info("%s -> %s: colored ICP did not improve, keeping geometric",
-                         src.name, tgt.name)
+                log.info("%s -> %s: colored ICP did not improve, keeping geometric", src.name, tgt.name)
 
     if cfg.full_res_refine:
         if src_scan is None or tgt_scan is None:
-            log.warning("%s -> %s: full_res_refine is on but no full-resolution "
-                        "scans were supplied, skipping the stage",
-                        src.name, tgt.name)
+            log.warning(
+                "%s -> %s: full_res_refine is on but no full-resolution scans were supplied, skipping the stage",
+                src.name,
+                tgt.name,
+            )
         else:
             report("full-resolution refine")
             refined = full_res_refine(src_scan, tgt_scan, transform, cfg)
@@ -1105,14 +1204,16 @@ def register_pair(
                 # Re-score at the same voxel-level threshold as the rest of this function, so "improved" means one thing.
                 rt, rf, rr, rn = _score(src, tgt, refined, cfg, local_only=local_only)
                 rtilt = tilt_of(rt)
-                improved = (surface_fit_at(rt) >= surface_fit_at(transform)
-                            and not (cfg.assume_level and rtilt > cfg.max_tilt_deg))
+                improved = surface_fit_at(rt) >= surface_fit_at(transform) and not (
+                    cfg.assume_level and rtilt > cfg.max_tilt_deg
+                )
                 if improved:
                     transform, fitness, rmse, ncorr, tilt = rt, rf, rr, rn, rtilt
                     method = method + "+full_res"
                 else:
-                    log.info("%s -> %s: full-resolution refine did not improve, "
-                             "keeping the prior result", src.name, tgt.name)
+                    log.info(
+                        "%s -> %s: full-resolution refine did not improve, keeping the prior result", src.name, tgt.name
+                    )
 
     res.transform = transform
     res.fitness = fitness
@@ -1125,21 +1226,29 @@ def register_pair(
     res.vote_rejected_count = rejected_for_vote
     if use_vote and best_verdict is not None:
         # Only when the vote ran: best_verdict's defaults would otherwise read as "ran and found nothing".
-        for name in ("n_planes_considered", "n_corners_considered", "n_edges_considered", "n_openings_considered",
-                     "n_landmarks_considered", "plane_agreement", "corner_agreement", "edge_agreement",
-                     "opening_agreement", "landmark_agreement", "surface_fit", "detector_score"):
+        for name in (
+            "n_planes_considered",
+            "n_corners_considered",
+            "n_edges_considered",
+            "n_openings_considered",
+            "n_landmarks_considered",
+            "plane_agreement",
+            "corner_agreement",
+            "edge_agreement",
+            "opening_agreement",
+            "landmark_agreement",
+            "surface_fit",
+            "detector_score",
+        ):
             setattr(res, f"vote_{name}", getattr(best_verdict, name))
         res.vote_score = best_verdict.vote_score
     if rejected_for_tilt:
-        log.info("%s -> %s: %d candidate(s) discarded as tilted",
-                 src.name, tgt.name, rejected_for_tilt)
+        log.info("%s -> %s: %d candidate(s) discarded as tilted", src.name, tgt.name, rejected_for_tilt)
 
     ratio = None
-    if (cfg.relative_fitness_gate_enabled and local_only
-            and src_scan is not None and tgt_scan is not None):
+    if cfg.relative_fitness_gate_enabled and local_only and src_scan is not None and tgt_scan is not None:
         # At the scored transform, full resolution, at the final ladder radius.
-        achievable = achievable_overlap_frac(
-            src_scan, tgt_scan, transform, cfg.voxel_size * cfg.icp_distance_mult, cfg)
+        achievable = achievable_overlap_frac(src_scan, tgt_scan, transform, cfg.voxel_size * cfg.icp_distance_mult, cfg)
         res.achievable_frac = achievable
         if achievable > 0:
             ratio = fitness / achievable
@@ -1147,20 +1256,20 @@ def register_pair(
 
     if ratio is not None:
         fitness_reject_reason = (
-            None if ratio >= cfg.relative_fitness_min_ratio else
-            f"fitness/achievable {ratio:.3f} < min {cfg.relative_fitness_min_ratio} "
-            f"(raw fitness {fitness:.3f}, achievable {achievable:.3f})")
+            None
+            if ratio >= cfg.relative_fitness_min_ratio
+            else f"fitness/achievable {ratio:.3f} < min {cfg.relative_fitness_min_ratio} "
+            f"(raw fitness {fitness:.3f}, achievable {achievable:.3f})"
+        )
         fitness_why = _why.too_few_of_possible(src.name, tgt.name, ratio, cfg.relative_fitness_min_ratio)
     else:
-        fitness_reject_reason = (
-            None if fitness >= cfg.min_fitness else
-            f"fitness {fitness:.3f} < min {cfg.min_fitness}")
+        fitness_reject_reason = None if fitness >= cfg.min_fitness else f"fitness {fitness:.3f} < min {cfg.min_fitness}"
         fitness_why = _why.too_few_on_surface(src.name, tgt.name, fitness, cfg.min_fitness)
 
     # The overlap gate runs last and is skipped (not failed) without full-resolution scans.
     reject_reason = _reject_reason_from_gates(
-        res, fitness_reject_reason, fitness, rmse, ncorr, transform,
-        src_scan, tgt_scan, cfg, fitness_why)
+        res, fitness_reject_reason, fitness, rmse, ncorr, transform, src_scan, tgt_scan, cfg, fitness_why
+    )
 
     if reject_reason is not None:
         # Seeded runs: failing the gates falls back to the seed; keeping the placement is never a rejection.
@@ -1171,8 +1280,12 @@ def register_pair(
                 refined_seed = _score(src, tgt, manual_start, cfg, local_only=True)
                 seed_outcome = (*refined_seed, tilt_of(refined_seed[0]))
         if local_only and seed_outcome is not None:
-            log.info("%s -> %s: local candidate rejected (%s), keeping the placement instead",
-                      src.name, tgt.name, reject_reason)
+            log.info(
+                "%s -> %s: local candidate rejected (%s), keeping the placement instead",
+                src.name,
+                tgt.name,
+                reject_reason,
+            )
             transform, fitness, rmse, ncorr, tilt = seed_outcome
             res.transform, res.fitness, res.rmse = transform, fitness, rmse
             res.n_correspondences, res.tilt_deg = ncorr, tilt
@@ -1188,8 +1301,10 @@ def register_pair(
                 res.why = _why.kept_exactly(res.why)
             else:
                 res.method, res.seeded_from = "refined_seed", "manual"
-                res.reason = (f"your placement refined by {d_m:.2f} m and {d_deg:.1f} degrees; the search's best "
-                              f"other position failed a quality check ({reject_reason}), so check this pair")
+                res.reason = (
+                    f"your placement refined by {d_m:.2f} m and {d_deg:.1f} degrees; the search's best "
+                    f"other position failed a quality check ({reject_reason}), so check this pair"
+                )
                 res.why = _why.kept_and_fine_tuned(d_m, d_deg, res.why)
             return res
         res.reason = reject_reason

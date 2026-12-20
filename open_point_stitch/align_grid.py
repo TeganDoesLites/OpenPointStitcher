@@ -18,6 +18,7 @@ scans, and where they agree, cut finer boxes there and line those up.
 
 Scores are normalised cross-correlations (1.0 = the overlapping boxes match exactly), so they compare across guesses.
 """
+
 from __future__ import annotations
 
 import logging
@@ -32,25 +33,25 @@ from .prepare import thin_rng
 
 log = logging.getLogger(__name__)
 
-BANDS_M = (0.0, 0.15, 1.0, 2.0, 99.0)    # floor | low | middle | high
-BAND_WEIGHT = (0.5, 1.0, 1.0, 1.0)        # the floor's outline counts, but walls and above say more
+BANDS_M = (0.0, 0.15, 1.0, 2.0, 99.0)  # floor | low | middle | high
+BAND_WEIGHT = (0.5, 1.0, 1.0, 1.0)  # the floor's outline counts, but walls and above say more
 COARSE_CELL_M = 0.40
 COARSE_YAW_STEP_DEG = 2.0
 REFINE_CELLS_M = (0.20, 0.10, 0.05)
-REFINE_SHIFT_CELLS = 3                    # at each finer level, look this many boxes either side of the last answer
+REFINE_SHIFT_CELLS = 3  # at each finer level, look this many boxes either side of the last answer
 OVERLAP_MARGIN_M = 1.0
-KEEP_PEAKS = 12                           # coarse guesses carried into refinement
-DISTINCT_SHIFT_M = 1.0                    # two guesses this close in shift ...
-DISTINCT_YAW_DEG = 6.0                    # ... and turn are the same answer
+KEEP_PEAKS = 12  # coarse guesses carried into refinement
+DISTINCT_SHIFT_M = 1.0  # two guesses this close in shift ...
+DISTINCT_YAW_DEG = 6.0  # ... and turn are the same answer
 MAX_POINTS = 60000
 MIN_POINTS = 200
 
 
 @dataclass
 class GridGuess:
-    yaw: float            # radians, about vertical, applied to the levelled source
-    shift: np.ndarray     # (2,) plan shift after the turn
-    score: float          # normalised cross-correlation over the overlap
+    yaw: float  # radians, about vertical, applied to the levelled source
+    shift: np.ndarray  # (2,) plan shift after the turn
+    score: float  # normalised cross-correlation over the overlap
 
 
 def _yaw2(a: float) -> np.ndarray:
@@ -113,7 +114,7 @@ def _coarse(sp: np.ndarray, sb: np.ndarray, tp: np.ndarray, tb: np.ndarray, cell
     t_lo = tp[:, :2].min(axis=0)
     t_shape = tuple(np.ceil((tp[:, :2].max(axis=0) - t_lo) / cell).astype(int) + 1)
     r_src = float(np.linalg.norm(sp[:, :2], axis=1).max())
-    s_n = int(np.ceil(2 * r_src / cell)) + 1                  # the turned source always fits a square this wide
+    s_n = int(np.ceil(2 * r_src / cell)) + 1  # the turned source always fits a square this wide
     size = (t_shape[0] + s_n, t_shape[1] + s_n)
     tgt = _raster(tp[:, :2], tb, t_lo, t_shape, cell)
     tgt_fft = np.fft.rfft2(tgt, s=size, axes=(1, 2))
@@ -132,16 +133,20 @@ def _coarse(sp: np.ndarray, sb: np.ndarray, tp: np.ndarray, tb: np.ndarray, cell
     found.sort(key=lambda g: -g.score)
     kept: list[GridGuess] = []
     for g in found:
-        if all(np.linalg.norm(g.shift - h.shift) > DISTINCT_SHIFT_M
-               or abs((np.rad2deg(g.yaw - h.yaw) + 180) % 360 - 180) > DISTINCT_YAW_DEG for h in kept):
+        if all(
+            np.linalg.norm(g.shift - h.shift) > DISTINCT_SHIFT_M
+            or abs((np.rad2deg(g.yaw - h.yaw) + 180) % 360 - 180) > DISTINCT_YAW_DEG
+            for h in kept
+        ):
             kept.append(g)
         if len(kept) >= KEEP_PEAKS:
             break
     return kept
 
 
-def _refine(g: GridGuess, sp: np.ndarray, sb: np.ndarray, tp: np.ndarray, tb: np.ndarray,
-            yaw_step_deg: float) -> GridGuess:
+def _refine(
+    g: GridGuess, sp: np.ndarray, sb: np.ndarray, tp: np.ndarray, tb: np.ndarray, yaw_step_deg: float
+) -> GridGuess:
     yaw, shift, step = g.yaw, g.shift.copy(), np.deg2rad(yaw_step_deg) / 2
     score = g.score
     for cell in REFINE_CELLS_M:
@@ -197,8 +202,10 @@ def grid_guesses(sp: np.ndarray, tp: np.ndarray, top_k: int = 3, seed: int = 0) 
     refined.sort(key=lambda g: -g.score)
     out: list[GridGuess] = []
     for g in refined:
-        if all(np.linalg.norm(g.shift - h.shift) > 0.3 or abs((np.rad2deg(g.yaw - h.yaw) + 180) % 360 - 180) > 2
-               for h in out):
+        if all(
+            np.linalg.norm(g.shift - h.shift) > 0.3 or abs((np.rad2deg(g.yaw - h.yaw) + 180) % 360 - 180) > 2
+            for h in out
+        ):
             out.append(g)
         if len(out) >= top_k:
             break
@@ -228,7 +235,7 @@ def grid_candidates(src_down, tgt_down, top_k: int = 3, seed: int = 0) -> list[n
 # finer boxes and the best refined score is the pair's score. Coarse scores alone barely rank pairs: at 40 cm boxes,
 # with every turn and shift tried, two unrelated rooms line up about as well as two halves of one room. At 5 cm a
 # chance match falls apart and a true one holds.
-SCREEN_REFINE = 4                         # coarse guesses refined per pair
+SCREEN_REFINE = 4  # coarse guesses refined per pair
 SCREEN_MAX_POINTS = 30000
 
 
@@ -252,8 +259,9 @@ def screen_score(sp: np.ndarray, tp: np.ndarray) -> float:
     return round(float(best), 4)
 
 
-def screen_pairs(points: list[np.ndarray], pairs: list[tuple[int, int]], k: int,
-                 progress_cb=None) -> tuple[list[tuple[int, int]], dict[tuple[int, int], float]]:
+def screen_pairs(
+    points: list[np.ndarray], pairs: list[tuple[int, int]], k: int, progress_cb=None
+) -> tuple[list[tuple[int, int]], dict[tuple[int, int], float]]:
     """Keep, for each scan, its k best-scoring partners among `pairs`, then add the best pairs that join any
     separate groups, so every scan the full pair list connects stays connected. Returns (kept pairs in the input's
     order, score of every screened pair). k <= 0 keeps every pair unscored."""
@@ -264,7 +272,7 @@ def screen_pairs(points: list[np.ndarray], pairs: list[tuple[int, int]], k: int,
         scores[(i, j)] = screen_score(points[i], points[j])
         if progress_cb:
             progress_cb(n, len(pairs))
-    ranked = sorted(pairs, key=lambda p: (-scores[p], p))       # ties broken by index: deterministic
+    ranked = sorted(pairs, key=lambda p: (-scores[p], p))  # ties broken by index: deterministic
     keep: set[tuple[int, int]] = set()
     per_scan: dict[int, list[tuple[int, int]]] = {}
     for p in ranked:
@@ -282,7 +290,7 @@ def screen_pairs(points: list[np.ndarray], pairs: list[tuple[int, int]], k: int,
             break
         group_of = {scans[m]: g for g, members in enumerate(groups) for m in members}
         bridge = next((p for p in ranked if group_of[p[0]] != group_of[p[1]]), None)
-        if bridge is None:                                     # the full list itself is in pieces
+        if bridge is None:  # the full list itself is in pieces
             break
         keep.add(bridge)
     return [p for p in pairs if p in keep], scores

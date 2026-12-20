@@ -1,4 +1,5 @@
 """wall_checks.py: wall thickness, bent scans, and walls corrected by hand."""
+
 from __future__ import annotations
 
 import os
@@ -9,8 +10,18 @@ import numpy as np
 from open_point_stitch.placement import Placement  # noqa: E402
 from open_point_stitch.pts_file import Scan  # noqa: E402
 from open_point_stitch.wall_checks import (  # noqa: E402
-    _segments, apply_wall_edits, as_report, edits_by_scan, find_bent_scans, find_wall, frozen, group_walls,
-    measure_walls, summarise, with_wall_edits)
+    _segments,
+    apply_wall_edits,
+    as_report,
+    edits_by_scan,
+    find_bent_scans,
+    find_wall,
+    frozen,
+    group_walls,
+    measure_walls,
+    summarise,
+    with_wall_edits,
+)
 
 
 # --- wall thickness: scans that agree read as a sheet, scans that do not as a band ---------------------------------
@@ -29,7 +40,20 @@ def _wall_scan(name: str, wall_y_local: float, seed: int, along=(0.0, 10.0)) -> 
 
 
 def _payload(wall_y_local: float, along=(0.0, 10.0)) -> dict:
-    return {"walls": [{"i": 0, "x1": along[0], "y1": wall_y_local, "x2": along[1], "y2": wall_y_local, "len": along[1] - along[0], "h": 3.0, "pts": 30000}]}
+    return {
+        "walls": [
+            {
+                "i": 0,
+                "x1": along[0],
+                "y1": wall_y_local,
+                "x2": along[1],
+                "y2": wall_y_local,
+                "len": along[1] - along[0],
+                "h": 3.0,
+                "pts": 30000,
+            }
+        ]
+    }
 
 
 def _scene(offsets_and_sides):
@@ -38,7 +62,7 @@ def _scene(offsets_and_sides):
     for k, (name, offset, side) in enumerate(offsets_and_sides):
         # A scan on the -y side stands at y = -3 and sees the wall 3 m ahead; on the +y side, at y = +3 and 3 m behind.
         stand = -3.0 * side
-        wall_local = (offset - stand)
+        wall_local = offset - stand
         scans.append(_wall_scan(name, wall_local, k))
         placements[name] = Placement(name=name, ty=stand)
         payloads[name] = _payload(wall_local)
@@ -71,7 +95,7 @@ def test_scans_that_agree_read_as_a_thin_sheet():
 def test_scans_that_disagree_read_as_a_band_and_the_report_says_by_how_much_each():
     scans, placements, payloads = _scene([("A", 0.0, -1), ("B", 0.08, -1)])
     r = measure_walls(scans, placements, payloads)[0]
-    assert 3.0 < r.thickness_in < 4.0, r.thickness_in                   # 8 cm apart, in inches
+    assert 3.0 < r.thickness_in < 4.0, r.thickness_in  # 8 cm apart, in inches
     offsets = {s.scan: s.offset_in for s in r.scans}
     assert abs(offsets["A"] + 0.04 / INCH) < 0.3 and abs(offsets["B"] - 0.04 / INCH) < 0.3, offsets
     assert r.body_in is None and abs(r.length_m - 9.6) < 0.2
@@ -89,10 +113,11 @@ def _wall_with_furniture(furniture_y: float, furniture_points: int):
     front of the face it sees."""
     rng = np.random.default_rng(11)
     wall = _box_face(rng, 0.0, (0, 8), (0, 2.6), 30000)
-    wall = wall[~((wall[:, 0] > 3) & (wall[:, 0] < 6) & (wall[:, 2] < 0.9))]           # hidden behind the sofa
+    wall = wall[~((wall[:, 0] > 3) & (wall[:, 0] < 6) & (wall[:, 2] < 0.9))]  # hidden behind the sofa
     sofa = _box_face(rng, -furniture_y, (3, 6), (0.0, 0.9), furniture_points)
-    seat = np.column_stack([rng.uniform(3, 6, 8000), rng.uniform(-furniture_y - 0.6, -furniture_y, 8000),
-                            np.full(8000, 0.45)])
+    seat = np.column_stack(
+        [rng.uniform(3, 6, 8000), rng.uniform(-furniture_y - 0.6, -furniture_y, 8000), np.full(8000, 0.45)]
+    )
     floor = np.column_stack([rng.uniform(0, 8, 20000), rng.uniform(-3, 0, 20000), rng.normal(0, 0.003, 20000)])
     scans = [Scan(name="A", path="A.pts", points=np.vstack([wall, sofa, seat, floor]) + [0.0, 2.0, 0.0])]
     placements = {"A": Placement(name="A", ty=-2.0)}
@@ -129,8 +154,9 @@ def test_scans_that_saw_different_ends_of_a_slightly_skew_wall_still_agree():
     for scan, along in zip(scans, ((0.0, 5.5), (4.5, 10.0))):
         rng = np.random.default_rng(5)
         x = rng.uniform(*along, 30000)
-        wall = np.column_stack([x, -3.0 + np.tan(np.radians(0.3)) * (x - 5) + rng.normal(0, 0.005, len(x)),
-                                rng.uniform(0.0, 3.0, len(x))])
+        wall = np.column_stack(
+            [x, -3.0 + np.tan(np.radians(0.3)) * (x - 5) + rng.normal(0, 0.005, len(x)), rng.uniform(0.0, 3.0, len(x))]
+        )
         scan.points = np.vstack([wall, scan.points[30000:]])
     r = measure_walls(scans, placements, payloads)[0]
     assert len(r.scans) == 2 and r.thickness_in - r.surface_scatter_in < 0.15, (r.thickness_in, r.scans)
@@ -161,9 +187,13 @@ def _partition(thick=0.12, b_started_in_a=False):
     so where it started says the wrong face; its floor points say the right one."""
     rng = np.random.default_rng(3)
     scans, placements, payloads = [], {}, {}
-    for name, face, floor_y, stand in (("A", 0.0, (-3.0, 0.0), -2.0),
-                                       ("B", thick, (thick, 3.0 + thick), -1.0 if b_started_in_a else 2.0)):
-        wall = np.column_stack([rng.uniform(0, 8, 30000), face + rng.normal(0, 0.004, 30000), rng.uniform(0, 2.6, 30000)])
+    for name, face, floor_y, stand in (
+        ("A", 0.0, (-3.0, 0.0), -2.0),
+        ("B", thick, (thick, 3.0 + thick), -1.0 if b_started_in_a else 2.0),
+    ):
+        wall = np.column_stack(
+            [rng.uniform(0, 8, 30000), face + rng.normal(0, 0.004, 30000), rng.uniform(0, 2.6, 30000)]
+        )
         floor = np.column_stack([rng.uniform(0, 8, 20000), rng.uniform(*floor_y, 20000), rng.normal(0, 0.003, 20000)])
         pts = np.vstack([wall, floor]) - [0.0, stand, 0.0]
         scans.append(Scan(name=name, path=f"{name}.pts", points=pts))
@@ -187,9 +217,30 @@ def test_a_partition_seen_from_both_rooms_is_two_thin_faces_and_a_body():
 
 
 def test_a_wall_across_the_first_is_a_different_wall():
-    a = {"scan": "A", "a": np.array([0.0, 0.0]), "b": np.array([10.0, 0.0]), "u": np.array([1.0, 0.0]), "n": np.array([0.0, 1.0]), "length": 10.0}
-    b = {"scan": "B", "a": np.array([5.0, -2.0]), "b": np.array([5.0, 2.0]), "u": np.array([0.0, 1.0]), "n": np.array([-1.0, 0.0]), "length": 4.0}
-    c = {"scan": "C", "a": np.array([0.0, 0.1]), "b": np.array([10.0, 0.1]), "u": np.array([1.0, 0.0]), "n": np.array([0.0, 1.0]), "length": 10.0}
+    a = {
+        "scan": "A",
+        "a": np.array([0.0, 0.0]),
+        "b": np.array([10.0, 0.0]),
+        "u": np.array([1.0, 0.0]),
+        "n": np.array([0.0, 1.0]),
+        "length": 10.0,
+    }
+    b = {
+        "scan": "B",
+        "a": np.array([5.0, -2.0]),
+        "b": np.array([5.0, 2.0]),
+        "u": np.array([0.0, 1.0]),
+        "n": np.array([-1.0, 0.0]),
+        "length": 4.0,
+    }
+    c = {
+        "scan": "C",
+        "a": np.array([0.0, 0.1]),
+        "b": np.array([10.0, 0.1]),
+        "u": np.array([1.0, 0.0]),
+        "n": np.array([0.0, 1.0]),
+        "length": 10.0,
+    }
     placements = {k: Placement(name=k, tx=2.0, ty=-2.0) for k in "ABC"}
     groups = sorted(len(g) for g in group_walls([a, b, c], placements))
     assert groups == [1, 2], groups
@@ -243,7 +294,7 @@ def _scan(seed: int, stand, east_x=6.0, shift=(0.0, 0.0), east_low_only=False, u
         t = rng.uniform(0, 1, 20000)
         z = rng.uniform(0.0, 3.0, 20000)
         xy = a + np.outer(t, b - a)
-        if name == "east" and east_low_only:                 # only up to 2.2 m sits off; above it, the true wall
+        if name == "east" and east_low_only:  # only up to 2.2 m sits off; above it, the true wall
             xy[z > 2.2, 0] = 6.0 + shift[0]
         xy += rng.normal(0, 0.004, xy.shape)
         pts.append(np.column_stack([xy, z]))
@@ -273,18 +324,23 @@ def _two_rooms(thick=0.11):
     north and south walls on the way. Returns the run's verdicts by scan and the info dict."""
     rng = np.random.default_rng(7)
     xb = 6.0 + thick
-    floor_a = np.column_stack([rng.uniform(0, 6, 40000), rng.uniform(0, 4, 40000), rng.normal(0, .005, 40000)])
-    floor_b = np.column_stack([rng.uniform(xb, 10, 40000), rng.uniform(0, 4, 40000), rng.normal(0, .005, 40000)])
-    lines = {"west": [((0, 0), (6, 0)), ((0, 4), (6, 4)), ((0, 0), (0, 4)), ((6, 0), (6, 4))],
-             "east": [((0, 0), (6, 0)), ((0, 4), (6, 4)), ((xb, 0), (xb, 4)), ((10, 0), (10, 4))]}
+    floor_a = np.column_stack([rng.uniform(0, 6, 40000), rng.uniform(0, 4, 40000), rng.normal(0, 0.005, 40000)])
+    floor_b = np.column_stack([rng.uniform(xb, 10, 40000), rng.uniform(0, 4, 40000), rng.normal(0, 0.005, 40000)])
+    lines = {
+        "west": [((0, 0), (6, 0)), ((0, 4), (6, 4)), ((0, 0), (0, 4)), ((6, 0), (6, 4))],
+        "east": [((0, 0), (6, 0)), ((0, 4), (6, 4)), ((xb, 0), (xb, 4)), ((10, 0), (10, 4))],
+    }
     stands = {"west": np.array([2.0, 2.0]), "east": np.array([4.0, 2.0])}
     world, placements, payloads = {}, {}, {}
     for name, ls in lines.items():
-        floors = [floor_a] if name == "west" else [floor_a[floor_a[:, 0] < 4.5], floor_b]   # east crossed A's middle only
+        floors = (
+            [floor_a] if name == "west" else [floor_a[floor_a[:, 0] < 4.5], floor_b]
+        )  # east crossed A's middle only
         world[name] = np.vstack([_wall(rng, a, b) for a, b in ls] + floors)
         s = stands[name]
-        payloads[name] = {"walls": [{"x1": a[0] - s[0], "y1": a[1] - s[1], "x2": b[0] - s[0], "y2": b[1] - s[1]}
-                                    for a, b in ls]}
+        payloads[name] = {
+            "walls": [{"x1": a[0] - s[0], "y1": a[1] - s[1], "x2": b[0] - s[0], "y2": b[1] - s[1]} for a, b in ls]
+        }
         placements[name] = Placement(name=name, tx=float(s[0]), ty=float(s[1]))
     info: dict = {}
     return {v.scan: v for v in find_bent_scans(world, placements, payloads, info=info)}, info
@@ -332,7 +388,7 @@ def test_two_faces_of_one_wall_are_not_compared_when_the_floor_shows_which_face_
 
 
 def test_an_unreadable_face_one_wall_thick_off_says_maybe_the_other_side_not_bent():
-    v = _run(east_x=6.11)                                     # no floor: faces fall back to where each scan started
+    v = _run(east_x=6.11)  # no floor: faces fall back to where each scan started
     assert v["C"].kind == "other face", vars(v["C"])
     assert "other side of the same wall" in v["C"].text and "compared with A, B" in v["C"].text, v["C"].text
     assert "drifted" not in v["C"].text and "—" not in v["C"].text
@@ -354,19 +410,26 @@ def _doorway_rooms():
     cabinet (on a 15 cm plinth) standing just behind the partition. Faces at x = -0.06 (A's side) and +0.06 (B's side). World = local."""
     rng = np.random.default_rng(7)
 
-    def through_door(scan_xy, p):                   # the line from the scanner to p crosses x = 0 inside the doorway
+    def through_door(scan_xy, p):  # the line from the scanner to p crosses x = 0 inside the doorway
         t = (0.0 - scan_xy[0]) / (p[:, 0] - scan_xy[0])
         y = scan_xy[1] + t * (p[:, 1] - scan_xy[1])
         return (y > 1.6) & (y < 2.4)
 
     def room(side: int, scan_xy):
-        n = 12000                                     # ~400 floor points per m^2, as a 5 cm preview keeps
+        n = 12000  # ~400 floor points per m^2, as a 5 cm preview keeps
         own_floor = np.column_stack([side * rng.uniform(0.06, 4.0, n), rng.uniform(0, 4, n), rng.normal(0, 0.01, n)])
-        face = np.column_stack([np.full(4000, side * 0.06) + rng.normal(0, 0.005, 4000), rng.uniform(0, 4, 4000),
-                                rng.uniform(0, 2.6, 4000)])
+        face = np.column_stack(
+            [
+                np.full(4000, side * 0.06) + rng.normal(0, 0.005, 4000),
+                rng.uniform(0, 4, 4000),
+                rng.uniform(0, 2.6, 4000),
+            ]
+        )
         face = face[~((face[:, 1] > 1.6) & (face[:, 1] < 2.4) & (face[:, 2] < 2.1))]
         far_floor = np.column_stack([-side * rng.uniform(0.06, 4.0, n), rng.uniform(0, 4, n), rng.normal(0, 0.01, n)])
-        cabinet = np.column_stack([np.full(8000, -side * 0.45), rng.uniform(1.2, 2.7, 8000), rng.uniform(0.15, 2.2, 8000)])
+        cabinet = np.column_stack(
+            [np.full(8000, -side * 0.45), rng.uniform(1.2, 2.7, 8000), rng.uniform(0.15, 2.2, 8000)]
+        )
         seen = [p[through_door(np.array(scan_xy), p)] for p in (far_floor, cabinet)]
         return np.vstack([own_floor, face, *seen])
 
@@ -379,6 +442,7 @@ def _doorway_rooms():
 
 def test_the_floor_shows_which_face_each_scan_saw_through_a_doorway_with_a_cabinet_behind_it():
     from open_point_stitch.wall_checks import _face_from_points
+
     rooms = _doorway_rooms()
     seg_a, pts_a = rooms["A"]
     seg_b, pts_b = rooms["B"]
@@ -394,14 +458,19 @@ def test_the_floor_shows_which_face_each_scan_saw_through_a_doorway_with_a_cabin
 # --- walls corrected by hand in review -----------------------------------------------------------------------------
 
 
-WALLS = [{"i": 0, "x1": 0.0, "y1": 0.0, "x2": 6.0, "y2": 0.0}, {"i": 1, "x1": 6.0, "y1": 0.0, "x2": 6.0, "y2": 4.0},
-         {"i": 2, "x1": 2.0, "y1": 2.0, "x2": 3.0, "y2": 2.0}]          # wall 2: a false wall (a sofa back)
+WALLS = [
+    {"i": 0, "x1": 0.0, "y1": 0.0, "x2": 6.0, "y2": 0.0},
+    {"i": 1, "x1": 6.0, "y1": 0.0, "x2": 6.0, "y2": 4.0},
+    {"i": 2, "x1": 2.0, "y1": 2.0, "x2": 3.0, "y2": 2.0},
+]  # wall 2: a false wall (a sofa back)
 
 
 def test_delete_move_and_add_apply_in_order():
-    edits = [{"op": "delete", "at": [2.0, 2.0, 3.0, 2.0]},
-             {"op": "move", "at": [6.0, 0.0, 6.0, 4.0], "by": -0.12},     # left-hand normal of +y is -x: 12 cm out
-             {"op": "add", "wall": [0.0, 4.0, 6.0, 4.0]}]
+    edits = [
+        {"op": "delete", "at": [2.0, 2.0, 3.0, 2.0]},
+        {"op": "move", "at": [6.0, 0.0, 6.0, 4.0], "by": -0.12},  # left-hand normal of +y is -x: 12 cm out
+        {"op": "add", "wall": [0.0, 4.0, 6.0, 4.0]},
+    ]
     out, missed = apply_wall_edits(WALLS, edits)
     assert missed == 0 and len(out) == 3, (missed, out)
     assert [w["i"] for w in out] == [0, 1, -1], out
@@ -411,16 +480,18 @@ def test_delete_move_and_add_apply_in_order():
 
 
 def test_an_edit_still_finds_its_wall_after_the_scan_is_re_detected():
-    redetected = [{"i": 7, "x1": 0.1, "y1": 0.05, "x2": 5.8, "y2": 0.05}]     # renumbered, 5 cm over, a bit shorter
+    redetected = [{"i": 7, "x1": 0.1, "y1": 0.05, "x2": 5.8, "y2": 0.05}]  # renumbered, 5 cm over, a bit shorter
     assert find_wall(redetected, [0.0, 0.0, 6.0, 0.0]) == 0
-    assert find_wall(redetected, [0.0, 0.3, 6.0, 0.3]) is None                # 30 cm over: a different wall
-    assert find_wall(redetected, [0.0, 0.0, 0.0, 6.0]) is None                # crosswise: a different wall
+    assert find_wall(redetected, [0.0, 0.3, 6.0, 0.3]) is None  # 30 cm over: a different wall
+    assert find_wall(redetected, [0.0, 0.0, 0.0, 6.0]) is None  # crosswise: a different wall
 
 
 def test_setting_a_walls_ends_moves_both_ends_and_a_later_edit_finds_it_there():
     # End points dragged in X and Y.
-    edits = [{"op": "ends", "at": [0.0, 0.0, 6.0, 0.0], "wall": [-0.5, 0.1, 4.0, 0.1]},
-             {"op": "move", "at": [-0.5, 0.1, 4.0, 0.1], "by": 0.2}]
+    edits = [
+        {"op": "ends", "at": [0.0, 0.0, 6.0, 0.0], "wall": [-0.5, 0.1, 4.0, 0.1]},
+        {"op": "move", "at": [-0.5, 0.1, 4.0, 0.1], "by": 0.2},
+    ]
     out, missed = apply_wall_edits(WALLS, edits)
     assert missed == 0, out
     w = out[0]
@@ -446,17 +517,20 @@ def test_frozen_edits_give_the_same_walls_on_a_different_wall_finder_and_later_e
     before, _ = apply_wall_edits(WALLS, edits)
     kept = frozen(WALLS, edits, "test")
     assert len(kept) == 1 and kept[0]["op"] == "set", kept
-    newer = [{"i": 0, "x1": 0.0, "y1": 0.3, "x2": 2.0, "y2": 0.3}]          # a different finder, different walls
+    newer = [{"i": 0, "x1": 0.0, "y1": 0.3, "x2": 2.0, "y2": 0.3}]  # a different finder, different walls
     after, missed = apply_wall_edits(newer, kept + [{"op": "delete", "at": [6.0, 0.0, 6.0, 4.0]}])
     assert missed == 0 and len(after) == 2, after
-    assert [(w["x1"], w["y1"], w["x2"], w["y2"]) for w in after] == \
-        [(w["x1"], w["y1"], w["x2"], w["y2"]) for w in before if w["x1"] != 6.0 or w["x2"] != 6.0], after
-    assert [w.get("source") for w in after] == [None, "hand"], after      # a detected wall stays unlabelled
+    assert [(w["x1"], w["y1"], w["x2"], w["y2"]) for w in after] == [
+        (w["x1"], w["y1"], w["x2"], w["y2"]) for w in before if w["x1"] != 6.0 or w["x2"] != 6.0
+    ], after
+    assert [w.get("source") for w in after] == [None, "hand"], after  # a detected wall stays unlabelled
 
 
 def test_a_tag_says_what_a_wall_contains_follows_it_through_a_move_and_survives_freezing():
-    edits = [{"op": "tag", "at": [6.0, 0.0, 6.0, 4.0], "contains": ["door", "window"]},
-             {"op": "move", "at": [6.0, 0.0, 6.0, 4.0], "by": -0.12}]
+    edits = [
+        {"op": "tag", "at": [6.0, 0.0, 6.0, 4.0], "contains": ["door", "window"]},
+        {"op": "move", "at": [6.0, 0.0, 6.0, 4.0], "by": -0.12},
+    ]
     out, missed = apply_wall_edits(WALLS, edits)
     assert missed == 0 and out[1]["contains"] == ["door", "window"] and out[1]["source"] == "moved", out[1]
     cleared, _ = apply_wall_edits(WALLS, edits + [{"op": "tag", "at": [6.12, 0.0, 6.12, 4.0], "contains": []}])
@@ -475,11 +549,15 @@ def test_opening_a_project_freezes_edits_made_on_an_older_wall_finder_and_writes
     import tempfile
     import build_workspace
     from open_point_stitch.server import _freeze_wall_edits
+
     edits = [{"op": "delete", "at": [2.0, 2.0, 3.0, 2.0]}, {"op": "add", "wall": [0.0, 4.0, 6.0, 4.0]}]
     with tempfile.TemporaryDirectory() as tmp:
         cache = os.path.join(tmp, "cache")
         paths = {}
-        for name, version in (("old", build_workspace.WALL_FINDER_SINCE - 1), ("new", build_workspace.WALL_FINDER_SINCE)):
+        for name, version in (
+            ("old", build_workspace.WALL_FINDER_SINCE - 1),
+            ("new", build_workspace.WALL_FINDER_SINCE),
+        ):
             paths[name] = os.path.join(tmp, f"{name}.pts")
             with open(paths[name], "w") as fh:
                 fh.write("1\n0 0 0 -1 0 0 0\n")

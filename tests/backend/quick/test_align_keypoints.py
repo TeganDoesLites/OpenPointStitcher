@@ -1,4 +1,5 @@
 """The keypoint aligner's robust 4-DOF solver (align_keypoints) and its opt-in wiring."""
+
 from __future__ import annotations
 
 
@@ -7,18 +8,22 @@ import numpy as np
 from open_point_stitch.lib.poses import yaw_matrix3
 import open3d as o3d
 
-from open_point_stitch.align_keypoints import (consistency_graph, greedy_clique, keypoint_candidates,  # noqa: E402
-                                               solve_4dof)
+from open_point_stitch.align_keypoints import (
+    consistency_graph,
+    greedy_clique,
+    keypoint_candidates,  # noqa: E402
+    solve_4dof,
+)
 from open_point_stitch.config import PipelineConfig  # noqa: E402
 
 
 def test_solver_survives_mostly_wrong_matches():
     rng = np.random.default_rng(3)
-    n_good, n_bad = 40, 160                      # 80% of matches wrong
+    n_good, n_bad = 40, 160  # 80% of matches wrong
     a = rng.uniform([-4, -4, 0], [4, 4, 2.5], (n_good + n_bad, 3))
     r, t = yaw_matrix3(37.0), np.array([1.2, -0.7, 0.05])
     b = a @ r.T + t + rng.normal(0, 0.01, a.shape)
-    b[n_good:] = rng.uniform([-6, -6, 0], [6, 6, 2.5], (n_bad, 3))   # wrong matches land anywhere
+    b[n_good:] = rng.uniform([-6, -6, 0], [6, 6, 2.5], (n_bad, 3))  # wrong matches land anywhere
     sol = solve_4dof(a, b, noise=0.03)
     assert sol is not None
     assert abs(np.degrees(sol.yaw) - 37.0) < 0.5
@@ -40,7 +45,7 @@ def test_yaw_near_the_seam():
 
 def test_consistency_uses_height_difference():
     a = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 1.0]])
-    b = np.array([[0, 0, 0], [0, 1, 0], [1, 0, 0.0]])    # third match: plan distance fine, height wrong
+    b = np.array([[0, 0, 0], [0, 1, 0], [1, 0, 0.0]])  # third match: plan distance fine, height wrong
     g = consistency_graph(a, b, 0.02)
     assert g[0, 1] and not g[0, 2]
     assert len(greedy_clique(g)[0]) == 2
@@ -55,8 +60,15 @@ def _room(seed=0):
     """A 6 x 4 x 2.6 m room with an alcove, sampled like a phone scan, plus a box of furniture."""
     rng = np.random.default_rng(seed)
     pts = []
-    for x0, x1, y0, y1 in ((0, 6, 0, 0), (0, 6, 4, 4), (0, 0, 0, 4), (6, 6, 0, 2.5), (6, 7, 2.5, 2.5),
-                           (7, 7, 2.5, 4), (6, 7, 4, 4)):
+    for x0, x1, y0, y1 in (
+        (0, 6, 0, 0),
+        (0, 6, 4, 4),
+        (0, 0, 0, 4),
+        (6, 6, 0, 2.5),
+        (6, 7, 2.5, 2.5),
+        (7, 7, 2.5, 4),
+        (6, 7, 4, 4),
+    ):
         n = int(max(abs(x1 - x0), abs(y1 - y0)) * 900)
         u = rng.uniform(0, 1, n)
         pts.append(np.column_stack([x0 + (x1 - x0) * u, y0 + (y1 - y0) * u, rng.uniform(0, 2.6, n)]))
@@ -75,7 +87,8 @@ def _prep(points, voxel=0.05):
     down.estimate_normals(o3d.geometry.KDTreeSearchParamHybrid(radius=voxel * 2, max_nn=30))
     down.orient_normals_consistent_tangent_plane(k=10)
     fpfh = o3d.pipelines.registration.compute_fpfh_feature(
-        down, o3d.geometry.KDTreeSearchParamHybrid(radius=voxel * 5, max_nn=100))
+        down, o3d.geometry.KDTreeSearchParamHybrid(radius=voxel * 5, max_nn=100)
+    )
     return down, np.asarray(fpfh.data)
 
 

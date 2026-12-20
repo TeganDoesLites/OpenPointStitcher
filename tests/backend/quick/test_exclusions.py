@@ -7,22 +7,30 @@ from __future__ import annotations
 
 import numpy as np
 
-from open_point_stitch.exclusions import (excluded_mask, filter_scan, filter_scans, for_export,  # noqa: E402
-                                          payload_without_excluded)
+from open_point_stitch.exclusions import (
+    excluded_mask,
+    filter_scan,
+    filter_scans,
+    for_export,  # noqa: E402
+    payload_without_excluded,
+)
 from open_point_stitch.lib.poses import levelled_points, tilt_matrix3  # noqa: E402
 from open_point_stitch.placement import Exclusion  # noqa: E402
 from open_point_stitch.pts_file import Scan  # noqa: E402
 
 
 def _scan(name, points, colors=None, intensity=None):
-    return Scan(name=name, path=f"/fake/{name}.pts", points=np.asarray(points, dtype=float),
-               colors=None if colors is None else np.asarray(colors, dtype=float),
-               intensity=None if intensity is None else np.asarray(intensity, dtype=float))
+    return Scan(
+        name=name,
+        path=f"/fake/{name}.pts",
+        points=np.asarray(points, dtype=float),
+        colors=None if colors is None else np.asarray(colors, dtype=float),
+        intensity=None if intensity is None else np.asarray(intensity, dtype=float),
+    )
 
 
 def _region(scan, centroid, extent, n_points=1):
-    return Exclusion(id="e1", scan=scan, points=[], centroid=tuple(centroid),
-                     extent=tuple(extent), n_points=n_points)
+    return Exclusion(id="e1", scan=scan, points=[], centroid=tuple(centroid), extent=tuple(extent), n_points=n_points)
 
 
 def test_no_regions_masks_nothing():
@@ -56,8 +64,7 @@ def test_two_regions_union_not_just_the_last_one():
 
 
 def test_filter_scan_removes_the_right_points_keeps_colours_aligned():
-    scan = _scan("s", points=[[0, 0, 0], [10, 10, 10]],
-                colors=[[1, 0, 0], [0, 1, 0]], intensity=[-1, -1])
+    scan = _scan("s", points=[[0, 0, 0], [10, 10, 10]], colors=[[1, 0, 0], [0, 1, 0]], intensity=[-1, -1])
     out = filter_scan(scan, [_region("s", [0, 0, 0], [1, 1, 1])])
     assert out.n_points == 1
     assert out.points.tolist() == [[10, 10, 10]]
@@ -96,18 +103,28 @@ def test_filter_scans_only_touches_the_named_scan():
 
 
 # Outlines drawn in the review view: a plan view at 100 px per metre, y up the screen.
-PLAN_A = [[100, 0, 0, 500], [0, -100, 0, 400]]             # raw (x, y, z) -> screen px
-PLAN_B = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]]        # raw -> world: the scan placed at the origin
+PLAN_A = [[100, 0, 0, 500], [0, -100, 0, 400]]  # raw (x, y, z) -> screen px
+PLAN_B = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]]  # raw -> world: the scan placed at the origin
 
 
 def _review(shapes):
-    return Exclusion.from_dict({"id": "review-1", "scan": "a", "points": [], "centroid": [0, 0, 0],
-                                "extent": [100, 100, 100], "n_points": 0, "source": "review", "shapes": shapes})
+    return Exclusion.from_dict(
+        {
+            "id": "review-1",
+            "scan": "a",
+            "points": [],
+            "centroid": [0, 0, 0],
+            "extent": [100, 100, 100],
+            "n_points": 0,
+            "source": "review",
+            "shapes": shapes,
+        }
+    )
 
 
 def test_a_lasso_cuts_everything_inside_it_top_to_bottom_and_nothing_outside():
     pts = np.array([[1.0, 1.0, 0.0], [1.0, 1.0, 1.2], [1.0, 1.0, 2.5], [3.0, 1.0, 1.2], [1.4, 1.0, 1.0]])
-    poly = [[580, 280], [630, 280], [630, 330], [580, 330]]      # x 0.8 to 1.3 m, y 0.7 to 1.2 m
+    poly = [[580, 280], [630, 280], [630, 330], [580, 330]]  # x 0.8 to 1.3 m, y 0.7 to 1.2 m
     m = excluded_mask(pts, [_review([{"a": PLAN_A, "b": PLAN_B, "poly": poly}])])
     assert m.tolist() == [True, True, True, False, False], m
 
@@ -120,10 +137,18 @@ def test_the_slice_limits_that_were_on_keep_the_floor_and_ceiling():
 
 
 def test_a_brush_stroke_and_a_concave_outline_cut_only_what_they_cover():
-    pts = np.array([[0.0, 0.0, 1.0], [0.05, 0.0, 1.0], [0.3, 0.0, 1.0],      # brush at the origin, 10 px
-                    [2.5, 2.5, 1.0], [1.5, 2.5, 1.0], [1.5, 1.0, 1.0]])      # inside the L, its arm, the notch
+    pts = np.array(
+        [
+            [0.0, 0.0, 1.0],
+            [0.05, 0.0, 1.0],
+            [0.3, 0.0, 1.0],  # brush at the origin, 10 px
+            [2.5, 2.5, 1.0],
+            [1.5, 2.5, 1.0],
+            [1.5, 1.0, 1.0],
+        ]
+    )  # inside the L, its arm, the notch
     brush = {"a": PLAN_A, "b": PLAN_B, "circles": [[500, 400, 10]]}
-    ell = [[700, 400], [800, 400], [800, 100], [600, 100], [600, 200], [700, 200]]   # an L, notch at x 1-2, y 0-2
+    ell = [[700, 400], [800, 400], [800, 100], [600, 100], [600, 200], [700, 200]]  # an L, notch at x 1-2, y 0-2
     m = excluded_mask(pts, [_review([brush, {"a": PLAN_A, "b": PLAN_B, "poly": ell}])])
     assert m.tolist() == [True, True, False, True, True, False], m
 
@@ -131,7 +156,7 @@ def test_a_brush_stroke_and_a_concave_outline_cut_only_what_they_cover():
 def test_outlines_decide_and_the_drawing_box_does_not_and_survivors_keep_their_colours():
     pts = np.array([[1.0, 1.0, 1.0], [5.0, 5.0, 1.0], [6.0, 6.0, 1.0]])
     s = _scan("a", pts, colors=[[1, 1, 1], [2, 2, 2], [3, 3, 3]], intensity=[-1, -1, -1])
-    region = _review([{"a": PLAN_A, "b": PLAN_B, "circles": [[600, 300, 5]]}])   # the 100 m box covers all three
+    region = _review([{"a": PLAN_A, "b": PLAN_B, "circles": [[600, 300, 5]]}])  # the 100 m box covers all three
     out = filter_scan(s, [region])
     assert out.points.tolist() == [[5.0, 5.0, 1.0], [6.0, 6.0, 1.0]], out.points
     assert out.colors.tolist() == [[2, 2, 2], [3, 3, 3]] and out.intensity.tolist() == [-1, -1]
@@ -153,9 +178,16 @@ def test_preview_points_lose_exactly_the_raw_points_a_region_holds():
     raw = rng.uniform(-3, 3, (400, 3))
     level, floor_z = tilt_matrix3(3.0, -2.0, 0.0), 0.4
     lv = levelled_points(raw, level, floor_z)
-    payload = {"name": "A", "level_rotation": level.tolist(), "floor_z": floor_z,
-               "xy": lv[:, :2].ravel().tolist(), "h": lv[:, 2].tolist(), "rgb": list(range(400)),
-               "agreement": (np.arange(400) / 400).tolist(), "stairs": [0, 5, 6, 399]}
+    payload = {
+        "name": "A",
+        "level_rotation": level.tolist(),
+        "floor_z": floor_z,
+        "xy": lv[:, :2].ravel().tolist(),
+        "h": lv[:, 2].tolist(),
+        "rgb": list(range(400)),
+        "agreement": (np.arange(400) / 400).tolist(),
+        "stairs": [0, 5, 6, 399],
+    }
     region = _region("A", (0.0, 0.0, 0.0), (2.0, 2.0, 6.0))
     inside = excluded_mask(raw, [region])
     got = payload_without_excluded(payload, [region])

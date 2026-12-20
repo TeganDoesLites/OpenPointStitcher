@@ -1,5 +1,6 @@
 """Tests for jobs.py's job processes: a job runs in its own process and Cancel stops it at any point, worker processes and
 half-written files included, except once it is saving its results."""
+
 from __future__ import annotations
 
 import os
@@ -10,7 +11,7 @@ import time
 from job_harness import JobApp, launch
 
 
-ME = "test_job_process"            # this file, as the job processes import it
+ME = "test_job_process"  # this file, as the job processes import it
 
 
 # ---- stand-in jobs, run in the job's own process --------------------------------------------------------------
@@ -117,6 +118,7 @@ def test_a_job_that_fails_is_reported_as_failed():
 
 def test_cancel_while_previews_are_still_building_stops_before_any_process():
     import threading as _t
+
     with tempfile.TemporaryDirectory() as tmp:
         app = _App(tmp)
         app.build_events = {"a": _t.Event()}

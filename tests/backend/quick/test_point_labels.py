@@ -1,6 +1,7 @@
 """The point classifier (open_point_stitch/point_labels.py): its network runs as trained, every point of a scan gets
 an answer, the shipped model tells floor, ceiling, walls and a bed apart in a plain generated room, and the workspace offers
 person and animal labels."""
+
 from __future__ import annotations
 
 import os
@@ -28,8 +29,11 @@ def _room(rng, n=60000):
         sheet(n // 10, lambda u, x=x: np.column_stack([np.full(len(u), x), u[:, 0] * 5, u[:, 1] * 2.5]), "wall")
     for y in (0.0, 5.0):
         sheet(n // 12, lambda u, y=y: np.column_stack([u[:, 0] * 4, np.full(len(u), y), u[:, 1] * 2.5]), "wall")
-    sheet(n // 20, lambda u: np.column_stack([1.5 + u[:, 0] * 0.8, 2.0 + u[:, 1] * 1.6, np.full(len(u), 0.45)]),
-          "furniture")
+    sheet(
+        n // 20,
+        lambda u: np.column_stack([1.5 + u[:, 0] * 0.8, 2.0 + u[:, 1] * 1.6, np.full(len(u), 0.45)]),
+        "furniture",
+    )
     pts = np.concatenate(parts) + rng.normal(0, 0.004, (sum(len(p) for p in parts), 3))
     keep = ~((np.array(kinds) == "floor") & (pts[:, 0] > 1.5) & (pts[:, 0] < 2.3) & (pts[:, 1] > 2) & (pts[:, 1] < 3.6))
     colours = np.where(np.array(kinds)[:, None] == "floor", 0.55, 0.85) * np.ones((len(pts), 3))
@@ -38,8 +42,12 @@ def _room(rng, n=60000):
 
 def test_the_network_runs_as_written():
     rng = np.random.default_rng(1)
-    model = {"mean": [0.0] * 3, "scale": [1.0] * 3, "classes": ["a", "b"],
-             "layers": [[rng.normal(size=(3, 4)).tolist(), [0.0] * 4], [rng.normal(size=(4, 2)).tolist(), [0.0, 0.0]]]}
+    model = {
+        "mean": [0.0] * 3,
+        "scale": [1.0] * 3,
+        "classes": ["a", "b"],
+        "layers": [[rng.normal(size=(3, 4)).tolist(), [0.0] * 4], [rng.normal(size=(4, 2)).tolist(), [0.0, 0.0]]],
+    }
     x = rng.normal(size=(50, 3))
     want = np.maximum(x @ np.array(model["layers"][0][0]), 0) @ np.array(model["layers"][1][0])
     want = np.exp(want - want.max(axis=1, keepdims=True))

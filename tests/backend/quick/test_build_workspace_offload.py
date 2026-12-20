@@ -1,5 +1,6 @@
 """server.py builds previews (build_scan_payload_cached) in a worker process, not the request thread. The payload
 a scan's preview gets must be the same either way."""
+
 from __future__ import annotations
 
 import concurrent.futures
@@ -24,8 +25,7 @@ def test_offloaded_payload_is_identical_to_in_process():
 
         ctx = multiprocessing.get_context("spawn")
         with concurrent.futures.ProcessPoolExecutor(max_workers=1, mp_context=ctx) as pool:
-            offloaded, was_cached_off = pool.submit(
-                build_workspace.build_scan_payload_cached, path, cache_b).result()
+            offloaded, was_cached_off = pool.submit(build_workspace.build_scan_payload_cached, path, cache_b).result()
 
         assert not was_cached_inproc and not was_cached_off  # both a fresh build, not a cache hit
         assert inproc.keys() == offloaded.keys()
@@ -45,10 +45,8 @@ def test_a_second_call_through_the_pool_hits_the_cache():
 
         ctx = multiprocessing.get_context("spawn")
         with concurrent.futures.ProcessPoolExecutor(max_workers=1, mp_context=ctx) as pool:
-            first, was_cached_1 = pool.submit(
-                build_workspace.build_scan_payload_cached, path, cache_dir).result()
-            second, was_cached_2 = pool.submit(
-                build_workspace.build_scan_payload_cached, path, cache_dir).result()
+            first, was_cached_1 = pool.submit(build_workspace.build_scan_payload_cached, path, cache_dir).result()
+            second, was_cached_2 = pool.submit(build_workspace.build_scan_payload_cached, path, cache_dir).result()
 
         assert not was_cached_1 and was_cached_2
         assert first == second
@@ -67,11 +65,13 @@ def test_keeping_the_iphones_level_leaves_the_scan_unturned_and_still_finds_its_
         assert abs(p_kept["tilt"] - 2.0) < 0.5, f"the floor's own slope is still reported: {p_kept['tilt']}"
         assert abs(p_kept["floor_z"] - (-1.2 / np.cos(np.radians(2.0)))) < 0.02, p_kept["floor_z"]
         assert build_workspace.load_cached_payload(path, os.path.join(tmp, "a"), options=kept) == p_kept
-        assert build_workspace.load_cached_payload(path, os.path.join(tmp, "a"), options=plain) == p_plain, \
+        assert build_workspace.load_cached_payload(path, os.path.join(tmp, "a"), options=plain) == p_plain, (
             "the plain saved preview must survive next to the kept-level one"
+        )
         other = build_workspace.preview_options({}, keep_level_scans=["some other scan"])
-        assert build_workspace._cache_key(path, other) == build_workspace._cache_key(path, plain), \
+        assert build_workspace._cache_key(path, other) == build_workspace._cache_key(path, plain), (
             "another scan's switch must not invalidate this scan's saved preview"
+        )
 
 
 def test_levelling_off_for_the_project_keeps_every_scan_at_the_iphones_level():
@@ -89,16 +89,18 @@ def test_the_levelling_setting_reaches_the_worker_and_its_saved_preview_is_found
     # be passed in and be part of the cache key.
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "room.pts")
-        _write_room(path, 3, tip_deg=5.0)                     # the whole room tipped 5 degrees
+        _write_room(path, 3, tip_deg=5.0)  # the whole room tipped 5 degrees
         strict = build_workspace.preview_options({"level_tilt_deg": 3})
         loose = build_workspace.preview_options({})
         ctx = multiprocessing.get_context("spawn")
         with concurrent.futures.ProcessPoolExecutor(max_workers=1, mp_context=ctx) as pool:
-            p_strict, _ = pool.submit(build_workspace.build_scan_payload_cached, path, os.path.join(tmp, "a"), None, None,
-                                      strict).result()
-            p_loose, _ = pool.submit(build_workspace.build_scan_payload_cached, path, os.path.join(tmp, "b"), None, None,
-                                     loose).result()
-        assert abs(p_loose["tilt"] - 5.0) < 0.5, p_loose["tilt"]          # 15 degrees allowed: straightened
-        assert p_strict["tilt"] < 1.0, p_strict["tilt"]                    # 3 allowed: left as it is
+            p_strict, _ = pool.submit(
+                build_workspace.build_scan_payload_cached, path, os.path.join(tmp, "a"), None, None, strict
+            ).result()
+            p_loose, _ = pool.submit(
+                build_workspace.build_scan_payload_cached, path, os.path.join(tmp, "b"), None, None, loose
+            ).result()
+        assert abs(p_loose["tilt"] - 5.0) < 0.5, p_loose["tilt"]  # 15 degrees allowed: straightened
+        assert p_strict["tilt"] < 1.0, p_strict["tilt"]  # 3 allowed: left as it is
         assert build_workspace.load_cached_payload(path, os.path.join(tmp, "a"), options=strict) == p_strict
         assert build_workspace.load_cached_payload(path, os.path.join(tmp, "a"), options=loose) is None

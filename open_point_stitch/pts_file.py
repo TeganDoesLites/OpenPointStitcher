@@ -29,10 +29,10 @@ class Scan:
 
     name: str
     path: str
-    points: np.ndarray                      # (N, 3) float64, metres
-    colors: np.ndarray | None = None     # (N, 3) float64 in 0..1, or None
+    points: np.ndarray  # (N, 3) float64, metres
+    colors: np.ndarray | None = None  # (N, 3) float64 in 0..1, or None
     intensity: np.ndarray | None = None  # (N,) float64, or None
-    header_count: int | None = None      # what line 1 claimed
+    header_count: int | None = None  # what line 1 claimed
 
     @property
     def n_points(self) -> int:
@@ -141,7 +141,9 @@ def read_pts(path: str, name: str | None = None) -> Scan:
     if header_count is not None and header_count != points.shape[0]:
         log.warning(
             "%s: header claims %d points, parsed %d. Using the parsed count.",
-            path, header_count, points.shape[0],
+            path,
+            header_count,
+            points.shape[0],
         )
 
     # Drop NaN/inf rows in XYZ, colour or intensity; they break normal estimation downstream.
@@ -209,7 +211,8 @@ def write_pts(
         else:
             block = np.column_stack([points, inten, rgb.astype(np.float64)])
             np.savetxt(
-                fh, block,
+                fh,
+                block,
                 fmt=[xyz_fmt, xyz_fmt, xyz_fmt, "%g", "%d", "%d", "%d"],
                 delimiter=" ",
             )
@@ -218,6 +221,7 @@ def write_pts(
 def find_scans(folder: str, pattern: str = "*.pts") -> list[str]:
     """Return sorted .pts paths in a folder. Sorting keeps runs reproducible."""
     import glob
+
     paths = sorted(glob.glob(os.path.join(folder, pattern)))
     return paths
 
@@ -230,4 +234,3 @@ def load_folder(folder: str, pattern: str = "*.pts") -> list[Scan]:
     for p in paths:
         scans.append(read_pts(p))
     return scans
-

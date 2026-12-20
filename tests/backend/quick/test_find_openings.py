@@ -1,5 +1,6 @@
 """Tests for find_openings.py (doors and windows seen face-on), the openings vote in score.py, and that it can raise a
 candidate but never reject one. Synthetic walls only."""
+
 from __future__ import annotations
 
 
@@ -17,8 +18,15 @@ CFG = PipelineConfig()
 
 
 def _wall(length=6.0):
-    return Wall(normal=np.array([1.0, 0.0]), offset=0.0, support=50000, length=length, height=3.0,
-                centroid=np.array([0.0, length / 2, 1.5]), index=0)
+    return Wall(
+        normal=np.array([1.0, 0.0]),
+        offset=0.0,
+        support=50000,
+        length=length,
+        height=3.0,
+        centroid=np.array([0.0, length / 2, 1.5]),
+        index=0,
+    )
 
 
 def _wall_points(length=6.0, holes=(), floor=True, seed=0):
@@ -48,7 +56,9 @@ def test_a_door_and_a_window_are_found_with_their_sizes_and_places():
     window = next(o for o in found if o.kind == "window")
     assert abs(door.width - 0.9) <= 0.11 and abs(door.height - 2.1) <= 0.11 and door.sill == 0.0, door.describe()
     assert abs(door.along - 2.95) <= 0.12, door.describe()
-    assert abs(window.width - 1.0) <= 0.11 and abs(window.sill - 0.9) <= 0.11 and abs(window.height - 1.2) <= 0.16, window.describe()
+    assert abs(window.width - 1.0) <= 0.11 and abs(window.sill - 0.9) <= 0.11 and abs(window.height - 1.2) <= 0.16, (
+        window.describe()
+    )
     assert abs(window.along - 4.9) <= 0.12, window.describe()
     assert door.clear_fraction > 0.9 and door.bounded > 0.5
 
@@ -58,7 +68,7 @@ def test_a_solid_wall_has_no_openings():
 
 
 def test_where_the_wall_simply_stops_is_not_an_opening():
-    pts = _wall_points(holes=[(0.0, 0.9, 0.0, 3.0)])           # the wall starts at y = 0.9
+    pts = _wall_points(holes=[(0.0, 0.9, 0.0, 3.0)])  # the wall starts at y = 0.9
     assert find_wall_openings(pts, _wall(), 0.0) == []
 
 
@@ -67,7 +77,7 @@ def test_a_gap_too_narrow_to_be_a_door_is_ignored():
 
 
 def test_a_hole_with_no_wall_around_it_is_not_a_window():
-    pts = _wall_points(holes=[(2.0, 4.0, 0.9, 3.0)])            # open to the ceiling above, so nothing bounds it
+    pts = _wall_points(holes=[(2.0, 4.0, 0.9, 3.0)])  # open to the ceiling above, so nothing bounds it
     assert [o for o in find_wall_openings(pts, _wall(), 0.0) if o.kind == "window"] == []
 
 
@@ -75,7 +85,7 @@ def test_openings_are_also_placed_in_the_scans_raw_frame():
     tilt = np.radians(3.0)
     rot = np.array([[1, 0, 0], [0, np.cos(tilt), -np.sin(tilt)], [0, np.sin(tilt), np.cos(tilt)]])
     levelled = _wall_points(holes=[DOOR])
-    raw = levelled @ rot                                        # levelled = raw @ rot.T
+    raw = levelled @ rot  # levelled = raw @ rot.T
     found = scan_openings(raw, rot, 0.0, [_wall()])
     assert len(found) == 1
     o = found[0]
@@ -88,8 +98,21 @@ def test_openings_are_also_placed_in_the_scans_raw_frame():
 
 def test_another_kind_of_feature_can_be_registered_without_touching_anything_else():
     def alcoves(points, wall, floor_z):
-        return [Opening(kind="alcove", wall_index=wall.index, along=1.0, width=1.0, height=2.0, sill=0.0,
-                        centre=np.array([0.0, 1.0, 1.0]), normal=wall.normal, clear_fraction=1.0, bounded=1.0)]
+        return [
+            Opening(
+                kind="alcove",
+                wall_index=wall.index,
+                along=1.0,
+                width=1.0,
+                height=2.0,
+                sill=0.0,
+                centre=np.array([0.0, 1.0, 1.0]),
+                normal=wall.normal,
+                clear_fraction=1.0,
+                bounded=1.0,
+            )
+        ]
+
     find_openings.register_detector("alcoves", alcoves)
     try:
         kinds = {o.kind for o in find_openings.find_openings(_wall_points(holes=[DOOR]), [_wall()], 0.0)}
@@ -98,10 +121,31 @@ def test_another_kind_of_feature_can_be_registered_without_touching_anything_els
     assert kinds == {"door", "alcove"}, kinds
 
 
-def _opening(kind="door", position=(0.0, 0.0, 1.0), along=(0.0, 1.0, 0.0), across=(1.0, 0.0, 0.0), width=0.9, height=2.1, cohesion=0.9):
-    return Opening(kind=kind, wall_index=0, along=0.0, width=width, height=height, sill=0.0, centre=np.array(position),
-                   normal=np.array(across[:2]), clear_fraction=1.0, bounded=cohesion, position=np.array(position, dtype=float),
-                   direction=np.array(along, dtype=float), wall_normal=np.array(across, dtype=float), cohesion=cohesion)
+def _opening(
+    kind="door",
+    position=(0.0, 0.0, 1.0),
+    along=(0.0, 1.0, 0.0),
+    across=(1.0, 0.0, 0.0),
+    width=0.9,
+    height=2.1,
+    cohesion=0.9,
+):
+    return Opening(
+        kind=kind,
+        wall_index=0,
+        along=0.0,
+        width=width,
+        height=height,
+        sill=0.0,
+        centre=np.array(position),
+        normal=np.array(across[:2]),
+        clear_fraction=1.0,
+        bounded=cohesion,
+        position=np.array(position, dtype=float),
+        direction=np.array(along, dtype=float),
+        wall_normal=np.array(across, dtype=float),
+        cohesion=cohesion,
+    )
 
 
 def _features(*openings):
@@ -120,14 +164,16 @@ def test_the_same_door_seen_from_two_scans_agrees_at_the_true_transform():
     truth = _yaw(30.0, (4.0, -2.0, 0.0))
     a = _opening(position=(1.0, 2.0, 1.0))
     p = truth[:3, :3] @ a.position + truth[:3, 3]
-    b = _opening(position=tuple(p), along=tuple(truth[:3, :3] @ a.direction), across=tuple(truth[:3, :3] @ a.wall_normal))
+    b = _opening(
+        position=tuple(p), along=tuple(truth[:3, :3] @ a.direction), across=tuple(truth[:3, :3] @ a.wall_normal)
+    )
     agree, n = opening_agreement(truth, _features(a), _features(b), CFG)
     assert n == 1 and agree > 0.99, (agree, n)
 
 
 def test_a_wall_thickness_across_the_wall_is_not_held_against_a_candidate():
     a = _opening(position=(0.0, 2.0, 1.0))
-    b = _opening(position=(0.25, 2.0, 1.0))                     # 25 cm across the wall: the other side of it
+    b = _opening(position=(0.25, 2.0, 1.0))  # 25 cm across the wall: the other side of it
     agree, n = opening_agreement(np.eye(4), _features(a), _features(b), CFG)
     assert n == 1 and agree > 0.99, (agree, n)
 
@@ -148,8 +194,14 @@ def test_a_half_turn_puts_the_door_somewhere_else():
 
 def test_a_window_does_not_match_a_door_and_a_different_size_does_not_match():
     a = _opening(position=(0.0, 2.0, 1.0))
-    assert opening_agreement(np.eye(4), _features(a), _features(_opening(kind="window", position=(0.0, 2.0, 1.0))), CFG)[1] == 0
-    assert opening_agreement(np.eye(4), _features(a), _features(_opening(position=(0.0, 2.0, 1.0), width=1.6)), CFG)[1] == 0
+    assert (
+        opening_agreement(np.eye(4), _features(a), _features(_opening(kind="window", position=(0.0, 2.0, 1.0))), CFG)[1]
+        == 0
+    )
+    assert (
+        opening_agreement(np.eye(4), _features(a), _features(_opening(position=(0.0, 2.0, 1.0), width=1.6)), CFG)[1]
+        == 0
+    )
 
 
 def test_a_weak_opening_is_ignored():

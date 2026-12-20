@@ -1,4 +1,5 @@
 """The pair screen (OPS-09): score every pair cheaply, try only each scan's best partners, keep the graph connected."""
+
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -82,6 +83,7 @@ def test_bridges_groups_the_top_k_leaves_apart():
     pairs = [(0, 1), (2, 3), (0, 2), (1, 3)]
     fake = {(0, 1): 0.9, (2, 3): 0.9, (0, 2): 0.2, (1, 3): 0.3}
     import open_point_stitch.align_grid as G
+
     real = G.screen_score
     G.screen_score = lambda a, b, _it=iter([fake[p] for p in pairs]): next(_it)
     try:
@@ -109,7 +111,7 @@ def test_pipeline_screen_leaves_small_jobs_and_seeded_pairs_alone():
     prep = _prepared(s)
     cfg = PipelineConfig(pair_screen_k=4)
     pairs5 = [(i, j) for i in range(5) for j in range(i + 1, 5)]
-    out, info = screen_candidate_pairs(prep[:5], pairs5, cfg)      # 5 scans: each has 4 partners, nothing to drop
+    out, info = screen_candidate_pairs(prep[:5], pairs5, cfg)  # 5 scans: each has 4 partners, nothing to drop
     assert out == pairs5 and not info["used"]
 
     pairs = [(i, j) for i in range(6) for j in range(i + 1, 6)]
@@ -132,6 +134,7 @@ def test_screen_points_levels_and_thins_reproducibly():
 
 def test_config_and_cli_default():
     from open_point_stitch.cli import build_parser
+
     assert PipelineConfig().pair_screen_k == 4
     args = build_parser().parse_args(["stitch", "/scans"])
     assert args.pairs_per_scan == 4
@@ -140,6 +143,7 @@ def test_config_and_cli_default():
 
 def test_per_scan_work_runs_once_per_cloud():
     from open_point_stitch.lib.clouds import as_cloud, memo_by_cloud
+
     calls = []
 
     @memo_by_cloud(maxsize=2)
@@ -149,11 +153,10 @@ def test_per_scan_work_runs_once_per_cloud():
 
     a, b = as_cloud(np.zeros((5, 3))), as_cloud(np.ones((6, 3)))
     first = work(a, np.eye(3), k=2)
-    first["n"] = -1                                      # a caller's change does not leak into the cache
+    first["n"] = -1  # a caller's change does not leak into the cache
     assert work(as_cloud(np.zeros((5, 3))), np.eye(3), k=2) == {"n": 5, "k": 2} and len(calls) == 1
-    work(a, np.eye(3), k=3), work(b, np.eye(3), k=2)    # other arguments or points: computed again
+    work(a, np.eye(3), k=3), work(b, np.eye(3), k=2)  # other arguments or points: computed again
     assert len(calls) == 3
-    work(a, 2 * np.eye(3), k=2)                          # third distinct entry evicts the oldest (maxsize 2)
+    work(a, 2 * np.eye(3), k=2)  # third distinct entry evicts the oldest (maxsize 2)
     work(a, np.eye(3), k=2)
     assert len(calls) == 5
-

@@ -1,5 +1,6 @@
 """Splice ui-src/dist/open-point-ui.js into workspace.html between its REACT_UI_START/END markers. Build the
 bundle first (npm run build in ui-src)."""
+
 from __future__ import annotations
 
 import os
@@ -23,9 +24,7 @@ def splice(template_path: str, bundle_path: str) -> str:
     start = html.find(START_MARKER)
     end = html.find(END_MARKER)
     if start < 0 or end < 0 or end < start:
-        raise RuntimeError(
-            f"{template_path}: {START_MARKER}/{END_MARKER} markers not found or out of order"
-        )
+        raise RuntimeError(f"{template_path}: {START_MARKER}/{END_MARKER} markers not found or out of order")
     # A literal </script> would end the inline script element early; refuse rather than assume it never appears.
     if "</script" in bundle_js:
         raise RuntimeError(
@@ -34,7 +33,7 @@ def splice(template_path: str, bundle_path: str) -> str:
         )
 
     block = f"{START_MARKER}\n<script>\n{bundle_js}\n</script>\n{END_MARKER}"
-    return html[:start] + block + html[end + len(END_MARKER):]
+    return html[:start] + block + html[end + len(END_MARKER) :]
 
 
 def main() -> int:
@@ -47,7 +46,7 @@ def main() -> int:
         )
         return 1
     html = splice(TEMPLATE, BUNDLE)
-    with open(TEMPLATE, "w", encoding="utf-8", newline="\n") as fh:     # LF on Windows too
+    with open(TEMPLATE, "w", encoding="utf-8", newline="\n") as fh:  # LF on Windows too
         fh.write(html)
     print(f"spliced {BUNDLE} into {TEMPLATE}")
     return 0

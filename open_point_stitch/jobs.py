@@ -1,5 +1,6 @@
 """Jobs for the workspace server: what is running, what has finished, and a small record on disk so a restart does not
 make a job vanish; and running each job in its own process so Cancel can stop it at any point."""
+
 from __future__ import annotations
 
 import copy
@@ -19,7 +20,7 @@ from .lib.files import write_json_atomic
 
 log = logging.getLogger(__name__)
 
-KEEP_FINISHED = 25   # finished jobs kept in memory and on disk; a 91-pair result is large
+KEEP_FINISHED = 25  # finished jobs kept in memory and on disk; a 91-pair result is large
 
 # Diagnostics: OPENPOINT_CANCEL_TRACE=<file> appends one line per cancel check and per stage change, to find the
 # longest stretch a stage goes without checking Cancel.
@@ -29,8 +30,19 @@ _TRACE = os.environ.get("OPENPOINT_CANCEL_TRACE")
 def _trace(job: dict, what: str) -> None:
     try:
         with open(_TRACE, "a") as fh:
-            fh.write(json.dumps({"t": time.time(), "job": job["id"], "kind": job["kind"], "what": what,
-                                 "phase": job["progress"]["phase"], "detail": job["progress"]["detail"]}) + "\n")
+            fh.write(
+                json.dumps(
+                    {
+                        "t": time.time(),
+                        "job": job["id"],
+                        "kind": job["kind"],
+                        "what": what,
+                        "phase": job["progress"]["phase"],
+                        "detail": job["progress"]["detail"],
+                    }
+                )
+                + "\n"
+            )
     except OSError:
         pass
 
@@ -81,9 +93,12 @@ class JobStore:
     def _evict(self) -> None:
         """Keep the newest `keep` finished jobs; forget the rest, in memory and on disk. Called with the lock held
         or before anything else can see the store."""
-        finished = sorted((j for j in self._jobs.values() if j["state"] != "running"),
-                          key=lambda j: j.get("finished_at") or j.get("started_at") or 0.0, reverse=True)
-        for job in finished[self._keep:]:
+        finished = sorted(
+            (j for j in self._jobs.values() if j["state"] != "running"),
+            key=lambda j: j.get("finished_at") or j.get("started_at") or 0.0,
+            reverse=True,
+        )
+        for job in finished[self._keep :]:
             self._jobs.pop(job["id"], None)
             if self._dir:
                 try:
@@ -107,9 +122,17 @@ class JobStore:
     @staticmethod
     def _new(kind: str) -> dict:
         # `started_at` is top level, not inside `progress`, which set_progress() replaces wholesale.
-        return {"id": uuid.uuid4().hex[:12], "kind": kind, "state": "running",
-                "progress": {"phase": "starting", "detail": ""}, "result": None, "error": None,
-                "started_at": time.time(), "finished_at": None, "cancel_requested": False}
+        return {
+            "id": uuid.uuid4().hex[:12],
+            "kind": kind,
+            "state": "running",
+            "progress": {"phase": "starting", "detail": ""},
+            "result": None,
+            "error": None,
+            "started_at": time.time(),
+            "finished_at": None,
+            "cancel_requested": False,
+        }
 
     def create(self, kind: str) -> str:
         job = self._new(kind)
@@ -139,7 +162,7 @@ class JobStore:
                 job = self._jobs[job_id]
                 new_phase = job["progress"]["phase"] != phase
                 job["progress"] = {"phase": phase, "detail": detail}
-                if new_phase:                      # so a record left by a stopped server names the stage it reached
+                if new_phase:  # so a record left by a stopped server names the stage it reached
                     self._save(job)
                 if _TRACE:
                     _trace(self._jobs[job_id], "phase")
@@ -194,7 +217,7 @@ class JobStore:
     def is_cancel_requested(self, job_id: str) -> bool:
         with self._lock:
             j = self._jobs.get(job_id)
-            if _TRACE and j:                       # diagnostics only
+            if _TRACE and j:  # diagnostics only
                 _trace(j, "check")
             return bool(j and j.get("cancel_requested"))
 
@@ -218,10 +241,10 @@ class JobStore:
 
 RUNNING, COMMITTING, STOPPED = 0, 1, 2
 POLL_S = 0.2
-BEAT_S = 5.0                 # the job process says "still alive" this often, whatever it is doing
-STALL_S_DEFAULT = 600.0      # no progress for this long: the job may be stuck
-STARTUP_GRACE_S = 60.0       # before its first progress a job is still loading (a fresh process imports Open3D)
-KILL_RETRY_S = 1.0           # how long Cancel keeps trying to stop the job's group before stopping the process alone
+BEAT_S = 5.0  # the job process says "still alive" this often, whatever it is doing
+STALL_S_DEFAULT = 600.0  # no progress for this long: the job may be stuck
+STARTUP_GRACE_S = 60.0  # before its first progress a job is still loading (a fresh process imports Open3D)
+KILL_RETRY_S = 1.0  # how long Cancel keeps trying to stop the job's group before stopping the process alone
 
 
 def stall_settings() -> tuple[float, bool]:
@@ -230,8 +253,9 @@ def stall_settings() -> tuple[float, bool]:
     try:
         stall_s = float(os.environ.get("OPENPOINT_STALL_S", STALL_S_DEFAULT))
     except ValueError:
-        log.warning("OPENPOINT_STALL_S=%r is not a number; using %.0f s", os.environ.get("OPENPOINT_STALL_S"),
-                    STALL_S_DEFAULT)
+        log.warning(
+            "OPENPOINT_STALL_S=%r is not a number; using %.0f s", os.environ.get("OPENPOINT_STALL_S"), STALL_S_DEFAULT
+        )
         stall_s = STALL_S_DEFAULT
     kill = os.environ.get("OPENPOINT_STALL_KILL", "").strip().lower() in ("1", "true", "yes", "on")
     return stall_s, kill
@@ -258,11 +282,11 @@ class _ChildJobs:
         self._q.put(("progress", phase, detail))
 
     def is_cancel_requested(self, job_id: str) -> bool:
-        return False                                  # the server stops the process instead
+        return False  # the server stops the process instead
 
     def commit(self, job_id: str) -> None:
         with self._lock:
-            if self._state.value == STOPPED:          # stopped a moment ago; never start writing
+            if self._state.value == STOPPED:  # stopped a moment ago; never start writing
                 os._exit(0)
             self._state.value = COMMITTING
         self._q.put(("commit",))
@@ -289,7 +313,7 @@ class _ChildApp:
         self.jobs = jobs
 
     def wait_for_all(self, timeout=None) -> None:
-        pass                                          # the server waited before starting this process
+        pass  # the server waited before starting this process
 
 
 def _heartbeat(q, stop: threading.Event, every_s: float) -> None:
@@ -297,24 +321,28 @@ def _heartbeat(q, stop: threading.Event, every_s: float) -> None:
     while not stop.is_set():
         try:
             q.put(("beat", time.time()))
-        except (ValueError, OSError):                 # the queue is closed: the job is ending
+        except (ValueError, OSError):  # the queue is closed: the job is ending
             return
         stop.wait(every_s)
 
 
 def _child_main(fn_name: str, job_id: str, params: dict, snapshot: dict, q, state, lock) -> None:
     try:
-        os.setpgid(0, 0)                              # its own group, so stopping it stops its workers too
+        os.setpgid(0, 0)  # its own group, so stopping it stops its workers too
     except (AttributeError, OSError):
         pass
     beat_stop = threading.Event()
-    threading.Thread(target=_heartbeat, args=(q, beat_stop, snapshot.get("beat_s", BEAT_S)),
-                     name="job-heartbeat", daemon=True).start()
+    threading.Thread(
+        target=_heartbeat, args=(q, beat_stop, snapshot.get("beat_s", BEAT_S)), name="job-heartbeat", daemon=True
+    ).start()
     logging.basicConfig(level=snapshot.get("log_level", logging.INFO), format="%(levelname)-7s %(message)s")
-    if snapshot.get("level_tilt_deg") is not None:     # a fresh process: the project's levelling setting, as the server has it
+    if (
+        snapshot.get("level_tilt_deg") is not None
+    ):  # a fresh process: the project's levelling setting, as the server has it
         from . import align_gravity
+
         align_gravity.set_default_max_tilt(float(snapshot["level_tilt_deg"]))
-    module, _, name = fn_name.partition(":")          # "open_point_stitch.server:_run_export"
+    module, _, name = fn_name.partition(":")  # "open_point_stitch.server:_run_export"
     try:
         fn = getattr(importlib.import_module(module), name)
         fn(_ChildApp(snapshot, _ChildJobs(q, state, lock)), job_id, params)
@@ -361,17 +389,30 @@ def run_job_in_process(app, job_id: str, fn_name: str, params: dict) -> None:
     """Run `fn_name` ("module:function", called as fn(app, job_id, params)) in a child process, relaying its progress
     and result into the server's JobStore; stop it at once when Cancel is pressed, unless it is writing its results."""
     t0 = time.time()
-    while not all(ev.is_set() for ev in app.build_events.values()):     # previews first, still stoppable
+    while not all(ev.is_set() for ev in app.build_events.values()):  # previews first, still stoppable
         if app.jobs.is_cancel_requested(job_id):
-            app.jobs.finish_cancelled(job_id, {"cancelled": True, "stopped_during": "waiting for scan previews",
-                                               "stopped_after_s": round(time.time() - t0, 1)})
+            app.jobs.finish_cancelled(
+                job_id,
+                {
+                    "cancelled": True,
+                    "stopped_during": "waiting for scan previews",
+                    "stopped_after_s": round(time.time() - t0, 1),
+                },
+            )
             return
         time.sleep(POLL_S)
     with app._lock:
         from . import align_gravity
-        snapshot = {"scans_dir": app.scans_dir, "out_dir": app.out_dir, "payloads": dict(app.payloads),
-                    "build_errors": dict(app.build_errors), "log_level": logging.getLogger().level,
-                    "level_tilt_deg": align_gravity.DEFAULT_MAX_TILT_DEG, "beat_s": BEAT_S}
+
+        snapshot = {
+            "scans_dir": app.scans_dir,
+            "out_dir": app.out_dir,
+            "payloads": dict(app.payloads),
+            "build_errors": dict(app.build_errors),
+            "log_level": logging.getLogger().level,
+            "level_tilt_deg": align_gravity.DEFAULT_MAX_TILT_DEG,
+            "beat_s": BEAT_S,
+        }
     stall_s, stall_kill = stall_settings()
     ctx = multiprocessing.get_context("spawn")
     q, state, lock = ctx.Queue(), ctx.Value("i", RUNNING), ctx.Lock()
@@ -416,7 +457,8 @@ def run_job_in_process(app, job_id: str, fn_name: str, params: dict) -> None:
                 app.jobs.set_committing(job_id)
             elif kind in ("finish", "fail", "cancelled"):
                 {"finish": app.jobs.finish, "fail": app.jobs.fail, "cancelled": app.jobs.finish_cancelled}[kind](
-                    job_id, msg[1])
+                    job_id, msg[1]
+                )
                 ended = True
             elif kind == "exit":
                 break
@@ -424,8 +466,9 @@ def run_job_in_process(app, job_id: str, fn_name: str, params: dict) -> None:
             gone = stop_child()
             if gone is not None:
                 log.info("job %s stopped during %r (%d half-written file(s) removed)", job_id, phase, len(gone))
-                app.jobs.finish_cancelled(job_id, {"cancelled": True, "stopped_during": phase,
-                                                   "stopped_after_s": round(time.time() - t0, 1)})
+                app.jobs.finish_cancelled(
+                    job_id, {"cancelled": True, "stopped_during": phase, "stopped_after_s": round(time.time() - t0, 1)}
+                )
                 return
             if not said_saving:
                 said_saving = True
@@ -440,13 +483,16 @@ def run_job_in_process(app, job_id: str, fn_name: str, params: dict) -> None:
                 log.warning("job %s: %s", job_id, text)
                 app.jobs.set_stalled(job_id, {"since": last_progress, "phase": phase, "beating": beating})
                 app.jobs.set_progress(job_id, phase, text)
-            if stall_kill and not committing:         # never stop a job that is writing its results
+            if stall_kill and not committing:  # never stop a job that is writing its results
                 gone = stop_child()
                 if gone is not None:
-                    log.warning("job %s stopped by the stall watchdog during %r (%d half-written file(s) removed)",
-                                job_id, phase, len(gone))
-                    app.jobs.fail(job_id, f"stopped automatically: {text.split('; ')[0]} "
-                                          f"(OPENPOINT_STALL_KILL is on)")
+                    log.warning(
+                        "job %s stopped by the stall watchdog during %r (%d half-written file(s) removed)",
+                        job_id,
+                        phase,
+                        len(gone),
+                    )
+                    app.jobs.fail(job_id, f"stopped automatically: {text.split('; ')[0]} (OPENPOINT_STALL_KILL is on)")
                     return
         if not proc.is_alive():
             if q.empty():

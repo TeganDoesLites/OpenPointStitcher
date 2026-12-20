@@ -1,5 +1,6 @@
 """Every shell script the container runs has Unix line endings: a Windows ending on the first line stops the
 container starting ("no such file or directory"). Checks the copies inside the image, which is what runs."""
+
 from __future__ import annotations
 
 import os
@@ -60,6 +61,7 @@ def test_every_shell_script_in_the_image_has_unix_endings():
 
 def test_the_check_finds_a_windows_ending():
     import tempfile
+
     with tempfile.TemporaryDirectory() as d:
         good, bad = os.path.join(d, "good.sh"), os.path.join(d, "run")
         with open(good, "wb") as fh:

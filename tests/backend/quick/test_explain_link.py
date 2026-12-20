@@ -1,4 +1,5 @@
 """explain.py: the links table's plain-language sentences."""
+
 from __future__ import annotations
 
 
@@ -20,8 +21,18 @@ def test_a_fine_tune_names_the_failed_check_and_flags_a_big_one():
 
 
 def test_no_sentence_uses_the_word_fitness():
-    texts = [w.too_few_on_surface("a", "b", 0.01, 0.05), w.too_few_of_possible("a", "b", 0.3, 0.5),
-             w.too_loose(0.04, 0.03), w.too_few_matched(80, 100), w.too_little_overlap(0.1, 0.2, 0.15),
-             w.matched("a", "b", 0.3, 0.01), w.kept_no_better(0.1, 0.1, 0.05), w.all_tilted(4, 5),
-             w.all_disagreed(3), w.tips_off_level(6.2), w.KEPT_NO_EVIDENCE, w.NO_START]
+    texts = [
+        w.too_few_on_surface("a", "b", 0.01, 0.05),
+        w.too_few_of_possible("a", "b", 0.3, 0.5),
+        w.too_loose(0.04, 0.03),
+        w.too_few_matched(80, 100),
+        w.too_little_overlap(0.1, 0.2, 0.15),
+        w.matched("a", "b", 0.3, 0.01),
+        w.kept_no_better(0.1, 0.1, 0.05),
+        w.all_tilted(4, 5),
+        w.all_disagreed(3),
+        w.tips_off_level(6.2),
+        w.KEPT_NO_EVIDENCE,
+        w.NO_START,
+    ]
     assert not [t for t in texts if "fitness" in t.lower() or "rmse" in t.lower()], texts

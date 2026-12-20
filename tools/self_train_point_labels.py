@@ -9,6 +9,7 @@ only. Unlabelled projects give pseudo-labels: points the fold's own network is s
 test agrees with. Each fold makes its own pseudo-labels, so a held-out scan never leaks into its own test. The model
 file is written only when the self-trained network is kept (or with --force), and never anywhere but --out. Needs
 scikit-learn, which the image has; running the result needs numpy only."""
+
 from __future__ import annotations
 
 import argparse
@@ -42,8 +43,19 @@ def unlabelled_tables(project: str, work: str) -> list[dict]:
         path = os.path.join(project, "scans-raw", s["name"] + ".pts")
         if not os.path.exists(path):
             continue
-        key = hashlib.sha256(json.dumps([s.get("level_rotation"), s.get("floor_z_local_m"), pl.FEATURES, pl.VOXEL_M,
-                                         os.path.getsize(path), "unlabelled"], sort_keys=True).encode()).hexdigest()[:16]
+        key = hashlib.sha256(
+            json.dumps(
+                [
+                    s.get("level_rotation"),
+                    s.get("floor_z_local_m"),
+                    pl.FEATURES,
+                    pl.VOXEL_M,
+                    os.path.getsize(path),
+                    "unlabelled",
+                ],
+                sort_keys=True,
+            ).encode()
+        ).hexdigest()[:16]
         cache = os.path.join(work, f"u-{key}.npz")
         if os.path.exists(cache):
             z = np.load(cache)
@@ -116,7 +128,7 @@ def main() -> int:
     print(f"\nheld-out test on {len(tables)} labelled scans, hand labels only, with and without pseudo-labels")
     for i, t in enumerate(tables):
         rng = np.random.default_rng(args.seed)
-        x, y = tpl._sample(tables[:i] + tables[i + 1:], classes, rng)
+        x, y = tpl._sample(tables[:i] + tables[i + 1 :], classes, rng)
         base = tpl._fit(x, y, hidden, args.seed)
         px, py = _pseudo(base, classes, unl, args.min_confidence, args.seed)
         n_pseudo.append(len(py))
@@ -127,8 +139,10 @@ def main() -> int:
         got_s = tpl._predict(selfm, t["x"][lab], k)
         np.add.at(conf_base, (want, got_b), 1)
         np.add.at(conf_self, (want, got_s), 1)
-        print(f"  {t['scan']}: {(got_b == want).mean():.1%} -> {(got_s == want).mean():.1%}"
-              f" ({len(py):,} pseudo-labels)", flush=True)
+        print(
+            f"  {t['scan']}: {(got_b == want).mean():.1%} -> {(got_s == want).mean():.1%} ({len(py):,} pseudo-labels)",
+            flush=True,
+        )
     print("\nwithout pseudo-labels:")
     base_rep = tpl.report(conf_base, classes)
     print("\nwith pseudo-labels:")
@@ -147,16 +161,26 @@ def main() -> int:
     if model["fitted_classes"] != list(range(k)):
         raise SystemExit(f"a class had no training points: {model['fitted_classes']}")
     del model["fitted_classes"]
-    model.update({
-        "features": list(pl.FEATURES), "classes": classes, "voxel_m": pl.VOXEL_M,
-        "trained": datetime.date.today().isoformat(),
-        "trained_on": sorted({f"{t['project']}: {t['scan']}" for t in tables}),
-        "training_points": int(len(y)),
-        "self_training": {"unlabelled_scans": [u["scan"] for u in unl], "pseudo_labels": int(len(py)),
-                          "min_confidence": args.min_confidence, "kept": kept, "why": why,
-                          "held_out_without": base_rep, "held_out_with": self_rep},
-        "held_out_test": self_rep,
-    })
+    model.update(
+        {
+            "features": list(pl.FEATURES),
+            "classes": classes,
+            "voxel_m": pl.VOXEL_M,
+            "trained": datetime.date.today().isoformat(),
+            "trained_on": sorted({f"{t['project']}: {t['scan']}" for t in tables}),
+            "training_points": int(len(y)),
+            "self_training": {
+                "unlabelled_scans": [u["scan"] for u in unl],
+                "pseudo_labels": int(len(py)),
+                "min_confidence": args.min_confidence,
+                "kept": kept,
+                "why": why,
+                "held_out_without": base_rep,
+                "held_out_with": self_rep,
+            },
+            "held_out_test": self_rep,
+        }
+    )
     with open(args.out, "w") as fh:
         json.dump(model, fh, separators=(",", ":"))
     print(f"wrote {args.out} in {time.time() - t0:.0f}s")

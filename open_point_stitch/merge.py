@@ -1,6 +1,7 @@
 """Merging scans at full resolution and exporting, lossless by default: every point out, with colour and intensity,
 at full precision (merged in numpy so the intensity column survives). Also merging straight from a hand placement,
 with no search, optionally refined between linked scans."""
+
 from __future__ import annotations
 
 import logging
@@ -19,6 +20,7 @@ from .placement import Anchor, load_placements
 from .pts_file import Scan, find_scans, read_pts, write_pts
 
 log = logging.getLogger(__name__)
+
 
 @dataclass
 class MergeResult:
@@ -76,12 +78,10 @@ def merge_scans(
         pts_parts.append((pose[:3, :3] @ scan.points.T).T + pose[:3, 3])
 
         if any_color:
-            col_parts.append(scan.colors if scan.has_color
-                             else np.full((scan.n_points, 3), 0.5))
+            col_parts.append(scan.colors if scan.has_color else np.full((scan.n_points, 3), 0.5))
         if any_intensity:
             # -1 marks an unpopulated intensity field.
-            int_parts.append(scan.intensity if scan.intensity is not None
-                             else np.full(scan.n_points, -1.0))
+            int_parts.append(scan.intensity if scan.intensity is not None else np.full(scan.n_points, -1.0))
 
     points = np.vstack(pts_parts)
     colors = np.vstack(col_parts) if col_parts else None
@@ -90,8 +90,7 @@ def merge_scans(
 
     # Both of the following throw points away. Off by default.
     if cfg.merge_voxel_size:
-        log.warning("Downsampling the merged cloud to %.3f m. Points will be lost.",
-                    cfg.merge_voxel_size)
+        log.warning("Downsampling the merged cloud to %.3f m. Points will be lost.", cfg.merge_voxel_size)
         lo = points.min(axis=0)
         key = np.floor((points - lo) / cfg.merge_voxel_size).astype(np.int64)
         _, first = np.unique(key, axis=0, return_index=True)
@@ -108,41 +107,45 @@ def merge_scans(
 
     n_after = int(points.shape[0])
     if n_after == n_before:
-        log.info("merged %d scan(s): %d points, nothing discarded",
-                 len(indices), n_after)
+        log.info("merged %d scan(s): %d points, nothing discarded", len(indices), n_after)
     else:
         log.info("merged %d scan(s): %d -> %d points", len(indices), n_before, n_after)
 
-    return MergeResult(points=points, colors=colors, intensity=intensity,
-                       n_before_clean=n_before, n_after_clean=n_after,
-                       used_indices=indices)
+    return MergeResult(
+        points=points,
+        colors=colors,
+        intensity=intensity,
+        n_before_clean=n_before,
+        n_after_clean=n_after,
+        used_indices=indices,
+    )
 
 
 def export(result: MergeResult, path: str, cfg: PipelineConfig) -> None:
     """Write the merged cloud: .pts via our writer (lossless), other formats via Open3D (loses intensity, warns)."""
     lower = path.lower()
     if lower.endswith(".pts"):
-        write_pts(path, result.points, result.colors, result.intensity,
-                  precision=cfg.output_precision)
+        write_pts(path, result.points, result.colors, result.intensity, precision=cfg.output_precision)
     elif lower.endswith((".ply", ".pcd", ".xyz", ".xyzrgb")):
         if result.intensity is not None:
-            log.warning("%s cannot carry the intensity column, it will be dropped. "
-                        "Export .pts to keep it.", path)
+            log.warning("%s cannot carry the intensity column, it will be dropped. Export .pts to keep it.", path)
         if lower.endswith(".xyz") and result.colors is not None:
             # Open3D's .xyz writer has no colour channel (.xyzrgb does), so warn rather than drop colour silently.
-            log.warning("%s cannot carry colour, it will be dropped. "
-                        "Export .pts, .ply, .pcd or .xyzrgb to keep it.", path)
+            log.warning(
+                "%s cannot carry colour, it will be dropped. Export .pts, .ply, .pcd or .xyzrgb to keep it.", path
+            )
         if not o3d.io.write_point_cloud(path, result.to_o3d()):
             raise OSError(f"Open3D failed to write {path}")
     else:
-        raise ValueError(
-            f"Unsupported output extension for {path}. Use .pts, .ply, .pcd or .xyz"
-        )
-    log.info("wrote %s: %d points, colour=%s, intensity=%s, %d decimal places",
-             path, result.n_points,
-             "yes" if result.colors is not None else "no",
-             "yes" if result.intensity is not None else "no",
-             cfg.output_precision)
+        raise ValueError(f"Unsupported output extension for {path}. Use .pts, .ply, .pcd or .xyz")
+    log.info(
+        "wrote %s: %d points, colour=%s, intensity=%s, %d decimal places",
+        path,
+        result.n_points,
+        "yes" if result.colors is not None else "no",
+        "yes" if result.intensity is not None else "no",
+        cfg.output_precision,
+    )
 
 
 # -------------------------------------------------------------------------------------------------------------------
@@ -165,8 +168,9 @@ class PlaceMergeOutcome:
     skipped_no_placement: list[str] = field(default_factory=list)
 
 
-def _load_named_scans(folder: str, names: list[str], pattern: str,
-                      should_cancel: Callable[[], bool] | None = None) -> tuple[dict[str, Scan], list[str]]:
+def _load_named_scans(
+    folder: str, names: list[str], pattern: str, should_cancel: Callable[[], bool] | None = None
+) -> tuple[dict[str, Scan], list[str]]:
     """Read only the .pts files the placement names, at full resolution.
 
     Also returns the other .pts names in the folder (not read) for the "not merged" report."""
@@ -230,19 +234,25 @@ def _refine_from_anchors(
             raise CancelledError(f"cancelled after refining against {anchor_idx}/{len(anchors)} anchor(s)")
         members = anchor.members
         if len(members) < 2:
-            log_rows.append({
-                "anchor": anchor.id, "applied": False,
-                "reason": "fewer than 2 members, nothing to refine",
-            })
+            log_rows.append(
+                {
+                    "anchor": anchor.id,
+                    "applied": False,
+                    "reason": "fewer than 2 members, nothing to refine",
+                }
+            )
             continue
         ref_name = members[0].scan
         for mem in members[1:]:
             mover_name = mem.scan
             if ref_name not in scans or mover_name not in scans:
-                log_rows.append({
-                    "anchor": f"{anchor.id} ({ref_name} <-> {mover_name})", "applied": False,
-                    "reason": "one or both scans in this anchor have no placement entry, skipped",
-                })
+                log_rows.append(
+                    {
+                        "anchor": f"{anchor.id} ({ref_name} <-> {mover_name})",
+                        "applied": False,
+                        "reason": "one or both scans in this anchor have no placement entry, skipped",
+                    }
+                )
                 continue
             if mover_name in adjusted:
                 continue
@@ -254,7 +264,10 @@ def _refine_from_anchors(
             # Seed is identity: both clouds are already at their PLACED pose, so
             # ICP only has to find the small correction, not the whole transform.
             result = reg.registration_icp(
-                src, tgt, dist, np.eye(4),
+                src,
+                tgt,
+                dist,
+                np.eye(4),
                 reg.TransformationEstimationPointToPlane(),
                 reg.ICPConvergenceCriteria(max_iteration=cfg.icp_max_iteration),
             )
@@ -267,7 +280,8 @@ def _refine_from_anchors(
             shift_max = float(disp.max()) if disp.size else 0.0
 
             row = {
-                "scan": mover_name, "against": ref_name,
+                "scan": mover_name,
+                "against": ref_name,
                 "icp_fitness": round(float(result.fitness), 4),
                 "shift_mean_m": round(shift_mean, 4),
                 "shift_max_m": round(shift_max, 4),
@@ -284,8 +298,15 @@ def _refine_from_anchors(
                 adjusted.add(mover_name)
                 row["applied"] = True
             log_rows.append(row)
-            log.info("refine %s vs %s: fitness=%.3f shift mean=%.3f max=%.3f m applied=%s",
-                     mover_name, ref_name, result.fitness, shift_mean, shift_max, row["applied"])
+            log.info(
+                "refine %s vs %s: fitness=%.3f shift mean=%.3f max=%.3f m applied=%s",
+                mover_name,
+                ref_name,
+                result.fitness,
+                shift_mean,
+                shift_max,
+                row["applied"],
+            )
 
     return log_rows
 
@@ -306,6 +327,7 @@ def place_merge(
     is checked between scan loads and between refine links, where a large export spends its time.
     keep_excluded: exclude-region points stay in the output (review removals never do); the refine step sees
     neither."""
+
     def tick(phase, detail=""):
         if progress_cb:
             progress_cb(phase, detail)
@@ -319,7 +341,10 @@ def place_merge(
     if skipped:
         log.warning(
             "%d scan(s) in %s have no entry in %s and will NOT be merged: %s",
-            len(skipped), scans_folder, placements_path, skipped,
+            len(skipped),
+            scans_folder,
+            placements_path,
+            skipped,
         )
 
     # Cut before anything else touches these scans; survivors stay full resolution and full colour. Refining loses
@@ -338,12 +363,15 @@ def place_merge(
     refine_log: list[dict] = []
     if refine:
         if not loaded.anchors:
-            log.info("--refine was requested but the placement has no anchors, "
-                      "so there is nothing to refine against. Add anchor "
-                      "regions in the workspace for the scans you want checked.")
+            log.info(
+                "--refine was requested but the placement has no anchors, "
+                "so there is nothing to refine against. Add anchor "
+                "regions in the workspace for the scans you want checked."
+            )
         tick("refining", f"{len(loaded.anchors)} anchor(s)")
-        refine_log = _refine_from_anchors(loaded.anchors, align_scans, poses, cfg, refine_max_shift_m,
-                                          should_cancel=should_cancel)
+        refine_log = _refine_from_anchors(
+            loaded.anchors, align_scans, poses, cfg, refine_max_shift_m, should_cancel=should_cancel
+        )
 
     ordered_scans = [all_scans[n] for n in names]
     ordered_poses = [poses[n] for n in names]
@@ -356,6 +384,10 @@ def place_merge(
     tick("done", f"{merged.n_points:,} points")
 
     return PlaceMergeOutcome(
-        scans=ordered_scans, names=names, poses=ordered_poses,
-        refine_log=refine_log, merged=merged, skipped_no_placement=skipped,
+        scans=ordered_scans,
+        names=names,
+        poses=ordered_poses,
+        refine_log=refine_log,
+        merged=merged,
+        skipped_no_placement=skipped,
     )

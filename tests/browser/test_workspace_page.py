@@ -1,4 +1,5 @@
 """Browser tests: The page itself: layout, menus, theme, console and the basics every load must get right."""
+
 from __future__ import annotations
 
 import os
@@ -58,11 +59,20 @@ def test_run_cancel_and_save_are_on_the_top_bar_and_the_lists_are_bottom_tabs(pa
     assert not page.locator('[data-menu-modal="runModal"]').is_visible(), "Escape did not close the Run window"
 
     labels = page.locator("#bottomTabs [role='tab']").all_inner_texts()
-    assert [l.split(" (")[0] for l in labels] == ["Links from runs", "Anchors", "Exclusions", "Removed in review",
-                                                  "Landmarks", "Labels", "Measurements"], labels
+    assert [l.split(" (")[0] for l in labels] == [
+        "Links from runs",
+        "Anchors",
+        "Exclusions",
+        "Removed in review",
+        "Landmarks",
+        "Labels",
+        "Measurements",
+    ], labels
     assert not page.locator("#bClearLinks").is_visible(), "Clear all anchors shows outside its tab"
     _show_bottom_tab(page, "anchors")
-    assert page.locator("#bClearLinks").is_visible() and page.locator("#bClearLinks").inner_text() == "Clear all anchors"
+    assert (
+        page.locator("#bClearLinks").is_visible() and page.locator("#bClearLinks").inner_text() == "Clear all anchors"
+    )
     _show_bottom_tab(page, "links")
     print(f"    top bar: Run..., Cancel, Save; Run window: 10 kinds with descriptions; tabs: {labels}")
 
@@ -75,11 +85,15 @@ def test_each_panel_folds_from_a_tab_on_the_view_that_covers_nothing(page):
         return r.left < s.right && s.left < r.right && r.top < s.bottom && s.top < r.bottom;
     }"""
     stage = page.locator("#stage").bounding_box()
-    for tab, panel, dim, slider in (("#leftCollapseTab", "#left", "width", "#rc-clip-y-root > div"),
-                                    ("#rightCollapseTab", "#right", "width", "#rc-clip-z-root > div"),
-                                    ("#bottomCollapseTab", "#bottom", "height", "#rc-clip-x-root > div")):
+    for tab, panel, dim, slider in (
+        ("#leftCollapseTab", "#left", "width", "#rc-clip-y-root > div"),
+        ("#rightCollapseTab", "#right", "width", "#rc-clip-z-root > div"),
+        ("#bottomCollapseTab", "#bottom", "height", "#rc-clip-x-root > div"),
+    ):
         box = page.locator(tab).bounding_box()
-        assert stage["x"] <= box["x"] and box["x"] + box["width"] <= stage["x"] + stage["width"] + 0.5, f"{tab} is not on the view"
+        assert stage["x"] <= box["x"] and box["x"] + box["width"] <= stage["x"] + stage["width"] + 0.5, (
+            f"{tab} is not on the view"
+        )
         assert not page.evaluate(overlap, [tab, slider]), f"{tab} covers its clip slider"
         before = page.locator(panel).bounding_box()[dim]
         page.locator(tab).click()
@@ -123,8 +137,7 @@ def test_badges_never_cover_the_toolbar_at_any_width(page, project_file):
                     f"at {width}x{height}: {name} {badge} overlaps .tool[{i}] {tool_box}"
                 )
         assert not overlaps(boxes["stateLine"], boxes["seedSummary"]), (
-            f"at {width}x{height}: #stateLine {boxes['stateLine']} overlaps "
-            f"#seedSummary {boxes['seedSummary']}"
+            f"at {width}x{height}: #stateLine {boxes['stateLine']} overlaps #seedSummary {boxes['seedSummary']}"
         )
     print(f"    checked {n_tools_checked} tool button(s) against both badges at 900x700 and 1920x1080")
 
@@ -154,17 +167,34 @@ def test_no_text_or_controls_overlap_at_common_window_sizes(page):
         page.wait_for_timeout(300)
         states = (
             ("default", lambda: None, lambda: None),
-            ("status log full", lambda: page.evaluate(
-                "() => { setStatus('align done:'); for (let i = 0; i < 14; i++) appendStatus('  a scan vs another scan: "
-                "fitness=0.848 shift mean=1.295m max=1.864m discarded tilt=2.24deg [applied]'); }"),
-             lambda: page.evaluate("() => { $('out').style.display = 'none'; $('out').value = ''; }")),
-            ("anchor tool", lambda: page.locator('[data-tool="anchor"]').click(), lambda: page.keyboard.press("Escape")),
-            ("panels scrolled", lambda: page.evaluate(
-                "() => { for (const id of ['left', 'right', 'bottom']) { const e = document.getElementById(id); "
-                "e.scrollTop = id === 'bottom' ? 300 : e.scrollHeight; } }"),
-             lambda: page.evaluate("() => { for (const id of ['left', 'right', 'bottom']) document.getElementById(id).scrollTop = 0; }")),
-            ("menu Settings", lambda: page.get_by_role("button", name="Settings", exact=True).first.click(),
-             lambda: page.keyboard.press("Escape")),
+            (
+                "status log full",
+                lambda: page.evaluate(
+                    "() => { setStatus('align done:'); for (let i = 0; i < 14; i++) appendStatus('  a scan vs another scan: "
+                    "fitness=0.848 shift mean=1.295m max=1.864m discarded tilt=2.24deg [applied]'); }"
+                ),
+                lambda: page.evaluate("() => { $('out').style.display = 'none'; $('out').value = ''; }"),
+            ),
+            (
+                "anchor tool",
+                lambda: page.locator('[data-tool="anchor"]').click(),
+                lambda: page.keyboard.press("Escape"),
+            ),
+            (
+                "panels scrolled",
+                lambda: page.evaluate(
+                    "() => { for (const id of ['left', 'right', 'bottom']) { const e = document.getElementById(id); "
+                    "e.scrollTop = id === 'bottom' ? 300 : e.scrollHeight; } }"
+                ),
+                lambda: page.evaluate(
+                    "() => { for (const id of ['left', 'right', 'bottom']) document.getElementById(id).scrollTop = 0; }"
+                ),
+            ),
+            (
+                "menu Settings",
+                lambda: page.get_by_role("button", name="Settings", exact=True).first.click(),
+                lambda: page.keyboard.press("Escape"),
+            ),
         )
         for name, setup, undo in states:
             setup()
@@ -196,9 +226,7 @@ def test_scan_list_matches_api(page):
     api_scans = call(f"{WORKSPACE_URL}/api/scans", "GET", timeout=10)["scans"]
     rows = page.locator("#scanlist .scan")
     n_rows = rows.count()
-    assert n_rows == len(api_scans), (
-        f"sidebar shows {n_rows} scan(s), /api/scans lists {len(api_scans)}"
-    )
+    assert n_rows == len(api_scans), f"sidebar shows {n_rows} scan(s), /api/scans lists {len(api_scans)}"
     counts = page.evaluate("() => S.map(s => s.points)")
     assert len(counts) == n_rows
     zero = [c for c in counts if not c or c <= 0]
@@ -217,8 +245,7 @@ def test_build_info_matches_server(page):
     page_info = page.evaluate("() => window.BUILD_INFO")
     server_info = call(f"{WORKSPACE_URL}/api/version", "GET", timeout=10)
     assert page_info["build_time"] == server_info["build_time"], (
-        f"page build_time {page_info['build_time']!r} != "
-        f"server build_time {server_info['build_time']!r}"
+        f"page build_time {page_info['build_time']!r} != server build_time {server_info['build_time']!r}"
     )
 
 
@@ -283,9 +310,7 @@ def test_menu_bar_opens_and_closes(page):
         assert len(text) > 10, f"{menu_id} opened but looks empty: {text!r}"
         for other in popovers:
             if other != menu_id:
-                assert not page.locator(f"#{other}").is_visible(), (
-                    f"opening {menu_id} left {other} open too"
-                )
+                assert not page.locator(f"#{other}").is_visible(), f"opening {menu_id} left {other} open too"
         # Click outside on the right sidebar's heading, which no menu panel covers.
         page.locator('h2:has-text("Selected")').click()
         assert not panel.is_visible(), f"{menu_id} did not close on an outside click"
@@ -408,9 +433,7 @@ def test_context_menu_right_click(page):
         target_i,
     )
     drift = max(abs(a - b) for a, b in zip(centre_before, centre_after))
-    assert drift < 1e-6, (
-        f"Reset rotation moved the scan's own centre by {drift:.6f}m - it should turn about it"
-    )
+    assert drift < 1e-6, f"Reset rotation moved the scan's own centre by {drift:.6f}m - it should turn about it"
 
     # Simulate an alignment landing by writing the pose fields directly: setPose would re-stamp the hand placement.
     placed = _pose(page, target_i)
@@ -430,18 +453,19 @@ def test_context_menu_right_click(page):
     click_item("Revert to my placement")
     after_revert = _pose(page, target_i)
     assert after_revert == placed, (
-        f"Revert to my placement through the menu did not restore the pre-align pose: "
-        f"{after_revert} != {placed}"
+        f"Revert to my placement through the menu did not restore the pre-align pose: {after_revert} != {placed}"
     )
     print("    right-click menu: empty-space items, selects on click, Isolate/Hide/Lock/Reset/Revert all wired")
 
 
 def _contrast_ratio(fg, bg):
     """WCAG contrast ratio between two [r, g, b] colours (1 = identical, 21 = black on white)."""
+
     def lum(c):
         r, g, b = [v / 255 for v in c[:3]]
         f = lambda v: v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
         return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+
     hi, lo = sorted((lum(fg), lum(bg)), reverse=True)
     return (hi + 0.05) / (lo + 0.05)
 
@@ -462,29 +486,45 @@ def test_a_theme_can_be_chosen_stays_readable_persists_and_dark_comes_back(page)
     """Settings > Appearance > Colours recolours the panels and menus, main text stays readable in every theme, the
     choice is remembered, and the viewport background follows the theme."""
     _goto(page)
-    readable = ('.menubtn[data-menu="menuFile"]', "#scanlist .scan", "#scanlist .scan button", "#links button", "#themeSelect")
+    readable = (
+        '.menubtn[data-menu="menuFile"]',
+        "#scanlist .scan",
+        "#scanlist .scan button",
+        "#links button",
+        "#themeSelect",
+    )
     try:
         _open_settings(page, "Appearance")
         worst = (99.0, "")
         for name, canvas in (("light", "#0b0e12"), ("solarized", "#001f27"), ("synthwave", "#0e0720")):
             page.select_option("#themeSelect", name)
             assert page.evaluate("() => document.documentElement.dataset.theme") == name, f"{name} was not applied"
-            assert page.evaluate("() => themeCanvas.hex") == canvas, f"{name}: the viewport did not take the theme's canvas"
+            assert page.evaluate("() => themeCanvas.hex") == canvas, (
+                f"{name}: the viewport did not take the theme's canvas"
+            )
             for sel in readable:
                 got = page.evaluate(_TEXT_AND_BACKGROUND_JS, sel)
-                if not got or not got["bg"] or got["disabled"]:       # a disabled control is meant to look faint
+                if not got or not got["bg"] or got["disabled"]:  # a disabled control is meant to look faint
                     continue
                 ratio = _contrast_ratio(got["fg"], got["bg"])
                 worst = min(worst, (ratio, f"{name} {sel}"))
-                assert ratio >= 4.5, f"{name}: {sel} text {got['fg']} on {got['bg']} is only {ratio:.1f}:1, hard to read"
+                assert ratio >= 4.5, (
+                    f"{name}: {sel} text {got['fg']} on {got['bg']} is only {ratio:.1f}:1, hard to read"
+                )
         page.select_option("#themeSelect", "light")
         _goto(page)
-        assert page.evaluate("() => document.documentElement.dataset.theme") == "light", "the theme did not survive a reload"
+        assert page.evaluate("() => document.documentElement.dataset.theme") == "light", (
+            "the theme did not survive a reload"
+        )
         _open_settings(page, "Appearance")
         assert page.locator("#themeSelect").input_value() == "light", "the selector does not show the remembered theme"
         page.select_option("#themeSelect", "dark")
-        assert page.evaluate("() => document.documentElement.dataset.theme") is None, "dark should be the page's own colours"
+        assert page.evaluate("() => document.documentElement.dataset.theme") is None, (
+            "dark should be the page's own colours"
+        )
         assert page.evaluate("() => themeCanvas.hex") == "#0b0e12"
     finally:
         page.evaluate("() => applyTheme('dark')")
-    print(f"    three themes readable (lowest contrast {worst[0]:.1f}:1 at {worst[1]}), remembered across a reload, dark restored")
+    print(
+        f"    three themes readable (lowest contrast {worst[0]:.1f}:1 at {worst[1]}), remembered across a reload, dark restored"
+    )

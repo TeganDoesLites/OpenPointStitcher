@@ -10,24 +10,30 @@ Two ways to decide, the learned one used only when it can be:
     for registration is harmless (it is as fixed as a wall for the length of a survey).
 
 Points are levelled with the floor at 0 (lib.poses.levelled_points)."""
+
 from __future__ import annotations
 
 
 import numpy as np
 
-FLOOR_BAND_M = 0.08          # floor-height setting: points this close to the floor are floor
-CEILING_BAND_M = 0.15        # points this close below the ceiling are ceiling
-WALL_CELL_M = 0.10           # plan cell for the wall test
-WALL_MIN_SPAN_M = 1.6        # an upright cell this tall counts as wall even if it stops short of the ceiling
-WALL_REACH_M = 0.35          # ... or one reaching within this of the floor and of the ceiling
-UPRIGHT_NZ = 0.35            # a point is on an upright surface when |normal z| is below this
+FLOOR_BAND_M = 0.08  # floor-height setting: points this close to the floor are floor
+CEILING_BAND_M = 0.15  # points this close below the ceiling are ceiling
+WALL_CELL_M = 0.10  # plan cell for the wall test
+WALL_MIN_SPAN_M = 1.6  # an upright cell this tall counts as wall even if it stops short of the ceiling
+WALL_REACH_M = 0.35  # ... or one reaching within this of the floor and of the ceiling
+UPRIGHT_NZ = 0.35  # a point is on an upright surface when |normal z| is below this
 STRUCTURE_CLASSES = frozenset({"wall", "floor", "ceiling", "half wall"})
 
 
-def geometric_structure(levelled: np.ndarray, normals: np.ndarray | None = None,
-                        ceiling: float | None = None,
-                        floor_band: float = FLOOR_BAND_M, ceiling_band: float = CEILING_BAND_M,
-                        cell: float = WALL_CELL_M, wall_min_span: float = WALL_MIN_SPAN_M) -> np.ndarray:
+def geometric_structure(
+    levelled: np.ndarray,
+    normals: np.ndarray | None = None,
+    ceiling: float | None = None,
+    floor_band: float = FLOOR_BAND_M,
+    ceiling_band: float = CEILING_BAND_M,
+    cell: float = WALL_CELL_M,
+    wall_min_span: float = WALL_MIN_SPAN_M,
+) -> np.ndarray:
     """(n,) bool: True for floor, ceiling and wall points. normals are estimated when not given."""
     from ..point_labels import ceiling_height
 
@@ -38,6 +44,7 @@ def geometric_structure(levelled: np.ndarray, normals: np.ndarray | None = None,
         ceiling = ceiling_height(pts)
     if normals is None:
         from ..find_edges import normals_and_spread
+
         normals, _ = normals_and_spread(pts)
     h = pts[:, 2]
     floor = h < floor_band
@@ -59,9 +66,14 @@ def geometric_structure(levelled: np.ndarray, normals: np.ndarray | None = None,
     return floor | ceil | wall
 
 
-def structure_mask(levelled: np.ndarray, raw: np.ndarray | None = None, colors: np.ndarray | None = None,
-                   normals: np.ndarray | None = None, use_learned: bool = True,
-                   min_confidence: float = 0.8) -> tuple[np.ndarray, str]:
+def structure_mask(
+    levelled: np.ndarray,
+    raw: np.ndarray | None = None,
+    colors: np.ndarray | None = None,
+    normals: np.ndarray | None = None,
+    use_learned: bool = True,
+    min_confidence: float = 0.8,
+) -> tuple[np.ndarray, str]:
     """(mask, how): structure points, and "learned+geometric" or "geometric" for which path decided.
 
     raw (the scan's own frame, for the classifier's range feature) is needed for the learned path; without it, or
@@ -76,8 +88,9 @@ def structure_mask(levelled: np.ndarray, raw: np.ndarray | None = None, colors: 
     if model is None:
         return geo, "geometric"
     keep, owner = pl.thin(np.asarray(levelled))
-    feats = pl.features(np.asarray(levelled)[keep], None if colors is None else np.asarray(colors)[keep],
-                        np.asarray(raw)[keep])
+    feats = pl.features(
+        np.asarray(levelled)[keep], None if colors is None else np.asarray(colors)[keep], np.asarray(raw)[keep]
+    )
     prob = model.predict(feats)
     best = prob.argmax(axis=1)
     sure = prob.max(axis=1) >= min_confidence

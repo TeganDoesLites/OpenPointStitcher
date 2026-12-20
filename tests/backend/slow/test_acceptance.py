@@ -1,4 +1,5 @@
 """End-to-end acceptance test: runs the real pipeline and checks the output read back from disk."""
+
 from __future__ import annotations
 
 import glob
@@ -40,9 +41,7 @@ def test_full_pipeline_output_is_correct_on_disk():
         pg = report["pose_graph"]
         assert pg["connected"] is True, f"pose graph did not connect: {pg['components']}"
         largest = max(pg["components"], key=len)
-        assert len(largest) == 3, (
-            f"expected all 3 scans in the largest connected component, got {pg['components']}"
-        )
+        assert len(largest) == 3, f"expected all 3 scans in the largest connected component, got {pg['components']}"
 
 
 def test_export_keeps_exclude_regions_and_cuts_exactly_the_removals():
@@ -71,17 +70,31 @@ def test_export_keeps_exclude_regions_and_cuts_exactly_the_removals():
         f"{raw.n_points:,} points; it cut {expected_excluded}"
     )
 
-    region = {"id": "acceptance-test-region", "scan": target_name, "points": [], "centroid": centroid,
-              "extent": extent, "n_points": expected_excluded}
-    cases = (("exclude region, default", "", {}, total_in),
-             ("exclude region, left out", "", {"keep_excluded": False}, total_in - expected_excluded),
-             ("review removal", "review", {}, total_in - expected_excluded))
+    region = {
+        "id": "acceptance-test-region",
+        "scan": target_name,
+        "points": [],
+        "centroid": centroid,
+        "extent": extent,
+        "n_points": expected_excluded,
+    }
+    cases = (
+        ("exclude region, default", "", {}, total_in),
+        ("exclude region, left out", "", {"keep_excluded": False}, total_in - expected_excluded),
+        ("review removal", "review", {}, total_in - expected_excluded),
+    )
     with tempfile.TemporaryDirectory() as d:
         for label, source, kwargs, expected_out in cases:
             placement_path = os.path.join(d, "placement.json")
             with open(placement_path, "w") as fh:
-                json.dump({"schema": SCHEMA, "scans": [{"name": n} for n in names],
-                           "exclusions": [dict(region, source=source)]}, fh)
+                json.dump(
+                    {
+                        "schema": SCHEMA,
+                        "scans": [{"name": n} for n in names],
+                        "exclusions": [dict(region, source=source)],
+                    },
+                    fh,
+                )
             out_path = os.path.join(d, "merged.pts")
             place_merge(FIXTURE_DIR, placement_path, out_path, PipelineConfig(), **kwargs)
             problems = _validate_output(out_path, expected_out)
@@ -99,8 +112,7 @@ def test_canary_detects_a_broken_output():
 
     with tempfile.TemporaryDirectory() as d:
         good_path = os.path.join(d, "merged.pts")
-        rc = cli_main(["stitch", FIXTURE_DIR, "-o", good_path,
-                       "--report", os.path.join(d, "report.json")])
+        rc = cli_main(["stitch", FIXTURE_DIR, "-o", good_path, "--report", os.path.join(d, "report.json")])
         assert rc == 0, f"setup: stitch exited {rc}"
         assert not _validate_output(good_path, total_in), (
             "setup: the real merge should already be clean - fix the pipeline "
@@ -152,9 +164,11 @@ def test_confirmed_pair_direct_overlap_matches_the_stated_band():
     """Direct overlap at the confirmed transform stays in its expected band."""
     amp_path, bar_path = _find_ampbar(REGRESSION_SCANS_DIR)
     if not amp_path or not bar_path:
-        print(f"SKIP: {REGRESSION_SCANS_DIR} does not have both the real AMP room "
-              f"and small bar scans - this machine's local scans-regression/ folder "
-              f"only, never committed to the repo (too large).")
+        print(
+            f"SKIP: {REGRESSION_SCANS_DIR} does not have both the real AMP room "
+            f"and small bar scans - this machine's local scans-regression/ folder "
+            f"only, never committed to the repo (too large)."
+        )
         return
 
     from open_point_stitch.overlap import direct_overlap
@@ -171,8 +185,8 @@ def test_confirmed_pair_direct_overlap_matches_the_stated_band():
     frac_15cm = result["within_15cm_frac"]
     LOW, HIGH = 0.40, 0.50
     assert LOW <= frac_15cm <= HIGH, (
-        f"direct overlap at the confirmed transform is {frac_15cm*100:.1f}% within "
-        f"15cm, expected {LOW*100:.0f}-{HIGH*100:.0f}%. Outside this band means "
+        f"direct overlap at the confirmed transform is {frac_15cm * 100:.1f}% within "
+        f"15cm, expected {LOW * 100:.0f}-{HIGH * 100:.0f}%. Outside this band means "
         f"either the confirmed transform, the scan files, or direct_overlap() "
         f"itself changed - a real correctness question, not noise."
     )

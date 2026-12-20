@@ -1,5 +1,6 @@
 """Floors, ceilings and walls as 3D planes: two scans' pieces join where they overlap, walls stop where the points
 stop and break at a doorway, and the DXF holds closed 3D outlines on the planes."""
+
 from __future__ import annotations
 
 
@@ -16,15 +17,25 @@ def _square(x0, x1, y0, y1):
 
 def _piece(kind, h, outlines, slope=0.0):
     n = np.array([np.sin(np.radians(slope)), 0.0, np.cos(np.radians(slope))])
-    return {"kind": kind, "normal": n.tolist(), "offset": float(h * n[2]), "outlines": outlines,
-            "slope_deg": slope, "rms_m": 0.01, "label": kind}
+    return {
+        "kind": kind,
+        "normal": n.tolist(),
+        "offset": float(h * n[2]),
+        "outlines": outlines,
+        "slope_deg": slope,
+        "rms_m": 0.01,
+        "label": kind,
+    }
 
 
 def test_two_scans_of_one_room_give_one_floor_and_one_ceiling_on_the_right_planes():
     # Scan A sees x 0-6 of a room, B sees x 4-10; B is placed 4 m along with its floor 2 cm high.
     a = [_piece("floor", 0.0, _square(0, 6, 0, 5)), _piece("ceiling", 3.0, _square(0, 6, 0, 5))]
-    b = [_piece("floor", 0.0, _square(0, 6, 0, 5)), _piece("ceiling", 3.0, _square(0, 6, 0, 5)),
-         _piece("ceiling", 3.2, _square(2, 6, 0, 5), slope=20.0)]
+    b = [
+        _piece("floor", 0.0, _square(0, 6, 0, 5)),
+        _piece("ceiling", 3.0, _square(0, 6, 0, 5)),
+        _piece("ceiling", 3.2, _square(2, 6, 0, 5), slope=20.0),
+    ]
     pa, pb = Placement(name="A"), Placement(name="B", tx=4.0, tz=0.02)
     joined = venue_surfaces({"A": scan_surfaces("A", a, [], pa), "B": scan_surfaces("B", b, [], pb)})
     floors = [s for s in joined if s.kind == "floor"]
@@ -54,9 +65,8 @@ def test_a_wall_stops_where_its_points_stop_and_breaks_at_a_doorway():
 def test_a_wall_running_past_a_corner_is_cut_back_to_it_and_one_crossing_mid_wall_is_dropped():
     # A wall poking 0.6 m through the wall it meets is cut back, not dropped.
     long = {"x1": 0.0, "y1": 0.0, "x2": 8.0, "y2": 0.0, "len": 8.0}
-    over = {"x1": 3.0, "y1": -0.6, "x2": 3.0, "y2": 2.4, "len": 3.0,
-            "_past": (0.6, 0.0)}                                         # stretched 0.6 m past y = 0
-    mid = {"x1": 6.0, "y1": -1.5, "x2": 6.0, "y2": 1.5, "len": 3.0}        # crosses half way along: not a wall
+    over = {"x1": 3.0, "y1": -0.6, "x2": 3.0, "y2": 2.4, "len": 3.0, "_past": (0.6, 0.0)}  # stretched 0.6 m past y = 0
+    mid = {"x1": 6.0, "y1": -1.5, "x2": 6.0, "y2": 1.5, "len": 3.0}  # crosses half way along: not a wall
     out = drop_crossing([long, over, mid])
     assert len(out) == 2 and out[0] == long, out
     assert abs(out[1]["y1"]) < 1e-6 and out[1]["y2"] == 2.4 and out[1]["len"] == 2.4, out[1]
@@ -85,12 +95,18 @@ def test_a_half_wall_and_a_beam_from_the_ceiling_keep_their_own_heights_and_a_cu
     # A 1 m half wall and a beam hanging at 2.1-2.5 m are walls; a wall behind a curtain has no points of its own and
     # must not be trimmed away.
     rng = np.random.default_rng(6)
-    sheet = lambda n, x0, x1, y0, y1, z0, z1: np.column_stack([rng.uniform(x0, x1, n), rng.uniform(y0, y1, n),
-                                                               rng.uniform(z0, z1, n)])
-    pts = np.vstack([sheet(80000, 0, 5, 0, 5, 0, 0.005), sheet(80000, 0, 5, 0, 5, 2.495, 2.5),
-                     sheet(30000, 0.5, 4.5, 0, 0.005, 0, 2.5),             # full wall, y = 0
-                     sheet(12000, 0.5, 3.5, 2, 2.005, 0, 1.0),             # half wall, y = 2
-                     sheet(8000, 0.5, 4.5, 4, 4.005, 2.1, 2.5)])           # beam, y = 4
+    sheet = lambda n, x0, x1, y0, y1, z0, z1: np.column_stack(
+        [rng.uniform(x0, x1, n), rng.uniform(y0, y1, n), rng.uniform(z0, z1, n)]
+    )
+    pts = np.vstack(
+        [
+            sheet(80000, 0, 5, 0, 5, 0, 0.005),
+            sheet(80000, 0, 5, 0, 5, 2.495, 2.5),
+            sheet(30000, 0.5, 4.5, 0, 0.005, 0, 2.5),  # full wall, y = 0
+            sheet(12000, 0.5, 3.5, 2, 2.005, 0, 1.0),  # half wall, y = 2
+            sheet(8000, 0.5, 4.5, 4, 4.005, 2.1, 2.5),
+        ]
+    )  # beam, y = 4
     line = lambda y, **k: {"x1": 0.0, "y1": y, "x2": 5.0, "y2": y, "h": 2.5, **k}
     runs = wall_runs(pts, [line(0.0), line(2.0), line(4.0), line(3.0, behind_m=0.3)])
     kinds = {round(r["y1"], 1): (r["kind"], r["z_lo"], r["z_hi"]) for r in runs}
@@ -98,7 +114,9 @@ def test_a_half_wall_and_a_beam_from_the_ceiling_keep_their_own_heights_and_a_cu
     assert kinds[2.0][2] < 1.1 and kinds[4.0][1] > 2.0, kinds
     assert kinds[3.0][0] == "behind curtain", kinds
     pieces = [_piece("floor", 0.0, _square(0, 5, 0, 5)), _piece("ceiling", 2.5, _square(0, 5, 0, 5))]
-    walls = [s for s in venue_surfaces({"A": scan_surfaces("A", pieces, runs, Placement(name="A"))}) if s.kind == "wall"]
+    walls = [
+        s for s in venue_surfaces({"A": scan_surfaces("A", pieces, runs, Placement(name="A"))}) if s.kind == "wall"
+    ]
     by_y = {round(float(s.outlines[0][0][1]), 1): s for s in walls}
     assert abs(by_y[2.0].outlines[0][:, 2].max() - kinds[2.0][2]) < 1e-6 and "half wall" in by_y[2.0].label
     assert abs(by_y[4.0].outlines[0][:, 2].min() - kinds[4.0][1]) < 1e-6 and "hanging" in by_y[4.0].label
@@ -108,9 +126,13 @@ def test_a_half_wall_and_a_beam_from_the_ceiling_keep_their_own_heights_and_a_cu
 def test_walls_seen_by_two_scans_join_and_run_floor_to_ceiling():
     pieces = [_piece("floor", 0.0, _square(0, 6, 0, 5)), _piece("ceiling", 3.0, _square(0, 6, 0, 5))]
     wa = [{"x1": 0.0, "y1": 5.0, "x2": 4.0, "y2": 5.0, "h": 2.0}]
-    wb = [{"x1": 6.0, "y1": 5.0, "x2": 3.0, "y2": 5.0, "h": 2.0}]       # drawn the other way round
-    joined = venue_surfaces({"A": scan_surfaces("A", pieces, wa, Placement(name="A")),
-                             "B": scan_surfaces("B", pieces, wb, Placement(name="B"))})
+    wb = [{"x1": 6.0, "y1": 5.0, "x2": 3.0, "y2": 5.0, "h": 2.0}]  # drawn the other way round
+    joined = venue_surfaces(
+        {
+            "A": scan_surfaces("A", pieces, wa, Placement(name="A")),
+            "B": scan_surfaces("B", pieces, wb, Placement(name="B")),
+        }
+    )
     walls = [s for s in joined if s.kind == "wall"]
     assert len(walls) == 1, [w.label for w in walls]
     q = walls[0].outlines[0]
@@ -119,8 +141,11 @@ def test_walls_seen_by_two_scans_join_and_run_floor_to_ceiling():
 
 
 def test_the_dxf_has_closed_3d_outlines_on_layers_by_kind():
-    pieces = [_piece("floor", 0.0, _square(0, 6, 0, 5)), _piece("ceiling", 3.0, _square(0, 6, 0, 5)),
-              _piece("ceiling", 3.2, _square(2, 6, 0, 5), slope=20.0)]
+    pieces = [
+        _piece("floor", 0.0, _square(0, 6, 0, 5)),
+        _piece("ceiling", 3.0, _square(0, 6, 0, 5)),
+        _piece("ceiling", 3.2, _square(2, 6, 0, 5), slope=20.0),
+    ]
     walls = [{"x1": 0.0, "y1": 5.0, "x2": 6.0, "y2": 5.0, "h": 2.0}]
     body = dxf_text(venue_surfaces({"A": scan_surfaces("A", pieces, walls, Placement(name="A"))})).splitlines()
     assert body[-1] == "EOF" and "AC1009" in body

@@ -25,10 +25,10 @@ class Prepared:
 
     name: str
     index: int
-    down: o3d.geometry.PointCloud     # voxel downsampled, normals estimated
+    down: o3d.geometry.PointCloud  # voxel downsampled, normals estimated
     fpfh: o3d.pipelines.registration.Feature
     n_full: int
-    spacing_m: float = 0.0            # median distance to the nearest neighbour
+    spacing_m: float = 0.0  # median distance to the nearest neighbour
 
     @property
     def n_down(self) -> int:
@@ -49,16 +49,24 @@ def thin_rng(name: str) -> np.random.Generator:
 def surface_sample(scan, cfg) -> np.ndarray:
     """The scan's own points (raw frame) thinned the one way every shared-surface measure between two scans uses,
     so their fractions stay comparable."""
-    keep_idx, _ = density_preserving_thin(as_cloud(scan.points),
-                                          cfg.adjacency_surface_thin_points, thin_rng(scan.name),
-                                          bin_m=cfg.voxel_size, floor_n=cfg.search_thin_floor_n)
+    keep_idx, _ = density_preserving_thin(
+        as_cloud(scan.points),
+        cfg.adjacency_surface_thin_points,
+        thin_rng(scan.name),
+        bin_m=cfg.voxel_size,
+        floor_n=cfg.search_thin_floor_n,
+    )
     return scan.points[keep_idx.astype(np.int64)]
 
 
-def density_preserving_thin(pcd: o3d.geometry.PointCloud, target_max_points: int,
-                             rng: np.random.Generator,
-                             bin_m: float, floor_n: int,
-                             iters: int = 24) -> tuple[np.ndarray, float]:
+def density_preserving_thin(
+    pcd: o3d.geometry.PointCloud,
+    target_max_points: int,
+    rng: np.random.Generator,
+    bin_m: float,
+    floor_n: int,
+    iters: int = 24,
+) -> tuple[np.ndarray, float]:
     """Thin to about target_max_points real points, keeping relative density (no averaging). Each bin keeps floor_n
     points plus a searched fraction of its excess. Returns (indices to keep, kept fraction of each bin's excess;
     0.0 means nothing thinned)."""
@@ -76,8 +84,8 @@ def density_preserving_thin(pcd: o3d.geometry.PointCloud, target_max_points: int
     boundaries = np.flatnonzero(np.diff(sorted_keys)) + 1
     starts = np.concatenate(([0], boundaries))
     ends = np.concatenate((boundaries, [n_full]))
-    counts = ends - starts                         # points per occupied bin
-    excess = np.maximum(counts - floor_n, 0)        # points above the floor
+    counts = ends - starts  # points per occupied bin
+    excess = np.maximum(counts - floor_n, 0)  # points above the floor
 
     def kept_count(frac: float) -> int:
         kept_excess = np.round(excess * frac).astype(np.int64)
@@ -89,9 +97,9 @@ def density_preserving_thin(pcd: o3d.geometry.PointCloud, target_max_points: int
     for _ in range(iters):
         mid = (lo + hi) / 2.0
         if kept_count(mid) > target_max_points:
-            hi = mid   # still too many points: keep less of the excess
+            hi = mid  # still too many points: keep less of the excess
         else:
-            lo = mid   # fits the budget: remember it, then try keeping more
+            lo = mid  # fits the budget: remember it, then try keeping more
             best_frac = mid
 
     keep_n = np.minimum(counts, floor_n + np.round(excess * best_frac).astype(np.int64))
@@ -106,13 +114,12 @@ def density_preserving_thin(pcd: o3d.geometry.PointCloud, target_max_points: int
             # Real points, picked at random from what actually landed in
             # this bin - never an average of them.
             chosen = rng.choice(bin_idx, size=k, replace=False)
-        keep_idx[pos:pos + chosen.shape[0]] = chosen
+        keep_idx[pos : pos + chosen.shape[0]] = chosen
         pos += chosen.shape[0]
     return keep_idx[:pos], best_frac
 
 
-def measure_spacing(pcd: o3d.geometry.PointCloud, sample: int = 20000,
-                    seed: int = 42) -> float:
+def measure_spacing(pcd: o3d.geometry.PointCloud, sample: int = 20000, seed: int = 42) -> float:
     """Median distance from a point to its nearest neighbour, in metres."""
     pts = np.asarray(pcd.points)
     if pts.shape[0] < 2:
@@ -142,8 +149,7 @@ def _compute_prepared(name: str, points: np.ndarray, colors, cfg: PipelineConfig
 
     if len(down.points) < 10:
         raise ValueError(
-            f"{name}: only {len(down.points)} points survive a "
-            f"{cfg.voxel_size} m voxel downsample. Lower --voxel-size."
+            f"{name}: only {len(down.points)} points survive a {cfg.voxel_size} m voxel downsample. Lower --voxel-size."
         )
 
     down.estimate_normals(
@@ -165,12 +171,17 @@ def _compute_prepared(name: str, points: np.ndarray, colors, cfg: PipelineConfig
     return down, fpfh, n_full, measure_spacing(pcd)
 
 
-def _finish_prepared(name: str, index: int, down, fpfh, n_full: int, spacing: float,
-                     cfg: PipelineConfig) -> Prepared:
+def _finish_prepared(name: str, index: int, down, fpfh, n_full: int, spacing: float, cfg: PipelineConfig) -> Prepared:
     prepared = Prepared(name=name, index=index, down=down, fpfh=fpfh, n_full=n_full, spacing_m=spacing)
 
-    log.info("prepared %s: %d -> %d points (%.0f%% survived), point spacing %.2f cm",
-             name, n_full, len(down.points), 100 * prepared.survival, spacing * 100)
+    log.info(
+        "prepared %s: %d -> %d points (%.0f%% survived), point spacing %.2f cm",
+        name,
+        n_full,
+        len(down.points),
+        100 * prepared.survival,
+        spacing * 100,
+    )
 
     # Warn when the scan is coarse relative to the settings. This is the closest
     # the tool can get to noticing a decimated file, since nothing in the format
@@ -181,7 +192,9 @@ def _finish_prepared(name: str, index: int, down, fpfh, n_full: int, spacing: fl
             "voxel setting. The downsample is barely reducing anything, so this "
             "scan may have been decimated, or captured at low density. Registration "
             "quality on thin overlaps is sensitive to this.",
-            name, spacing * 100, cfg.voxel_size * 100,
+            name,
+            spacing * 100,
+            cfg.voxel_size * 100,
         )
     return prepared
 
@@ -199,11 +212,17 @@ def _prepare_in_worker(task) -> dict:
     """Runs in a worker process: one scan in, the pieces of a `Prepared` out as plain arrays."""
     name, points, colors, cfg, threads = task
     from . import limits
-    with (limits.limited_to(threads) if threads else contextlib.nullcontext()):
+
+    with limits.limited_to(threads) if threads else contextlib.nullcontext():
         down, fpfh, n_full, spacing = _compute_prepared(name, points, colors, cfg)
-    return {"points": np.array(down.points), "normals": np.array(down.normals),
-            "colors": np.array(down.colors) if down.has_colors() else None,
-            "fpfh": np.array(fpfh.data), "n_full": n_full, "spacing": spacing}
+    return {
+        "points": np.array(down.points),
+        "normals": np.array(down.normals),
+        "colors": np.array(down.colors) if down.has_colors() else None,
+        "fpfh": np.array(fpfh.data),
+        "n_full": n_full,
+        "spacing": spacing,
+    }
 
 
 def _rebuild_prepared(name: str, index: int, arrays: dict, cfg: PipelineConfig) -> Prepared:
@@ -213,19 +232,25 @@ def _rebuild_prepared(name: str, index: int, arrays: dict, cfg: PipelineConfig) 
     return _finish_prepared(name, index, down, fpfh, arrays["n_full"], arrays["spacing"], cfg)
 
 
-def preprocess_all_offloaded(scans: list[Scan], cfg: PipelineConfig, workers: int = 4,
-                             threads: int | None = None, should_cancel=None,
-                             progress_cb=None) -> list[Prepared] | None:
+def preprocess_all_offloaded(
+    scans: list[Scan],
+    cfg: PipelineConfig,
+    workers: int = 4,
+    threads: int | None = None,
+    should_cancel=None,
+    progress_cb=None,
+) -> list[Prepared] | None:
     """preprocess_all in worker processes, so the server's threads keep answering, stoppable between scans. Same
     results bit for bit. Returns None if should_cancel() said stop. threads is the run's CPU cap, shared between the
     workers."""
     import concurrent.futures
     import multiprocessing
     import os
+
     cap = threads if threads else (os.cpu_count() or 2)
     workers = max(1, min(workers, len(scans), cap))
     per_worker = max(1, cap // workers) if threads else None
-    ctx = multiprocessing.get_context("spawn")   # never fork a process that already runs OpenMP threads
+    ctx = multiprocessing.get_context("spawn")  # never fork a process that already runs OpenMP threads
     pool = concurrent.futures.ProcessPoolExecutor(max_workers=workers, mp_context=ctx)
     try:
         futures = [pool.submit(_prepare_in_worker, (s.name, s.points, s.colors, cfg, per_worker)) for s in scans]

@@ -36,133 +36,167 @@ def build_parser() -> argparse.ArgumentParser:
     gpu = sub.add_parser("gpu-info", help="Report what the installed Open3D can do")
     gpu.add_argument("-v", "--verbose", action="store_true")
 
-    sub.add_parser("ml-status", help="Which trained models this machine would use (TFLite, JSON or the classical "
-                                     "fallback); never downloads anything")
+    sub.add_parser(
+        "ml-status",
+        help="Which trained models this machine would use (TFLite, JSON or the classical "
+        "fallback); never downloads anything",
+    )
 
     st = sub.add_parser("stitch", help="Run the full pipeline")
     _add_common(st)
-    st.add_argument("-o", "--output", default="merged.pts",
-                    help="Merged output path (.pts, .ply, .pcd, .xyz)")
-    st.add_argument("--report", default=None,
-                    help="Path for the JSON QA report (default: <output>.report.json)")
-    st.add_argument("--pair-csv", default=None,
-                    help="Path for the per-pair CSV (default: <output>.pairs.csv)")
+    st.add_argument("-o", "--output", default="merged.pts", help="Merged output path (.pts, .ply, .pcd, .xyz)")
+    st.add_argument("--report", default=None, help="Path for the JSON QA report (default: <output>.report.json)")
+    st.add_argument("--pair-csv", default=None, help="Path for the per-pair CSV (default: <output>.pairs.csv)")
 
     reg = st.add_argument_group("registration")
-    reg.add_argument("--voxel-size", type=float, default=0.05,
-                     help="Downsample size in metres for registration (default 0.05)")
-    reg.add_argument("--landmarks", action="store_true",
-                     help="Also propose starting poses by matching things that are not walls, floor or ceiling "
-                          "(seating, equipment) between scans; found the right placement for about 1 pair in 10 on the "
-                          "one real venue measured, so off by default")
-    reg.add_argument("--keypoints", action="store_true",
-                     help="Also propose starting poses from crease keypoints (wall corners and edges on walls, floor and "
-                          "ceiling) matched with a robust 4-DOF solver, for pairs that share little surface. Off by "
-                          "default; results without it are unchanged")
-    reg.add_argument("--grid-align", action="store_true",
-                     help="Also propose starting poses by comparing point-density boxes of the two scans band by band, "
-                          "every turn at once, then finer boxes where they agree. Off by default; results without it "
-                          "are unchanged")
-    reg.add_argument("--pairs-per-scan", type=int, default=4, metavar="K",
-                     help="Before registering, score every pair in about a second with the density-grid screen and "
-                          "try only each scan's K best partners, plus any pair needed to keep every scan connected "
-                          "(default 4; 0 tries every pair, as before)")
-    reg.add_argument("--adaptive-voxel", action="store_true",
-                     help="Search for starting poses at a coarser size for a pair whose scans are sparse "
-                          "(never finer than the default); dense pairs are unchanged")
-    reg.add_argument("--icp-method",
-                     choices=["point_to_plane", "point_to_point"],
-                     default="point_to_plane")
-    reg.add_argument("--colored-icp", action="store_true",
-                     help="Add a colour-assisted refinement pass, re-scored at "
-                          "the same threshold as the geometric fit")
+    reg.add_argument(
+        "--voxel-size", type=float, default=0.05, help="Downsample size in metres for registration (default 0.05)"
+    )
+    reg.add_argument(
+        "--landmarks",
+        action="store_true",
+        help="Also propose starting poses by matching things that are not walls, floor or ceiling "
+        "(seating, equipment) between scans; found the right placement for about 1 pair in 10 on the "
+        "one real venue measured, so off by default",
+    )
+    reg.add_argument(
+        "--keypoints",
+        action="store_true",
+        help="Also propose starting poses from crease keypoints (wall corners and edges on walls, floor and "
+        "ceiling) matched with a robust 4-DOF solver, for pairs that share little surface. Off by "
+        "default; results without it are unchanged",
+    )
+    reg.add_argument(
+        "--grid-align",
+        action="store_true",
+        help="Also propose starting poses by comparing point-density boxes of the two scans band by band, "
+        "every turn at once, then finer boxes where they agree. Off by default; results without it "
+        "are unchanged",
+    )
+    reg.add_argument(
+        "--pairs-per-scan",
+        type=int,
+        default=4,
+        metavar="K",
+        help="Before registering, score every pair in about a second with the density-grid screen and "
+        "try only each scan's K best partners, plus any pair needed to keep every scan connected "
+        "(default 4; 0 tries every pair, as before)",
+    )
+    reg.add_argument(
+        "--adaptive-voxel",
+        action="store_true",
+        help="Search for starting poses at a coarser size for a pair whose scans are sparse "
+        "(never finer than the default); dense pairs are unchanged",
+    )
+    reg.add_argument("--icp-method", choices=["point_to_plane", "point_to_point"], default="point_to_plane")
+    reg.add_argument(
+        "--colored-icp",
+        action="store_true",
+        help="Add a colour-assisted refinement pass, re-scored at the same threshold as the geometric fit",
+    )
     reg.add_argument("--min-fitness", type=float, default=0.08)
     reg.add_argument("--max-rmse", type=float, default=0.10)
     reg.add_argument("--min-correspondences", type=int, default=500)
-    reg.add_argument("--adjacency", choices=["all", "sequential", "bbox"],
-                     default="all")
-    reg.add_argument("--coarse", choices=["ransac", "gravity", "walls", "both"],
-                     default="both",
-                     help="Coarse strategy. 'gravity' assumes both scans are "
-                          "levelled and searches yaw only. 'walls' matches "
-                          "dominant wall planes, for adjacent rooms.")
-    reg.add_argument("--no-assume-level", action="store_true",
-                     help="Do not assume the scans are gravity levelled. Disables "
-                          "the yaw-only search and the tilt sanity check.")
-    reg.add_argument("--max-tilt", type=float, default=6.0,
-                     help="Reject any alignment tipping vertical past this, in degrees")
-    reg.add_argument("--seed-file", default=None,
-                     help="JSON of manual pre-alignments from the 'align' command")
+    reg.add_argument("--adjacency", choices=["all", "sequential", "bbox"], default="all")
+    reg.add_argument(
+        "--coarse",
+        choices=["ransac", "gravity", "walls", "both"],
+        default="both",
+        help="Coarse strategy. 'gravity' assumes both scans are "
+        "levelled and searches yaw only. 'walls' matches "
+        "dominant wall planes, for adjacent rooms.",
+    )
+    reg.add_argument(
+        "--no-assume-level",
+        action="store_true",
+        help="Do not assume the scans are gravity levelled. Disables the yaw-only search and the tilt sanity check.",
+    )
+    reg.add_argument(
+        "--max-tilt", type=float, default=6.0, help="Reject any alignment tipping vertical past this, in degrees"
+    )
+    reg.add_argument("--seed-file", default=None, help="JSON of manual pre-alignments from the 'align' command")
 
     out = st.add_argument_group("output")
-    out.add_argument("--merge-voxel", type=float, default=0.0,
-                     help="Downsample the merged cloud, in metres. Default 0, "
-                          "meaning keep every point. Only set this if you want "
-                          "a smaller file; reduction is usually better done in "
-                          "Vectorworks where you can see what you are losing.")
-    out.add_argument("--outlier-removal", action="store_true",
-                     help="Discard statistical outliers from the merged cloud. "
-                          "Off by default; it throws points away.")
-    out.add_argument("--precision", type=int, default=6,
-                     help="Decimal places for XYZ in .pts output (default 6)")
+    out.add_argument(
+        "--merge-voxel",
+        type=float,
+        default=0.0,
+        help="Downsample the merged cloud, in metres. Default 0, "
+        "meaning keep every point. Only set this if you want "
+        "a smaller file; reduction is usually better done in "
+        "Vectorworks where you can see what you are losing.",
+    )
+    out.add_argument(
+        "--outlier-removal",
+        action="store_true",
+        help="Discard statistical outliers from the merged cloud. Off by default; it throws points away.",
+    )
+    out.add_argument("--precision", type=int, default=6, help="Decimal places for XYZ in .pts output (default 6)")
 
     res = st.add_argument_group("resources (set once per run, not live adjustable)")
-    res.add_argument("--threads", type=int, default=None,
-                     help="Cap CPU threads for the numeric libraries")
-    res.add_argument("--gpu", action="store_true",
-                     help="Use the CUDA path where the installed Open3D supports it")
-    res.add_argument("--gpu-pipeline", action="store_true",
-                     help="Run the unseeded search on the full CUDA pipeline (coarse, fine and "
-                          "scoring on the GPU). Separate from --gpu.")
-    res.add_argument("--concurrency", type=int, default=1,
-                     help="How many scan pairs to register at once")
+    res.add_argument("--threads", type=int, default=None, help="Cap CPU threads for the numeric libraries")
+    res.add_argument("--gpu", action="store_true", help="Use the CUDA path where the installed Open3D supports it")
+    res.add_argument(
+        "--gpu-pipeline",
+        action="store_true",
+        help="Run the unseeded search on the full CUDA pipeline (coarse, fine and "
+        "scoring on the GPU). Separate from --gpu.",
+    )
+    res.add_argument("--concurrency", type=int, default=1, help="How many scan pairs to register at once")
 
     al = sub.add_parser(
         "align",
         help="LEGACY: pre-align one pair by clicking matching points. Needs a display, so it cannot run in "
-             "the container; use the workspace, or --wall-pair, which needs no display",
+        "the container; use the workspace, or --wall-pair, which needs no display",
     )
     _add_common(al)
     al.add_argument("--source", required=True, help="Scan name (filename without .pts)")
     al.add_argument("--target", required=True, help="Scan name (filename without .pts)")
-    al.add_argument("--seed-file", default="seeds.json",
-                    help="Where to save the resulting pre-alignment")
-    al.add_argument("--view-voxel", type=float, default=0.03,
-                    help="Downsample for the picking viewer only, in metres")
-    al.add_argument("--wall-pair", action="append", default=None, metavar="S:T",
-                    help="Align by naming matching walls instead of clicking "
-                         "points, e.g. --wall-pair 4:0 --wall-pair 2:1 where S "
-                         "is a source wall label and T a target wall label from "
-                         "tools/plot_walls.py. Two pairs fully determine the "
-                         "alignment; one pair enumerates the second and ranks "
-                         "the options. Needs no display.")
+    al.add_argument("--seed-file", default="seeds.json", help="Where to save the resulting pre-alignment")
+    al.add_argument("--view-voxel", type=float, default=0.03, help="Downsample for the picking viewer only, in metres")
+    al.add_argument(
+        "--wall-pair",
+        action="append",
+        default=None,
+        metavar="S:T",
+        help="Align by naming matching walls instead of clicking "
+        "points, e.g. --wall-pair 4:0 --wall-pair 2:1 where S "
+        "is a source wall label and T a target wall label from "
+        "tools/plot_walls.py. Two pairs fully determine the "
+        "alignment; one pair enumerates the second and ranks "
+        "the options. Needs no display.",
+    )
 
     pm = sub.add_parser(
         "place-merge",
         help="Apply a saved placement (from the browser workspace) to the full "
-             "resolution scans and merge them. No RANSAC, no wall matching, "
-             "no gravity search: a person already solved coarse registration "
-             "by placing the scans.",
+        "resolution scans and merge them. No RANSAC, no wall matching, "
+        "no gravity search: a person already solved coarse registration "
+        "by placing the scans.",
     )
     _add_common(pm)
-    pm.add_argument("--placements", required=True,
-                    help="Placement JSON saved from the workspace (open_point_stitch.placement.v1)")
-    pm.add_argument("-o", "--output", default="merged.pts",
-                    help="Merged output path (.pts, .ply, .pcd, .xyz)")
-    pm.add_argument("--report", default=None,
-                    help="Path for a JSON summary (default: <output>.report.json)")
-    pm.add_argument("--voxel-size", type=float, default=0.05,
-                    help="Downsample size for --refine's ICP pass, in metres")
-    pm.add_argument("--refine", action="store_true",
-                    help="After applying the placement, run ICP only, seeded "
-                         "from the placement, between scans whose PLACED "
-                         "bounding boxes overlap. Off by default.")
-    pm.add_argument("--refine-max-shift", type=float, default=0.5,
-                    help="If --refine would move a scan more than this many "
-                         "metres from where it was placed, keep the placed "
-                         "position instead (default 0.5 m)")
-    pm.add_argument("--precision", type=int, default=6,
-                    help="Decimal places for XYZ in .pts output (default 6)")
+    pm.add_argument(
+        "--placements", required=True, help="Placement JSON saved from the workspace (open_point_stitch.placement.v1)"
+    )
+    pm.add_argument("-o", "--output", default="merged.pts", help="Merged output path (.pts, .ply, .pcd, .xyz)")
+    pm.add_argument("--report", default=None, help="Path for a JSON summary (default: <output>.report.json)")
+    pm.add_argument("--voxel-size", type=float, default=0.05, help="Downsample size for --refine's ICP pass, in metres")
+    pm.add_argument(
+        "--refine",
+        action="store_true",
+        help="After applying the placement, run ICP only, seeded "
+        "from the placement, between scans whose PLACED "
+        "bounding boxes overlap. Off by default.",
+    )
+    pm.add_argument(
+        "--refine-max-shift",
+        type=float,
+        default=0.5,
+        help="If --refine would move a scan more than this many "
+        "metres from where it was placed, keep the placed "
+        "position instead (default 0.5 m)",
+    )
+    pm.add_argument("--precision", type=int, default=6, help="Decimal places for XYZ in .pts output (default 6)")
 
     return parser
 
@@ -177,12 +211,14 @@ def main(argv: list[str] | None = None) -> int:
 
     # Every command logs the build it is, the same identity the server reports at /api/version.
     from . import __version__
+
     build_time = os.environ.get("OPENPOINT_BUILD_TIME", "unknown (not a built image)")
     mode = "dev (mounted source)" if os.environ.get("OPENPOINT_DEV_MODE") else "release (baked in)"
     logging.info("open-point-stitcher %s, built %s, %s", __version__, build_time, mode)
 
     # Thread caps must be applied before Open3D and NumPy build their pools.
     from .limits import apply_thread_cap, configure_open3d_threads, gpu_status, resolve_use_gpu
+
     apply_thread_cap(getattr(args, "threads", None))
 
     if args.command == "gpu-info":
@@ -191,6 +227,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "ml-status":
         from .ml.backend import status
+
         print(json.dumps(status(), indent=2))
         return 0
 
@@ -253,12 +290,15 @@ def main(argv: list[str] | None = None) -> int:
             scored = []
             for T, lab in zip(cands, labels):
                 r = o3dreg.registration_icp(
-                    sp.down, tp.down, cfg.voxel_size * cfg.icp_distance_mult, T,
+                    sp.down,
+                    tp.down,
+                    cfg.voxel_size * cfg.icp_distance_mult,
+                    T,
                     o3dreg.TransformationEstimationPointToPlane(),
-                    o3dreg.ICPConvergenceCriteria(max_iteration=cfg.icp_max_iteration))
+                    o3dreg.ICPConvergenceCriteria(max_iteration=cfg.icp_max_iteration),
+                )
                 Tf = np.asarray(r.transformation)
-                scored.append((float(r.fitness), float(r.inlier_rmse),
-                               interpenetration(sp, tp, Tf), Tf, lab))
+                scored.append((float(r.fitness), float(r.inlier_rmse), interpenetration(sp, tp, Tf), Tf, lab))
             scored.sort(key=lambda x: -x[0])
 
             print()
@@ -293,14 +333,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  tilt:           {tilt_of(alignment.transform):.2f} deg")
         print(f"  rms residual:   {alignment.rms_residual * 100:.1f} cm")
         if alignment.rms_residual > 0.30:
-            print("  WARNING: residual is large. The picked points may not "
-                  "correspond. Consider redoing this pair.")
+            print("  WARNING: residual is large. The picked points may not correspond. Consider redoing this pair.")
         save_seed(args.seed_file, s_scan.name, t_scan.name, alignment)
         print(f"  saved to:       {args.seed_file}")
         print()
         print("Now run the stitch with:")
-        print(f"  python -m open_point_stitch.cli stitch {args.folder} "
-              f"-o merged.pts --seed-file {args.seed_file}")
+        print(f"  python -m open_point_stitch.cli stitch {args.folder} -o merged.pts --seed-file {args.seed_file}")
         return 0
 
     if args.command == "stitch":
@@ -376,10 +414,12 @@ def main(argv: list[str] | None = None) -> int:
             for row in outcome.refine_log:
                 mark = "applied" if row["applied"] else "KEPT PLACEMENT"
                 if "scan" in row:
-                    print(f"  refine {row['scan']} vs {row['against']}: "
-                          f"fitness={row['icp_fitness']:.3f} "
-                          f"shift mean={row['shift_mean_m']:.3f} "
-                          f"max={row['shift_max_m']:.3f}m [{mark}]")
+                    print(
+                        f"  refine {row['scan']} vs {row['against']}: "
+                        f"fitness={row['icp_fitness']:.3f} "
+                        f"shift mean={row['shift_mean_m']:.3f} "
+                        f"max={row['shift_max_m']:.3f}m [{mark}]"
+                    )
                 else:
                     print(f"  refine {row['pin']}: skipped ({row['reason']})")
         print(f"elapsed: {elapsed:.1f}s")

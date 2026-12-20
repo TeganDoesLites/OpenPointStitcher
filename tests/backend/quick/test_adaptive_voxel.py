@@ -1,5 +1,6 @@
 """Tests for the per-pair search voxel: off changes nothing, on is never finer than configured, dense pairs are
 untouched, and sparse pairs get a coarser search that is actually used."""
+
 from __future__ import annotations
 
 from dataclasses import replace
@@ -31,20 +32,20 @@ def test_off_by_default_and_then_the_configured_search_voxel_is_used_as_it_alway
 
 def test_a_dense_pair_is_untouched_even_when_on():
     cfg = PipelineConfig(adaptive_search_voxel=True)
-    assert pair_search_voxel(_prep(0.012), _prep(0.0177), cfg) is None       # the real venue's densest scans
+    assert pair_search_voxel(_prep(0.012), _prep(0.0177), cfg) is None  # the real venue's densest scans
     assert pair_search_voxel(_prep(0.012), _prep(0.0177), replace(cfg, search_voxel_size=0.15)) == 0.15
 
 
 def test_a_sparse_scan_makes_its_pairs_search_coarser_rounded_up_to_a_centimetre():
     cfg = PipelineConfig(adaptive_search_voxel=True)
-    assert pair_search_voxel(_prep(0.0254), _prep(0.012), cfg) == 0.07       # the real venue's sparsest scan: 6.35 cm wanted
+    assert pair_search_voxel(_prep(0.0254), _prep(0.012), cfg) == 0.07  # the real venue's sparsest scan: 6.35 cm wanted
     assert pair_search_voxel(_prep(0.04), _prep(0.04), cfg) == 0.10
 
 
 def test_it_is_never_finer_than_the_configured_search_voxel():
     cfg = PipelineConfig(adaptive_search_voxel=True, search_voxel_size=0.15)
-    assert pair_search_voxel(_prep(0.0254), _prep(0.012), cfg) == 0.15       # 0.07 wanted, 0.15 configured: stays 0.15
-    assert pair_search_voxel(_prep(0.08), _prep(0.02), cfg) == 0.20          # a very sparse scan: coarser than configured
+    assert pair_search_voxel(_prep(0.0254), _prep(0.012), cfg) == 0.15  # 0.07 wanted, 0.15 configured: stays 0.15
+    assert pair_search_voxel(_prep(0.08), _prep(0.02), cfg) == 0.20  # a very sparse scan: coarser than configured
 
 
 def _room(rng, n=6000):
@@ -58,7 +59,10 @@ def test_a_sparse_pair_really_searches_at_the_coarser_voxel_and_a_dense_one_does
     rng = np.random.default_rng(3)
     pts = _room(rng)
     cfg = PipelineConfig(adaptive_search_voxel=True, coarse_method="gravity")
-    a, b = Scan(name="A", path="A.pts", points=pts), Scan(name="B", path="B.pts", points=pts + np.array([0.3, 0.1, 0.0]))
+    a, b = (
+        Scan(name="A", path="A.pts", points=pts),
+        Scan(name="B", path="B.pts", points=pts + np.array([0.3, 0.1, 0.0])),
+    )
     prep_a, prep_b = preprocess_scan(a, 0, cfg), preprocess_scan(b, 1, cfg)
     seen = []
     real = align_pair._search_prepared
@@ -66,6 +70,7 @@ def test_a_sparse_pair_really_searches_at_the_coarser_voxel_and_a_dense_one_does
     def spy(base, c):
         seen.append(c.search_voxel_size)
         return real(base, c)
+
     align_pair._search_prepared = spy
     try:
         prep_a.spacing_m = prep_b.spacing_m = 0.01

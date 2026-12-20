@@ -1,4 +1,5 @@
 """Browser tests: The camera and what is drawn: dragging, orbiting, side view, zoom, scale bar, depth cue."""
+
 from __future__ import annotations
 
 import time
@@ -125,9 +126,7 @@ def test_react_zoom_slider_drags_the_view_and_tracks_the_wheel(page):
     page.wait_for_timeout(200)
 
     cam_s_after_drag = page.evaluate("() => cam.s")
-    assert cam_s_after_drag != cam_s_before, (
-        f"dragging the zoom slider did not change cam.s: stayed at {cam_s_before}"
-    )
+    assert cam_s_after_drag != cam_s_before, f"dragging the zoom slider did not change cam.s: stayed at {cam_s_before}"
     slider_reports = float(slider_handle.get_attribute("aria-valuenow"))
     assert abs(slider_reports - cam_s_after_drag) < 0.01, (
         f"slider's own displayed value ({slider_reports}) disagrees with the cam.s it just set ({cam_s_after_drag})"
@@ -145,8 +144,10 @@ def test_react_zoom_slider_drags_the_view_and_tracks_the_wheel(page):
         f"wheel changed cam.s to {cam_s_after_wheel} but the slider still reads {slider_after_wheel} - "
         f"the read-side poll looks stuck"
     )
-    print(f"    drag: cam.s {cam_s_before:.1f} -> {cam_s_after_drag:.1f} (slider agreed); "
-          f"wheel: -> {cam_s_after_wheel:.1f} (slider caught up to {slider_after_wheel:.1f})")
+    print(
+        f"    drag: cam.s {cam_s_before:.1f} -> {cam_s_after_drag:.1f} (slider agreed); "
+        f"wheel: -> {cam_s_after_wheel:.1f} (slider caught up to {slider_after_wheel:.1f})"
+    )
 
 
 def test_drag_moves_scan(page):
@@ -164,7 +165,9 @@ def test_drag_moves_scan(page):
     dx_px, dy_px = 46, -31
     page.mouse.move(vx, vy)
     page.mouse.down()
-    diag = page.evaluate("() => (typeof drag !== 'undefined' && drag) ? {mode: drag.mode, primary: drag.primary} : null")
+    diag = page.evaluate(
+        "() => (typeof drag !== 'undefined' && drag) ? {mode: drag.mode, primary: drag.primary} : null"
+    )
     page.mouse.move(vx + dx_px, vy + dy_px, steps=8)
     page.mouse.up()
 
@@ -178,11 +181,9 @@ def test_drag_moves_scan(page):
         f"at {cam_s:.1f} px/m (mousedown at ({vx:.1f},{vy:.1f}) started drag={diag!r})"
     )
     assert abs(got_dy_m - expected_dy_m) < 0.02, (
-        f"y moved {got_dy_m:.3f} m, expected {expected_dy_m:.3f} m from a {dy_px}px drag "
-        f"at {cam_s:.1f} px/m"
+        f"y moved {got_dy_m:.3f} m, expected {expected_dy_m:.3f} m from a {dy_px}px drag at {cam_s:.1f} px/m"
     )
-    print(f"    dragged {dx_px},{dy_px}px at {cam_s:.1f}px/m -> "
-          f"dx={got_dx_m:.3f}m dy={got_dy_m:.3f}m")
+    print(f"    dragged {dx_px},{dy_px}px at {cam_s:.1f}px/m -> dx={got_dx_m:.3f}m dy={got_dy_m:.3f}m")
 
 
 def test_navigate_never_moves_scan(page):
@@ -217,8 +218,10 @@ def test_navigate_never_moves_scan(page):
         f"the camera did not move either ({cam_before} -> {cam_after}) - the drag looks "
         f"dropped entirely rather than consumed as a pan"
     )
-    print(f"    scan pose exactly unchanged (x={before['x']:.4f} y={before['y']:.4f} "
-          f"yaw={before['yaw']:.4f}), camera panned by {moved_cam:.3f} instead")
+    print(
+        f"    scan pose exactly unchanged (x={before['x']:.4f} y={before['y']:.4f} "
+        f"yaw={before['yaw']:.4f}), camera panned by {moved_cam:.3f} instead"
+    )
 
 
 def _cam_azi_ele(page):
@@ -245,8 +248,10 @@ def test_left_drag_pans_outside_plan_view(page):
     )
     moved = abs(after["x"] - before["x"]) + abs(after["y"] - before["y"])
     assert moved > 1e-6, f"left-drag in Iso did not pan either: {before} -> {after}"
-    print(f"    Iso left-drag panned by {moved:.3f} (world units), azi/ele held at "
-          f"{before['azi']:.1f}/{before['ele']:.1f}")
+    print(
+        f"    Iso left-drag panned by {moved:.3f} (world units), azi/ele held at "
+        f"{before['azi']:.1f}/{before['ele']:.1f}"
+    )
 
 
 def test_middle_and_right_drag_always_orbit(page):
@@ -291,12 +296,14 @@ def test_side_view_is_exactly_level_and_left_drag_pans_it(page):
     after = page.evaluate(probe)
     assert page.evaluate("() => ({azi: azi, ele: ele})") == angles, "left-drag orbited a level view instead of panning"
     assert abs((after[0] - before[0]) - 50) < 0.01 and abs((after[1] - before[1]) - 30) < 0.01, (
-        f"the picture did not follow a 50,30 px drag: a fixed point moved {after[0]-before[0]:.3f},"
-        f"{after[1]-before[1]:.3f} px"
+        f"the picture did not follow a 50,30 px drag: a fixed point moved {after[0] - before[0]:.3f},"
+        f"{after[1] - before[1]:.3f} px"
     )
     assert not hint_shown, "an 'orbiting instead' style hint is still being shown in a level view"
-    print(f"    Side is ele=0 exactly; a 50,30 px left-drag moved a fixed point by "
-          f"{after[0]-before[0]:.2f},{after[1]-before[1]:.2f} px, no orbit, no hint")
+    print(
+        f"    Side is ele=0 exactly; a 50,30 px left-drag moved a fixed point by "
+        f"{after[0] - before[0]:.2f},{after[1] - before[1]:.2f} px, no orbit, no hint"
+    )
 
 
 def test_shift_drag_height_unaffected_by_the_pan_orbit_swap(page):
@@ -401,9 +408,12 @@ def test_side_view_boxes_and_walls_draw_flat(page):
     assert not res["wallBad"], f"walls that are not level, upright rectangles: {res['wallBad'][:5]}"
     assert res["minHeight"] > 0.3, f"a wall came out only {res['minHeight']:.2f} m tall: no vertical extent was found"
     assert res["dzShift"] is not None and abs(res["dzShift"] - 2) < 1e-6, (
-        f"raising a scan 2 m moved its walls by {res['dzShift']}, so they are not following the points")
-    print(f"    {res['walls']} wall rectangles checked at 4 azimuths, all level and upright, shortest "
-          f"{res['minHeight']:.2f} m; box edges level to {res['boxSpread']:.1e} px; walls follow height offset")
+        f"raising a scan 2 m moved its walls by {res['dzShift']}, so they are not following the points"
+    )
+    print(
+        f"    {res['walls']} wall rectangles checked at 4 azimuths, all level and upright, shortest "
+        f"{res['minHeight']:.2f} m; box edges level to {res['boxSpread']:.1e} px; walls follow height offset"
+    )
 
 
 def test_projection_is_orthographic(page):
@@ -426,7 +436,9 @@ def test_projection_is_orthographic(page):
         }
         return worst;
     }""")
-    assert worst < 1e-6, f"a world step gave different screen steps at different places (worst {worst} px): not orthographic"
+    assert worst < 1e-6, (
+        f"a world step gave different screen steps at different places (worst {worst} px): not orthographic"
+    )
     ws = page.evaluate(r"""() => {
         const src = Array.from(document.scripts).map(s => s.textContent).join('\n');
         return Array.from(src.matchAll(/gl_Position\s*=\s*vec4\(([^;]*)\)\s*;/g)).map(m => m[1].replace(/\s+/g, ''));
@@ -435,7 +447,9 @@ def test_projection_is_orthographic(page):
     assert all(w.endswith(",1.0") for w in ws), f"a gl_Position has a w other than 1.0 (a perspective divide): {ws}"
     hud = page.locator("#hudCam").inner_text()
     assert "orthographic" in hud, f"the HUD does not say the view is orthographic: {hud!r}"
-    print(f"    linear in 5 views (worst error {worst:.1e} px), {len(ws)} shader gl_Position(s) all w=1.0, HUD says orthographic")
+    print(
+        f"    linear in 5 views (worst error {worst:.1e} px), {len(ws)} shader gl_Position(s) all w=1.0, HUD says orthographic"
+    )
 
 
 def test_wheel_zoom_in_a_level_view_holds_the_point_under_the_cursor(page):
@@ -447,7 +461,8 @@ def test_wheel_zoom_in_a_level_view_holds_the_point_under_the_cursor(page):
     rect = _canvas_rect(page)
     mx, my = 420, 260
     world = page.evaluate(
-        "([mx, my]) => { const w = s2w(mx, my); return [w[0], w[1], cam.z + (cv.height/2 - my)/cam.s]; }", [mx, my])
+        "([mx, my]) => { const w = s2w(mx, my); return [w[0], w[1], cam.z + (cv.height/2 - my)/cam.s]; }", [mx, my]
+    )
     s_before = page.evaluate("() => cam.s")
     page.mouse.move(rect["x"] + mx, rect["y"] + my)
     page.mouse.wheel(0, -120)
@@ -456,7 +471,8 @@ def test_wheel_zoom_in_a_level_view_holds_the_point_under_the_cursor(page):
     assert s_after > s_before, f"wheel did not zoom in ({s_before} -> {s_after})"
     got = page.evaluate("(p) => proj(p[0], p[1], p[2])", world)
     assert abs(got[0] - mx) < 0.01 and abs(got[1] - my) < 0.01, (
-        f"the point under the cursor drifted to {got[0]:.2f},{got[1]:.2f} from {mx},{my} while zooming")
+        f"the point under the cursor drifted to {got[0]:.2f},{got[1]:.2f} from {mx},{my} while zooming"
+    )
     print(f"    zoom {s_before:.1f} -> {s_after:.1f} px/m held the point under the cursor within 0.01 px")
 
 
@@ -488,10 +504,16 @@ def test_a_burst_of_wheel_events_zooms_by_distance_and_draws_once(page):
     assert abs(result["pixels"] - want) < 1e-6, f"one notch of touchpad steps zoomed x{result['pixels']}, not x{want}"
     assert abs(result["click"] - 1.1) < 1e-6, f"a wheel click zoomed x{result['click']}, not x1.1"
     assert abs(result["lines"] - 1 / 1.1) < 1e-6, f"one notch of small line steps zoomed x{result['lines']}, not x1/1.1"
-    assert result["drawsNow"] == 0, f"{result['drawsNow']} redraws ran inside the burst instead of waiting for the frame"
-    assert result["drawsAfterFrame"] == 1, f"21 wheel events in one frame drew {result['drawsAfterFrame']} times, not once"
-    print(f"    20 touchpad steps zoomed x{result['pixels']:.4f}, a wheel click x{result['click']:.4f}, "
-          f"4 line steps x{result['lines']:.4f}, one redraw")
+    assert result["drawsNow"] == 0, (
+        f"{result['drawsNow']} redraws ran inside the burst instead of waiting for the frame"
+    )
+    assert result["drawsAfterFrame"] == 1, (
+        f"21 wheel events in one frame drew {result['drawsAfterFrame']} times, not once"
+    )
+    print(
+        f"    20 touchpad steps zoomed x{result['pixels']:.4f}, a wheel click x{result['click']:.4f}, "
+        f"4 line steps x{result['lines']:.4f}, one redraw"
+    )
 
 
 def test_depth_cue_dims_far_points_in_the_angled_view_without_moving_anything(page):
@@ -527,7 +549,9 @@ def test_depth_cue_dims_far_points_in_the_angled_view_without_moving_anything(pa
             page.locator("#cbDepthCue").click(force=True)
     assert abs(page.evaluate(brightness) - plain) <= plain * 0.01, "turning depth cue off did not restore the picture"
     page.evaluate("(on) => { $('cbAdd').checked = on; draw(); }", glow_was_on)
-    print(f"    brightness {plain} -> {cued} with depth cue on ({(1 - cued / plain) * 100:.0f}% dimmer), back to normal when off")
+    print(
+        f"    brightness {plain} -> {cued} with depth cue on ({(1 - cued / plain) * 100:.0f}% dimmer), back to normal when off"
+    )
 
 
 @pytest.mark.timeout(120)
@@ -547,14 +571,17 @@ def test_floors_and_ceilings_show_as_pieces_from_the_view_menu(page):
         page.wait_for_function("() => S[0].fcState === 'ready' || S[0].fcState === 'error'", timeout=50_000)
         pieces = page.evaluate("() => S[0].fc")
         assert page.evaluate("() => S[0].fcState") == "ready", page.locator("#out").input_value()[-400:]
-        assert pieces and all(p["label"] and p["outlines"] and p["kind"] in ("floor", "ceiling", "surface")
-                              for p in pieces), pieces
+        assert pieces and all(
+            p["label"] and p["outlines"] and p["kind"] in ("floor", "ceiling", "surface") for p in pieces
+        ), pieces
         assert "floor and ceiling piece" in page.locator("#out").input_value()
         after = page.evaluate(ink)
         assert after > before + 500, f"no pieces drawn ({before} -> {after} inked pixels)"
         t0 = time.time()
         name = page.evaluate("() => S[0].name")
-        again = call(f"{WORKSPACE_URL}/api/scans/{urllib.parse.quote(name)}/floors-ceilings", "GET", timeout=30)["pieces"]
+        again = call(f"{WORKSPACE_URL}/api/scans/{urllib.parse.quote(name)}/floors-ceilings", "GET", timeout=30)[
+            "pieces"
+        ]
         assert again == pieces and time.time() - t0 < 3, "the second ask was not the cached answer"
     finally:
         if page.evaluate("() => $('cbFloorsCeil').checked"):

@@ -1,5 +1,6 @@
 """Named landmarks: the same name in two scans is one link between them, and both drawings show each landmark's box
 with its name."""
+
 from __future__ import annotations
 
 import json
@@ -15,13 +16,24 @@ from open_point_stitch.placement import SCHEMA, Placement, anchors_from_landmark
 
 
 def _mark(scan, name, centre, size=(0.4, 0.4, 2.0), kind="column"):
-    return {"id": f"{scan}-{name}-{centre[0]}", "scan": scan, "name": name, "kind": kind,
-            "points": [list(centre)], "centroid": list(centre), "extent": list(size), "n_points": 120}
+    return {
+        "id": f"{scan}-{name}-{centre[0]}",
+        "scan": scan,
+        "name": name,
+        "kind": kind,
+        "points": [list(centre)],
+        "centroid": list(centre),
+        "extent": list(size),
+        "n_points": 120,
+    }
 
 
 def test_the_same_name_in_two_scans_is_one_anchor_and_a_name_in_one_scan_links_nothing():
-    marks = [_mark("A", "Stage Left Column", (1, 2, 1)), _mark("B", "stage  left column", (5, 6, 1)),
-             _mark("A", "Window", (0, 0, 1.5))]
+    marks = [
+        _mark("A", "Stage Left Column", (1, 2, 1)),
+        _mark("B", "stage  left column", (5, 6, 1)),
+        _mark("A", "Window", (0, 0, 1.5)),
+    ]
     anchors = anchors_from_landmarks(marks)
     assert len(anchors) == 1, [a.label for a in anchors]
     a = anchors[0]
@@ -31,8 +43,11 @@ def test_the_same_name_in_two_scans_is_one_anchor_and_a_name_in_one_scan_links_n
 
 
 def test_two_marks_of_one_name_in_one_scan_are_one_member_around_both():
-    marks = [_mark("A", "doorway", (0, 0, 1), size=(0.2, 0.2, 2)), _mark("A", "doorway", (1, 0, 1), size=(0.2, 0.2, 2)),
-             _mark("B", "doorway", (3, 3, 1))]
+    marks = [
+        _mark("A", "doorway", (0, 0, 1), size=(0.2, 0.2, 2)),
+        _mark("A", "doorway", (1, 0, 1), size=(0.2, 0.2, 2)),
+        _mark("B", "doorway", (3, 3, 1)),
+    ]
     a = anchors_from_landmarks(marks)[0]
     m = next(m for m in a.members if m.scan == "A")
     assert np.allclose(m.centroid, (0.5, 0, 1)) and np.allclose(m.extent, (1.2, 0.2, 2)), (m.centroid, m.extent)
@@ -40,8 +55,12 @@ def test_two_marks_of_one_name_in_one_scan_are_one_member_around_both():
 
 
 def test_a_saved_project_brings_its_landmarks_to_every_run_as_anchors():
-    data = {"schema": SCHEMA, "scans": [{"name": "A"}, {"name": "B"}], "anchors": [],
-            "landmarks": [_mark("A", "column", (1, 1, 1)), _mark("B", "column", (2, 2, 1))]}
+    data = {
+        "schema": SCHEMA,
+        "scans": [{"name": "A"}, {"name": "B"}],
+        "anchors": [],
+        "landmarks": [_mark("A", "column", (1, 1, 1)), _mark("B", "column", (2, 2, 1))],
+    }
     with tempfile.TemporaryDirectory() as d:
         path = os.path.join(d, "placement.json")
         with open(path, "w") as fh:

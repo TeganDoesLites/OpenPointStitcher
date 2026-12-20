@@ -1,6 +1,7 @@
 """Scoring candidate alignments. Candidates are ranked against each other with hard physical gates, not tested one
 by one against a fixed threshold. Also colour as a tolerant second opinion, and the trained judge for "Run from my
 alignment" from a rough start."""
+
 from __future__ import annotations
 
 import logging
@@ -18,18 +19,20 @@ from .lib.poses import tilt_of
 
 log = logging.getLogger(__name__)
 
+
 @dataclass
 class Verdict:
     """Everything known about one candidate, kept together so a rejected candidate can say why in the report."""
-    transform: np.ndarray        # the 4x4 being judged
-    origin: str = ""             # which strategy proposed it: walls, gravity, ransac...
-    surface_fit: float = 0.0     # near and facing the same way
-    fitness: float = 0.0         # the old number, kept for comparison and reports
-    rmse: float = 0.0            # average distance of the points that did match
-    normal_agree: float = 0.0    # how parallel the matched surfaces are, 0 to 1
-    n_matched: int = 0           # how many points actually agreed
-    tilt_deg: float = 0.0        # how far this tips the world off level
-    rejected_by: str = ""        # empty means it survived every gate
+
+    transform: np.ndarray  # the 4x4 being judged
+    origin: str = ""  # which strategy proposed it: walls, gravity, ransac...
+    surface_fit: float = 0.0  # near and facing the same way
+    fitness: float = 0.0  # the old number, kept for comparison and reports
+    rmse: float = 0.0  # average distance of the points that did match
+    normal_agree: float = 0.0  # how parallel the matched surfaces are, 0 to 1
+    n_matched: int = 0  # how many points actually agreed
+    tilt_deg: float = 0.0  # how far this tips the world off level
+    rejected_by: str = ""  # empty means it survived every gate
     # Set by apply_detector_vote(). Until then vote_score equals surface_fit, so callers can always rank on
     # vote_score.
     plane_agreement: float = 0.0
@@ -56,8 +59,10 @@ class Verdict:
 
 # Batched tensor nearest-neighbour search for score_candidate_fast.
 
-def build_target_index(target: o3d.geometry.PointCloud,
-                       device: o3d.core.Device | None = None) -> o3d.core.nns.NearestNeighborSearch:
+
+def build_target_index(
+    target: o3d.geometry.PointCloud, device: o3d.core.Device | None = None
+) -> o3d.core.nns.NearestNeighborSearch:
     """Build the target's search index ONCE per pair, outside any
     per-candidate loop, and reuse it for every candidate scored against
     that target."""
@@ -106,7 +111,7 @@ def score_candidate_fast(
 
     if near.any():
         tgt_nrm = np.asarray(target.normals)
-        dots = np.einsum('ij,ij->i', moved_nrm[near], tgt_nrm[idx[near]])
+        dots = np.einsum("ij,ij->i", moved_nrm[near], tgt_nrm[idx[near]])
         dots = np.abs(dots)
         v.normal_agree = float(dots.mean())
         agreeing = dots > 0.8
@@ -121,8 +126,7 @@ def score_candidate_fast(
     if cfg.assume_level and v.tilt_deg > cfg.max_tilt_deg:
         v.rejected_by = f"tips the world {v.tilt_deg:.1f} deg off level"
     elif v.n_matched < cfg.min_correspondences:
-        v.rejected_by = (f"only {v.n_matched} points agree on a surface, "
-                         f"need {cfg.min_correspondences}")
+        v.rejected_by = f"only {v.n_matched} points agree on a surface, need {cfg.min_correspondences}"
     v.vote_score = v.surface_fit  # overwritten by apply_detector_vote when used
     return v
 
@@ -134,8 +138,9 @@ def _closeness(distance_m: float, scale_m: float) -> float:
     return 1.0 / (1.0 + x * x)
 
 
-def _vote(transform: np.ndarray, items, best_match, weight, cfg: PipelineConfig,
-          colour: bool = True) -> tuple[float, float, int]:
+def _vote(
+    transform: np.ndarray, items, best_match, weight, cfg: PipelineConfig, colour: bool = True
+) -> tuple[float, float, int]:
     """The weighted vote every detector shares. best_match(R, t, item) gives (counterpart, score) or None: an item
     with no counterpart is skipped, not scored as disagreement. Weight is weight(item, counterpart).
     Returns (agreement, colour_agreement, n_considered); colour is 0 when colour is False."""
@@ -171,7 +176,10 @@ def _best(candidates, score):
 
 
 def plane_colour_agreement(
-    transform: np.ndarray, src_features, tgt_features, cfg: PipelineConfig,
+    transform: np.ndarray,
+    src_features,
+    tgt_features,
+    cfg: PipelineConfig,
 ) -> tuple[float, float, int]:
     """Do this candidate's surfaces line up with the target's, by normal and colour, weighted by support?
     Surfaces with no counterpart in bounds are skipped, not scored as disagreement. Features are
@@ -182,8 +190,9 @@ def plane_colour_agreement(
     def match(R, t, s):
         c = R @ s.centroid + t
         n = R @ s.normal
-        near = [u for u in tgt_features.surfaces
-                if float(np.linalg.norm(c - u.centroid)) <= cfg.vote_plane_position_bound_m]
+        near = [
+            u for u in tgt_features.surfaces if float(np.linalg.norm(c - u.centroid)) <= cfg.vote_plane_position_bound_m
+        ]
         found = _best(near, lambda u: -a if (a := fold_between(n, u.normal)) < bound else None)
         if found is None:
             return None
@@ -197,7 +206,10 @@ def plane_colour_agreement(
 
 
 def corner_agreement(
-    transform: np.ndarray, src_features, tgt_features, cfg: PipelineConfig,
+    transform: np.ndarray,
+    src_features,
+    tgt_features,
+    cfg: PipelineConfig,
 ) -> tuple[float, float, int]:
     """Do transformed corners land on the target's corners with a matching angle signature? Corners below
     vote_corner_min_cohesion on either side are ignored; angles compare as sorted triples.
@@ -208,8 +220,10 @@ def corner_agreement(
         if c.cohesion < cfg.vote_corner_min_cohesion:
             return None
         p = R @ c.position + t
-        found = _best(cohesive, lambda u: -d if (d := float(np.linalg.norm(p - u.position)))
-                      < cfg.vote_corner_position_bound_m else None)
+        found = _best(
+            cohesive,
+            lambda u: -d if (d := float(np.linalg.norm(p - u.position))) < cfg.vote_corner_position_bound_m else None,
+        )
         if found is None:
             return None
         best, best_d = found[0], -found[1]
@@ -225,7 +239,10 @@ def corner_agreement(
 
 
 def edge_agreement(
-    transform: np.ndarray, src_features, tgt_features, cfg: PipelineConfig,
+    transform: np.ndarray,
+    src_features,
+    tgt_features,
+    cfg: PipelineConfig,
 ) -> tuple[float, float, int]:
     """Do transformed junction lines lie along the target's? Direction, perpendicular gap, overlap and fold angle
     are compared, never midpoints. Returns (edge_agreement, edge_colour_agreement, n_considered)."""
@@ -252,21 +269,29 @@ def edge_agreement(
             if (hi - lo) < cfg.vote_edge_min_overlap_m:
                 return None
             if abs(e.interior_angle_deg - u.interior_angle_deg) > cfg.vote_edge_fold_tolerance_deg:
-                return None   # a different KIND of junction, not a worse look at this one
+                return None  # a different KIND of junction, not a worse look at this one
             # Averaged, not multiplied: multiplying three penalties scores even correct alignments too low.
-            sc = float(0.5 * (_closeness(gap, cfg.vote_position_scale_m)
-                              + max(0.0, 1.0 - np.arccos(min(parallel, 1.0))
-                                    / np.radians(cfg.vote_edge_angle_tolerance_deg))))
+            sc = float(
+                0.5
+                * (
+                    _closeness(gap, cfg.vote_position_scale_m)
+                    + max(0.0, 1.0 - np.arccos(min(parallel, 1.0)) / np.radians(cfg.vote_edge_angle_tolerance_deg))
+                )
+            )
             return sc if sc > 0.0 else None
 
         return _best(cohesive, score)
 
-    return _vote(transform, src_features.edges, match,
-                 lambda e, u: e.cohesion * u.cohesion * min(e.length_m, u.length_m), cfg)
+    return _vote(
+        transform, src_features.edges, match, lambda e, u: e.cohesion * u.cohesion * min(e.length_m, u.length_m), cfg
+    )
 
 
 def opening_agreement(
-    transform: np.ndarray, src_features, tgt_features, cfg: PipelineConfig,
+    transform: np.ndarray,
+    src_features,
+    tgt_features,
+    cfg: PipelineConfig,
 ) -> tuple[float, int]:
     """Do this candidate's doors and windows land on the other scan's, on a wall, the same way round and of the
     same size? An opening with no counterpart is skipped: the other scan often never saw it.
@@ -284,26 +309,32 @@ def opening_agreement(
                 return None
             if abs(float(direction @ u.direction)) < cos_tol:
                 return None
-            if (abs(o.width - u.width) > cfg.vote_opening_size_tolerance_m
-                    or abs(o.height - u.height) > cfg.vote_opening_size_tolerance_m):
+            if (
+                abs(o.width - u.width) > cfg.vote_opening_size_tolerance_m
+                or abs(o.height - u.height) > cfg.vote_opening_size_tolerance_m
+            ):
                 return None
             delta = p - u.position
             # Across the wall the two readings differ by the wall's thickness, so that much is not a disagreement.
             across = max(0.0, abs(float(delta @ u.wall_normal)) - cfg.vote_opening_wall_thickness_m)
-            gap = float(np.sqrt(float(delta @ u.direction) ** 2 + float(delta[2]) ** 2 + across ** 2))
+            gap = float(np.sqrt(float(delta @ u.direction) ** 2 + float(delta[2]) ** 2 + across**2))
             if gap > cfg.vote_opening_position_bound_m:
                 return None
             return _closeness(gap, cfg.vote_position_scale_m)
 
         return _best(tgt_features.openings, score)
 
-    agreement, _, n = _vote(transform, src_features.openings, match, lambda o, u: o.cohesion * u.cohesion, cfg,
-                            colour=False)
+    agreement, _, n = _vote(
+        transform, src_features.openings, match, lambda o, u: o.cohesion * u.cohesion, cfg, colour=False
+    )
     return agreement, n
 
 
 def landmark_agreement(
-    transform: np.ndarray, src_features, tgt_features, cfg: PipelineConfig,
+    transform: np.ndarray,
+    src_features,
+    tgt_features,
+    cfg: PipelineConfig,
 ) -> tuple[float, int]:
     """Do this candidate's landmarks (furniture and fixtures) land on the other scan's, at a compatible height and
     footprint? A landmark with no counterpart is skipped: the other scan often never saw it. Bonus only, never a
@@ -328,18 +359,28 @@ def landmark_agreement(
 
         return _best(placed, score)
 
-    agreement, _, n = _vote(transform, src_features.landmarks, match, lambda lm, u: lm.weight * u.weight, cfg,
-                            colour=False)
+    agreement, _, n = _vote(
+        transform, src_features.landmarks, match, lambda lm, u: lm.weight * u.weight, cfg, colour=False
+    )
     return agreement, n
 
 
 def apply_detector_vote(
-    v: Verdict, plane_agreement: float, colour_agreement: float,
-    n_considered: int, cfg: PipelineConfig,
-    corner_agreement: float = 0.0, corner_colour_agreement: float = 0.0, n_corners: int = 0,
-    edge_agreement: float = 0.0, edge_colour_agreement: float = 0.0, n_edges: int = 0,
-    opening_agreement: float = 0.0, n_openings: int = 0,
-    landmark_agreement: float = 0.0, n_landmarks: int = 0,
+    v: Verdict,
+    plane_agreement: float,
+    colour_agreement: float,
+    n_considered: int,
+    cfg: PipelineConfig,
+    corner_agreement: float = 0.0,
+    corner_colour_agreement: float = 0.0,
+    n_corners: int = 0,
+    edge_agreement: float = 0.0,
+    edge_colour_agreement: float = 0.0,
+    n_edges: int = 0,
+    opening_agreement: float = 0.0,
+    n_openings: int = 0,
+    landmark_agreement: float = 0.0,
+    n_landmarks: int = 0,
 ) -> None:
     """Fold the detectors into v in place: weight of evidence across the detectors that had something to say.
     surface_fit stays the base ranking signal."""
@@ -384,9 +425,11 @@ def apply_detector_vote(
     # enough evidence behind it to be worth trusting: a single match is a
     # coincidence, several agreeing is a finding.
     evidence = sum(n for _w, _a, n in gate_voices)
-    if (len(gate_voices) >= cfg.vote_min_detectors
-            and evidence >= cfg.vote_min_evidence
-            and gate_score < cfg.vote_min_agreement):
+    if (
+        len(gate_voices) >= cfg.vote_min_detectors
+        and evidence >= cfg.vote_min_evidence
+        and gate_score < cfg.vote_min_agreement
+    ):
         v.rejected_by = (
             f"the building does not agree: {gate_score:.2f} combined agreement "
             f"across {len(gate_voices)} detector(s) over {evidence} match(es)"
@@ -398,9 +441,10 @@ def apply_detector_vote(
 
     colour_weight_total = n_considered + n_corners + n_edges
     combined_colour = (
-        (colour_agreement * n_considered + corner_colour_agreement * n_corners
-         + edge_colour_agreement * n_edges) / colour_weight_total
-        if colour_weight_total > 0 else 0.0
+        (colour_agreement * n_considered + corner_colour_agreement * n_corners + edge_colour_agreement * n_edges)
+        / colour_weight_total
+        if colour_weight_total > 0
+        else 0.0
     )
     bonus = v.detector_score + cfg.vote_weight_colour * combined_colour
     v.vote_score = v.surface_fit * (1.0 + bonus)
@@ -424,17 +468,18 @@ def confidence(ranked: list[Verdict]) -> tuple[str, str]:
 
     margin = (best.surface_fit - second.surface_fit) / best.surface_fit
     if margin >= 0.25:
-        return "clear", f"the best fit is {margin*100:.0f}% ahead of the next one"
+        return "clear", f"the best fit is {margin * 100:.0f}% ahead of the next one"
     if margin >= 0.10:
-        return "workable", (f"the best fit is only {margin*100:.0f}% ahead of the "
-                            f"next one, worth eyeballing")
-    return "ambiguous", (f"the top two are within {margin*100:.0f}% of each other, "
-                         f"so this pair is a guess. Use your rough placement.")
+        return "workable", (f"the best fit is only {margin * 100:.0f}% ahead of the next one, worth eyeballing")
+    return "ambiguous", (
+        f"the top two are within {margin * 100:.0f}% of each other, so this pair is a guess. Use your rough placement."
+    )
 
 
 # -------------------------------------------------------------------------------------------------------------------
 # Colour as a tolerant second opinion: hue families and local colour composition.
 # -------------------------------------------------------------------------------------------------------------------
+
 
 def hue_family(hue_deg: float, saturation: float, cfg) -> str:
     """Nearest named hue family, or "neutral" below `cfg.colour_saturation_floor` (C2).
@@ -452,7 +497,8 @@ def hue_family(hue_deg: float, saturation: float, cfg) -> str:
 
 
 def composition(
-    families: Iterable[str], weights: Iterable[float],
+    families: Iterable[str],
+    weights: Iterable[float],
 ) -> dict[str, float]:
     """Colour signature (C4): weighted proportion of each family; {} for no input."""
     totals: dict[str, float] = {}
@@ -497,11 +543,32 @@ def hue_agreement(hue_a: float, sat_a: float, hue_b: float, sat_b: float, cfg) -
 # training and the run, and the model's probability that a candidate is right.
 # -------------------------------------------------------------------------------------------------------------------
 
-FEATURES = ["surface_fit", "fitness", "rmse", "normal_agree", "n_matched", "tilt_deg", "plane_agreement",
-            "colour_agreement", "n_planes_considered", "corner_agreement", "n_corners_considered", "edge_agreement",
-            "n_edges_considered", "opening_agreement", "n_openings_considered", "landmark_agreement",
-            "n_landmarks_considered", "vote_score", "detector_score",
-            "move_m", "move_deg", "is_proposer", "proposer_agree", "fit_gain"]
+FEATURES = [
+    "surface_fit",
+    "fitness",
+    "rmse",
+    "normal_agree",
+    "n_matched",
+    "tilt_deg",
+    "plane_agreement",
+    "colour_agreement",
+    "n_planes_considered",
+    "corner_agreement",
+    "n_corners_considered",
+    "edge_agreement",
+    "n_edges_considered",
+    "opening_agreement",
+    "n_openings_considered",
+    "landmark_agreement",
+    "n_landmarks_considered",
+    "vote_score",
+    "detector_score",
+    "move_m",
+    "move_deg",
+    "is_proposer",
+    "proposer_agree",
+    "fit_gain",
+]
 MODEL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "seed_judge.json")
 _MODEL = TrainedModel(MODEL_PATH, FEATURES, "the seed judge")
 

@@ -1,6 +1,7 @@
 """Build scan previews for the workspace from .pts scans. Previews are reduced for the browser only (real
 points, random, with a density floor); nothing here feeds the merged output, which re-reads full resolution.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -31,16 +32,16 @@ from open_point_stitch.prepare import density_preserving_thin, thin_rng
 
 log = logging.getLogger(__name__)
 
-PREVIEW_VOXEL = 0.03        # metres; fine grid for level and wall finding, not the display budget
-PREVIEW_MAX_POINTS = 8000   # browser point cap
-BAND_BIN_M = 0.05           # bin width for the floor-height histogram
+PREVIEW_VOXEL = 0.03  # metres; fine grid for level and wall finding, not the display budget
+PREVIEW_MAX_POINTS = 8000  # browser point cap
+BAND_BIN_M = 0.05  # bin width for the floor-height histogram
 # The histogram counts only points on flat surfaces (normal within ~25 degrees of vertical): in a room of ordinary
 # height the walls fill every bin, and the floor and ceiling would merge with them into one band.
 BAND_MIN_NZ = 0.9
 
 
-PREVIEW_BIN_M = 0.05   # counting-grid bin (metres) that measures local crowding; never an output point
-PREVIEW_FLOOR_N = 3    # a bin with this many points or fewer keeps all of them
+PREVIEW_BIN_M = 0.05  # counting-grid bin (metres) that measures local crowding; never an output point
+PREVIEW_FLOOR_N = 3  # a bin with this many points or fewer keeps all of them
 
 
 # Thinning lives in open_point_stitch.prepare, shared with align_pair.py; aliased to the old names here.
@@ -80,8 +81,7 @@ def quick_bbox_payload(path: str) -> dict:
     return {
         "name": scan.name,
         "points": scan.n_points,
-        "bbox_raw": [round(float(lo[0]), 3), round(float(lo[1]), 3),
-                     round(float(hi[0]), 3), round(float(hi[1]), 3)],
+        "bbox_raw": [round(float(lo[0]), 3), round(float(lo[1]), 3), round(float(hi[0]), 3), round(float(hi[1]), 3)],
         "z_raw": [round(float(lo[2]), 3), round(float(hi[2]), 3)],
     }
 
@@ -91,9 +91,8 @@ TEMPLATE = os.path.join(ROOT, "workspace.html")
 # Bump whenever build_scan_payload's OUTPUT SHAPE changes, so old caches are not reused.
 BUILDER_VERSION = 12  # bump whenever the wall finder's or the bands' output changes, so cached previews rebuild
 WALL_FINDER_SINCE = 11  # previews older than this had another wall finder: hand wall edits on them are frozen first.
-                        # Raise it with BUILDER_VERSION whenever the walls change (test_wall_finder_fingerprint)
+# Raise it with BUILDER_VERSION whenever the walls change (test_wall_finder_fingerprint)
 CACHE_DIRNAME = ".workspace_cache"
-
 
 
 def cache_dir_for(out_dir: str) -> str:
@@ -104,7 +103,7 @@ def cache_dir_for(out_dir: str) -> str:
     return new
 
 
-PREVIEW_MAX_WALLS = 8        # "standard" or "thorough" (looks further)
+PREVIEW_MAX_WALLS = 8  # "standard" or "thorough" (looks further)
 THOROUGH_MAX_WALLS = 24
 
 
@@ -117,9 +116,11 @@ def preview_options(settings: dict | None = None, keep_level_scans: list | None 
         tilt = float(settings.get("level_tilt_deg", align_gravity.DEFAULT_MAX_TILT_DEG))
     except (TypeError, ValueError):
         tilt = align_gravity.DEFAULT_MAX_TILT_DEG
-    return {"level_tilt_deg": tilt,
-            "max_walls": THOROUGH_MAX_WALLS if settings.get("wall_search") == "thorough" else PREVIEW_MAX_WALLS,
-            "keep_level_scans": sorted(keep_level_scans or [])}
+    return {
+        "level_tilt_deg": tilt,
+        "max_walls": THOROUGH_MAX_WALLS if settings.get("wall_search") == "thorough" else PREVIEW_MAX_WALLS,
+        "keep_level_scans": sorted(keep_level_scans or []),
+    }
 
 
 def _keeps_scanner_level(path: str, options: dict) -> bool:
@@ -139,9 +140,9 @@ def _cache_key(path: str, options: dict | None = None) -> dict:
         "version": BUILDER_VERSION,
         "level_tilt_deg": options["level_tilt_deg"],
     }
-    if options["max_walls"] != PREVIEW_MAX_WALLS:     # only then, so standard previews saved earlier stay valid
+    if options["max_walls"] != PREVIEW_MAX_WALLS:  # only then, so standard previews saved earlier stay valid
         key["max_walls"] = options["max_walls"]
-    if _keeps_scanner_level(path, options):           # likewise
+    if _keeps_scanner_level(path, options):  # likewise
         key["keep_scanner_level"] = True
     return key
 
@@ -150,8 +151,9 @@ def _cache_path(cache_dir: str, path: str) -> str:
     return os.path.join(cache_dir, _slug(os.path.splitext(os.path.basename(path))[0]) + ".json")
 
 
-def _cache_key_and_path(path: str, cache_dir: str, exclusions=None, stairs=None,
-                        options: dict | None = None) -> tuple[dict, str]:
+def _cache_key_and_path(
+    path: str, cache_dir: str, exclusions=None, stairs=None, options: dict | None = None
+) -> tuple[dict, str]:
     """A re-processed scan (`exclusions`, `stairs`) is cached under `edited/`, keyed on those too, so the plain
     cache stays as it was."""
     key = _cache_key(path, options)
@@ -160,13 +162,14 @@ def _cache_key_and_path(path: str, cache_dir: str, exclusions=None, stairs=None,
         key["exclusions"] = json.loads(json.dumps([vars(e) for e in exclusions or []], default=list))
         key["stairs"] = json.loads(json.dumps([vars(e) for e in stairs or []], default=list))
         cpath = _cache_path(os.path.join(cache_dir, "edited"), path)
-    if key.get("keep_scanner_level"):                 # kept apart, so switching back finds the levelled one again
+    if key.get("keep_scanner_level"):  # kept apart, so switching back finds the levelled one again
         cpath = os.path.join(os.path.dirname(cpath), "scanner-level", os.path.basename(cpath))
     return key, cpath
 
 
-def load_cached_payload(path: str, cache_dir: str, exclusions=None, stairs=None,
-                        options: dict | None = None) -> dict | None:
+def load_cached_payload(
+    path: str, cache_dir: str, exclusions=None, stairs=None, options: dict | None = None
+) -> dict | None:
     """The saved preview if it is still valid, else None. Plain file reading, no Open3D."""
     key, cpath = _cache_key_and_path(path, cache_dir, exclusions, stairs, options)
     if not os.path.exists(cpath):
@@ -181,8 +184,9 @@ def load_cached_payload(path: str, cache_dir: str, exclusions=None, stairs=None,
     return None
 
 
-def build_scan_payload_cached(path: str, cache_dir: str, exclusions=None, stairs=None,
-                              options: dict | None = None) -> tuple[dict, bool]:
+def build_scan_payload_cached(
+    path: str, cache_dir: str, exclusions=None, stairs=None, options: dict | None = None
+) -> tuple[dict, bool]:
     """`build_scan_payload`, skipping the work if a valid cache exists. Returns (payload, was_cached)."""
     options = options or preview_options()
     cached = load_cached_payload(path, cache_dir, exclusions, stairs, options)
@@ -200,7 +204,7 @@ def _slug(name: str) -> str:
     return s or "scan"
 
 
-_wall_segment = segment_row      # the measurement scripts call it by this name
+_wall_segment = segment_row  # the measurement scripts call it by this name
 
 
 def _floor_bands(height_above_floor: np.ndarray) -> list[dict]:
@@ -232,8 +236,9 @@ def _floor_bands(height_above_floor: np.ndarray) -> list[dict]:
     return bands[:12]
 
 
-def build_scan_payload(path: str, preview_max_points: int = PREVIEW_MAX_POINTS, exclusions=None, stairs=None,
-                       options: dict | None = None) -> dict:
+def build_scan_payload(
+    path: str, preview_max_points: int = PREVIEW_MAX_POINTS, exclusions=None, stairs=None, options: dict | None = None
+) -> dict:
     """exclusions (this scan's, from the project file) are cut first when the scan was re-processed, so levelling,
     walls and bands are found without them. stairs (marked areas) stay in the preview but are left out of levelling,
     walls and bands, and are flagged in stairs. options comes from preview_options()."""
@@ -247,9 +252,7 @@ def build_scan_payload(path: str, preview_max_points: int = PREVIEW_MAX_POINTS, 
     if len(down.points) < 50:
         down = pcd  # a very sparse scan: use everything rather than nothing
 
-    down.estimate_normals(
-        o3d.geometry.KDTreeSearchParamHybrid(radius=PREVIEW_VOXEL * 4, max_nn=30)
-    )
+    down.estimate_normals(o3d.geometry.KDTreeSearchParamHybrid(radius=PREVIEW_VOXEL * 4, max_nn=30))
 
     on_stairs = excluded_mask(np.asarray(down.points), stairs) if stairs else np.zeros(len(down.points), dtype=bool)
     structure = down.select_by_index(np.flatnonzero(~on_stairs).tolist()) if on_stairs.any() else down
@@ -263,9 +266,9 @@ def build_scan_payload(path: str, preview_max_points: int = PREVIEW_MAX_POINTS, 
     xy_fine = np.asarray(down.points)[:, :2]
     height_fine = np.asarray(structure.points)[:, 2] - level.floor_z
 
-    planes = plane_rows(structure, options["max_walls"])              # already rotated above. #drawn-walls
+    planes = plane_rows(structure, options["max_walls"])  # already rotated above. #drawn-walls
     wall_rows = drawn_walls(structure, level.floor_z, options["max_walls"], planes)
-    if options["max_walls"] != PREVIEW_MAX_WALLS:     # thorough: the reports measure only planes with a solid run
+    if options["max_walls"] != PREVIEW_MAX_WALLS:  # thorough: the reports measure only planes with a solid run
         lifted = np.asarray(structure.points).copy()
         lifted[:, 2] -= level.floor_z
         solid = {r["i"] for r in wall_runs(lifted, planes)}
@@ -274,19 +277,21 @@ def build_scan_payload(path: str, preview_max_points: int = PREVIEW_MAX_POINTS, 
     polys, area = footprint(xy_fine)
     outline = [p.tolist() for p in polys]
     bbox = [
-        round(float(xy_fine[:, 0].min()), 3), round(float(xy_fine[:, 1].min()), 3),
-        round(float(xy_fine[:, 0].max()), 3), round(float(xy_fine[:, 1].max()), 3),
+        round(float(xy_fine[:, 0].min()), 3),
+        round(float(xy_fine[:, 1].min()), 3),
+        round(float(xy_fine[:, 0].max()), 3),
+        round(float(xy_fine[:, 1].max()), 3),
     ]
     # Height range above the floor, for the 3D bounding cube.
-    height_all = np.asarray(down.points)[:, 2] - level.floor_z            # stairs included: the box holds them
+    height_all = np.asarray(down.points)[:, 2] - level.floor_z  # stairs included: the box holds them
     z_range = [round(float(height_all.min()), 3), round(float(height_all.max()), 3)]
     flat = np.abs(np.asarray(structure.normals)[:, 2]) >= BAND_MIN_NZ
     bands = _floor_bands(height_fine[flat] if flat.sum() >= 50 else height_fine)
 
     # Stage 2: browser point budget, drawn points only.
     keep_idx, thin_frac = _density_preserving_preview(
-        down, preview_max_points, _preview_rng(scan.name),
-        bin_m=PREVIEW_BIN_M, floor_n=PREVIEW_FLOOR_N)
+        down, preview_max_points, _preview_rng(scan.name), bin_m=PREVIEW_BIN_M, floor_n=PREVIEW_FLOOR_N
+    )
     down_display = down.select_by_index(keep_idx.tolist())
     display_pts = np.asarray(down_display.points)
     xy_all = display_pts[:, :2]
@@ -309,9 +314,9 @@ def build_scan_payload(path: str, preview_max_points: int = PREVIEW_MAX_POINTS, 
     stairs_idx = np.flatnonzero(on_stairs[np.sort(keep_idx)][order])
 
     return {
-        "name": scan.name,                      # matches the on-disk filename,
-                                                  # so place-merge can find it
-        "points": scan.n_points,                 # FULL resolution count
+        "name": scan.name,  # matches the on-disk filename,
+        # so place-merge can find it
+        "points": scan.n_points,  # FULL resolution count
         "tilt": round(float(level.tilt_deg), 3),
         "floor_z": round(float(level.floor_z), 4),
         # Saved back into the placement; without it every scan merges tilted.
@@ -322,7 +327,7 @@ def build_scan_payload(path: str, preview_max_points: int = PREVIEW_MAX_POINTS, 
         # Local-flatness score, same length and order as xy/h/rgb; align.py weights ICP by it.
         "agreement": [round(float(v), 4) for v in agreement],
         "walls": wall_rows,
-        "planes": planes,       # what the wall reports measure with (find_walls.plane_rows)
+        "planes": planes,  # what the wall reports measure with (find_walls.plane_rows)
         "bands": bands,
         "outline": outline,
         "bbox": bbox,
@@ -345,8 +350,7 @@ def flatten_xy_for_wire(payload: dict) -> dict:
     return out
 
 
-def build(scans_folder: str, output_path: str, pattern: str = "*.pts",
-         cache_dir: str | None = None) -> None:
+def build(scans_folder: str, output_path: str, pattern: str = "*.pts", cache_dir: str | None = None) -> None:
     """Bake a self-contained offline HTML file with every preview inlined as window.SCANDATA. Not used by the live
     server."""
     paths = find_scans(scans_folder, pattern)
@@ -381,7 +385,7 @@ def build(scans_folder: str, output_path: str, pattern: str = "*.pts",
         "<!--BUILD_INFO-->",
         "<script>window.BUILD_INFO=" + json.dumps(build_info) + ";</script>",
         1,  # count=1: an unqualified replace() would also hit the marker
-            # text quoted inside a JS comment later in the same file
+        # text quoted inside a JS comment later in the same file
     )
 
     # Insert the SCANDATA block before the template's first <script> so it is global by then.
@@ -398,13 +402,17 @@ def build(scans_folder: str, output_path: str, pattern: str = "*.pts",
     total_preview = sum(s["preview_points"] for s in scans)
     size_mb = os.path.getsize(output_path) / (1024 * 1024)
     print(f"wrote {output_path}")
-    print(f"{len(scans)} scan(s), {total_full:,} full-resolution points -> "
-          f"{total_preview:,} preview points (max {PREVIEW_MAX_POINTS:,} per "
-          f"scan, real points kept at random with a density floor - see "
-          f"per-scan log lines above)")
+    print(
+        f"{len(scans)} scan(s), {total_full:,} full-resolution points -> "
+        f"{total_preview:,} preview points (max {PREVIEW_MAX_POINTS:,} per "
+        f"scan, real points kept at random with a density floor - see "
+        f"per-scan log lines above)"
+    )
     for s in scans:
         frac = s["preview_thin_frac"]
-        detail = "no thinning, already under budget" if frac == 0 else f"kept {frac*100:.0f}% of each crowded bin's excess"
+        detail = (
+            "no thinning, already under budget" if frac == 0 else f"kept {frac * 100:.0f}% of each crowded bin's excess"
+        )
         print(f"  {s['name']}: {s['preview_points']:,} pts ({detail})")
     if cache_dir:
         print(f"{cached_count} of {len(scans)} scan(s) loaded from cache at {cache_dir}")
@@ -416,12 +424,10 @@ def main(argv=None) -> int:
     ap.add_argument("scans_folder")
     ap.add_argument("-o", "--output", default="workspace.html")
     ap.add_argument("--pattern", default="*.pts")
-    ap.add_argument("--cache-dir", default=None,
-                    help="reuse cached previews from a prior server run or build")
+    ap.add_argument("--cache-dir", default=None, help="reuse cached previews from a prior server run or build")
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args(argv)
-    logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
-                        format="%(levelname)-7s %(message)s")
+    logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO, format="%(levelname)-7s %(message)s")
     build(args.scans_folder, args.output, args.pattern, cache_dir=args.cache_dir)
     return 0
 

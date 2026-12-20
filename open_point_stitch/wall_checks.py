@@ -1,6 +1,7 @@
 """Checks on walls the scans found, once they are placed: wall thickness per wall (scans that agree read as one
 sheet; only the wall's own surface is measured, not what stands near it), bent scans (one wall off while the others
 agree), and walls corrected by hand in review, applied over what was detected."""
+
 from __future__ import annotations
 
 import math
@@ -18,22 +19,22 @@ from .point_labels import thin
 from .pts_file import Scan
 
 INCH_M = 0.0254
-SEARCH_M = 0.15            # a scan's face of a wall is looked for this far either side of its own detected line
-LAYER_M = 0.03             # ... and its points are those this close to the fitted surface
-CELL_ALONG_M, CELL_UP_M = 0.5, 0.4   # scans are compared patch by patch, so only where they saw the same stretch
+SEARCH_M = 0.15  # a scan's face of a wall is looked for this far either side of its own detected line
+LAYER_M = 0.03  # ... and its points are those this close to the fitted surface
+CELL_ALONG_M, CELL_UP_M = 0.5, 0.4  # scans are compared patch by patch, so only where they saw the same stretch
 CELL_MIN_POINTS = 30
 BAND_ABOVE_FLOOR_M = (0.4, 2.0)
 END_MARGIN_M = 0.2
-MIN_POINTS = 200           # a scan needs this many points on the wall before it is quoted
+MIN_POINTS = 200  # a scan needs this many points on the wall before it is quoted
 
 
 @dataclass
 class ScanOnWall:
     scan: str
-    offset_in: float           # how far this scan's face of the wall sits from the typical one (+ is toward +normal)
-    spread_in: float           # scatter of this scan's own points about its face (1.4826 x the median distance)
-    points: int                # points on the surface itself
-    side: int                  # which face of the wall the scan saw (+1 toward +normal), read from its floor points
+    offset_in: float  # how far this scan's face of the wall sits from the typical one (+ is toward +normal)
+    spread_in: float  # scatter of this scan's own points about its face (1.4826 x the median distance)
+    points: int  # points on the surface itself
+    side: int  # which face of the wall the scan saw (+1 toward +normal), read from its floor points
 
 
 @dataclass
@@ -42,13 +43,13 @@ class WallReport:
     y_m: float
     length_m: float
     angle_deg: float
-    thickness_in: float        # how far apart the scans put this face, plus surface_scatter_in
-    body_in: float | None   # the other face was seen too (its own report): the distance between the two faces,
-                               # which includes the wall itself
+    thickness_in: float  # how far apart the scans put this face, plus surface_scatter_in
+    body_in: float | None  # the other face was seen too (its own report): the distance between the two faces,
+    # which includes the wall itself
     points: int
     scans: list[ScanOnWall] = field(default_factory=list)
-    surface_scatter_in: float = 0.0   # scatter of every scan's points about its own surface, pooled; all of
-                                      # thickness_in when one scan saw the face
+    surface_scatter_in: float = 0.0  # scatter of every scan's points about its own surface, pooled; all of
+    # thickness_in when one scan saw the face
 
 
 def _structure(levelled: np.ndarray) -> np.ndarray:
@@ -125,8 +126,17 @@ def _segments(payloads: dict[str, dict], placements: dict[str, Placement]) -> li
             if length < 0.5:
                 continue
             u = (b - a) / length
-            out.append({"scan": name, "a": a, "b": b, "u": u, "n": np.array([-u[1], u[0]]), "length": length,
-                        "behind_m": float(w.get("behind_m", 0.0))})
+            out.append(
+                {
+                    "scan": name,
+                    "a": a,
+                    "b": b,
+                    "u": u,
+                    "n": np.array([-u[1], u[0]]),
+                    "length": length,
+                    "behind_m": float(w.get("behind_m", 0.0)),
+                }
+            )
     return out
 
 
@@ -146,8 +156,13 @@ def _consensus(cluster: list[dict]):
     return origin, u, n, (float(along.min()) + END_MARGIN_M, float(along.max()) - END_MARGIN_M)
 
 
-def measure_walls(scans: list[Scan], placements: dict[str, Placement], payloads: dict[str, dict],
-                  progress_cb=None, should_cancel: Callable[[], bool] | None = None) -> list[WallReport]:
+def measure_walls(
+    scans: list[Scan],
+    placements: dict[str, Placement],
+    payloads: dict[str, dict],
+    progress_cb=None,
+    should_cancel: Callable[[], bool] | None = None,
+) -> list[WallReport]:
     """One report per face of a wall that at least one scan detected, worst first. Detections are grouped as in
     group_walls: the face each scan saw is read from its floor points, so a wall seen from both rooms is two reports,
     one per face, and each of them carries body_in, the distance between the two faces. `should_cancel`, if given, is
@@ -168,7 +183,7 @@ def measure_walls(scans: list[Scan], placements: dict[str, Placement], payloads:
             solid[scan.name] = _structure(world[scan.name] - np.array([0.0, 0.0, p.tz], np.float32))
     groups = group_walls(_segments(payloads, placements), placements, world)
     reports: list[WallReport] = []
-    faces: dict[int, tuple[WallReport, np.ndarray]] = {}     # group -> (its report, a point on the face it measured)
+    faces: dict[int, tuple[WallReport, np.ndarray]] = {}  # group -> (its report, a point on the face it measured)
     for k, group in enumerate(groups):
         if should_cancel and should_cancel():
             raise CancelledError(f"cancelled after measuring {k}/{len(groups)} wall(s)")
@@ -177,8 +192,8 @@ def measure_walls(scans: list[Scan], placements: dict[str, Placement], payloads:
         origin, u, n, (s0, s1) = _consensus(group)
         if s1 - s0 < 0.5:
             continue
-        layers: dict[str, tuple] = {}            # scan -> (distance from the group's line, along, height)
-        spread: dict[str, np.ndarray] = {}       # scan -> distances from its own fitted surface
+        layers: dict[str, tuple] = {}  # scan -> (distance from the group's line, along, height)
+        spread: dict[str, np.ndarray] = {}  # scan -> distances from its own fitted surface
         longest = {s["scan"]: s for s in sorted(group, key=lambda s: s["length"])}
         for name, own in sorted(longest.items()):
             pts = world.get(name)
@@ -186,8 +201,9 @@ def measure_walls(scans: list[Scan], placements: dict[str, Placement], payloads:
                 continue
             up = pts[:, 2] - placements[name].tz
             along = (pts[:, :2] - origin) @ u
-            band = np.flatnonzero((along >= s0) & (along <= s1) & (up >= BAND_ABOVE_FLOOR_M[0])
-                                  & (up <= BAND_ABOVE_FLOOR_M[1]))
+            band = np.flatnonzero(
+                (along >= s0) & (along <= s1) & (up >= BAND_ABOVE_FLOOR_M[0]) & (up <= BAND_ABOVE_FLOOR_M[1])
+            )
             off = (pts[band, :2] - own["a"]) @ own["n"]
             found = None
             for use in (solid[name][band], np.ones(len(band), bool)):
@@ -204,18 +220,25 @@ def measure_walls(scans: list[Scan], placements: dict[str, Placement], payloads:
         rows = []
         for name, res in spread.items():
             own = longest[name]
-            side = 1 if (own["n"] * own["side"]) @ n >= 0 else -1     # the face this scan saw, as group_walls read it
-            rows.append(ScanOnWall(name, round(offsets[name] / INCH_M, 2),
-                                   round(_sigma(res) / INCH_M, 2), int(len(res)), side))
+            side = 1 if (own["n"] * own["side"]) @ n >= 0 else -1  # the face this scan saw, as group_walls read it
+            rows.append(
+                ScanOnWall(name, round(offsets[name] / INCH_M, 2), round(_sigma(res) / INCH_M, 2), int(len(res)), side)
+            )
         every = np.concatenate([res - np.median(res) for res in spread.values()])
         scatter = _sigma(every) / INCH_M
         thickness = between / INCH_M + scatter
         mid = origin + u * (s0 + s1) / 2
-        report = WallReport(x_m=round(float(mid[0]), 2), y_m=round(float(mid[1]), 2), length_m=round(s1 - s0, 2),
-                            angle_deg=round(float(np.degrees(np.arctan2(u[1], u[0])) % 180), 1),
-                            thickness_in=round(thickness, 2), body_in=None,
-                            points=int(sum(r.points for r in rows)), scans=rows,
-                            surface_scatter_in=round(scatter, 2))
+        report = WallReport(
+            x_m=round(float(mid[0]), 2),
+            y_m=round(float(mid[1]), 2),
+            length_m=round(s1 - s0, 2),
+            angle_deg=round(float(np.degrees(np.arctan2(u[1], u[0])) % 180), 1),
+            thickness_in=round(thickness, 2),
+            body_in=None,
+            points=int(sum(r.points for r in rows)),
+            scans=rows,
+            surface_scatter_in=round(scatter, 2),
+        )
         reports.append(report)
         faces[k] = (report, origin + n * centre)
     # The wall's body: two face groups that are the two sides of one wall (as wall_thicknesses pairs them), measured
@@ -235,8 +258,14 @@ def summarise(reports: list[WallReport]) -> dict:
     if not reports:
         return {"walls": 0}
     t = np.array([r.thickness_in for r in reports])
-    return {"walls": len(reports), "median_in": round(float(np.median(t)), 1), "p90_in": round(float(np.percentile(t, 90)), 1),
-            "over_2_in": int((t > 2).sum()), "over_4_in": int((t > 4).sum()), "over_6_in": int((t > 6).sum())}
+    return {
+        "walls": len(reports),
+        "median_in": round(float(np.median(t)), 1),
+        "p90_in": round(float(np.percentile(t, 90)), 1),
+        "over_2_in": int((t > 2).sum()),
+        "over_4_in": int((t > 4).sum()),
+        "over_6_in": int((t > 6).sum()),
+    }
 
 
 # -------------------------------------------------------------------------------------------------------------------
@@ -245,20 +274,20 @@ def summarise(reports: list[WallReport]) -> dict:
 # off on most of its walls together, which is a placement problem, not a bend.
 # -------------------------------------------------------------------------------------------------------------------
 
-SAME_M, SAME_DEG = 0.25, 4.0      # detections this close in place and angle, seen from the same side, are one wall
-OFF_M = 0.10                      # a wall this far from where the other scans put it is "off"
-AGREE_M = 0.03                    # ... and this close is "agrees"
-SAME_HEIGHT_M = 0.05              # an off wall whose height bands differ by more than this ...
-SAME_HEIGHT_FRAC = 0.5            # ... and by more than this share of its offset is a curtain or recess, not a bend
-PARALLEL_DEG = 20.0               # an agreeing wall this near parallel to the off wall rules out a sideways shift
-BANDS = ((0.2, 0.9), (0.9, 1.6), (1.6, 2.2), (2.2, 9.0))   # height above the scan's own floor, metres
+SAME_M, SAME_DEG = 0.25, 4.0  # detections this close in place and angle, seen from the same side, are one wall
+OFF_M = 0.10  # a wall this far from where the other scans put it is "off"
+AGREE_M = 0.03  # ... and this close is "agrees"
+SAME_HEIGHT_M = 0.05  # an off wall whose height bands differ by more than this ...
+SAME_HEIGHT_FRAC = 0.5  # ... and by more than this share of its offset is a curtain or recess, not a bend
+PARALLEL_DEG = 20.0  # an agreeing wall this near parallel to the off wall rules out a sideways shift
+BANDS = ((0.2, 0.9), (0.9, 1.6), (1.6, 2.2), (2.2, 9.0))  # height above the scan's own floor, metres
 MIN_BAND_POINTS = 80
-BAND_WINDOW_M = 0.25              # height bands look this far either side of the scan's own detected wall
-FACE_NEAR_M, FACE_FAR_M = 0.10, 0.80   # a scan's points this far in front of its wall show which face it saw ...
+BAND_WINDOW_M = 0.25  # height bands look this far either side of the scan's own detected wall
+FACE_NEAR_M, FACE_FAR_M = 0.10, 0.80  # a scan's points this far in front of its wall show which face it saw ...
 FACE_RATIO, FACE_MIN_POINTS = 3.0, 100  # ... when one side has this many times the other, and at least this many
-FACE_FLOOR_M = 0.12                     # ... counting only points this close to the scan's own floor
-THICK_MIN_M, THICK_MAX_M = 0.05, 0.30   # two opposite faces this far apart, overlapping, are one wall's two sides
-THICK_DEFAULT_M = (0.08, 0.14)          # used when the project has no measured wall
+FACE_FLOOR_M = 0.12  # ... counting only points this close to the scan's own floor
+THICK_MIN_M, THICK_MAX_M = 0.05, 0.30  # two opposite faces this far apart, overlapping, are one wall's two sides
+THICK_DEFAULT_M = (0.08, 0.14)  # used when the project has no measured wall
 
 
 def _face_from_points(s: dict, pts: np.ndarray, floor_z: float) -> int:
@@ -275,8 +304,9 @@ def _face_from_points(s: dict, pts: np.ndarray, floor_z: float) -> int:
     return 0
 
 
-def group_walls(segments: list[dict], placements: dict[str, Placement],
-                world: dict[str, np.ndarray] | None = None) -> list[list[dict]]:
+def group_walls(
+    segments: list[dict], placements: dict[str, Placement], world: dict[str, np.ndarray] | None = None
+) -> list[list[dict]]:
     """Real walls: each group grows around its longest detection only (no chaining through a third wall), and a wall
     seen from both faces is two groups. The face is read from the scan's points when world is given and they are
     clear (s["face_by"] = "points"), otherwise from where the scan started ("origin")."""
@@ -318,7 +348,7 @@ def _face_pairs(groups: list[list[dict]]) -> list[tuple[int, int, float]]:
     seeds = [max(g, key=lambda s: s["length"]) for g in groups]
     out = []
     for i, a in enumerate(seeds):
-        fa = a["n"] * a["side"]                                  # points from the wall towards whoever saw this face
+        fa = a["n"] * a["side"]  # points from the wall towards whoever saw this face
         ma = (a["a"] + a["b"]) / 2
         for j in range(i + 1, len(seeds)):
             b = seeds[j]
@@ -326,7 +356,7 @@ def _face_pairs(groups: list[list[dict]]) -> list[tuple[int, int, float]]:
             if fa @ fb > -np.cos(np.radians(SAME_DEG)):
                 continue
             mb = (b["a"] + b["b"]) / 2
-            gap = float((ma - mb) @ fa)                          # positive when b sits behind a's face
+            gap = float((ma - mb) @ fa)  # positive when b sits behind a's face
             t = sorted([(b["a"] - ma) @ a["u"], (b["b"] - ma) @ a["u"]])
             half = a["length"] / 2
             if THICK_MIN_M <= gap <= THICK_MAX_M and min(t[1], half) - max(t[0], -half) > 0.3:
@@ -345,20 +375,20 @@ def thickness_range(measured: list[float]) -> tuple[float, float]:
 
 @dataclass
 class WallOffset:
-    wall: int                     # index of the real wall in this run's grouping
-    at: list                      # plan position of the wall's middle, metres
-    angle_deg: float              # plan direction of the wall, 0 to 180
-    off_cm: float                 # this scan against the middle scan (three or more saw it) or the other scan (two)
-    bands_cm: list                # this scan's offset in each height band that had enough points
+    wall: int  # index of the real wall in this run's grouping
+    at: list  # plan position of the wall's middle, metres
+    angle_deg: float  # plan direction of the wall, 0 to 180
+    off_cm: float  # this scan against the middle scan (three or more saw it) or the other scan (two)
+    bands_cm: list  # this scan's offset in each height band that had enough points
     other_scans: int
-    compared: list = field(default_factory=list)    # the other scans' names
-    faces_sure: bool = True       # every detection here had its face read from its points, not from its start
+    compared: list = field(default_factory=list)  # the other scans' names
+    faces_sure: bool = True  # every detection here had its face read from its points, not from its start
 
 
 @dataclass
 class ScanVerdict:
     scan: str
-    kind: str                     # "bent", "bent or shifted", "placed off", "other face" or "" (nothing to say)
+    kind: str  # "bent", "bent or shifted", "placed off", "other face" or "" (nothing to say)
     text: str
     off_walls: list = field(default_factory=list)
     walls: list = field(default_factory=list)
@@ -388,8 +418,13 @@ def _compass(angle_deg: float, at, centre) -> str:
     return ["east", "north", "west", "south"][int(((np.degrees(np.arctan2(side[1], side[0])) + 45) % 360) // 90)]
 
 
-def find_bent_scans(world: dict[str, np.ndarray], placements: dict[str, Placement], payloads: dict[str, dict],
-                    label=lambda name: name, info: dict | None = None) -> list[ScanVerdict]:
+def find_bent_scans(
+    world: dict[str, np.ndarray],
+    placements: dict[str, Placement],
+    payloads: dict[str, dict],
+    label=lambda name: name,
+    info: dict | None = None,
+) -> list[ScanVerdict]:
     """One verdict per scan that shares at least one wall with another scan. `world` holds each scan's full-resolution
     points already placed in the layout. Read only. `info`, if given, receives the measured wall thicknesses."""
     groups = group_walls(_segments(payloads, placements), placements, world)
@@ -407,9 +442,11 @@ def find_bent_scans(world: dict[str, np.ndarray], placements: dict[str, Placemen
         n = np.array(ref["n"], float)
         u = np.array([-n[1], n[0]])
         own = {k: max((s for s in g if s["scan"] == k), key=lambda s: s["length"]) for k in names}
-        level = {k: float(((s["a"] + s["b"]) / 2) @ n) for k, s in own.items()}   # where each scan detected the wall
-        bands = {k: _band_offsets(world[k], placements[k].tz, n, level[k], u,
-                                  sorted([s["a"] @ u, s["b"] @ u])) for k, s in own.items()}
+        level = {k: float(((s["a"] + s["b"]) / 2) @ n) for k, s in own.items()}  # where each scan detected the wall
+        bands = {
+            k: _band_offsets(world[k], placements[k].tz, n, level[k], u, sorted([s["a"] @ u, s["b"] @ u]))
+            for k, s in own.items()
+        }
         mid = np.mean([(s["a"] + s["b"]) / 2 for s in g], axis=0)
         angle = float(np.degrees(np.arctan2(u[1], u[0])) % 180)
         # Three or more scans: the middle one is the reference, so one bent scan cannot drag it. Two: the other scan.
@@ -417,20 +454,29 @@ def find_bent_scans(world: dict[str, np.ndarray], placements: dict[str, Placemen
         sure = all(s["face_by"] == "points" for s in own.values())
         for k, v in level.items():
             others = [x for j, x in level.items() if j != k]
-            per_scan.setdefault(k, []).append(WallOffset(
-                wall=gi, at=[round(float(x), 2) for x in mid], angle_deg=round(angle, 1),
-                off_cm=round((v - (others[0] if middle is None else middle)) * 100, 1),
-                bands_cm=[round(b * 100, 1) for b in bands[k]], other_scans=len(others),
-                compared=[j for j in names if j != k], faces_sure=sure))
+            per_scan.setdefault(k, []).append(
+                WallOffset(
+                    wall=gi,
+                    at=[round(float(x), 2) for x in mid],
+                    angle_deg=round(angle, 1),
+                    off_cm=round((v - (others[0] if middle is None else middle)) * 100, 1),
+                    bands_cm=[round(b * 100, 1) for b in bands[k]],
+                    other_scans=len(others),
+                    compared=[j for j in names if j != k],
+                    faces_sure=sure,
+                )
+            )
     return [_verdict(name, walls, placements[name], label, thick) for name, walls in sorted(per_scan.items())]
 
 
-def _verdict(name: str, walls: list[WallOffset], p: Placement, label,
-             thick: tuple[float, float] = THICK_DEFAULT_M) -> ScanVerdict:
+def _verdict(
+    name: str, walls: list[WallOffset], p: Placement, label, thick: tuple[float, float] = THICK_DEFAULT_M
+) -> ScanVerdict:
     """Bent: one wall off by the same amount at every height while at least two other walls agree, one of them near
     parallel (so sliding the scan cannot explain it). Bent or shifted: the same, but no agreeing wall runs the same
     way. Placed off: most walls off together. Other face: the only off walls are about one wall thick and their faces
     could not be read, so they may be two sides of one wall."""
+
     def even(w):
         spread = max(w.bands_cm) - min(w.bands_cm) if len(w.bands_cm) >= 2 else float("inf")
         return spread <= max(SAME_HEIGHT_M * 100, SAME_HEIGHT_FRAC * abs(w.off_cm))
@@ -454,18 +500,22 @@ def _verdict(name: str, walls: list[WallOffset], p: Placement, label,
     if not off and two_faces:
         w = max(two_faces, key=lambda w: abs(w.off_cm))
         v.kind, v.off_walls = "other face", two_faces
-        v.text = (f"{label(name)} reads {abs(w.off_cm):.0f} cm off on its "
-                  f"{_compass(w.angle_deg, w.at, (p.tx, p.ty))} wall{against([w])}. That is about one wall's "
-                  f"thickness ({thick[0] * 100:.0f} to {thick[1] * 100:.0f} cm here), so it may be the other side "
-                  f"of the same wall rather than a drift.")
+        v.text = (
+            f"{label(name)} reads {abs(w.off_cm):.0f} cm off on its "
+            f"{_compass(w.angle_deg, w.at, (p.tx, p.ty))} wall{against([w])}. That is about one wall's "
+            f"thickness ({thick[0] * 100:.0f} to {thick[1] * 100:.0f} cm here), so it may be the other side "
+            f"of the same wall rather than a drift."
+        )
         return v
     if not off:
         return v
     if len(off) >= 2 and len(off) >= len(agree):
         v.kind, v.off_walls = "placed off", off
-        v.text = (f"{label(name)} reads off on {len(off)} of its {len(walls)} shared walls together "
-                  f"({', '.join(f'{abs(w.off_cm):.0f} cm' for w in off)}). That looks like the scan is placed wrong, "
-                  f"not bent.")
+        v.text = (
+            f"{label(name)} reads off on {len(off)} of its {len(walls)} shared walls together "
+            f"({', '.join(f'{abs(w.off_cm):.0f} cm' for w in off)}). That looks like the scan is placed wrong, "
+            f"not bent."
+        )
         return v
     if len(agree) < 2:
         return v
@@ -474,14 +524,18 @@ def _verdict(name: str, walls: list[WallOffset], p: Placement, label,
     within = max(abs(a.off_cm) for a in agree)
     side = _compass(worst.angle_deg, worst.at, (p.tx, p.ty))
     v.kind, v.off_walls = ("bent", bent) if bent else ("bent or shifted", off)
-    v.text = (f"{label(name)} reads {abs(worst.off_cm):.0f} cm off on its {side} wall{against([worst])} while its "
-              f"other walls agree within {max(within, 1):.0f} cm. ")
+    v.text = (
+        f"{label(name)} reads {abs(worst.off_cm):.0f} cm off on its {side} wall{against([worst])} while its "
+        f"other walls agree within {max(within, 1):.0f} cm. "
+    )
     if bent:
         v.text += "It may have drifted during the scan."
     else:
         across = "north-south" if side in ("north", "south") else "east-west"
-        v.text += (f"Those other walls run the other way, so this could also be the whole scan sitting "
-                   f"{abs(worst.off_cm):.0f} cm out of place {across}: either it drifted during the scan, or it needs moving.")
+        v.text += (
+            f"Those other walls run the other way, so this could also be the whole scan sitting "
+            f"{abs(worst.off_cm):.0f} cm out of place {across}: either it drifted during the scan, or it needs moving."
+        )
     return v
 
 
@@ -489,9 +543,13 @@ def as_report(verdicts: list[ScanVerdict], info: dict | None = None) -> dict:
     """The run report's and wall report's section: only scans with something to say, plus how many were checked
     and, given `info` from find_bent_scans, the wall thicknesses measured in this layout."""
     flagged = [v for v in verdicts if v.kind]
-    return {"checked": len(verdicts), **(info or {}),
-            "flags": [{"scan": v.scan, "kind": v.kind, "text": v.text,
-                       "walls": [vars(w) for w in v.off_walls]} for v in flagged]}
+    return {
+        "checked": len(verdicts),
+        **(info or {}),
+        "flags": [
+            {"scan": v.scan, "kind": v.kind, "text": v.text, "walls": [vars(w) for w in v.off_walls]} for v in flagged
+        ],
+    }
 
 
 # -------------------------------------------------------------------------------------------------------------------
@@ -501,8 +559,8 @@ def as_report(verdicts: list[ScanVerdict], info: dict | None = None) -> dict:
 # workspace.html applies the same rules.
 # -------------------------------------------------------------------------------------------------------------------
 
-MATCH_M = 0.15      # a stored wall and a detected one this close (across the wall) ...
-MATCH_DEG = 5.0     # ... and this close in direction, overlapping along it, are the same wall
+MATCH_M = 0.15  # a stored wall and a detected one this close (across the wall) ...
+MATCH_DEG = 5.0  # ... and this close in direction, overlapping along it, are the same wall
 
 
 def _line(w: dict):
@@ -534,17 +592,40 @@ def apply_wall_edits(walls: list[dict], edits: list[dict]) -> tuple[list[dict], 
     out = [dict(w) for w in walls]
     missed = 0
     for e in edits or []:
-        if e.get("op") == "set":                        # the walls as they stood when the wall finder changed
-            out = [{"i": k, "x1": w[0], "y1": w[1], "x2": w[2], "y2": w[3], "len": round(math.hypot(w[2] - w[0], w[3] - w[1]), 2),
-                    "h": w[5] if len(w) > 5 else 2.5, "pts": 0, "behind_m": w[6] if len(w) > 6 else 0.0,
-                    **({"source": w[4]} if len(w) > 4 and w[4] else {}),       # a wall as detected has no source
-                    **({"contains": list(w[7])} if len(w) > 7 and w[7] else {})}
-                   for k, w in enumerate(e["walls"])]
+        if e.get("op") == "set":  # the walls as they stood when the wall finder changed
+            out = [
+                {
+                    "i": k,
+                    "x1": w[0],
+                    "y1": w[1],
+                    "x2": w[2],
+                    "y2": w[3],
+                    "len": round(math.hypot(w[2] - w[0], w[3] - w[1]), 2),
+                    "h": w[5] if len(w) > 5 else 2.5,
+                    "pts": 0,
+                    "behind_m": w[6] if len(w) > 6 else 0.0,
+                    **({"source": w[4]} if len(w) > 4 and w[4] else {}),  # a wall as detected has no source
+                    **({"contains": list(w[7])} if len(w) > 7 and w[7] else {}),
+                }
+                for k, w in enumerate(e["walls"])
+            ]
             continue
         if e.get("op") == "add":
             x1, y1, x2, y2 = e["wall"]
-            out.append({"i": -1, "x1": x1, "y1": y1, "x2": x2, "y2": y2, "len": round(math.hypot(x2 - x1, y2 - y1), 2),
-                        "h": e.get("h", 2.5), "pts": 0, "behind_m": 0.0, "source": "hand"})
+            out.append(
+                {
+                    "i": -1,
+                    "x1": x1,
+                    "y1": y1,
+                    "x2": x2,
+                    "y2": y2,
+                    "len": round(math.hypot(x2 - x1, y2 - y1), 2),
+                    "h": e.get("h", 2.5),
+                    "pts": 0,
+                    "behind_m": 0.0,
+                    "source": "hand",
+                }
+            )
             continue
         k = find_wall(out, e["at"])
         if k is None:
@@ -555,14 +636,27 @@ def apply_wall_edits(walls: list[dict], edits: list[dict]) -> tuple[list[dict], 
         elif e["op"] == "move":
             w = out[k]
             (_, _), (ux, uy), _ = _line(w)
-            nx, ny = -uy * e["by"], ux * e["by"]       # along the wall's left-hand normal
-            out[k] = {**w, "x1": w["x1"] + nx, "y1": w["y1"] + ny, "x2": w["x2"] + nx, "y2": w["y2"] + ny,
-                      "source": "moved"}
-        elif e["op"] == "ends":                         # both end points set by hand
+            nx, ny = -uy * e["by"], ux * e["by"]  # along the wall's left-hand normal
+            out[k] = {
+                **w,
+                "x1": w["x1"] + nx,
+                "y1": w["y1"] + ny,
+                "x2": w["x2"] + nx,
+                "y2": w["y2"] + ny,
+                "source": "moved",
+            }
+        elif e["op"] == "ends":  # both end points set by hand
             x1, y1, x2, y2 = e["wall"]
-            out[k] = {**out[k], "x1": x1, "y1": y1, "x2": x2, "y2": y2,
-                      "len": round(math.hypot(x2 - x1, y2 - y1), 2), "source": "moved"}
-        elif e["op"] == "tag":                          # what the wall has in it (door, window, ...), the whole list
+            out[k] = {
+                **out[k],
+                "x1": x1,
+                "y1": y1,
+                "x2": x2,
+                "y2": y2,
+                "len": round(math.hypot(x2 - x1, y2 - y1), 2),
+                "source": "moved",
+            }
+        elif e["op"] == "tag":  # what the wall has in it (door, window, ...), the whole list
             w = {k2: v for k2, v in out[k].items() if k2 != "contains"}
             out[k] = {**w, "contains": list(e["contains"])} if e["contains"] else w
     return out, missed
@@ -572,11 +666,25 @@ def frozen(walls: list[dict], edits: list[dict], why: str) -> list[dict]:
     """edits replaced by one "set" edit holding the walls they produce on walls, so the corrections survive a change
     to the wall finder."""
     final, _ = apply_wall_edits(walls, edits)
-    return [{"op": "set", "why": why,
-             "walls": [[round(float(w["x1"]), 4), round(float(w["y1"]), 4), round(float(w["x2"]), 4),
-                        round(float(w["y2"]), 4), w.get("source", ""), w.get("h", 2.5), w.get("behind_m", 0.0)]
-                       + ([list(w["contains"])] if w.get("contains") else [])
-                       for w in final]}]
+    return [
+        {
+            "op": "set",
+            "why": why,
+            "walls": [
+                [
+                    round(float(w["x1"]), 4),
+                    round(float(w["y1"]), 4),
+                    round(float(w["x2"]), 4),
+                    round(float(w["y2"]), 4),
+                    w.get("source", ""),
+                    w.get("h", 2.5),
+                    w.get("behind_m", 0.0),
+                ]
+                + ([list(w["contains"])] if w.get("contains") else [])
+                for w in final
+            ],
+        }
+    ]
 
 
 def edits_by_scan(placement_data: dict) -> dict[str, list[dict]]:

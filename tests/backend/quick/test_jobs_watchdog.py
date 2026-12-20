@@ -1,6 +1,7 @@
 """Tests for the job watchdog (OPS-05): a job that goes quiet is reported as stuck, and with OPENPOINT_STALL_KILL=1
 stopped as failed; a job that keeps reporting is never flagged; a job saving its results is never stopped; Cancel keeps
 trying while the job has not made its process group yet; pairs that run past their time budget are reported."""
+
 from __future__ import annotations
 
 import logging
@@ -17,7 +18,7 @@ from open_point_stitch import pipeline  # noqa: E402
 from open_point_stitch.config import PipelineConfig  # noqa: E402
 
 
-ME = "test_jobs_watchdog"            # this file, as the job processes import it
+ME = "test_jobs_watchdog"  # this file, as the job processes import it
 
 
 # ---- stand-in jobs, run in the job's own process --------------------------------------------------------------
@@ -66,7 +67,7 @@ def test_a_quiet_job_is_reported_as_stuck_and_keeps_running():
         assert j["progress"]["phase"] == "one long step", j
         detail = j["progress"]["detail"]
         assert detail.startswith("no progress for") and "in one long step" in detail and "Cancel" in detail, detail
-        assert j["stalled"]["beating"] is True, j      # the heartbeat says the process is alive, just stuck
+        assert j["stalled"]["beating"] is True, j  # the heartbeat says the process is alive, just stuck
         app.jobs.request_cancel(job)
         th.join(10)
         assert app.jobs.get(job)["state"] == "cancelled"
@@ -82,7 +83,7 @@ def test_with_stall_kill_a_quiet_job_ends_failed_within_a_few_seconds():
         j = app.jobs.get(job)
         assert j["state"] == "error", j
         assert "stopped automatically" in j["error"] and "one long step" in j["error"], j
-        assert took < 5.0, f"took {took:.1f} s after the last progress"   # 2 s limit + margin for a busy QA box
+        assert took < 5.0, f"took {took:.1f} s after the last progress"  # 2 s limit + margin for a busy QA box
 
 
 def test_a_job_that_keeps_reporting_is_never_flagged():
@@ -193,7 +194,7 @@ def test_pairs_over_the_time_budget_are_logged_and_reported():
     assert any("over the" in r.getMessage() and "s0 <-> s2" in r.getMessage() for r in records)
     summary = pipeline.pair_time_summary(results, cfg.pair_time_budget_s)
     assert summary["n_pairs"] == 3 and summary["slowest"][0]["pair"] == "s0 <-> s2" and summary["over_budget"] == over
-    assert pipeline.slow_pairs(results, 0) == []            # 0 turns the report off
+    assert pipeline.slow_pairs(results, 0) == []  # 0 turns the report off
 
 
 def test_the_default_budget_is_five_minutes():

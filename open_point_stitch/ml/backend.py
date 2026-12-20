@@ -11,6 +11,7 @@ The models folder is OPENPOINT_MODELS if set, else the package folder. Nothing i
 only if its file is already on disk. tools/export_tflite.py turns a JSON network into a quantized .tflite on a
 machine that has TensorFlow; the image does not need TensorFlow to run one, only a TFLite runtime, and does not need
 that either."""
+
 from __future__ import annotations
 
 import json
@@ -32,13 +33,15 @@ def models_dir() -> str:
 
 def tflite_interpreter() -> type | None:
     """The first TFLite Interpreter class that imports, or None."""
-    for mod, attr in (("ai_edge_litert.interpreter", "Interpreter"),
-                      ("tflite_runtime.interpreter", "Interpreter"),
-                      ("tensorflow.lite", "Interpreter")):
+    for mod, attr in (
+        ("ai_edge_litert.interpreter", "Interpreter"),
+        ("tflite_runtime.interpreter", "Interpreter"),
+        ("tensorflow.lite", "Interpreter"),
+    ):
         try:
             module = __import__(mod, fromlist=[attr])
             return getattr(module, attr)
-        except Exception:          # ImportError, or a broken install: either way not usable
+        except Exception:  # ImportError, or a broken install: either way not usable
             continue
     return None
 
@@ -46,8 +49,9 @@ def tflite_interpreter() -> type | None:
 @dataclass
 class Predictor:
     """One loaded model. predict(x) gives (n, classes) probabilities from raw (unstandardised) features."""
+
     name: str
-    source: str                         # "tflite" | "json"
+    source: str  # "tflite" | "json"
     path: str
     classes: list
     predict: Callable[[np.ndarray], np.ndarray]
@@ -73,14 +77,15 @@ def _tflite_predictor(name: str, path: str, sidecar: dict, interpreter_cls) -> P
         z = ((np.asarray(x, dtype=np.float32) - mean) / scale).astype(np.float32)
         rows = []
         for s in range(0, len(z), batch):
-            chunk = z[s:s + batch]
+            chunk = z[s : s + batch]
             interp.resize_tensor_input(inp["index"], [len(chunk), z.shape[1]])
             interp.allocate_tensors()
             q_in = interp.get_input_details()[0]
             if q_in["dtype"] in (np.int8, np.uint8):
                 sc, zp = q_in["quantization"]
-                chunk = np.clip(np.round(chunk / sc + zp), np.iinfo(q_in["dtype"]).min,
-                                np.iinfo(q_in["dtype"]).max).astype(q_in["dtype"])
+                chunk = np.clip(
+                    np.round(chunk / sc + zp), np.iinfo(q_in["dtype"]).min, np.iinfo(q_in["dtype"]).max
+                ).astype(q_in["dtype"])
             interp.set_tensor(q_in["index"], chunk)
             interp.invoke()
             q_out = interp.get_output_details()[0]
@@ -94,15 +99,27 @@ def _tflite_predictor(name: str, path: str, sidecar: dict, interpreter_cls) -> P
         return y.astype(float) if looks_like_prob else _softmax(y.astype(float))
 
     del out
-    return Predictor(name, "tflite", path, list(sidecar["classes"]), predict,
-                     {k: v for k, v in sidecar.items() if k not in ("layers", "mean", "scale")})
+    return Predictor(
+        name,
+        "tflite",
+        path,
+        list(sidecar["classes"]),
+        predict,
+        {k: v for k, v in sidecar.items() if k not in ("layers", "mean", "scale")},
+    )
 
 
 def _json_predictor(name: str, path: str, model: dict) -> Predictor:
     from ..point_labels import probabilities
 
-    return Predictor(name, "json", path, list(model["classes"]), lambda x: probabilities(np.asarray(x), model),
-                     {k: v for k, v in model.items() if k not in ("layers", "mean", "scale")})
+    return Predictor(
+        name,
+        "json",
+        path,
+        list(model["classes"]),
+        lambda x: probabilities(np.asarray(x), model),
+        {k: v for k, v in model.items() if k not in ("layers", "mean", "scale")},
+    )
 
 
 def load(name: str, features: list | None = None, prefer_tflite: bool = True) -> Predictor | None:
@@ -123,7 +140,7 @@ def load(name: str, features: list | None = None, prefer_tflite: bool = True) ->
         if cls is not None:
             try:
                 return _tflite_predictor(name, tfl_path, sidecar, cls)
-            except Exception as exc:        # a corrupt file must not stop a run
+            except Exception as exc:  # a corrupt file must not stop a run
                 log.warning("%s: could not load (%s); using the JSON network", tfl_path, exc)
     if sidecar is not None and "layers" in sidecar:
         return _json_predictor(name, json_path, sidecar)
@@ -133,9 +150,11 @@ def load(name: str, features: list | None = None, prefer_tflite: bool = True) ->
 def status(names=("point_labels", "panel_model", "trust_model", "seed_judge")) -> dict:
     """What each model would load as on this machine, for `ml-status`."""
     cls = tflite_interpreter()
-    out = {"models_dir": models_dir(),
-           "tflite_runtime": None if cls is None else f"{cls.__module__}.{cls.__name__}",
-           "models": {}}
+    out = {
+        "models_dir": models_dir(),
+        "tflite_runtime": None if cls is None else f"{cls.__module__}.{cls.__name__}",
+        "models": {},
+    }
     for n in names:
         folder = models_dir()
         have_json = os.path.exists(os.path.join(folder, n + ".json"))

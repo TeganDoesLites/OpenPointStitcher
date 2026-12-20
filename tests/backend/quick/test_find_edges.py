@@ -1,5 +1,6 @@
 """Edge features (find_edges): normals, crease points, point-to-edge distance and direction, and room corners, on a
 synthetic room corner with phone-like noise."""
+
 from __future__ import annotations
 
 
@@ -43,7 +44,7 @@ def test_point_to_edge_distance_and_direction():
     i = np.argmin(np.linalg.norm(pts - [0.4, 0.0, 1.5], axis=1))
     assert abs(f.distance[i] - 0.4) < 0.05
     assert f.direction[i] @ np.array([-1.0, 0.0, 0.0]) > 0.95
-    assert abs(f.edge_axis[i, 2]) > 0.95                        # the corner line is vertical
+    assert abs(f.edge_axis[i, 2]) > 0.95  # the corner line is vertical
     # A wall point 0.25 m above the floor: nearest edge is the wall-floor line below it.
     j = np.argmin(np.linalg.norm(pts - [1.2, 0.0, 0.25], axis=1))
     assert abs(f.distance[j] - 0.25) < 0.05

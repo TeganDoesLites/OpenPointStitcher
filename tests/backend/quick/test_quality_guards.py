@@ -1,5 +1,6 @@
 """The guards that keep the code small and clean: lint, near-copies, file size, and the memory budget's own rule.
 Memory per test is enforced by the memory_budget fixture in tests/conftest.py; the QA summary lists the heaviest ten."""
+
 from __future__ import annotations
 
 import os
@@ -14,16 +15,24 @@ import quality
 
 
 def test_ruff_finds_nothing_to_fix():
-    run = subprocess.run([sys.executable, "-m", "ruff", "check", "--no-cache", "--output-format", "concise", "."], cwd=dupscan.ROOT,
-                         capture_output=True, text=True)
-    assert run.returncode == 0, "ruff (rules in pyproject.toml, F821 is the undefined-name check):\n" + run.stdout + run.stderr
+    run = subprocess.run(
+        [sys.executable, "-m", "ruff", "check", "--no-cache", "--output-format", "concise", "."],
+        cwd=dupscan.ROOT,
+        capture_output=True,
+        text=True,
+    )
+    assert run.returncode == 0, (
+        "ruff (rules in pyproject.toml, F821 is the undefined-name check):\n" + run.stdout + run.stderr
+    )
 
 
 def test_near_copy_code_is_not_above_the_baseline():
     baseline = dupscan.load_baseline()
     assert baseline, "tools/quality_baseline.json is missing: python tools/dupscan.py --update-baseline"
     worse = dupscan.raised(dupscan.scan()[0], baseline)
-    assert not worse, "\n".join(worse) + "\nShare the code instead of copying it (python tools/dupscan.py lists the files)"
+    assert not worse, (
+        "\n".join(worse) + "\nShare the code instead of copying it (python tools/dupscan.py lists the files)"
+    )
 
 
 def test_no_test_file_is_over_the_size_budget():
@@ -46,6 +55,7 @@ ATTRIBUTION_SUFFIXES = (".py", ".md", ".js", ".jsx", ".html", ".ps1", ".sh")
 def test_no_code_or_doc_credits_the_owner_by_name():
     """State the reason, not who decided it: no "per <name>", "<name> says", "<name>'s call" or "(<name>, 2026-..)".
     The name is the git user's, read here, so it is not written in the repo. Links and URLs that hold it are fine."""
+
     def git(*args):
         return subprocess.run(["git", *args], cwd=dupscan.ROOT, capture_output=True, text=True, encoding="utf-8")
 
@@ -56,10 +66,16 @@ def test_no_code_or_doc_credits_the_owner_by_name():
     if not name or tracked.returncode != 0:
         pytest.skip("needs a git user.name and a git checkout")
     who = re.escape(name.split()[0])
-    shape = re.compile(rf"\bper {who}\b|\b{who}(?:'s (?:call|idea|rule|decision)| (?:says|said|wants|asked|decided))\b"
-                       rf"|\({who}[,)]|\bidea \({who}", re.IGNORECASE)
-    found = [f"{path}:{n}: {line.strip()[:100]}"
-             for path in tracked.stdout.split() if path.endswith(ATTRIBUTION_SUFFIXES)
-             for n, line in enumerate(open(os.path.join(dupscan.ROOT, path), encoding="utf-8", errors="replace"), 1)
-             if shape.search(line)]
+    shape = re.compile(
+        rf"\bper {who}\b|\b{who}(?:'s (?:call|idea|rule|decision)| (?:says|said|wants|asked|decided))\b"
+        rf"|\({who}[,)]|\bidea \({who}",
+        re.IGNORECASE,
+    )
+    found = [
+        f"{path}:{n}: {line.strip()[:100]}"
+        for path in tracked.stdout.split()
+        if path.endswith(ATTRIBUTION_SUFFIXES)
+        for n, line in enumerate(open(os.path.join(dupscan.ROOT, path), encoding="utf-8", errors="replace"), 1)
+        if shape.search(line)
+    ]
     assert not found, "credit the reason, not the person:\n" + "\n".join(found)

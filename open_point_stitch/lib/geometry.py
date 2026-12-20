@@ -17,8 +17,7 @@ def angle_between(a: np.ndarray, b: np.ndarray) -> float:
 def fold_between(a: np.ndarray, b: np.ndarray) -> float:
     """Degrees between two unit vectors ignoring direction, 0-90. Right for "are these
     planes parallel", wrong for describing a corner (use `angle_between`)."""
-    return float(np.degrees(np.arccos(
-        np.clip(abs(float(np.asarray(a) @ np.asarray(b))), -1.0, 1.0))))
+    return float(np.degrees(np.arccos(np.clip(abs(float(np.asarray(a) @ np.asarray(b))), -1.0, 1.0))))
 
 
 def tilt_off_horizontal(normal: np.ndarray) -> float:

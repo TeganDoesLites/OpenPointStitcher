@@ -1,6 +1,7 @@
 """The workspace's "Export merged .pts" job, run to the end on the three synthetic acceptance scans: the file it writes,
 the project's export setting, the record it leaves, and a plain failure with nothing saved. The merge itself is
 tested in test_acceptance.py."""
+
 from __future__ import annotations
 
 import glob
@@ -28,10 +29,16 @@ def _project(tmp: str, keep_excluded: bool | None) -> tuple[SimpleNamespace, int
     lo, hi = raw.points.min(axis=0), raw.points.max(axis=0)
     centroid = ((lo + hi) / 2).tolist()
     extent = ((hi - lo) / 2).tolist()
-    inside = int(np.all(np.abs(raw.points - np.asarray(centroid)) <= np.maximum(np.asarray(extent) / 2, 0.05), axis=1).sum())
-    data = {"schema": SCHEMA, "scans": [{"name": n} for n in names],
-            "exclusions": [{"id": "r1", "scan": names[0], "points": [], "centroid": centroid, "extent": extent,
-                            "n_points": inside}]}
+    inside = int(
+        np.all(np.abs(raw.points - np.asarray(centroid)) <= np.maximum(np.asarray(extent) / 2, 0.05), axis=1).sum()
+    )
+    data = {
+        "schema": SCHEMA,
+        "scans": [{"name": n} for n in names],
+        "exclusions": [
+            {"id": "r1", "scan": names[0], "points": [], "centroid": centroid, "extent": extent, "n_points": inside}
+        ],
+    }
     if keep_excluded is not None:
         data["settings"] = {"export_keeps_excluded": keep_excluded}
     out_dir = os.path.join(tmp, "project")
@@ -56,7 +63,7 @@ def test_export_job_writes_every_point_and_leaves_a_record():
         assert job["state"] == "done", job.get("error")
         path = job["result"]["output_path"]
         assert os.path.dirname(path).endswith("exports") and path.endswith(".pts"), path
-        problems = _validate_output(path, total)                    # exclude regions stay in by default
+        problems = _validate_output(path, total)  # exclude regions stay in by default
         assert not problems, problems
         assert job["result"]["points"] == total
         assert not glob.glob(os.path.join(os.path.dirname(path), "*.partial.pts")), "a .partial file was left behind"
@@ -64,7 +71,7 @@ def test_export_job_writes_every_point_and_leaves_a_record():
             last = json.load(fh)["last_run"]
         assert last["kind"] == "export" and last["points"] == total, last
         with open(os.path.join(os.path.dirname(path), "latest.json")) as fh:
-            assert json.load(fh)["merged"] == os.path.basename(path)          # a file name, not a path
+            assert json.load(fh)["merged"] == os.path.basename(path)  # a file name, not a path
         print(f"    {total:,} points written to exports/, seven columns, recorded in the project")
 
 

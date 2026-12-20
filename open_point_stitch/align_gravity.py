@@ -30,11 +30,11 @@ def set_default_max_tilt(deg: float) -> None:
 
 @dataclass
 class LevelInfo:
-    rotation: np.ndarray      # 3x3, rotates the cloud so its floor normal is +Z
-    tilt_deg: float           # how far off level the cloud was
-    floor_z: float            # floor height after levelling
-    inliers: int              # support for the fitted plane
-    reliable: bool            # False when no convincing horizontal plane was found
+    rotation: np.ndarray  # 3x3, rotates the cloud so its floor normal is +Z
+    tilt_deg: float  # how far off level the cloud was
+    floor_z: float  # floor height after levelling
+    inliers: int  # support for the fitted plane
+    reliable: bool  # False when no convincing horizontal plane was found
 
 
 def as_scanner_level(level: LevelInfo) -> LevelInfo:
@@ -47,8 +47,8 @@ def as_scanner_level(level: LevelInfo) -> LevelInfo:
 @dataclass
 class YawCandidate:
     yaw_deg: float
-    translation: np.ndarray   # 3 vector applied after the yaw rotation
-    score: float              # phase correlation peak, higher is better
+    translation: np.ndarray  # 3 vector applied after the yaw rotation
+    score: float  # phase correlation peak, higher is better
 
 
 def _rotation_between(a: np.ndarray, b: np.ndarray) -> np.ndarray:
@@ -70,29 +70,28 @@ def _rotation_between(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return np.eye(3) + vx + vx @ vx * (1.0 / (1.0 + c))
 
 
-def estimate_level(pcd: o3d.geometry.PointCloud,
-                   distance_threshold: float = 0.03,
-                   max_tilt_deg: float | None = None,
-                   seed: int = 42) -> LevelInfo:
+def estimate_level(
+    pcd: o3d.geometry.PointCloud, distance_threshold: float = 0.03, max_tilt_deg: float | None = None, seed: int = 42
+) -> LevelInfo:
     """Find the rotation that makes this cloud's floor exactly level, fitting planes only to points with
     near-vertical normals. Falls back to identity, marked unreliable."""
     # The default limit is resolved here, so the per-cloud cache keys on the limit in force.
-    return _estimate_level(pcd, distance_threshold,
-                           DEFAULT_MAX_TILT_DEG if max_tilt_deg is None else max_tilt_deg, seed)
+    return _estimate_level(
+        pcd, distance_threshold, DEFAULT_MAX_TILT_DEG if max_tilt_deg is None else max_tilt_deg, seed
+    )
 
 
 @memo_by_cloud()
-def _estimate_level(pcd: o3d.geometry.PointCloud, distance_threshold: float, max_tilt_deg: float,
-                    seed: int) -> LevelInfo:
+def _estimate_level(
+    pcd: o3d.geometry.PointCloud, distance_threshold: float, max_tilt_deg: float, seed: int
+) -> LevelInfo:
     pts = np.asarray(pcd.points)
     if pts.shape[0] < 100:
         return LevelInfo(np.eye(3), 0.0, float(np.min(pts[:, 2])), 0, False)
 
     work_src = o3d.geometry.PointCloud(pcd)
     if not work_src.has_normals():
-        work_src.estimate_normals(
-            o3d.geometry.KDTreeSearchParamHybrid(radius=0.2, max_nn=30)
-        )
+        work_src.estimate_normals(o3d.geometry.KDTreeSearchParamHybrid(radius=0.2, max_nn=30))
     nz = np.abs(np.asarray(work_src.normals)[:, 2])
     horiz_idx = np.flatnonzero(nz > np.cos(np.radians(max_tilt_deg)))
     if horiz_idx.size < 200:
@@ -128,9 +127,7 @@ def _estimate_level(pcd: o3d.geometry.PointCloud, distance_threshold: float, max
 def _wall_mask(pcd: o3d.geometry.PointCloud, max_nz: float = 0.35) -> np.ndarray:
     """Points whose normal is close to horizontal, meaning wall-like surfaces."""
     if not pcd.has_normals():
-        pcd.estimate_normals(
-            o3d.geometry.KDTreeSearchParamHybrid(radius=0.2, max_nn=30)
-        )
+        pcd.estimate_normals(o3d.geometry.KDTreeSearchParamHybrid(radius=0.2, max_nn=30))
     nz = np.abs(np.asarray(pcd.normals)[:, 2])
     return nz < max_nz
 
@@ -220,16 +217,14 @@ def yaw_sweep(
     # Keep candidates that are genuinely distinct in yaw, not 8 samples of one peak.
     kept: list[YawCandidate] = []
     for cand in results:
-        if all(min(abs(cand.yaw_deg - k.yaw_deg),
-                   360.0 - abs(cand.yaw_deg - k.yaw_deg)) > 8.0 for k in kept):
+        if all(min(abs(cand.yaw_deg - k.yaw_deg), 360.0 - abs(cand.yaw_deg - k.yaw_deg)) > 8.0 for k in kept):
             kept.append(cand)
         if len(kept) >= top_k:
             break
     return kept
 
 
-def _solve_dz(src_z: np.ndarray, tgt_z: np.ndarray,
-              search: float = 4.0, step: float = 0.02) -> float:
+def _solve_dz(src_z: np.ndarray, tgt_z: np.ndarray, search: float = 4.0, step: float = 0.02) -> float:
     """Best vertical offset, by 1D correlation of height histograms.
 
     Floors and ceilings make sharp peaks in a height histogram, so this locks
@@ -283,8 +278,10 @@ def coarse_candidates(
 
         # Compose back into the original frames:
         #   tgt_orig = inv(Rt) . yaw . Rs . src_orig
-        rs = np.eye(4); rs[:3, :3] = src_level.rotation
-        rt_inv = np.eye(4); rt_inv[:3, :3] = tgt_level.rotation.T
+        rs = np.eye(4)
+        rs[:3, :3] = src_level.rotation
+        rt_inv = np.eye(4)
+        rt_inv[:3, :3] = tgt_level.rotation.T
         out.append(rt_inv @ yt @ rs)
 
     return out, src_level, tgt_level

@@ -1,4 +1,5 @@
 """Browser tests: Start screen, bookmarked project URLs, opening and switching projects, importing scans."""
+
 from __future__ import annotations
 
 import os
@@ -8,7 +9,7 @@ import time
 import urllib.parse
 import pytest
 
-from helpers import (WORKSPACE_PROJECT, WORKSPACE_URL, LOAD_TIMEOUT_MS, PROJECT_DIR, _goto, _wait_previews, call)
+from helpers import WORKSPACE_PROJECT, WORKSPACE_URL, LOAD_TIMEOUT_MS, PROJECT_DIR, _goto, _wait_previews, call
 
 
 def test_bookmarked_project_url_opens_that_project(page):
@@ -19,8 +20,9 @@ def test_bookmarked_project_url_opens_that_project(page):
 
     errors = []
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
-    page.goto(f"{WORKSPACE_URL}/?project={urllib.parse.quote(active)}",
-             wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
+    page.goto(
+        f"{WORKSPACE_URL}/?project={urllib.parse.quote(active)}", wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS
+    )
     _wait_previews(page)
     gate_visible = page.evaluate("() => getComputedStyle($('projectGate')).display !== 'none'")
     assert not gate_visible, "the picker is still showing - the bookmark URL did not open the workspace"
@@ -37,16 +39,17 @@ def test_bookmarked_url_for_missing_project_shows_readable_message(page):
     missing_name = "Definitely Not A Real Project " + str(int(time.time()))
     errors = []
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
-    page.goto(f"{WORKSPACE_URL}/?project={urllib.parse.quote(missing_name)}",
-             wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
+    page.goto(
+        f"{WORKSPACE_URL}/?project={urllib.parse.quote(missing_name)}",
+        wait_until="domcontentloaded",
+        timeout=LOAD_TIMEOUT_MS,
+    )
     page.wait_for_function(
         "() => getComputedStyle($('projectGate')).display !== 'none'",
         timeout=LOAD_TIMEOUT_MS,
     )
     body_text = page.evaluate("() => document.body.innerText")
-    assert '{"error"' not in body_text, (
-        f"the page body looks like raw JSON, not the picker: {body_text[:200]!r}"
-    )
+    assert '{"error"' not in body_text, f"the page body looks like raw JSON, not the picker: {body_text[:200]!r}"
     error_text = page.locator("#gateError").inner_text()
     assert missing_name in error_text, (
         f"#gateError reads {error_text!r}, expected it to name the missing project {missing_name!r}"
@@ -91,8 +94,7 @@ def test_start_screen_no_silent_resume_and_actions_present(page):
 def test_start_new_project_overlay_opens_and_cancels(page):
     """Start a new project opens the overlay; Cancel closes it without creating anything."""
     page.goto(WORKSPACE_URL, wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
-    page.wait_for_function(
-        "() => getComputedStyle($('projectGate')).display !== 'none'", timeout=LOAD_TIMEOUT_MS)
+    page.wait_for_function("() => getComputedStyle($('projectGate')).display !== 'none'", timeout=LOAD_TIMEOUT_MS)
     page.locator("#startNewProject").click()
     overlay = page.locator("#newProjectOverlay")
     page.wait_for_function("() => getComputedStyle($('newProjectOverlay')).display !== 'none'")
@@ -106,6 +108,7 @@ def test_start_new_project_overlay_opens_and_cancels(page):
 def _small_room_pts(path: str, seed: int, n: int = 20000) -> None:
     """A 4 x 3 x 2.5 m box room as a .pts file, for import tests."""
     import random
+
     rnd = random.Random(seed)
     lines = [str(n)]
     for _ in range(n):
@@ -148,30 +151,40 @@ def test_scans_from_anywhere_import_into_a_new_project_and_an_open_one(page):
         fc.value.set_files([os.path.join(src, "Lobby.pts"), os.path.join(src, "Broken.pts")])
         with open(os.path.join(src, "Stage.pts")) as fh:
             dropped = fh.read()
-        page.evaluate("""(txt) => { const dt = new DataTransfer(); dt.items.add(new File([txt], 'Stage.pts'));
-            $('importDrop').dispatchEvent(new DragEvent('drop', {dataTransfer: dt, bubbles: true})); }""", dropped)
+        page.evaluate(
+            """(txt) => { const dt = new DataTransfer(); dt.items.add(new File([txt], 'Stage.pts'));
+            $('importDrop').dispatchEvent(new DragEvent('drop', {dataTransfer: dt, bubbles: true})); }""",
+            dropped,
+        )
         with page.expect_file_chooser() as fc:
             page.locator("#importPick").click()
-        fc.value.set_files([os.path.join(src, "Lobby.pts")])          # a second Lobby.pts: a duplicate
+        fc.value.set_files([os.path.join(src, "Lobby.pts")])  # a second Lobby.pts: a duplicate
 
         row = lambda f: page.locator(f'#importUploads .importRow[data-file="{f}"]')
-        page.wait_for_function("() => [...document.querySelectorAll('#importUploads .importRow .st')]"
-                               ".every(s => !/waiting|sending|reading/.test(s.textContent))", timeout=60000)
+        page.wait_for_function(
+            "() => [...document.querySelectorAll('#importUploads .importRow .st')]"
+            ".every(s => !/waiting|sending|reading/.test(s.textContent))",
+            timeout=60000,
+        )
         assert "20,000 points" in row("Lobby.pts").first.inner_text(), row("Lobby.pts").first.inner_text()
         assert "20,000 points" in row("Stage.pts").inner_text(), "the dropped file did not import"
         assert "could not be read" in row("Broken.pts").inner_text(), row("Broken.pts").inner_text()
         dup = row("Lobby.pts").nth(1)
         assert "already in this project" in dup.inner_text(), dup.inner_text()
         dup.locator("button", has_text="Keep both").click()
-        page.wait_for_function("""() => /saved as Lobby \\(2\\)\\.pts/.test(
+        page.wait_for_function(
+            """() => /saved as Lobby \\(2\\)\\.pts/.test(
             document.querySelectorAll('#importUploads .importRow[data-file="Lobby.pts"]')[1].textContent)""",
-                               timeout=30000)
+            timeout=30000,
+        )
         raw = sorted(os.listdir(os.path.join(pdir, "scans-raw")))
         assert raw == ["Lobby (2).pts", "Lobby.pts", "Stage.pts"], raw
 
         page.locator("#gateImportGo").click()
         page.wait_for_url(lambda u: "project=" in u, timeout=LOAD_TIMEOUT_MS)
-        page.wait_for_function("() => document.querySelectorAll('#scanlist .scan').length === 3", timeout=LOAD_TIMEOUT_MS)
+        page.wait_for_function(
+            "() => document.querySelectorAll('#scanlist .scan').length === 3", timeout=LOAD_TIMEOUT_MS
+        )
 
         page.locator('.menubtn[data-menu="menuFile"]').click()
         page.locator("#mImportScans").click()
@@ -179,11 +192,14 @@ def test_scans_from_anywhere_import_into_a_new_project_and_an_open_one(page):
         with page.expect_file_chooser() as fc:
             page.locator("#importPick").click()
         fc.value.set_files([os.path.join(src, "Bar.pts")])
-        page.wait_for_function("() => /points/.test(document.querySelector('#importUploads .importRow .st').textContent)",
-                               timeout=60000)
+        page.wait_for_function(
+            "() => /points/.test(document.querySelector('#importUploads .importRow .st').textContent)", timeout=60000
+        )
         with page.expect_navigation(timeout=LOAD_TIMEOUT_MS):
             page.locator("#gateImportGo").click()
-        page.wait_for_function("() => document.querySelectorAll('#scanlist .scan').length === 4", timeout=LOAD_TIMEOUT_MS)
+        page.wait_for_function(
+            "() => document.querySelectorAll('#scanlist .scan').length === 4", timeout=LOAD_TIMEOUT_MS
+        )
 
         after = {f: os.path.getmtime(os.path.join(src, f)) for f in os.listdir(src)}
         assert after == before, "an original file was changed, moved or added to"
@@ -196,8 +212,7 @@ def test_scans_from_anywhere_import_into_a_new_project_and_an_open_one(page):
 def test_open_existing_modal_opens_a_project(page):
     """Open a project from the Open existing modal, with a real click on a real row."""
     page.goto(WORKSPACE_URL, wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
-    page.wait_for_function(
-        "() => getComputedStyle($('projectGate')).display !== 'none'", timeout=LOAD_TIMEOUT_MS)
+    page.wait_for_function("() => getComputedStyle($('projectGate')).display !== 'none'", timeout=LOAD_TIMEOUT_MS)
     page.locator("#startOpenExisting").click()
     page.wait_for_function("() => getComputedStyle($('openExistingModal')).display !== 'none'")
     rows = page.locator("#openExistingList .modalRow")
@@ -208,15 +223,19 @@ def test_open_existing_modal_opens_a_project(page):
     page.on("request", lambda r: opens.append(r.url) if r.method == "POST" and r.url.endswith("/open") else None)
     target.first.click()
     # Impatient repeat clicks are ignored, and the row says it is opening.
-    shown = page.evaluate("""(name) => {
+    shown = page.evaluate(
+        """(name) => {
         const row = [...document.querySelectorAll('#openExistingList [data-open]')].find(el => el.dataset.open === name);
         if (!row || !row.isConnected) return 'navigated';
         row.click(); row.click();
         return row.querySelector('.pmeta').textContent;
-    }""", WORKSPACE_PROJECT)
+    }""",
+        WORKSPACE_PROJECT,
+    )
     assert shown in ("Opening...", "navigated"), f"the clicked row reads {shown!r}, not Opening..."
-    page.wait_for_function(          # the click navigates: the new page's script may not have defined $ yet
-        "() => typeof $ === 'function' && $('app') && $('app').classList.contains('open')", timeout=LOAD_TIMEOUT_MS)
+    page.wait_for_function(  # the click navigates: the new page's script may not have defined $ yet
+        "() => typeof $ === 'function' && $('app') && $('app').classList.contains('open')", timeout=LOAD_TIMEOUT_MS
+    )
     assert len(opens) == 2, f"expected one open from the picker plus the page's own, got {len(opens)}: {opens}"
     assert f"project={urllib.parse.quote(WORKSPACE_PROJECT)}" in page.url or WORKSPACE_PROJECT in page.url, (
         f"opening {WORKSPACE_PROJECT!r} from the modal did not put it in the URL: {page.url}"
@@ -232,8 +251,7 @@ def test_switch_project_returns_to_start_screen(page):
     assert page.evaluate("() => $('app').classList.contains('open')"), "setup: not inside a project"
     page.locator('.menubtn[data-menu="menuFile"]').click()
     page.locator("#mSwitchProject").click()
-    page.wait_for_function(
-        "() => getComputedStyle($('projectGate')).display !== 'none'", timeout=LOAD_TIMEOUT_MS)
+    page.wait_for_function("() => getComputedStyle($('projectGate')).display !== 'none'", timeout=LOAD_TIMEOUT_MS)
     app_open = page.evaluate("() => $('app').classList.contains('open')")
     assert not app_open, "Switch project did not actually leave the project - #app is still open"
     assert "?project=" not in page.url, f"Switch project left a project in the URL: {page.url}"

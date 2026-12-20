@@ -8,6 +8,7 @@ room, and a kitchen-diner. Each room has its own paint, floor (planks, tiles, de
 what is behind them except through doorways and windows, so each scan sees its own room and a little through each
 opening, as a real one does, and neighbouring scans overlap where a walk steps through a door. How a phone scans
 (density, noise, drift, strays) is synthetic_venue's. Same seed, same files."""
+
 from __future__ import annotations
 
 import math
@@ -17,11 +18,11 @@ import numpy as np
 
 from synthetic_venue import _Surface, _Walk, _scan, _transform
 
-H = 2.6                 # ceiling height
+H = 2.6  # ceiling height
 DOOR_H = 2.1
-SILL, HEAD = 0.9, 2.1   # windows
+SILL, HEAD = 0.9, 2.1  # windows
 WALL_T = 0.1
-GARDEN_Z = -1.2         # the garden lies this far below the flat's floor and terrace
+GARDEN_Z = -1.2  # the garden lies this far below the flat's floor and terrace
 
 WHITE, CREAM, BEIGE = (0.93, 0.92, 0.89), (0.90, 0.86, 0.78), (0.86, 0.80, 0.70)
 OUTSIDE = (0.95, 0.94, 0.92)
@@ -29,6 +30,7 @@ TRIM = (0.88, 0.87, 0.84)
 
 
 # ---- patterns: venue points (n x 3) -> colours (n x 3) ----
+
 
 def _hash(i, j):
     return np.modf(np.abs(np.sin(i * 12.9898 + j * 78.233) * 43758.5453))[0]
@@ -40,10 +42,11 @@ def _planks(colour, width=0.16, length=1.4, along_x=True, spread=0.15):
     def f(p):
         u, v = (p[:, 0], p[:, 1]) if along_x else (p[:, 1], p[:, 0])
         row = np.floor(v / width)
-        board = np.floor(u / length + row * 0.37)                # staggered butt joints
+        board = np.floor(u / length + row * 0.37)  # staggered butt joints
         shade = 1 + spread * (2 * _hash(row, board) - 1) + 0.04 * np.sin(u * 35 + row * 2.1)
         seam = np.abs(v / width - np.round(v / width)) * width < 0.004
         return c[None, :] * (shade * np.where(seam, 0.55, 1.0))[:, None]
+
     return f
 
 
@@ -52,9 +55,12 @@ def _tiles(colour, grout, size=0.3, vertical=False):
 
     def f(p):
         u, v = (p[:, 0] + p[:, 1], p[:, 2]) if vertical else (p[:, 0], p[:, 1])
-        line = (np.abs(u / size - np.round(u / size)) * size < 0.005) | (np.abs(v / size - np.round(v / size)) * size < 0.005)
+        line = (np.abs(u / size - np.round(u / size)) * size < 0.005) | (
+            np.abs(v / size - np.round(v / size)) * size < 0.005
+        )
         shade = 1 + 0.05 * (2 * _hash(np.floor(u / size), np.floor(v / size)) - 1)
         return np.where(line[:, None], g[None, :], c[None, :] * shade[:, None])
+
     return f
 
 
@@ -64,6 +70,7 @@ def _diamonds(a, b, size=0.3):
     def f(p):
         odd = (np.floor((p[:, 0] + p[:, 1]) / size) + np.floor((p[:, 0] - p[:, 1]) / size)) % 2 == 1
         return np.where(odd[:, None], a[None, :], b[None, :])
+
     return f
 
 
@@ -73,6 +80,7 @@ def _checks(a, b, size=0.25):
     def f(p):
         odd = (np.floor(p[:, 0] / size) + np.floor(p[:, 1] / size)) % 2 == 1
         return np.where(odd[:, None], a[None, :], b[None, :])
+
     return f
 
 
@@ -82,6 +90,7 @@ def _rug(inner, border, x0, x1, y0, y1, w=0.15):
     def f(p):
         edge = (p[:, 0] < x0 + w) | (p[:, 0] > x1 - w) | (p[:, 1] < y0 + w) | (p[:, 1] > y1 - w)
         return np.where(edge[:, None], b[None, :], a[None, :])
+
     return f
 
 
@@ -95,6 +104,7 @@ def _speckle(colour, spread=0.25, cell=0.06):
         out = c[None, :] * (1 + spread * (2 * h1 - 1))[:, None]
         out[:, 0] += 0.12 * (h2 - 0.5)
         return out
+
     return f
 
 
@@ -108,15 +118,25 @@ def _flowers(base, cell=0.22, share=0.45):
         out = leaves(p)
         out[bloom] = colours[(_hash(j, i)[bloom] * len(colours)).astype(int) % len(colours)]
         return out
+
     return f
 
 
 # ---- shapes ----
 
+
 def _rect(o, e1, e2, colour, holes=(), edgy=False) -> _Surface:
     pattern = colour if callable(colour) else None
-    return _Surface(np.asarray(o, float), np.asarray(e1, float), np.asarray(e2, float),
-                    (0.5, 0.5, 0.5) if pattern else colour, holes, 0.0, edgy, pattern)
+    return _Surface(
+        np.asarray(o, float),
+        np.asarray(e1, float),
+        np.asarray(e2, float),
+        (0.5, 0.5, 0.5) if pattern else colour,
+        holes,
+        0.0,
+        edgy,
+        pattern,
+    )
 
 
 def _floor(x0, x1, y0, y1, z, colour) -> _Surface:
@@ -164,9 +184,9 @@ def _room_at(x: float, y: float):
 DOOR, WIN = (0.0, DOOR_H), (SILL, HEAD)
 WALLS = [
     # outside walls
-    ((0, 4), (0, 10), [(6.0, 8.5, 0.0, 2.25)], {}),                         # living: sliding door to the terrace
+    ((0, 4), (0, 10), [(6.0, 8.5, 0.0, 2.25)], {}),  # living: sliding door to the terrace
     ((0, 10), (5, 10), [(0.8, 2.0) + WIN], {"living": (0.55, 0.38, 0.27)}),  # the brown accent wall
-    ((5, 10), (8, 10), [(5.6, 7.2) + WIN], {"main bedroom": (0.46, 0.49, 0.26)}),   # olive
+    ((5, 10), (8, 10), [(5.6, 7.2) + WIN], {"main bedroom": (0.46, 0.49, 0.26)}),  # olive
     ((8, 10), (11, 10), [(8.6, 10.4) + WIN], {}),
     ((11, 10), (13.5, 10), [(11.6, 12.4) + WIN], {}),
     ((13.5, 10), (13.5, 6.5), [], {}),
@@ -175,11 +195,11 @@ WALLS = [
     ((13.5, 1.5), (13.5, -2.5), [(-2.2, -1.2) + WIN], {}),
     ((13.5, -2.5), (7, -2.5), [(9.5, 12.0) + WIN], {}),
     ((7, -2.5), (7, 0), [], {}),
-    ((7, 0), (5, 0), [], {}),                                                # the front door, closed
+    ((7, 0), (5, 0), [], {}),  # the front door, closed
     ((5, 0), (5, 4), [(1.5, 3.0) + WIN], {}),
     ((5, 4), (0, 4), [(3.6, 4.7) + WIN], {}),
     # inside walls
-    ((5, 4), (5, 6.5), [(4.8, 6.4) + DOOR], {}),                             # living open to the entry and hall
+    ((5, 4), (5, 6.5), [(4.8, 6.4) + DOOR], {}),  # living open to the entry and hall
     ((5, 6.5), (5, 10), [], {}),
     ((5, 6.5), (8, 6.5), [(5.8, 6.6) + DOOR], {}),
     ((8, 6.5), (11, 6.5), [(8.4, 9.2) + DOOR], {}),
@@ -188,8 +208,8 @@ WALLS = [
     ((11, 6.5), (11, 10), [], {}),
     ((7, 5), (9, 5), [], {}),
     ((9, 5), (13.5, 5), [(9.4, 10.2) + DOOR], {}),
-    ((7, 0), (7, 1.5), [(0.2, 1.2) + DOOR], {}),                             # entry to kitchen
-    ((7, 1.5), (7, 5), [(3.6, 4.4) + DOOR], {}),                             # entry to laundry
+    ((7, 0), (7, 1.5), [(0.2, 1.2) + DOOR], {}),  # entry to kitchen
+    ((7, 1.5), (7, 5), [(3.6, 4.4) + DOOR], {}),  # entry to laundry
     ((7, 1.5), (9, 1.5), [], {}),
     ((9, 1.5), (13.5, 1.5), [], {}),
     ((9, 1.5), (9, 5), [], {}),
@@ -218,19 +238,36 @@ def _walls() -> list[_Surface]:
         for side in (1, -1):
             o = a + n * side * WALL_T / 2
             probe = mid + n * side * 0.3
-            out.append(_rect((o[0], o[1], 0), (b - a)[0:2].tolist() + [0], (0, 0, H),
-                             _paint(probe[0], probe[1], accents), holes))
-        for s0, s1, z0, z1 in spans:                  # reveals: the wall's thickness round each opening
+            out.append(
+                _rect(
+                    (o[0], o[1], 0), (b - a)[0:2].tolist() + [0], (0, 0, H), _paint(probe[0], probe[1], accents), holes
+                )
+            )
+        for s0, s1, z0, z1 in spans:  # reveals: the wall's thickness round each opening
             for s in (s0, s1):
                 c = a + d * s - n * WALL_T / 2
                 out.append(_rect((c[0], c[1], z0), (n[0] * WALL_T, n[1] * WALL_T, 0), (0, 0, z1 - z0), TRIM, edgy=True))
             c = a + d * s0 - n * WALL_T / 2
             if z1 < H:
-                out.append(_rect((c[0], c[1], z1), (d[0] * (s1 - s0), d[1] * (s1 - s0), 0),
-                                 (n[0] * WALL_T, n[1] * WALL_T, 0), TRIM, edgy=True))
+                out.append(
+                    _rect(
+                        (c[0], c[1], z1),
+                        (d[0] * (s1 - s0), d[1] * (s1 - s0), 0),
+                        (n[0] * WALL_T, n[1] * WALL_T, 0),
+                        TRIM,
+                        edgy=True,
+                    )
+                )
             if z0 > 0:
-                out.append(_rect((c[0], c[1], z0), (d[0] * (s1 - s0), d[1] * (s1 - s0), 0),
-                                 (n[0] * WALL_T, n[1] * WALL_T, 0), WHITE, edgy=True))
+                out.append(
+                    _rect(
+                        (c[0], c[1], z0),
+                        (d[0] * (s1 - s0), d[1] * (s1 - s0), 0),
+                        (n[0] * WALL_T, n[1] * WALL_T, 0),
+                        WHITE,
+                        edgy=True,
+                    )
+                )
     # the front door's leaf, closed, and the plinth below the outside walls where the garden drops away
     out.append(_rect((5.5, 0.06, 0), (0.9, 0, 0), (0, 0, 2.05), (0.42, 0.28, 0.18), edgy=True))
     out.append(_rect((0, 3.95, GARDEN_Z), (5, 0, 0), (0, 0, -GARDEN_Z), (0.75, 0.74, 0.72)))
@@ -256,7 +293,7 @@ def _floors_and_ceilings() -> list[_Surface]:
         _floor(-4, 0, 4, 10, 0, _planks((0.56, 0.48, 0.40), width=0.14, along_x=False, spread=0.2)),
         _floor(-4, 5, -0.9, 4, GARDEN_Z, _speckle((0.30, 0.62, 0.20))),
         _floor(-4, 5, -1.5, -0.9, GARDEN_Z, _flowers((0.25, 0.45, 0.18))),
-        _rect((-4, 4, GARDEN_Z), (4, 0, 0), (0, 0, -GARDEN_Z), (0.45, 0.40, 0.34)),   # the terrace's face to the garden
+        _rect((-4, 4, GARDEN_Z), (4, 0, 0), (0, 0, -GARDEN_Z), (0.45, 0.40, 0.34)),  # the terrace's face to the garden
     ]
 
 
@@ -271,22 +308,22 @@ def _furniture() -> list[_Surface]:
     s += _box(1.5, 3.7, 9.6, 9.85, 0, 0.85, green)
     s += _box(1.25, 1.5, 8.9, 9.85, 0, 0.6, green) + _box(3.7, 3.95, 8.9, 9.85, 0, 0.6, green)
     s += _box(2.0, 2.45, 9.35, 9.6, 0.42, 0.78, white) + _box(2.9, 3.35, 9.35, 9.6, 0.42, 0.78, (0.40, 0.70, 0.35))
-    s += _box(0.6, 1.1, 7.3, 7.8, 0, 0.4, green)                                            # pouf
-    s += _box(2.2, 2.9, 6.6, 7.3, 0, 0.4, (0.58, 0.58, 0.60))                               # coffee table
-    s += _box(1.2, 3.4, 4.1, 4.5, 0, 0.5, (0.32, 0.23, 0.16))                               # TV unit
-    s += _box(1.6, 3.0, 4.2, 4.26, 0.8, 1.6, (0.05, 0.05, 0.06), faces="tnew")              # the TV
-    s += _box(0.3, 1.1, 4.5, 5.3, 0, 0.75, (0.45, 0.32, 0.22))                              # armchair
+    s += _box(0.6, 1.1, 7.3, 7.8, 0, 0.4, green)  # pouf
+    s += _box(2.2, 2.9, 6.6, 7.3, 0, 0.4, (0.58, 0.58, 0.60))  # coffee table
+    s += _box(1.2, 3.4, 4.1, 4.5, 0, 0.5, (0.32, 0.23, 0.16))  # TV unit
+    s += _box(1.6, 3.0, 4.2, 4.26, 0.8, 1.6, (0.05, 0.05, 0.06), faces="tnew")  # the TV
+    s += _box(0.3, 1.1, 4.5, 5.3, 0, 0.75, (0.45, 0.32, 0.22))  # armchair
     s += _box(4.4, 4.46, 9.4, 9.46, 0, 1.5, dark) + _box(4.2, 4.66, 9.2, 9.66, 1.5, 1.85, (0.96, 0.90, 0.72))
     s += _box(4.4, 4.8, 4.4, 4.8, 0, 0.4, (0.70, 0.40, 0.25)) + _box(4.3, 4.9, 4.3, 4.9, 0.4, 1.3, leaves)
-    s += _box(0.8, 1.6, 9.9, 9.95, 1.3, 2.0, (0.06, 0.06, 0.06), faces="s")                 # pictures
+    s += _box(0.8, 1.6, 9.9, 9.95, 1.3, 2.0, (0.06, 0.06, 0.06), faces="s")  # pictures
     s += _box(3.0, 3.5, 9.9, 9.95, 1.4, 1.9, (0.80, 0.78, 0.70), faces="s")
     # main bedroom
     s += _box(5.8, 7.4, 7.9, 9.9, 0, 0.3, (0.30, 0.22, 0.16))
     s += _box(5.85, 7.35, 7.95, 9.85, 0.3, 0.55, (0.42, 0.30, 0.24), top=(0.40, 0.28, 0.22))
     s += _box(5.95, 6.55, 9.4, 9.8, 0.55, 0.7, white) + _box(6.65, 7.25, 9.4, 9.8, 0.55, 0.7, white)
-    s += _box(5.7, 7.5, 9.88, 9.95, 0, 1.1, (0.30, 0.26, 0.22), faces="ts")                  # headboard
+    s += _box(5.7, 7.5, 9.88, 9.95, 0, 1.1, (0.30, 0.26, 0.22), faces="ts")  # headboard
     s += _box(5.3, 5.7, 9.5, 9.95, 0, 0.5, white) + _box(7.5, 7.9, 9.5, 9.95, 0, 0.5, white)
-    s += _box(7.2, 7.9, 6.6, 7.8, 0, 2.2, (0.95, 0.94, 0.92))                               # wardrobe
+    s += _box(7.2, 7.9, 6.6, 7.8, 0, 2.2, (0.95, 0.94, 0.92))  # wardrobe
     # guest bedroom
     s += _box(8.8, 10.4, 8.0, 9.9, 0, 0.55, (0.25, 0.25, 0.27), top=_checks((0.20, 0.20, 0.22), (0.70, 0.70, 0.68)))
     s += _box(8.7, 10.5, 9.88, 9.95, 0, 1.2, (0.78, 0.70, 0.58), faces="ts")
@@ -303,13 +340,13 @@ def _furniture() -> list[_Surface]:
     s.append(_floor(10.0, 11.6, 2.2, 3.6, 0.012, (0.45, 0.72, 0.30)))
     s += _box(11.5, 13.4, 1.6, 2.6, 0, 0.35, white)
     s += _box(11.55, 13.35, 1.65, 2.55, 0.35, 0.55, (0.50, 0.78, 0.28), top=(0.92, 0.38, 0.62))
-    s += _box(9.1, 9.45, 2.0, 3.4, 0, 1.5, (0.50, 0.76, 0.26))                              # shelves
+    s += _box(9.1, 9.45, 2.0, 3.4, 0, 1.5, (0.50, 0.76, 0.26))  # shelves
     s += _box(10.5, 10.9, 3.0, 3.4, 0, 0.4, (0.85, 0.20, 0.18)) + _box(11.0, 11.3, 3.6, 3.9, 0, 0.3, (0.98, 0.60, 0.10))
     s += _box(13.0, 13.45, 3.4, 4.6, 0, 0.75, white)
     # kitchen-diner
     s += _box(9.2, 13.4, 0.85, 1.45, 0, 0.86, (0.70, 0.80, 0.62), faces="sew")
-    s += _box(9.2, 13.4, 0.82, 1.45, 0.86, 0.9, (0.96, 0.96, 0.95), faces="tsew")           # worktop
-    s += _box(12.75, 13.45, -0.6, 0.2, 0, 1.9, (0.90, 0.90, 0.92))                           # fridge
+    s += _box(9.2, 13.4, 0.82, 1.45, 0.86, 0.9, (0.96, 0.96, 0.95), faces="tsew")  # worktop
+    s += _box(12.75, 13.45, -0.6, 0.2, 0, 1.9, (0.90, 0.90, 0.92))  # fridge
     s += _box(9.5, 11.0, -1.7, -0.8, 0.72, 0.76, (0.76, 0.62, 0.45))
     for x, y in ((9.55, -1.65), (10.9, -1.65), (9.55, -0.9), (10.9, -0.9)):
         s += _box(x, x + 0.05, y, y + 0.05, 0, 0.72, (0.76, 0.62, 0.45), faces="nsew")
@@ -324,14 +361,18 @@ def _furniture() -> list[_Surface]:
     for x, y in ((-3.0, 7.6), (-1.4, 7.6), (-2.2, 8.4), (-2.2, 6.8)):
         s += _box(x - 0.2, x + 0.2, y - 0.2, y + 0.2, 0, 0.45, deck_wood)
     for y in (4.6, 6.0, 9.2):
-        s += _box(-3.9, -3.4, y, y + 0.5, 0, 0.45, (0.30, 0.30, 0.32)) + _box(-3.95, -3.35, y - 0.05, y + 0.55, 0.45, 1.3, leaves)
+        s += _box(-3.9, -3.4, y, y + 0.5, 0, 0.45, (0.30, 0.30, 0.32)) + _box(
+            -3.95, -3.35, y - 0.05, y + 0.55, 0.45, 1.3, leaves
+        )
     s += _box(-0.9, -0.4, 9.3, 9.8, 0, 0.5, (0.70, 0.40, 0.25)) + _box(-1.2, -0.1, 9.0, 10.0, 0.5, 2.2, leaves)  # palm
     for x in (-4.0, -3.0, -2.0, -0.5):
         s += _box(x, x + 0.05, 3.98, 4.03, 0, 1.0, (0.40, 0.40, 0.42), faces="nsew")
     # the stair down to the garden, and a hedge along its far side
     for k in (1, 2, 3):
         s += _box(-1.5, -0.6, 4.0 - 0.3 * k, 4.3 - 0.3 * k, GARDEN_Z, -0.3 * k, deck_wood, faces="tsew")
-    s += _box(-4.0, 5.0, -1.8, -1.5, GARDEN_Z, -0.4, _speckle((0.15, 0.35, 0.12), 0.35), top=_speckle((0.18, 0.40, 0.15)))
+    s += _box(
+        -4.0, 5.0, -1.8, -1.5, GARDEN_Z, -0.4, _speckle((0.15, 0.35, 0.12), 0.35), top=_speckle((0.18, 0.40, 0.15))
+    )
     return s
 
 
@@ -366,20 +407,32 @@ def _blocker(range_m: float):
             z = eye[2] + t * d[:, 2]
             through = np.zeros(len(near), bool)
             for u0, u1, z0, z1 in openings:
-                if z0 > 0:      # a window
+                if z0 > 0:  # a window
                     continue
                 through |= (u > min(u0, u1)) & (u < max(u0, u1)) & (z > z0) & (z < z1)
             hidden |= hit & ~through
         out[near] = hidden
         return out
+
     return blocked
 
 
 def _walk(path, frame, range_m=5.5, drift_yaw=0.3, exposure=1.0, z=0.0) -> tuple:
-    path = np.array([(*pt, z + 1.4) if len(pt) == 2 else pt for pt in path], float)   # phone at chest height
-    walk = _Walk(path=path, door_open=True, drift_yaw_deg=drift_yaw, drift_tilt_deg=0.3,
-                 drift_m=(0.01, -0.008, 0.006), exposure=exposure, stage_light=False, stray_share=0.008,
-                 range_m=range_m, full_density_m=3.0, texture=0.04, blocked=_blocker(range_m))
+    path = np.array([(*pt, z + 1.4) if len(pt) == 2 else pt for pt in path], float)  # phone at chest height
+    walk = _Walk(
+        path=path,
+        door_open=True,
+        drift_yaw_deg=drift_yaw,
+        drift_tilt_deg=0.3,
+        drift_m=(0.01, -0.008, 0.006),
+        exposure=exposure,
+        stage_light=False,
+        stray_share=0.008,
+        range_m=range_m,
+        full_density_m=3.0,
+        texture=0.04,
+        blocked=_blocker(range_m),
+    )
     return walk, frame
 
 
@@ -387,23 +440,54 @@ def _walk(path, frame, range_m=5.5, drift_yaw=0.3, exposure=1.0, z=0.0) -> tuple
 # step through its door so that neighbours overlap, in its own raw frame (a phone starts every scan at its own origin
 # and heading, a little off level).
 QA_WALKS = {
-    "01 living room": _walk([(1.0, 9.0), (3.5, 8.4), (4.2, 6.0), (1.6, 5.0), (0.9, 7.2), (5.7, 5.6)],
-                         _transform(23.0, 0.3, -0.2, (-2.0, -7.0, -1.4))),
-    "02 terrace": _walk([(0.8, 7.2, 1.4), (-1.0, 9.0, 1.4), (-3.0, 7.5, 1.4), (-2.5, 5.0, 1.4), (-1.0, 4.4, 1.4),
-                      (-1.0, 3.2, 0.5), (0.5, 2.0, 0.2), (3.5, 1.0, 0.2), (-2.5, 0.5, 0.2)],
-                     _transform(-71.0, -0.4, 0.3, (4.0, 1.0, -1.4)), range_m=8.0, exposure=1.15, drift_yaw=0.5),
-    "03 hall": _walk([(5.8, 1.0), (6.0, 3.5), (6.0, 5.7), (8.5, 5.8), (11.0, 5.8), (13.0, 5.8), (10.0, 5.7), (6.2, 5.6)],
-                  _transform(140.0, 0.2, 0.4, (3.0, -2.0, -1.4)), exposure=0.95),
-    "04 main bedroom": _walk([(6.0, 9.2), (7.0, 8.2), (6.5, 7.2), (6.2, 6.9), (6.2, 5.8)],
-                          _transform(-160.0, -0.3, 0.2, (8.0, 9.0, -1.4)), exposure=0.9),
-    "05 guest bedroom": _walk([(9.0, 9.2), (10.4, 8.0), (9.5, 7.2), (8.8, 6.9), (8.8, 5.8)],
-                           _transform(95.0, 0.4, -0.3, (-1.0, 12.0, -1.4)), exposure=1.05),
-    "06 bathroom": _walk([(12.8, 9.3), (12.0, 8.0), (12.0, 7.0), (11.95, 5.8)],
-                      _transform(12.0, -0.2, -0.4, (-12.0, -8.0, -1.4))),
-    "07 kids room": _walk([(12.8, 3.6), (10.5, 2.5), (10.0, 4.3), (9.8, 5.6)],
-                       _transform(-35.0, 0.3, 0.3, (-6.0, 4.0, -1.4)), exposure=1.1),
-    "08 kitchen": _walk([(12.8, -1.8), (10.0, -0.3), (8.0, 0.5), (7.6, 0.7), (6.2, 0.8)],
-                     _transform(-150.0, -0.3, -0.2, (9.0, 2.0, -1.4))),
+    "01 living room": _walk(
+        [(1.0, 9.0), (3.5, 8.4), (4.2, 6.0), (1.6, 5.0), (0.9, 7.2), (5.7, 5.6)],
+        _transform(23.0, 0.3, -0.2, (-2.0, -7.0, -1.4)),
+    ),
+    "02 terrace": _walk(
+        [
+            (0.8, 7.2, 1.4),
+            (-1.0, 9.0, 1.4),
+            (-3.0, 7.5, 1.4),
+            (-2.5, 5.0, 1.4),
+            (-1.0, 4.4, 1.4),
+            (-1.0, 3.2, 0.5),
+            (0.5, 2.0, 0.2),
+            (3.5, 1.0, 0.2),
+            (-2.5, 0.5, 0.2),
+        ],
+        _transform(-71.0, -0.4, 0.3, (4.0, 1.0, -1.4)),
+        range_m=8.0,
+        exposure=1.15,
+        drift_yaw=0.5,
+    ),
+    "03 hall": _walk(
+        [(5.8, 1.0), (6.0, 3.5), (6.0, 5.7), (8.5, 5.8), (11.0, 5.8), (13.0, 5.8), (10.0, 5.7), (6.2, 5.6)],
+        _transform(140.0, 0.2, 0.4, (3.0, -2.0, -1.4)),
+        exposure=0.95,
+    ),
+    "04 main bedroom": _walk(
+        [(6.0, 9.2), (7.0, 8.2), (6.5, 7.2), (6.2, 6.9), (6.2, 5.8)],
+        _transform(-160.0, -0.3, 0.2, (8.0, 9.0, -1.4)),
+        exposure=0.9,
+    ),
+    "05 guest bedroom": _walk(
+        [(9.0, 9.2), (10.4, 8.0), (9.5, 7.2), (8.8, 6.9), (8.8, 5.8)],
+        _transform(95.0, 0.4, -0.3, (-1.0, 12.0, -1.4)),
+        exposure=1.05,
+    ),
+    "06 bathroom": _walk(
+        [(12.8, 9.3), (12.0, 8.0), (12.0, 7.0), (11.95, 5.8)], _transform(12.0, -0.2, -0.4, (-12.0, -8.0, -1.4))
+    ),
+    "07 kids room": _walk(
+        [(12.8, 3.6), (10.5, 2.5), (10.0, 4.3), (9.8, 5.6)],
+        _transform(-35.0, 0.3, 0.3, (-6.0, 4.0, -1.4)),
+        exposure=1.1,
+    ),
+    "08 kitchen": _walk(
+        [(12.8, -1.8), (10.0, -0.3), (8.0, 0.5), (7.6, 0.7), (6.2, 0.8)],
+        _transform(-150.0, -0.3, -0.2, (9.0, 2.0, -1.4)),
+    ),
 }
 
 
@@ -458,7 +542,7 @@ def write_training_set(folder: str, seed: int = 1, per_m2: float = 1100.0, phone
     lat_lon, gps_err = phone_scanner.gps_fixes(np.array([w.path[0][:2] for _, w in walks]), phone, rng)
     truth = {"seed": seed, "phone": dataclasses.asdict(phone), "scans": {}}
     for (name, walk), (lat, lon), err in zip(walks, lat_lon, gps_err):
-        pitch, roll = phone_scanner.level_error(phone, rng)       # each scan starts at its own origin and heading
+        pitch, roll = phone_scanner.level_error(phone, rng)  # each scan starts at its own origin and heading
         frame = _transform(rng.uniform(-180, 180), pitch, roll, (*rng.uniform(-15, 15, 2), -walk.path[0][2]))
         near = _within_reach(surfaces, walk)
         area = sum(float(np.linalg.norm(np.cross(s.e1, s.e2))) for s in near)
@@ -472,15 +556,20 @@ def write_training_set(folder: str, seed: int = 1, per_m2: float = 1100.0, phone
             fh.write(phone_scanner.geodata_line(lat, lon) + body)
         end = track.end_error()
         truth["scans"][name] = {
-            "venue_to_raw": frame.tolist(),             # where the scan really is: raw = this applied to venue
+            "venue_to_raw": frame.tolist(),  # where the scan really is: raw = this applied to venue
             "start_venue_m": walk.path[0].tolist(),
             "level_error_deg": [pitch, roll],
             "walked_m": float(track.waypoint_s[-1]),
-            "end_drift": {"yaw_deg": math.degrees(end[0]), "pitch_deg": math.degrees(end[1]),
-                          "roll_deg": math.degrees(end[2]), "shift_m": end[3:].tolist()},
+            "end_drift": {
+                "yaw_deg": math.degrees(end[0]),
+                "pitch_deg": math.degrees(end[1]),
+                "roll_deg": math.degrees(end[2]),
+                "shift_m": end[3:].tolist(),
+            },
             "scale": track.scale,
-            "snap": None if track.snap_s is None else {"at_m": track.snap_s, "yaw_deg": math.degrees(track.snap[0]),
-                                                       "shift_m": track.snap[3:].tolist()},
+            "snap": None
+            if track.snap_s is None
+            else {"at_m": track.snap_s, "yaw_deg": math.degrees(track.snap[0]), "shift_m": track.snap[3:].tolist()},
             "gps_error_m": err.tolist(),
             "points": int(len(pts)),
         }

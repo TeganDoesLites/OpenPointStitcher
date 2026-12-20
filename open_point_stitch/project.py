@@ -1,6 +1,7 @@
 """Projects. A project is a folder: scans-raw/ holds copies of imported .pts files (the source is never written
 to) and placement.json is the project file. Also its saved placement versions (which a tidy keeps, and the tidy
 itself) and the hand-move log."""
+
 from __future__ import annotations
 
 import dataclasses
@@ -98,8 +99,7 @@ def list_projects(projects_root: str) -> list[dict]:
         last_opened = None
         error = None
         if os.path.exists(fpath):
-            last_modified = time.strftime(
-                "%Y-%m-%dT%H:%M:%SZ", time.gmtime(os.path.getmtime(fpath)))
+            last_modified = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(os.path.getmtime(fpath)))
             try:
                 with open(fpath) as fh:
                     data = json.load(fh)
@@ -108,21 +108,25 @@ def list_projects(projects_root: str) -> list[dict]:
                 last_opened = data.get("last_opened")
             except (json.JSONDecodeError, OSError) as exc:
                 error = f"{type(exc).__name__}: {exc}"
-        out.append({
-            "name": entry, "n_scans_raw": n_scans_raw, "n_placed": n_placed,
-            "last_modified": last_modified, "last_opened": last_opened, "error": error,
-        })
+        out.append(
+            {
+                "name": entry,
+                "n_scans_raw": n_scans_raw,
+                "n_placed": n_placed,
+                "last_modified": last_modified,
+                "last_opened": last_opened,
+                "error": error,
+            }
+        )
     return out
 
 
-def import_scans(source_dir: str, pdir: str, names: list[str] | None = None,
-                 skipped: list[str] | None = None) -> list[str]:
+def import_scans(
+    source_dir: str, pdir: str, names: list[str] | None = None, skipped: list[str] | None = None
+) -> list[str]:
     """Copy .pts files from source_dir into scans-raw/ (never a move). A name already in the project is left alone
     and listed in skipped, never overwritten."""
-    available = {
-        os.path.splitext(os.path.basename(p))[0]: p
-        for p in glob.glob(os.path.join(source_dir, "*.pts"))
-    }
+    available = {os.path.splitext(os.path.basename(p))[0]: p for p in glob.glob(os.path.join(source_dir, "*.pts"))}
     wanted = names if names is not None else sorted(available)
     dest_dir = scans_raw_dir(pdir)
     os.makedirs(dest_dir, exist_ok=True)
@@ -141,12 +145,13 @@ def import_scans(source_dir: str, pdir: str, names: list[str] | None = None,
     return imported
 
 
-INCOMING_DIRNAME = ".incoming"        # half-received uploads; never inside scans-raw/, so never loaded as a scan
+INCOMING_DIRNAME = ".incoming"  # half-received uploads; never inside scans-raw/, so never loaded as a scan
 _UPLOAD_NAME_RE = re.compile(r"^[^/\\:*?\"<>|\x00-\x1f]{1,120}\.pts$", re.IGNORECASE)
 
 
 class DuplicateScan(FileExistsError):
     """A scan with this file name is already in the project. `suggested` is a free name to keep both under."""
+
     def __init__(self, name: str, suggested: str):
         super().__init__(f"this project already has a scan called {name!r}")
         self.suggested = suggested
@@ -194,6 +199,7 @@ def import_upload(pdir: str, filename: str, stream, length: int, keep_both: bool
                 fh.write(chunk)
                 left -= len(chunk)
         from .pts_file import read_pts
+
         try:
             points = len(read_pts(tmp).points)
         except Exception as exc:  # noqa: BLE001 - any parse failure is the same answer to the person
@@ -201,7 +207,7 @@ def import_upload(pdir: str, filename: str, stream, length: int, keep_both: bool
         if points == 0:
             raise ValueError(f"{filename!r} has no points in it")
         dest = os.path.join(raw, filename)
-        if os.path.exists(dest):                        # another upload took the name while this one was reading
+        if os.path.exists(dest):  # another upload took the name while this one was reading
             raise DuplicateScan(filename, free_scan_name(pdir, filename))
         os.replace(tmp, dest)
     finally:
@@ -264,7 +270,7 @@ def take_scan_out(data: dict, name: str) -> dict:
         _split(key, lambda e: e.get("scan") == name)
     _split("measurements", lambda m: name in ((m.get("a") or {}).get("scan"), (m.get("b") or {}).get("scan")))
     _split("excluded_pairs", lambda p: name in p)
-    _split("pins", lambda p: name in (p.get("a"), p.get("b")))           # pre-link point pins, still read on load
+    _split("pins", lambda p: name in (p.get("a"), p.get("b")))  # pre-link point pins, still read on load
     # A run's pair table: only a record of the last run, so it is dropped and not put back.
     _split("last_align_pairs", lambda r: name in (r.get("source_name"), r.get("target_name")))
     removed.pop("last_align_pairs", None)
@@ -280,7 +286,7 @@ def take_scan_out(data: dict, name: str) -> dict:
             if len(rest) >= 2:
                 kept.append({**a, "members": rest})
         if touched:
-            removed["anchors"] = touched              # each link whole, as it was
+            removed["anchors"] = touched  # each link whole, as it was
             data["anchors"] = kept
     if isinstance(data.get("as_imported"), dict) and name in data["as_imported"]:
         removed["as_imported"] = data["as_imported"].pop(name)
@@ -312,14 +318,24 @@ def put_scan_back(data: dict, name: str, removed: dict, present: set[str]) -> No
         have = data.setdefault(key, [])
         have.extend(e for e in items if not any(same(e, h) for h in have))
 
-    by_id = lambda e, h: e.get("id") is not None and e.get("id") == h.get("id")   # noqa: E731
+    by_id = lambda e, h: e.get("id") is not None and e.get("id") == h.get("id")  # noqa: E731
     _add("scans", removed.get("scans", []), lambda e, h: e.get("name") == h.get("name"))
     for key in _PER_SCAN_LISTS:
         _add(key, removed.get(key, []), by_id)
-    _add("measurements", [m for m in removed.get("measurements", [])
-                          if {(m.get("a") or {}).get("scan"), (m.get("b") or {}).get("scan")} <= present], by_id)
-    _add("excluded_pairs", [p for p in removed.get("excluded_pairs", []) if set(p) <= present],
-         lambda e, h: set(e) == set(h))
+    _add(
+        "measurements",
+        [
+            m
+            for m in removed.get("measurements", [])
+            if {(m.get("a") or {}).get("scan"), (m.get("b") or {}).get("scan")} <= present
+        ],
+        by_id,
+    )
+    _add(
+        "excluded_pairs",
+        [p for p in removed.get("excluded_pairs", []) if set(p) <= present],
+        lambda e, h: set(e) == set(h),
+    )
     _add("pins", [p for p in removed.get("pins", []) if {p.get("a"), p.get("b")} <= present], lambda e, h: e == h)
     for a in removed.get("anchors", []):
         members = [m for m in a.get("members") or [] if m.get("scan") in present]
@@ -358,13 +374,20 @@ def move_scan_out(pdir: str, name: str) -> tuple[str, str]:
     return src, dest
 
 
-def write_removal_note(removed_path: str, name: str, original_file: str, removed: dict,
-                       saved_version: str | None) -> None:
-    write_json_atomic(removed_path + ".json", {
-        "name": name, "file": original_file,
-        "removed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "saved_version": saved_version, "removed": removed,
-    }, indent=1)
+def write_removal_note(
+    removed_path: str, name: str, original_file: str, removed: dict, saved_version: str | None
+) -> None:
+    write_json_atomic(
+        removed_path + ".json",
+        {
+            "name": name,
+            "file": original_file,
+            "removed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "saved_version": saved_version,
+            "removed": removed,
+        },
+        indent=1,
+    )
 
 
 def _removed_file_path(pdir: str, removed_file: str) -> str | None:
@@ -382,7 +405,7 @@ def read_removal_note(removed_path: str) -> dict:
             note = json.load(fh)
         return note if isinstance(note, dict) else {}
     except (OSError, ValueError):
-        return {}                                  # no note: the file comes back with nothing else
+        return {}  # no note: the file comes back with nothing else
 
 
 def list_removed_scans(pdir: str) -> list[dict]:
@@ -397,10 +420,17 @@ def list_removed_scans(pdir: str) -> list[dict]:
             continue
         note = read_removal_note(path)
         original = note.get("file") or f
-        out.append({"file": f, "name": os.path.splitext(original)[0], "restores_as": original,
-                    "removed_at": note.get("removed_at"), "bytes": os.path.getsize(path),
-                    "taken": os.path.exists(os.path.join(scans_raw_dir(pdir), original)),
-                    "summary": describe_removal(note.get("removed") or {})})
+        out.append(
+            {
+                "file": f,
+                "name": os.path.splitext(original)[0],
+                "restores_as": original,
+                "removed_at": note.get("removed_at"),
+                "bytes": os.path.getsize(path),
+                "taken": os.path.exists(os.path.join(scans_raw_dir(pdir), original)),
+                "summary": describe_removal(note.get("removed") or {}),
+            }
+        )
     out.sort(key=lambda r: (r["removed_at"] or "", r["file"]), reverse=True)
     return out
 
@@ -465,8 +495,11 @@ def list_import_source(source_dir: str) -> list[dict]:
     """What is available to import right now, for the picker's checklist -
     name and a fast, untrusted point count (pts_file.quick_point_count, the header-only read the server uses too)."""
     from .pts_file import quick_point_count
-    return [{"name": os.path.splitext(os.path.basename(p))[0], "points": quick_point_count(p)}
-            for p in sorted(glob.glob(os.path.join(source_dir, "*.pts")))]
+
+    return [
+        {"name": os.path.splitext(os.path.basename(p))[0], "points": quick_point_count(p)}
+        for p in sorted(glob.glob(os.path.join(source_dir, "*.pts")))
+    ]
 
 
 # -------------------------------------------------------------------------------------------------------------------
@@ -476,6 +509,7 @@ def list_import_source(source_dir: str) -> list[dict]:
 # Rule: always keep the newest backup and anything pinned. Otherwise keep every backup from the last hour, then the
 # newest per hour for a day, then the newest per day after that.
 # -------------------------------------------------------------------------------------------------------------------
+
 
 @dataclasses.dataclass
 class BackupInfo:
@@ -524,8 +558,9 @@ def backups_to_remove(
     return remove
 
 
-def dry_run_summary(backups: list[BackupInfo], now: datetime.datetime,
-                    recent_hours: float = 1.0, hourly_days: float = 1.0) -> dict:
+def dry_run_summary(
+    backups: list[BackupInfo], now: datetime.datetime, recent_hours: float = 1.0, hourly_days: float = 1.0
+) -> dict:
     """What a real run would do, without touching anything - the preview the
     UI shows before Delete is ever pressed."""
     remove = backups_to_remove(backups, now, recent_hours, hourly_days)
@@ -545,13 +580,14 @@ def dry_run_summary(backups: list[BackupInfo], now: datetime.datetime,
 
 PINS_FILE = "pins.json"
 _NAME_IN_TEXT = re.compile(r"placement\.backup-\d{8}T\d{6}\.\d{3}Z(?:-\d+)?\.json")
-_MAX_TEXT_BYTES = 5 * 1024 * 1024   # reference scan reads JSON/text files up to this size
+_MAX_TEXT_BYTES = 5 * 1024 * 1024  # reference scan reads JSON/text files up to this size
 
 
 def default_golden_dir() -> str:
     """OPENPOINT_GOLDEN_DIR if set, else the repo's own golden/ next to the package."""
     return os.environ.get("OPENPOINT_GOLDEN_DIR") or os.path.join(
-        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "golden")
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "golden"
+    )
 
 
 def read_pins(pdir: str) -> set[str]:
@@ -603,14 +639,21 @@ def _parse_at(at: str) -> datetime.datetime:
     return datetime.datetime.strptime(at, "%Y-%m-%dT%H:%M:%S.%fZ").replace(tzinfo=datetime.UTC)
 
 
-def plan_tidy(pdir: str, listing: list[dict], now: datetime.datetime, keep_all_hours: float, hourly_days: float,
-         golden_dir: str | None = None) -> dict:
+def plan_tidy(
+    pdir: str,
+    listing: list[dict],
+    now: datetime.datetime,
+    keep_all_hours: float,
+    hourly_days: float,
+    golden_dir: str | None = None,
+) -> dict:
     """What a tidy would remove, without touching anything. `listing` is the server's backup list."""
     pins = read_pins(pdir)
-    infos = [BackupInfo(id=b["id"], at=_parse_at(b["at"]), size=int(b["size"]), pinned=b["id"] in pins)
-             for b in listing]
+    infos = [
+        BackupInfo(id=b["id"], at=_parse_at(b["at"]), size=int(b["size"]), pinned=b["id"] in pins) for b in listing
+    ]
     summary = dry_run_summary(infos, now, keep_all_hours, hourly_days)
-    if summary["n_remove"]:                        # only pay for the reference scan when it matters
+    if summary["n_remove"]:  # only pay for the reference scan when it matters
         refs = referenced_ids(pdir, golden_dir)
         for b in infos:
             b.pinned = b.pinned or b.id in refs
@@ -621,14 +664,21 @@ def plan_tidy(pdir: str, listing: list[dict], now: datetime.datetime, keep_all_h
     return summary
 
 
-def tidy_backups(pdir: str, listing: list[dict], resolve: Callable[[str], str | None], now: datetime.datetime,
-         keep_all_hours: float, hourly_days: float, golden_dir: str | None = None) -> dict:
+def tidy_backups(
+    pdir: str,
+    listing: list[dict],
+    resolve: Callable[[str], str | None],
+    now: datetime.datetime,
+    keep_all_hours: float,
+    hourly_days: float,
+    golden_dir: str | None = None,
+) -> dict:
     """Remove what `plan_tidy` says. `resolve` maps an id to its file inside this project, or None."""
     summary = plan_tidy(pdir, listing, now, keep_all_hours, hourly_days, golden_dir)
     removed, freed = [], 0
     project_root = os.path.realpath(pdir)
     for backup_id in summary["remove_ids"]:
-        if not BACKUP_RE.match(backup_id):   # only ever a saved version: never the hand log or anything else
+        if not BACKUP_RE.match(backup_id):  # only ever a saved version: never the hand log or anything else
             continue
         path = resolve(backup_id)
         if not path or os.path.commonpath([os.path.realpath(path), project_root]) != project_root:
@@ -651,11 +701,20 @@ def tidy_backups(pdir: str, listing: list[dict], resolve: Callable[[str], str | 
 
 HAND_MOVES_FILE = "hand-moves.jsonl"
 HAND_MOVES_OLD_FILE = "hand-moves.old.jsonl"  # the previous file, kept once when the current one is full
-HAND_MOVES_MAX_BYTES = 2_000_000       # about 5,000 moves; then it rolls over and the oldest file is replaced
+HAND_MOVES_MAX_BYTES = 2_000_000  # about 5,000 moves; then it rolls over and the oldest file is replaced
 HAND_MOVE_POSE_KEYS = ("x", "y", "z", "yaw", "pitch", "roll")
 HAND_MOVE_KINDS = ("nudge", "undo", "redo", "revert")
-HAND_MOVE_HOWS = ("drag", "arrow keys", "typed number", "nudge button", "reset to as-imported",
-                  "revert to placement", "undo", "redo", "other")
+HAND_MOVE_HOWS = (
+    "drag",
+    "arrow keys",
+    "typed number",
+    "nudge button",
+    "reset to as-imported",
+    "revert to placement",
+    "undo",
+    "redo",
+    "other",
+)
 HAND_MOVE_SOURCES = ("hand", "automatic run", "as imported", "unknown")
 
 
@@ -679,9 +738,12 @@ def clean_hand_move(move: dict) -> dict | None:
         "kind": move.get("kind") if move.get("kind") in HAND_MOVE_KINDS else "nudge",
         "how": move.get("how") if move.get("how") in HAND_MOVE_HOWS else "other",
         "view": str(move.get("view", ""))[:40],
-        "before": before, "after": after,
-        "before_source": {"kind": src.get("kind") if src.get("kind") in HAND_MOVE_SOURCES else "unknown",
-                          "run": str(src.get("run", ""))[:80]},
+        "before": before,
+        "after": after,
+        "before_source": {
+            "kind": src.get("kind") if src.get("kind") in HAND_MOVE_SOURCES else "unknown",
+            "run": str(src.get("run", ""))[:80],
+        },
     }
 
 

@@ -44,6 +44,7 @@ def configure_open3d_threads(threads: int | None) -> None:
         return
     try:
         import open3d as o3d
+
         # Available in recent builds. Absence is not an error worth failing on.
         setter = getattr(o3d.utility, "set_cpu_thread_num", None)
         if callable(setter):
@@ -57,16 +58,17 @@ def gpu_status() -> dict:
     visible are separate questions; keep them separate."""
     status = {
         "open3d_version": None,
-        "cuda_build": False,          # compiled with CUDA
-        "cuda_version": None,         # which CUDA it was built against
+        "cuda_build": False,  # compiled with CUDA
+        "cuda_version": None,  # which CUDA it was built against
         "cuda_device_available": False,  # a GPU is visible right now
         "cuda_device_count": 0,
-        "gpu_usable": False,          # both of the above
+        "gpu_usable": False,  # both of the above
         "accelerated_stages": [],
         "notes": "",
     }
     try:
         import open3d as o3d
+
         status["open3d_version"] = o3d.__version__
     except Exception as exc:  # pragma: no cover
         status["notes"] = f"Open3D not importable: {exc}"
@@ -75,6 +77,7 @@ def gpu_status() -> dict:
     # 1. what the wheel was built with
     try:
         from open3d._build_config import _build_config
+
         status["cuda_build"] = bool(_build_config.get("BUILD_CUDA_MODULE", False))
         status["cuda_version"] = _build_config.get("CUDA_VERSION") or None
     except Exception:
@@ -102,8 +105,7 @@ def gpu_status() -> dict:
         if kernel_error:
             status["cuda_kernel_error"] = kernel_error
 
-    status["gpu_usable"] = bool(status["cuda_build"] and status["cuda_device_available"]
-                                and status["cuda_kernel_runs"])
+    status["gpu_usable"] = bool(status["cuda_build"] and status["cuda_device_available"] and status["cuda_kernel_runs"])
 
     # 3. what this version can actually run on the GPU, checked by looking for
     #    the functions rather than by assuming.
@@ -162,6 +164,7 @@ def _cuda_kernel_runs() -> tuple[bool, str]:
     """Run one tiny calculation on CUDA:0, once per process: (worked, error text)."""
     try:
         import open3d as o3d
+
         t = o3d.core.Tensor([1.0, 2.0, 3.0], device=o3d.core.Device("CUDA:0"))
         total = float((t * 2.0).sum().item())
         if total != 12.0:
@@ -223,8 +226,11 @@ def resolve_use_gpu(requested: bool) -> bool:
     if not status["gpu_usable"]:
         log.warning("GPU requested but not usable. %s", status["notes"])
         return False
-    log.info("GPU enabled: %d device(s), accelerating %s",
-             status["cuda_device_count"], ", ".join(status["accelerated_stages"]))
+    log.info(
+        "GPU enabled: %d device(s), accelerating %s",
+        status["cuda_device_count"],
+        ", ".join(status["accelerated_stages"]),
+    )
     return True
 
 
@@ -250,8 +256,9 @@ def limited_to(n: int, warn_label: str = "cap CPU threads"):
             lib.omp_set_num_threads(int(n))
         except (OSError, AttributeError) as exc:
             log.warning(
-                "could not reach libgomp to %s (%s); proceeding at whatever "
-                "thread count is already set", warn_label, exc,
+                "could not reach libgomp to %s (%s); proceeding at whatever thread count is already set",
+                warn_label,
+                exc,
             )
             yield
             return
@@ -269,6 +276,7 @@ def apply_seed(seed: int) -> None:
     """Make Open3D's RANSAC deterministic for this process."""
     try:
         import open3d as o3d
+
         o3d.utility.random.seed(int(seed))
     except Exception as exc:  # pragma: no cover - depends on build
         log.debug("Could not seed Open3D RNG: %s", exc)

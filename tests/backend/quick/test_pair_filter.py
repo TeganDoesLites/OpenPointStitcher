@@ -1,4 +1,5 @@
 """Tests for pair_filter.feature_surface_pairs on synthetic rooms."""
+
 from __future__ import annotations
 
 
@@ -20,8 +21,10 @@ def _same_room_placed(seed, yaw_deg, t):
     """(scans, placements): the room and a copy of it turned yaw_deg and moved t, each placed where it truly is."""
     pts_a, rgb_a = _room_points(np.random.default_rng(seed))
     pts_b = pts_a @ yaw_matrix3(yaw_deg).T + t
-    return ([_scan("a", pts_a, rgb_a), _scan("b", pts_b, rgb_a.copy())],
-            {"a": Placement(name="a"), "b": Placement(name="b", yaw_deg=yaw_deg, tx=t[0], ty=t[1], tz=t[2])})
+    return (
+        [_scan("a", pts_a, rgb_a), _scan("b", pts_b, rgb_a.copy())],
+        {"a": Placement(name="a"), "b": Placement(name="b", yaw_deg=yaw_deg, tx=t[0], ty=t[1], tz=t[2])},
+    )
 
 
 def test_two_scans_of_the_same_room_are_attempted_via_features():
@@ -55,7 +58,9 @@ def test_falls_back_to_raw_point_method_when_a_scan_has_too_few_surfaces():
     # A single flat wall, offset so it overlaps part of the room's own
     # wall_x plane (x=-3) - just one plane, well under the 2-surface floor.
     n = 3000
-    single_wall = np.column_stack([np.full(n, -3.0) + rng.normal(0, 0.003, n), rng.uniform(-3, 3, n), rng.uniform(0, 2.5, n)])
+    single_wall = np.column_stack(
+        [np.full(n, -3.0) + rng.normal(0, 0.003, n), rng.uniform(-3, 3, n), rng.uniform(0, 2.5, n)]
+    )
     rgb_wall = np.clip(np.tile([0.2, 0.25, 0.7], (n, 1)) + rng.normal(0, 0.02, (n, 3)), 0, 1)
 
     scans = [_scan("room", pts_room, rgb_room), _scan("wall_only", single_wall, rgb_wall)]
@@ -74,8 +79,7 @@ def test_union_never_excludes_a_pair_the_raw_point_method_alone_would_attempt():
     raw_pairs, _raw_fractions = surface_pairs(scans, [], placements, cfg)
     union_pairs, _fractions, _features = feature_surface_pairs(scans, [], placements, cfg)
     assert set(raw_pairs) <= set(union_pairs), (
-        f"union dropped a pair the raw-point method alone attempted: "
-        f"raw={raw_pairs} union={union_pairs}"
+        f"union dropped a pair the raw-point method alone attempted: raw={raw_pairs} union={union_pairs}"
     )
 
 

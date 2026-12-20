@@ -1,4 +1,5 @@
 """find_walls.py: the plane search, curtains moved back to the real wall, and the walls the workspace draws."""
+
 from __future__ import annotations
 
 import hashlib
@@ -9,7 +10,14 @@ import numpy as np
 import open3d as o3d
 
 from open_point_stitch.find_walls import (  # noqa: E402
-    _tightness_weights, drawn_walls, drop_doubles, extract_walls, find_true_wall, share_on, walls_from_above)
+    _tightness_weights,
+    drawn_walls,
+    drop_doubles,
+    extract_walls,
+    find_true_wall,
+    share_on,
+    walls_from_above,
+)
 
 
 # --- the plane search: tightness-weighted wall position ------------------------------------------------------------
@@ -35,10 +43,11 @@ def test_tightness_weights_favour_a_tighter_patch_over_a_scattered_one():
     loose = _make_wall(n2, 3.0, 5.0, 0.0, 2.5, scatter=0.08, seed=2)
     pts = np.vstack([tight, loose])
     w = _tightness_weights(pts, n2)
-    w_tight, w_loose = w[:len(tight)], w[len(tight):]
+    w_tight, w_loose = w[: len(tight)], w[len(tight) :]
     assert w_tight.mean() > 5 * w_loose.mean(), (
         f"the tight patch should weigh several times more than the loose one: "
-        f"tight mean {w_tight.mean():.1f}, loose mean {w_loose.mean():.1f}")
+        f"tight mean {w_tight.mean():.1f}, loose mean {w_loose.mean():.1f}"
+    )
     print(f"    tight patch mean weight {w_tight.mean():.1f}, loose patch mean weight {w_loose.mean():.1f}")
 
 
@@ -58,7 +67,8 @@ def test_weighted_offset_pulls_toward_the_tighter_patch_when_they_disagree():
     assert abs(plain - 0.025) < 0.003, f"test setup check: plain average should be near 0.025m, was {plain:.4f}m"
     assert abs(weighted) < 0.2 * abs(plain), (
         f"the weighted offset ({weighted:.4f}) should sit within a fifth of the tight patch's true "
-        f"0.0, not just somewhat closer than the plain average ({plain:.4f})")
+        f"0.0, not just somewhat closer than the plain average ({plain:.4f})"
+    )
     print(f"    plain average {plain:.4f}m, tightness-weighted {weighted:.4f}m (true position 0.0000m)")
 
 
@@ -70,9 +80,11 @@ def test_extract_walls_off_by_default_matches_the_old_offset_exactly():
     pcd_points[:-1] = pts
     pcd_points[-1] = [0.5, 10.0, 1.0]  # a floor point (near-horizontal normal), filtered out below
     import open3d as o3d
+
     pcd = o3d.geometry.PointCloud(o3d.utility.Vector3dVector(pcd_points))
     pcd.normals = o3d.utility.Vector3dVector(
-        np.tile([1.0, 0.0, 0.0], (len(pcd_points), 1)))  # pre-set so extract_walls skips its own estimate
+        np.tile([1.0, 0.0, 0.0], (len(pcd_points), 1))
+    )  # pre-set so extract_walls skips its own estimate
 
     walls_off = extract_walls(pcd, min_support=100, min_length=1.0, min_height=1.0)
     walls_default = extract_walls(pcd, min_support=100, min_length=1.0, min_height=1.0, tightness_weighted=False)
@@ -84,12 +96,13 @@ def test_extract_walls_off_by_default_matches_the_old_offset_exactly():
 def test_merging_one_wall_found_twice_keeps_the_stronger_plane_exactly():
     # Averaging offsets across two normals would put the plane on neither detection.
     from open_point_stitch.find_walls import Wall, merge_duplicate_walls
-    p = np.array([30.0, 0.5])                                         # one real wall, 30 m from the origin
+
+    p = np.array([30.0, 0.5])  # one real wall, 30 m from the origin
     a, b = np.radians(0.0), np.radians(2.0)
     n1, n2 = np.array([np.cos(a), np.sin(a)]), np.array([np.cos(b), np.sin(b)])
     strong = Wall(normal=n1, offset=float(n1 @ p), support=900, length=4, height=2.5, centroid=np.array([*p, 1.2]))
     weak = Wall(normal=n2, offset=float(n2 @ p), support=300, length=3, height=2.5, centroid=np.array([*p, 1.2]))
-    fitted = strong.offset                                            # the merge updates `strong` in place
+    fitted = strong.offset  # the merge updates `strong` in place
     merged = merge_duplicate_walls([weak, strong])
     assert len(merged) == 1, merged
     assert merged[0].offset == fitted and merged[0].support == 1200, (merged[0].offset, fitted)
@@ -116,12 +129,12 @@ def room(curtain=False, half_height=False):
     floor = sheet(30000, x=(-3.0, 3.0), y=(-2, 2), z=0.0)
     back = sheet(8000, x=3.0, y=(-2, 2), z=(0, CEIL))
     if half_height:
-        wall = sheet(8000, x=-3.0, y=(-2, 2), z=(0, 1.2))            # a partition: the ceiling carries on past it
+        wall = sheet(8000, x=-3.0, y=(-2, 2), z=(0, 1.2))  # a partition: the ceiling carries on past it
         parts, nz = [ceiling, floor, back, wall], [1, 1, 0, 0]
         inliers = wall
     elif curtain:
-        wall = sheet(8000, x=-3.10, y=(-2, 2), z=(0, CEIL))            # the real wall, 10 cm behind
-        curt = sheet(9000, x=-3.0, y=(-2, 2), z=(0.1, CEIL - 0.06))   # curtain stops 6 cm short of the ceiling
+        wall = sheet(8000, x=-3.10, y=(-2, 2), z=(0, CEIL))  # the real wall, 10 cm behind
+        curt = sheet(9000, x=-3.0, y=(-2, 2), z=(0.1, CEIL - 0.06))  # curtain stops 6 cm short of the ceiling
         ceiling = sheet(30000, x=(-3.10, 3.0), y=(-2, 2), z=CEIL)
         parts, nz = [ceiling, floor, back, wall, curt], [1, 1, 0, 0, 0]
         inliers = curt
@@ -134,7 +147,7 @@ def room(curtain=False, half_height=False):
     return pts, nzs, inliers
 
 
-N = np.array([1.0, 0.0])          # the wall under test faces +x (into the room); plane x = -3 is n.xy = -3
+N = np.array([1.0, 0.0])  # the wall under test faces +x (into the room); plane x = -3 is n.xy = -3
 
 
 def test_a_curtain_is_moved_back_to_the_real_wall():
@@ -156,6 +169,7 @@ def test_wall_detection_itself_puts_a_curtained_wall_behind_the_curtain():
     # Through the detector, not only the helper: switching the step off in extract_walls must fail here.
     import open3d as o3d
     from open_point_stitch.find_walls import extract_walls
+
     pts, _, _ = room(curtain=True)
     walls = extract_walls(o3d.geometry.PointCloud(o3d.utility.Vector3dVector(pts)))
     near = [w for w in walls if abs(abs(w.normal[0]) - 1) < 0.05 and abs(abs(w.offset) - 3.05) < 0.1]
@@ -171,7 +185,7 @@ def test_a_half_height_wall_is_left_alone():
 # --- the drawn walls on a made-up room: a 60 cm return, a doorway, a double line -----------------------------------
 
 
-FLOOR_Z = 1.3          # the scan's frame has its floor here, as a levelled scan does
+FLOOR_Z = 1.3  # the scan's frame has its floor here, as a levelled scan does
 
 
 def _sheet(rng, a, b, z0, z1, n):
@@ -185,10 +199,14 @@ def _sheet(rng, a, b, z0, z1, n):
 
 def _room():
     rng = np.random.default_rng(3)
-    parts = [_sheet(rng, (0, 0), (8, 0), 0, 2.6, 40000), _sheet(rng, (8, 0), (8, 5), 0, 2.6, 25000),
-             _sheet(rng, (0, 5), (3, 5), 0, 2.6, 15000), _sheet(rng, (4, 5), (8, 5), 0, 2.6, 20000),   # 1 m doorway
-             _sheet(rng, (0, 0), (0, 5), 0, 2.6, 25000),
-             _sheet(rng, (5, 0), (5, 0.6), 0, 2.6, 4000)]                                         # a 60 cm return
+    parts = [
+        _sheet(rng, (0, 0), (8, 0), 0, 2.6, 40000),
+        _sheet(rng, (8, 0), (8, 5), 0, 2.6, 25000),
+        _sheet(rng, (0, 5), (3, 5), 0, 2.6, 15000),
+        _sheet(rng, (4, 5), (8, 5), 0, 2.6, 20000),  # 1 m doorway
+        _sheet(rng, (0, 0), (0, 5), 0, 2.6, 25000),
+        _sheet(rng, (5, 0), (5, 0.6), 0, 2.6, 4000),
+    ]  # a 60 cm return
     floor = np.column_stack([rng.uniform(0, 8, 60000), rng.uniform(0, 5, 60000), np.full(60000, FLOOR_Z)])
     pts = np.vstack([p for p, _ in parts] + [floor])
     nrm = np.vstack([n for _, n in parts] + [np.tile([0, 0, 1.0], (60000, 1))])
@@ -205,8 +223,14 @@ def _line(a, b):
     return {"x1": a[0], "y1": a[1], "x2": b[0], "y2": b[1]}
 
 
-TRUTH = [_line((0, 0), (8, 0)), _line((8, 0), (8, 5)), _line((0, 5), (3, 5)), _line((4, 5), (8, 5)),
-         _line((0, 0), (0, 5)), _line((5, 0), (5, 0.6))]
+TRUTH = [
+    _line((0, 0), (8, 0)),
+    _line((8, 0), (8, 5)),
+    _line((0, 5), (3, 5)),
+    _line((4, 5), (8, 5)),
+    _line((0, 0), (0, 5)),
+    _line((5, 0), (5, 0.6)),
+]
 
 
 def test_from_above_finds_every_wall_and_the_short_return_and_repeats_exactly():
@@ -242,7 +266,7 @@ def test_from_above_gives_the_same_walls_when_the_scan_is_moved_or_turned():
 
 def test_drawn_walls_keep_the_doorway_as_a_gap_and_find_the_return():
     pts, nrm = _room()
-    walls = drawn_walls(_cloud(pts, nrm), FLOOR_Z, max_planes=4)          # 4 planes: the return is left to the other
+    walls = drawn_walls(_cloud(pts, nrm), FLOOR_Z, max_planes=4)  # 4 planes: the return is left to the other
     for t in TRUTH:
         assert share_on(t, walls) > 0.85, (t, walls)
     doorway = _line((3.2, 5), (3.8, 5))
@@ -258,25 +282,29 @@ def _poke_through():
     that clutter past the long wall stretches through it."""
     rng = np.random.default_rng(4)
     wall, ret = _sheet(rng, (0, 0), (8, 0), 0, 2.6, 40000), _sheet(rng, (5.025, 0), (5.025, 2.5), 0, 2.6, 20000)
-    clutter = _sheet(rng, (5.025, -0.5), (5.025, 0), 0, 2.0, 5000)                 # mid-square: no tilt
+    clutter = _sheet(rng, (5.025, -0.5), (5.025, 0), 0, 2.0, 5000)  # mid-square: no tilt
     pts = np.vstack([wall[0], ret[0], clutter[0]])
     nrm = np.vstack([np.tile([0, 0, 1.0], (40000, 1)), ret[1], np.tile([0, 0, 1.0], (5000, 1))])
     row = {"i": 0, **_line((0, 0), (8, 0)), "len": 8.0, "h": 2.6, "pts": 40000, "behind_m": 0.0}
     return drawn_walls(_cloud(pts, nrm), FLOOR_Z, max_planes=4, rows=[row])
 
 
-FINGERPRINT = (11, "4e233670e862")   # (WALL_FINDER_SINCE it was taken on, the made-up rooms' walls)
+FINGERPRINT = (11, "4e233670e862")  # (WALL_FINDER_SINCE it was taken on, the made-up rooms' walls)
 
 
 def test_wall_finder_fingerprint():
     # Changing the walls without raising WALL_FINDER_SINCE would put hand wall edits on the wrong walls.
     import build_workspace
+
     pts, nrm = _room()
     walls = drawn_walls(_cloud(pts, nrm), FLOOR_Z, max_planes=4) + _poke_through()
-    got = hashlib.sha1(json.dumps([[round(w[k] / 0.02) for k in ("x1", "y1", "x2", "y2")] for w in walls])
-                       .encode()).hexdigest()[:12]
-    assert got == FINGERPRINT[1], (f"the walls found changed: raise BUILDER_VERSION and WALL_FINDER_SINCE (now "
-                                   f"{build_workspace.WALL_FINDER_SINCE}), then set FINGERPRINT to (that, {got!r})")
+    got = hashlib.sha1(
+        json.dumps([[round(w[k] / 0.02) for k in ("x1", "y1", "x2", "y2")] for w in walls]).encode()
+    ).hexdigest()[:12]
+    assert got == FINGERPRINT[1], (
+        f"the walls found changed: raise BUILDER_VERSION and WALL_FINDER_SINCE (now "
+        f"{build_workspace.WALL_FINDER_SINCE}), then set FINGERPRINT to (that, {got!r})"
+    )
     assert FINGERPRINT[0] <= build_workspace.WALL_FINDER_SINCE, FINGERPRINT
 
 
@@ -292,7 +320,7 @@ def test_a_second_line_just_in_front_of_a_wall_is_dropped_and_the_better_support
     xy = np.column_stack([np.linspace(0, 6, 3000), np.zeros(3000)])
     wall, ghost = _line((0, 0), (6, 0)), _line((0.5, 0.2), (5, 0.2))
     assert drop_doubles([ghost, wall], xy) == [wall]
-    apart = _line((0, 0.6), (6, 0.6))                                    # 60 cm away: a different wall
+    apart = _line((0, 0.6), (6, 0.6))  # 60 cm away: a different wall
     assert len(drop_doubles([wall, apart], xy)) == 2
-    behind = {**_line((0, 0.2), (6, 0.2)), "behind_m": 0.2}             # behind a curtain: never dropped
+    behind = {**_line((0, 0.2), (6, 0.2)), "behind_m": 0.2}  # behind a curtain: never dropped
     assert behind in drop_doubles([wall, behind], xy)

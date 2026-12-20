@@ -18,9 +18,7 @@ from .find_surfaces import ScanFeatures, extract_scan_features, feature_pair_sco
 log = logging.getLogger(__name__)
 
 
-def _boxes_overlap(a: tuple[np.ndarray, np.ndarray],
-                   b: tuple[np.ndarray, np.ndarray],
-                   pad: float) -> bool:
+def _boxes_overlap(a: tuple[np.ndarray, np.ndarray], b: tuple[np.ndarray, np.ndarray], pad: float) -> bool:
     a_lo, a_hi = a
     b_lo, b_hi = b
     return bool(np.all(a_lo - pad <= b_hi) and np.all(b_lo - pad <= a_hi))
@@ -58,8 +56,7 @@ def candidate_pairs(prepared: list[Prepared], cfg: PipelineConfig) -> list[tuple
     pairs = [(i, j) for i in range(n) for j in range(i + 1, n)]
     if len(pairs) > 120:
         log.warning(
-            "%d scans means %d pairwise registrations. Consider --adjacency bbox "
-            "or splitting the job.", n, len(pairs)
+            "%d scans means %d pairwise registrations. Consider --adjacency bbox or splitting the job.", n, len(pairs)
         )
     return pairs
 
@@ -76,8 +73,7 @@ def placed_pairs(scans: list[Scan], placements: dict, padding_m: float) -> list[
             continue
         pts = scan.points
         lo, hi = pts.min(axis=0), pts.max(axis=0)
-        corners = np.array([[x, y, z] for x in (lo[0], hi[0])
-                            for y in (lo[1], hi[1]) for z in (lo[2], hi[2])])
+        corners = np.array([[x, y, z] for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])])
         M = pl.matrix()
         world = (M[:3, :3] @ corners.T).T + M[:3, 3]
         boxes.append((world.min(axis=0), world.max(axis=0)))
@@ -92,7 +88,10 @@ def placed_pairs(scans: list[Scan], placements: dict, padding_m: float) -> list[
 
 
 def surface_pairs(
-    scans: list[Scan], prepared: list[Prepared], placements: dict, cfg: PipelineConfig,
+    scans: list[Scan],
+    prepared: list[Prepared],
+    placements: dict,
+    cfg: PipelineConfig,
 ) -> tuple[list[tuple[int, int]], dict[tuple[int, int], dict]]:
     """Choose pairs to attempt by measured shared surface within cfg.local_only_bound_m. Unplaced scans are kept.
     Returns (pairs, fractions); fractions covers every placed pair with its radius."""
@@ -125,7 +124,10 @@ def surface_pairs(
 
 
 def feature_surface_pairs(
-    scans: list[Scan], prepared: list[Prepared], placements: dict, cfg: PipelineConfig,
+    scans: list[Scan],
+    prepared: list[Prepared],
+    placements: dict,
+    cfg: PipelineConfig,
     progress_cb: Callable[[str], None] | None = None,
 ) -> tuple[list[tuple[int, int]], dict[tuple[int, int], dict], list]:
     """Attempt a pair if matched static surfaces or surface_pairs()'s raw-point measure says yes (either one). Each
@@ -168,13 +170,16 @@ def feature_surface_pairs(
             M_j = placements[scans[j].name].matrix()
             seed_transform = np.linalg.inv(M_j) @ M_i
             frac, n_matches, _matches = feature_pair_score(
-                fi, fj, seed_transform,
-                position_bound_m=cfg.adjacency_feature_position_bound_m)
+                fi, fj, seed_transform, position_bound_m=cfg.adjacency_feature_position_bound_m
+            )
             feature_attempted = frac >= cfg.adjacency_feature_min_frac
 
             # "feature" by default; changed to "neither" below if neither signal attempted the pair.
-            entry = {"frac": round(frac, 4), "n_matches": n_matches,
-                    "method": "feature" if feature_attempted else "neither"}
+            entry = {
+                "frac": round(frac, 4),
+                "n_matches": n_matches,
+                "method": "feature" if feature_attempted else "neither",
+            }
             if raw_info is not None:
                 entry["surface_frac"] = raw_info["frac"]
                 if raw_attempted:

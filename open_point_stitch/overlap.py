@@ -25,8 +25,9 @@ def nearest_distances(src_points: np.ndarray, tgt_points: np.ndarray) -> np.ndar
     return np.sqrt(sq.cpu().numpy().reshape(-1))
 
 
-def direct_overlap(src_points: np.ndarray, src_to_tgt: np.ndarray,
-                   tgt_points: np.ndarray, thresholds=THRESHOLDS_M) -> dict:
+def direct_overlap(
+    src_points: np.ndarray, src_to_tgt: np.ndarray, tgt_points: np.ndarray, thresholds=THRESHOLDS_M
+) -> dict:
     """How much of `src_points` lands near `tgt_points` at the given transform, via a
     batched tensor search so it stays affordable at full resolution."""
     src_points = np.asarray(src_points, dtype=np.float64)

@@ -18,8 +18,10 @@ from open_point_stitch.pts_file import write_pts
 
 def _payload_from_points(pts):
     return {
-        "xy": pts[:, :2].tolist(), "h": pts[:, 2].tolist(),
-        "level_rotation": np.eye(3).tolist(), "floor_z": 0.0,
+        "xy": pts[:, :2].tolist(),
+        "h": pts[:, 2].tolist(),
+        "level_rotation": np.eye(3).tolist(),
+        "floor_z": 0.0,
     }
 
 
@@ -33,15 +35,15 @@ def _world_points(payload, pose):
 
 def _anchor(a_name, a_point_raw, b_name, b_point_raw, anchor_id="anchor-1"):
     """A minimal 2-member region anchor: one raw-frame point per scan, zero extent."""
+
     def member(name, pt):
         p = tuple(float(v) for v in pt)
-        return AnchorMember(scan=name, points=[p], centroid=p,
-                            extent=(0.0, 0.0, 0.0), n_points=1)
+        return AnchorMember(scan=name, points=[p], centroid=p, extent=(0.0, 0.0, 0.0), n_points=1)
+
     return Anchor(id=anchor_id, members=[member(a_name, a_point_raw), member(b_name, b_point_raw)])
 
 
-def _true_and_wrong_pair(true_rel_yaw=10.0, true_rel_x=5.0, true_rel_y=-3.0,
-                         error_yaw=4.0, error_m=0.35, seed=3):
+def _true_and_wrong_pair(true_rel_yaw=10.0, true_rel_x=5.0, true_rel_y=-3.0, error_yaw=4.0, error_m=0.35, seed=3):
     """Build a same-room pair with a real relative pose to recover (B's frame is independent of A's). Do not derive
     local_b from the wrong pose."""
     rng = np.random.default_rng(seed)
@@ -49,16 +51,16 @@ def _true_and_wrong_pair(true_rel_yaw=10.0, true_rel_x=5.0, true_rel_y=-3.0,
     pose_a = ScanPose(yaw_deg=25.0, x_m=40.0, y_m=-18.0, z_m=0.3)
     true_world = _world_points(_payload_from_points(local), pose_a)
 
-    pose_b_true = ScanPose(yaw_deg=pose_a.yaw_deg + true_rel_yaw,
-                           x_m=pose_a.x_m + true_rel_x, y_m=pose_a.y_m + true_rel_y,
-                           z_m=pose_a.z_m)
+    pose_b_true = ScanPose(
+        yaw_deg=pose_a.yaw_deg + true_rel_yaw, x_m=pose_a.x_m + true_rel_x, y_m=pose_a.y_m + true_rel_y, z_m=pose_a.z_m
+    )
     r_true = yaw_matrix2(pose_b_true.yaw_deg)
     local_b_xy = (true_world[:, :2] - [pose_b_true.x_m, pose_b_true.y_m]) @ r_true
     local_b = np.column_stack([local_b_xy, true_world[:, 2] - pose_b_true.z_m])
 
-    pose_b_wrong = ScanPose(yaw_deg=pose_b_true.yaw_deg + error_yaw,
-                            x_m=pose_b_true.x_m + error_m, y_m=pose_b_true.y_m,
-                            z_m=pose_b_true.z_m)
+    pose_b_wrong = ScanPose(
+        yaw_deg=pose_b_true.yaw_deg + error_yaw, x_m=pose_b_true.x_m + error_m, y_m=pose_b_true.y_m, z_m=pose_b_true.z_m
+    )
 
     payloads = {"A": _payload_from_points(local), "B": _payload_from_points(local_b)}
     poses = {"A": pose_a, "B": pose_b_wrong}
@@ -72,18 +74,21 @@ def test_align_recovers_a_known_offset_far_from_origin():
     # Confirm the test actually starts from a real mismatch, not the
     # degenerate zero-correction-needed case the old version of this test
     # silently had.
-    starting_err = np.linalg.norm(
-        _world_points(payloads["B"], poses["B"]) - true_world, axis=1)
+    starting_err = np.linalg.norm(_world_points(payloads["B"], poses["B"]) - true_world, axis=1)
     assert starting_err.mean() > 0.1, "test setup starts already-aligned; proves nothing"
 
     result = align_from_anchors(
-        payloads, poses, anchors, locked={}, subset=None,
-        icp_distance_m=0.3, max_shift_m=2.0,
+        payloads,
+        poses,
+        anchors,
+        locked={},
+        subset=None,
+        icp_distance_m=0.3,
+        max_shift_m=2.0,
     )
 
     assert result.rows[0].applied, result.rows[0].reason
-    assert result.rows[0].shift_max_m > 0.5 * error_m, (
-        "a real correction should have been reported, not a trivial one")
+    assert result.rows[0].shift_max_m > 0.5 * error_m, "a real correction should have been reported, not a trivial one"
     # B's corrected pose, applied to B's own local points, should now land
     # very close to A's frame (the room is the same room).
     b_world_after = _world_points(payloads["B"], result.poses["B"])
@@ -116,7 +121,11 @@ def test_subset_restricts_which_scan_may_move():
     result = align_from_anchors(payloads, poses, anchors, locked={}, subset={"A"})
     # B is not in the subset, so it gets no row and stays; A, which is, moves to it.
     assert [r.scan for r in result.rows] == ["A"] and result.rows[0].applied
-    assert result.poses["B"].x_m == 5.0 and abs(result.poses["A"].x_m - 5.0) < 0.1 and abs(result.poses["A"].yaw_deg - 3.0) < 0.5
+    assert (
+        result.poses["B"].x_m == 5.0
+        and abs(result.poses["A"].x_m - 5.0) < 0.1
+        and abs(result.poses["A"].yaw_deg - 3.0) < 0.5
+    )
 
 
 @pytest.mark.parametrize("lonely", [False, True], ids=["unknown_scan_in_anchor", "anchor_with_a_single_member"])
@@ -144,15 +153,16 @@ def test_large_but_confident_correction_is_applied_not_rejected_by_distance():
     """A large, confident, level correction from a rough hand placement is the normal case and must not be rejected
     just for being a few metres."""
     payloads, poses, anchors = _good_pair(offset_m=3.0, offset_deg=6.0)
-    result = align_from_anchors(payloads, poses, anchors, locked={}, subset=None,
-                                icp_distance_m=1.0)
+    result = align_from_anchors(payloads, poses, anchors, locked={}, subset=None, icp_distance_m=1.0)
     assert result.rows[0].applied, result.rows[0].reason
     assert result.rows[0].shift_max_m > 1.0  # genuinely a multi-metre correction
 
 
-@pytest.mark.parametrize("gate, word", [({"max_tilt_deg": -1.0}, "tip"), ({"min_fitness": 2.0}, "fitness"),
-                                        ({"max_shift_m": 0.01}, "backstop")],
-                         ids=["tilt_gate", "fitness_gate", "distance_backstop"])
+@pytest.mark.parametrize(
+    "gate, word",
+    [({"max_tilt_deg": -1.0}, "tip"), ({"min_fitness": 2.0}, "fitness"), ({"max_shift_m": 0.01}, "backstop")],
+    ids=["tilt_gate", "fitness_gate", "distance_backstop"],
+)
 def test_a_gate_rejects_even_a_good_fit_and_says_why(gate, word):
     """An impossible threshold must reject a known-good correction, and the reason names the gate."""
     payloads, poses, anchors = _good_pair()
@@ -182,17 +192,16 @@ def test_duplicate_anchors_naming_the_same_mover_produce_one_row_not_two():
     payloads, poses, anchors = _good_pair()
     local_a_pt, local_b_pt = anchors[0].members[0].centroid, anchors[0].members[1].centroid
     anchors = [anchors[0], _anchor("A", local_a_pt, "B", local_b_pt, anchor_id="anchor-2")]
-    result = align_from_anchors(payloads, poses, anchors, locked={}, subset=None,
-                                max_tilt_deg=-1.0)
+    result = align_from_anchors(payloads, poses, anchors, locked={}, subset=None, max_tilt_deg=-1.0)
     assert len(result.rows) == 1
 
 
 def test_agreement_weights_change_the_result():
     """Per-point agreement weights change the solve."""
     payloads, poses, anchors = _good_pair()
-    true_pose_b = ScanPose(yaw_deg=poses["B"].yaw_deg - 4.0,
-                           x_m=poses["B"].x_m - 0.35, y_m=poses["B"].y_m,
-                           z_m=poses["B"].z_m)
+    true_pose_b = ScanPose(
+        yaw_deg=poses["B"].yaw_deg - 4.0, x_m=poses["B"].x_m - 0.35, y_m=poses["B"].y_m, z_m=poses["B"].z_m
+    )
     _world_points(payloads["B"], true_pose_b)
 
     n = len(payloads["B"]["xy"])
@@ -204,15 +213,13 @@ def test_agreement_weights_change_the_result():
     noisy_local["xy"] = xy.tolist()
     payloads_noisy = {"A": payloads["A"], "B": noisy_local}
 
-    uniform = align_from_anchors(payloads_noisy, poses, anchors, locked={}, subset=None,
-                                 icp_distance_m=1.0)
+    uniform = align_from_anchors(payloads_noisy, poses, anchors, locked={}, subset=None, icp_distance_m=1.0)
 
     payloads_weighted = {"A": payloads["A"], "B": dict(noisy_local)}
     agreement = np.ones(n)
     agreement[half:] = 0.001  # de-emphasise the scrambled half, do not drop it
     payloads_weighted["B"]["agreement"] = agreement.tolist()
-    weighted = align_from_anchors(payloads_weighted, poses, anchors, locked={}, subset=None,
-                                  icp_distance_m=1.0)
+    weighted = align_from_anchors(payloads_weighted, poses, anchors, locked={}, subset=None, icp_distance_m=1.0)
 
     assert uniform.rows[0].applied and weighted.rows[0].applied
     err_uniform = pose_shift_m(payloads_noisy["B"], uniform.poses["B"], true_pose_b)
@@ -239,7 +246,8 @@ def test_points_as_drawn_include_hand_tilt_and_match_the_placement_matrix():
 
     flat = ScanPose(yaw_deg=37.0, x_m=2.5, y_m=-1.0, z_m=0.4)
     assert np.allclose(world_cloud_points_as_drawn(payload, flat), world_cloud_points(payload, flat), atol=1e-9), (
-        "with no tilt the two helpers must agree, or something else about the heatmap moved")
+        "with no tilt the two helpers must agree, or something else about the heatmap moved"
+    )
     off = float(np.abs(got - world_cloud_points(payload, pose)).max())
     assert off > 0.05, f"the untilted helper is only {off:.3f} m off for a 2/-3.5 degree tilt: the test proves nothing"
 
@@ -258,10 +266,21 @@ def test_the_placement_matrix_puts_raw_points_where_the_workspace_draws_them_wit
     payload = {"xy": levelled[:, :2].tolist(), "h": (levelled[:, 2] - floor_z).tolist()}
     pose = ScanPose(yaw_deg=37.0, x_m=2.5, y_m=-1.0, z_m=0.4, pitch_deg=2.0, roll_deg=-3.5)
     workspace = world_cloud_points_as_drawn(payload, pose)
-    m = Placement(name="t", level_rotation=level, floor_z=floor_z, yaw_deg=37.0, tx=2.5, ty=-1.0, tz=0.4,
-                  pitch_deg=2.0, roll_deg=-3.5).matrix()
+    m = Placement(
+        name="t",
+        level_rotation=level,
+        floor_z=floor_z,
+        yaw_deg=37.0,
+        tx=2.5,
+        ty=-1.0,
+        tz=0.4,
+        pitch_deg=2.0,
+        roll_deg=-3.5,
+    ).matrix()
     exported = raw @ m[:3, :3].T + m[:3, 3]
-    assert np.allclose(workspace, exported, atol=1e-9), f"export and workspace differ by up to {np.abs(workspace - exported).max():.3f} m"
+    assert np.allclose(workspace, exported, atol=1e-9), (
+        f"export and workspace differ by up to {np.abs(workspace - exported).max():.3f} m"
+    )
 
 
 def _true_local(world, pose):
@@ -283,15 +302,21 @@ def test_two_anchors_from_two_references_fix_a_scan_in_both_directions():
     one direction of C; together, with A and B locked, C comes right."""
     rng = np.random.default_rng(21)
     ox, oy = 40.0, -18.0
-    big = _wall_room(rng, ox, oy, n=6000, half=8.0)     # what the reference scans see: more wall than C does
+    big = _wall_room(rng, ox, oy, n=6000, half=8.0)  # what the reference scans see: more wall than C does
     wall1, wall2, floor = _wall_room(rng, ox, oy)
-    truth = {"A": ScanPose(yaw_deg=25.0, x_m=ox, y_m=oy, z_m=0.3), "B": ScanPose(yaw_deg=100.0, x_m=ox + 3.0, y_m=oy + 4.0, z_m=0.3),
-             "C": ScanPose(yaw_deg=-15.0, x_m=ox - 2.0, y_m=oy - 2.0, z_m=0.3)}
+    truth = {
+        "A": ScanPose(yaw_deg=25.0, x_m=ox, y_m=oy, z_m=0.3),
+        "B": ScanPose(yaw_deg=100.0, x_m=ox + 3.0, y_m=oy + 4.0, z_m=0.3),
+        "C": ScanPose(yaw_deg=-15.0, x_m=ox - 2.0, y_m=oy - 2.0, z_m=0.3),
+    }
     seen = {"A": np.vstack([big[0], big[2]]), "B": np.vstack([big[1], big[2]]), "C": np.vstack([wall1, wall2, floor])}
     local = {n: _true_local(seen[n], truth[n]) for n in truth}
     payloads = {n: _payload_from_points(local[n]) for n in truth}
-    poses = {"A": truth["A"], "B": truth["B"],
-             "C": ScanPose(yaw_deg=truth["C"].yaw_deg + 3.0, x_m=truth["C"].x_m + 0.35, y_m=truth["C"].y_m - 0.30, z_m=0.3)}
+    poses = {
+        "A": truth["A"],
+        "B": truth["B"],
+        "C": ScanPose(yaw_deg=truth["C"].yaw_deg + 3.0, x_m=truth["C"].x_m + 0.35, y_m=truth["C"].y_m - 0.30, z_m=0.3),
+    }
 
     def raw(name, world_xyz):
         return _true_local(np.array([world_xyz]), truth[name])[0]
@@ -303,12 +328,18 @@ def test_two_anchors_from_two_references_fix_a_scan_in_both_directions():
     kw = dict(icp_distance_m=0.6, max_shift_m=3.0)
 
     def error(result):
-        return float(np.linalg.norm(_world_points(payloads["C"], result.poses["C"]) - _world_points(payloads["C"], truth["C"]), axis=1).mean())
+        return float(
+            np.linalg.norm(
+                _world_points(payloads["C"], result.poses["C"]) - _world_points(payloads["C"], truth["C"]), axis=1
+            ).mean()
+        )
 
     only_x = align_from_anchors(payloads, poses, [anchor_x], locked=locked, subset=None, **kw)
     both = align_from_anchors(payloads, poses, [anchor_x, anchor_y], locked=locked, subset=None, **kw)
     assert error(only_x) > 0.15, f"one wall cannot fix the other direction; error {error(only_x):.3f} m proves nothing"
-    assert error(both) < 0.05, f"both anchors should place C: error {error(both):.3f} m (one anchor alone {error(only_x):.3f} m)"
+    assert error(both) < 0.05, (
+        f"both anchors should place C: error {error(both):.3f} m (one anchor alone {error(only_x):.3f} m)"
+    )
     assert [r.scan for r in both.rows if r.applied] == ["C"], [(r.scan, r.applied) for r in both.rows]
     assert both.poses["A"] == poses["A"] and both.poses["B"] == poses["B"]
 
@@ -319,22 +350,35 @@ def test_a_chain_of_free_scans_is_recovered_when_the_anchors_agree():
     rng = np.random.default_rng(4)
     ox, oy = 40.0, -18.0
     world = np.vstack(_wall_room(rng, ox, oy, n=6000, half=8.0))
-    truth = {"A": ScanPose(25.0, ox, oy, 0.3), "B": ScanPose(100.0, ox + 3.0, oy + 4.0, 0.3),
-             "C": ScanPose(-15.0, ox - 2.0, oy - 2.0, 0.3)}
+    truth = {
+        "A": ScanPose(25.0, ox, oy, 0.3),
+        "B": ScanPose(100.0, ox + 3.0, oy + 4.0, 0.3),
+        "C": ScanPose(-15.0, ox - 2.0, oy - 2.0, 0.3),
+    }
     payloads = {n: _payload_from_points(_true_local(world, truth[n])) for n in truth}
-    wrong = {"A": truth["A"],
-             "B": ScanPose(truth["B"].yaw_deg + 3.0, truth["B"].x_m + 0.35, truth["B"].y_m - 0.2, truth["B"].z_m),
-             "C": ScanPose(truth["C"].yaw_deg - 2.0, truth["C"].x_m - 0.4, truth["C"].y_m + 0.3, truth["C"].z_m)}
+    wrong = {
+        "A": truth["A"],
+        "B": ScanPose(truth["B"].yaw_deg + 3.0, truth["B"].x_m + 0.35, truth["B"].y_m - 0.2, truth["B"].z_m),
+        "C": ScanPose(truth["C"].yaw_deg - 2.0, truth["C"].x_m - 0.4, truth["C"].y_m + 0.3, truth["C"].z_m),
+    }
 
     def anchor(i, a, b, w):
         def member(n):
             p = tuple(float(v) for v in _true_local(np.array([w]), truth[n])[0])
             return AnchorMember(scan=n, points=[p], centroid=p, extent=(0.0, 0.0, 0.0), n_points=1)
+
         return Anchor(id=f"chain-{i}", members=[member(a), member(b)])
 
-    anchors = [anchor(1, "A", "B", (ox - 3.0, oy + 1.0, 1.0)), anchor(2, "A", "B", (ox + 1.0, oy - 3.0, 1.0)),
-               anchor(3, "B", "C", (ox - 3.0, oy - 1.0, 1.2)), anchor(4, "B", "C", (ox + 2.0, oy - 3.0, 0.8))]
-    assert pose_shift_m(payloads["B"], wrong["B"], truth["B"]) > 0.5 and pose_shift_m(payloads["C"], wrong["C"], truth["C"]) > 0.3
+    anchors = [
+        anchor(1, "A", "B", (ox - 3.0, oy + 1.0, 1.0)),
+        anchor(2, "A", "B", (ox + 1.0, oy - 3.0, 1.0)),
+        anchor(3, "B", "C", (ox - 3.0, oy - 1.0, 1.2)),
+        anchor(4, "B", "C", (ox + 2.0, oy - 3.0, 0.8)),
+    ]
+    assert (
+        pose_shift_m(payloads["B"], wrong["B"], truth["B"]) > 0.5
+        and pose_shift_m(payloads["C"], wrong["C"], truth["C"]) > 0.3
+    )
     result = align_from_anchors(payloads, wrong, anchors, locked={}, subset=None, icp_distance_m=0.6, max_shift_m=3.0)
     for name in ("B", "C"):
         err = pose_shift_m(payloads[name], result.poses[name], truth[name])
@@ -348,7 +392,10 @@ def test_a_group_of_free_scans_keeps_its_first_listed_scan_still():
     payloads = {"A": _payload_from_points(local), "B": _payload_from_points(local)}
     poses = {"A": ScanPose(x_m=1.0), "B": ScanPose(x_m=5.0)}
     result = align_from_anchors(payloads, poses, [_anchor("A", local[0], "B", local[0])], locked={}, subset=None)
-    assert result.poses["A"].x_m == 1.0 and abs(result.poses["B"].x_m - 1.0) < 0.05, (result.poses["A"], result.poses["B"])
+    assert result.poses["A"].x_m == 1.0 and abs(result.poses["B"].x_m - 1.0) < 0.05, (
+        result.poses["A"],
+        result.poses["B"],
+    )
 
 
 def _two_independent_anchors():
@@ -367,9 +414,16 @@ def _two_independent_anchors():
 def test_progress_cb_runs_once_per_anchor_in_order():
     payloads, poses, anchors = _two_independent_anchors()
     calls = []
-    align_from_anchors(payloads, poses, anchors, locked={}, subset=None,
-                       icp_distance_m=0.3, max_shift_m=2.0,
-                       progress_cb=lambda done, total: calls.append((done, total)))
+    align_from_anchors(
+        payloads,
+        poses,
+        anchors,
+        locked={},
+        subset=None,
+        icp_distance_m=0.3,
+        max_shift_m=2.0,
+        progress_cb=lambda done, total: calls.append((done, total)),
+    )
     assert calls == [(1, 2), (2, 2)], calls
 
 
@@ -378,8 +432,13 @@ def test_should_cancel_stops_before_the_next_anchor_and_discards_everything():
     payloads, poses, anchors = _two_independent_anchors()
     calls = []
     result = align_from_anchors(
-        payloads, poses, anchors, locked={}, subset=None,
-        icp_distance_m=0.3, max_shift_m=2.0,
+        payloads,
+        poses,
+        anchors,
+        locked={},
+        subset=None,
+        icp_distance_m=0.3,
+        max_shift_m=2.0,
         progress_cb=lambda done, total: calls.append((done, total)),
         should_cancel=lambda: len(calls) >= 1,  # true only once anchor 1's own progress has fired
     )
@@ -390,7 +449,8 @@ def test_should_cancel_stops_before_the_next_anchor_and_discards_everything():
     for name in ("A", "B", "C", "D"):
         assert vars(result.poses[name]) == vars(poses[name]), (
             f"{name} moved on a cancelled run, even though anchor 1 (A<->B) finished its own ICP solve "
-            "before the cancel landed - the pose graph was never solved, so nothing should be applied")
+            "before the cancel landed - the pose graph was never solved, so nothing should be applied"
+        )
 
 
 def _write_pts(folder, name, raw_points):
@@ -415,16 +475,18 @@ def _shared_corner_scene(folder, box_extent=(2.4, 2.4, 2.4), thin=12):
     ox, oy = 40.0, -18.0
     fx, fy = ox + 2.0, oy + 1.0
     n = 2500
-    corner = np.vstack([
-        np.column_stack([rng.uniform(fx, fx + 1.5, n), np.full(n, fy), rng.uniform(0, 1.2, n)]),
-        np.column_stack([np.full(n, fx), rng.uniform(fy, fy + 1.5, n), rng.uniform(0, 1.2, n)]),
-        np.column_stack([rng.uniform(fx, fx + 1.5, n), rng.uniform(fy, fy + 1.5, n), np.zeros(n)]),
-    ])
+    corner = np.vstack(
+        [
+            np.column_stack([rng.uniform(fx, fx + 1.5, n), np.full(n, fy), rng.uniform(0, 1.2, n)]),
+            np.column_stack([np.full(n, fx), rng.uniform(fy, fy + 1.5, n), rng.uniform(0, 1.2, n)]),
+            np.column_stack([rng.uniform(fx, fx + 1.5, n), rng.uniform(fy, fy + 1.5, n), np.zeros(n)]),
+        ]
+    )
 
     def floor(x0, x1, y0, y1, m):
         return np.column_stack([rng.uniform(x0, x1, m), rng.uniform(y0, y1, m), np.zeros(m)])
 
-    def wall_x(x, m):       # a long wall facing +x, and one facing +y below
+    def wall_x(x, m):  # a long wall facing +x, and one facing +y below
         return np.column_stack([np.full(m, x), rng.uniform(oy - 8, oy + 8, m), rng.uniform(0, 2.5, m)])
 
     def wall_y(y, m):
@@ -435,24 +497,37 @@ def _shared_corner_scene(folder, box_extent=(2.4, 2.4, 2.4), thin=12):
     only_a = np.vstack([floor(ox - 8, ox + 8, oy - 8, oy + 8, 6000), wall_x(ox - 6.0, 5000), wall_y(oy + 7.0, 5000)])
     only_b = np.vstack([floor(ox - 8, ox + 8, oy - 8, oy + 8, 6000), wall_x(ox - 6.4, 5000), wall_y(oy + 7.35, 5000)])
     world = {"A": np.vstack([corner, only_a]), "B": np.vstack([corner, only_b])}
-    truth = {"A": ScanPose(yaw_deg=25.0, x_m=ox, y_m=oy, z_m=0.3), "B": ScanPose(yaw_deg=100.0, x_m=ox + 3.0, y_m=oy + 4.0, z_m=0.3)}
+    truth = {
+        "A": ScanPose(yaw_deg=25.0, x_m=ox, y_m=oy, z_m=0.3),
+        "B": ScanPose(yaw_deg=100.0, x_m=ox + 3.0, y_m=oy + 4.0, z_m=0.3),
+    }
     level = {"A": _small_tilt(2.0), "B": _small_tilt(-1.5, axis=(0.3, 1.0, 0.0))}
     floor_z = {"A": -1.5, "B": -1.2}
-    centre = np.array([[fx + 0.75, fy + 0.75, 0.6]])            # the middle of the corner, in the world
-    drawn_off = {"A": np.array([0.10, -0.10, 0.0]), "B": np.array([-0.15, 0.10, 0.05])}   # hand-drawn, not exact
+    centre = np.array([[fx + 0.75, fy + 0.75, 0.6]])  # the middle of the corner, in the world
+    drawn_off = {"A": np.array([0.10, -0.10, 0.0]), "B": np.array([-0.15, 0.10, 0.05])}  # hand-drawn, not exact
 
     payloads, members = {}, []
     for name in ("A", "B"):
-        local = _true_local(world[name], truth[name])           # leveled frame, height above this scan's floor
+        local = _true_local(world[name], truth[name])  # leveled frame, height above this scan's floor
         raw = np.column_stack([local[:, :2], local[:, 2] + floor_z[name]]) @ level[name]
         _write_pts(folder, name, raw)
-        payloads[name] = {"xy": local[::thin, :2].tolist(), "h": local[::thin, 2].tolist(),
-                          "level_rotation": level[name].tolist(), "floor_z": floor_z[name]}
+        payloads[name] = {
+            "xy": local[::thin, :2].tolist(),
+            "h": local[::thin, 2].tolist(),
+            "level_rotation": level[name].tolist(),
+            "floor_z": floor_z[name],
+        }
         c_local = _true_local(centre, truth[name])[0] + drawn_off[name]
         c_raw = np.array([c_local[0], c_local[1], c_local[2] + floor_z[name]]) @ level[name]
-        members.append(AnchorMember(scan=name, points=[tuple(c_raw)], centroid=tuple(c_raw), extent=tuple(box_extent), n_points=1))
-    poses = {"A": truth["A"], "B": ScanPose(yaw_deg=truth["B"].yaw_deg + 4.0, x_m=truth["B"].x_m + 0.35,
-                                            y_m=truth["B"].y_m - 0.30, z_m=truth["B"].z_m)}
+        members.append(
+            AnchorMember(scan=name, points=[tuple(c_raw)], centroid=tuple(c_raw), extent=tuple(box_extent), n_points=1)
+        )
+    poses = {
+        "A": truth["A"],
+        "B": ScanPose(
+            yaw_deg=truth["B"].yaw_deg + 4.0, x_m=truth["B"].x_m + 0.35, y_m=truth["B"].y_m - 0.30, z_m=truth["B"].z_m
+        ),
+    }
     return payloads, poses, [Anchor(id="corner", members=members)], truth["B"]
 
 
@@ -479,10 +554,11 @@ def test_the_match_runs_on_the_boxes_full_resolution_points_and_ignores_the_rest
         kw = dict(locked={"A": True}, subset=None, max_shift_m=2.0)
         start_err = pose_shift_m(payloads["B"], poses["B"], truth_b)
         boxed = align_from_anchors(payloads, poses, anchors, scans_folder=folder, **kw)
-        whole = align_from_anchors(payloads, poses, anchors, **kw)          # no scans folder: the old whole-scan match
+        whole = align_from_anchors(payloads, poses, anchors, **kw)  # no scans folder: the old whole-scan match
         assert start_err > 0.2, f"B starts only {start_err:.3f} m out; proves nothing"
         assert _error_m(payloads, whole, truth_b) > 0.2, (
-            "the whole-scan match also gets this scene right, so it does not show the boxes doing anything")
+            "the whole-scan match also gets this scene right, so it does not show the boxes doing anything"
+        )
         assert _row_b(boxed).applied, _row_b(boxed).reason
         assert "full resolution" in _row_b(boxed).matched_on, _row_b(boxed).matched_on
         assert "matching moved the boxes" in _row_b(boxed).matched_on, _row_b(boxed).matched_on
@@ -495,6 +571,7 @@ def test_matching_is_only_taken_over_the_anchor_seed_when_it_lines_more_of_the_b
     matching answer can beat it by the margin and the seed must stand, exactly. A patch of a WALL against the
     same wall 30 cm off is the opposite: the seed leaves it 30 cm out and matching must take over."""
     from open_point_stitch.align_anchors import SEED_KEEP_MARGIN, _MatchSet, _fit_pair
+
     rng = np.random.default_rng(12)
     floor = np.column_stack([rng.uniform(-2, 2, 30000), rng.uniform(-2, 2, 30000), np.zeros(30000)])
     seed = np.eye(4)
@@ -502,7 +579,7 @@ def test_matching_is_only_taken_over_the_anchor_seed_when_it_lines_more_of_the_b
     assert flat.kept_seed and np.array_equal(flat.transform, seed) and flat.fitness > 0.95, (flat.note, flat.fitness)
 
     wall = np.column_stack([rng.uniform(-2, 2, 20000), np.zeros(20000), rng.uniform(0, 2.5, 20000)])
-    wall_near = wall[:6000] + [0.0, 0.3, 0.0]                  # the same wall, 30 cm off in the direction it faces
+    wall_near = wall[:6000] + [0.0, 0.3, 0.0]  # the same wall, 30 cm off in the direction it faces
     off_seed = np.eye(4)
     fixed = _fit_pair(_MatchSet(wall_near, np.ones(6000), wall, "boxes", True), off_seed, 0.5, 30)
     assert not fixed.kept_seed and abs(fixed.transform[1, 3] + 0.3) < 0.02, (fixed.note, fixed.transform[:3, 3])
@@ -513,11 +590,16 @@ def test_flat_boxes_fix_the_height_and_the_run_says_the_placement_was_kept():
     """Two boxes on the same flat floor pin down height and nothing else."""
     with tempfile.TemporaryDirectory() as folder:
         ox, oy, floor = _floor_patch(8)
-        truth = {"A": ScanPose(yaw_deg=25.0, x_m=ox, y_m=oy, z_m=0.3), "B": ScanPose(yaw_deg=100.0, x_m=ox + 3.0, y_m=oy + 4.0, z_m=0.3)}
-        payloads, poses, anchors = _two_scans_one_link(folder, floor, truth, {"A": (ox, oy, 0.0), "B": (ox, oy, 0.0)},
-                                                       start_dz=0.2, extent=(2.0, 2.0, 0.3))
-        result = align_from_anchors(payloads, poses, anchors, locked={"A": True}, subset=None, scans_folder=folder,
-                                    max_shift_m=2.0)
+        truth = {
+            "A": ScanPose(yaw_deg=25.0, x_m=ox, y_m=oy, z_m=0.3),
+            "B": ScanPose(yaw_deg=100.0, x_m=ox + 3.0, y_m=oy + 4.0, z_m=0.3),
+        }
+        payloads, poses, anchors = _two_scans_one_link(
+            folder, floor, truth, {"A": (ox, oy, 0.0), "B": (ox, oy, 0.0)}, start_dz=0.2, extent=(2.0, 2.0, 0.3)
+        )
+        result = align_from_anchors(
+            payloads, poses, anchors, locked={"A": True}, subset=None, scans_folder=folder, max_shift_m=2.0
+        )
         row = _row_b(result)
         assert row.applied, row.reason
         assert "did not line the boxes up better" in row.matched_on, row.matched_on
@@ -527,6 +609,7 @@ def test_flat_boxes_fix_the_height_and_the_run_says_the_placement_was_kept():
 def _drawn_local(world_pts, pose):
     """Inverse of `world_cloud_points_as_drawn`: where world points sit in a tilted scan's own frame."""
     from open_point_stitch.lib.poses import tilt_matrix3
+
     rot = tilt_matrix3(pose.pitch_deg, pose.roll_deg, pose.yaw_deg)
     return (np.asarray(world_pts, dtype=float) - [pose.x_m, pose.y_m, pose.z_m]) @ rot
 
@@ -534,15 +617,26 @@ def _drawn_local(world_pts, pose):
 def test_links_on_hand_tilted_scans_land_where_the_scans_are_drawn():
     """The link solve uses hand pitch/roll, so link ends meet where the workspace draws them."""
     from open_point_stitch.lib.poses import world_cloud_points_as_drawn
+
     for preview_only in (False, True):
         with tempfile.TemporaryDirectory() as folder:
             ox, oy, floor = _floor_patch(9)
-            truth = {"A": ScanPose(yaw_deg=25.0, x_m=ox - 6.0, y_m=oy, z_m=0.3, roll_deg=2.0),
-                     "B": ScanPose(yaw_deg=100.0, x_m=ox + 3.0, y_m=oy + 4.0, z_m=0.3, pitch_deg=-1.5)}
-            payloads, poses, anchors = _two_scans_one_link(folder, floor, truth, {"A": (ox, oy, 0.0), "B": (ox, oy, 0.0)},
-                                                           start_dz=0.2, extent=(2.0, 2.0, 0.3))
-            result = align_from_anchors(payloads, poses, anchors, locked={"A": True}, subset=None,
-                                        scans_folder=None if preview_only else folder, max_shift_m=2.0)
+            truth = {
+                "A": ScanPose(yaw_deg=25.0, x_m=ox - 6.0, y_m=oy, z_m=0.3, roll_deg=2.0),
+                "B": ScanPose(yaw_deg=100.0, x_m=ox + 3.0, y_m=oy + 4.0, z_m=0.3, pitch_deg=-1.5),
+            }
+            payloads, poses, anchors = _two_scans_one_link(
+                folder, floor, truth, {"A": (ox, oy, 0.0), "B": (ox, oy, 0.0)}, start_dz=0.2, extent=(2.0, 2.0, 0.3)
+            )
+            result = align_from_anchors(
+                payloads,
+                poses,
+                anchors,
+                locked={"A": True},
+                subset=None,
+                scans_folder=None if preview_only else folder,
+                max_shift_m=2.0,
+            )
             assert _row_b(result).applied, _row_b(result).reason
             got = world_cloud_points_as_drawn(payloads["B"], result.poses["B"])[:, 2]
             assert abs(float(np.median(got))) < 0.02, (preview_only, float(np.median(got)))
@@ -554,8 +648,12 @@ def _two_scans_one_link(folder, world, truth, centres, start_dz=0.0, extent=(2.0
     for name in ("A", "B"):
         local = _drawn_local(world, truth[name])
         _write_pts(folder, name, np.column_stack([local[:, :2], local[:, 2] - 1.5]))
-        payloads[name] = {"xy": local[::12, :2].tolist(), "h": local[::12, 2].tolist(),
-                          "level_rotation": np.eye(3).tolist(), "floor_z": -1.5}
+        payloads[name] = {
+            "xy": local[::12, :2].tolist(),
+            "h": local[::12, 2].tolist(),
+            "level_rotation": np.eye(3).tolist(),
+            "floor_z": -1.5,
+        }
         c = _drawn_local([centres[name]], truth[name])[0]
         c_raw = (float(c[0]), float(c[1]), float(c[2]) - 1.5)
         members.append(AnchorMember(scan=name, points=[c_raw], centroid=c_raw, extent=extent, n_points=1))
@@ -568,13 +666,23 @@ def test_boxes_drawn_at_different_heights_do_not_move_a_scan_up_or_down():
     centres."""
     rng = np.random.default_rng(21)
     ox, oy, n = 40.0, -18.0, 20000
-    walls = np.vstack([np.column_stack([np.full(n, ox), rng.uniform(oy - 3, oy + 3, n), rng.uniform(0.5, 2.5, n)]),
-                       np.column_stack([rng.uniform(ox, ox + 3, n), np.full(n, oy + 3), rng.uniform(0.5, 2.5, n)])])
-    truth = {"A": ScanPose(yaw_deg=25.0, x_m=ox + 2, y_m=oy, z_m=0.3), "B": ScanPose(yaw_deg=100.0, x_m=ox + 2, y_m=oy + 1, z_m=0.3)}
+    walls = np.vstack(
+        [
+            np.column_stack([np.full(n, ox), rng.uniform(oy - 3, oy + 3, n), rng.uniform(0.5, 2.5, n)]),
+            np.column_stack([rng.uniform(ox, ox + 3, n), np.full(n, oy + 3), rng.uniform(0.5, 2.5, n)]),
+        ]
+    )
+    truth = {
+        "A": ScanPose(yaw_deg=25.0, x_m=ox + 2, y_m=oy, z_m=0.3),
+        "B": ScanPose(yaw_deg=100.0, x_m=ox + 2, y_m=oy + 1, z_m=0.3),
+    }
     with tempfile.TemporaryDirectory() as folder:
-        payloads, poses, anchors = _two_scans_one_link(folder, walls, truth, {"A": [ox, oy + 2, 1.0], "B": [ox, oy + 2, 1.4]})
-        result = align_from_anchors(payloads, poses, anchors, locked={"A": True}, subset=None, scans_folder=folder,
-                                    max_shift_m=2.0)
+        payloads, poses, anchors = _two_scans_one_link(
+            folder, walls, truth, {"A": [ox, oy + 2, 1.0], "B": [ox, oy + 2, 1.4]}
+        )
+        result = align_from_anchors(
+            payloads, poses, anchors, locked={"A": True}, subset=None, scans_folder=folder, max_shift_m=2.0
+        )
         row = _row_b(result)
         assert "no floor or ceiling in the boxes" in row.matched_on, row.matched_on
         assert abs(result.poses["B"].z_m - truth["B"].z_m) < 0.02, (result.poses["B"].z_m, truth["B"].z_m)
@@ -583,14 +691,23 @@ def test_boxes_drawn_at_different_heights_do_not_move_a_scan_up_or_down():
 def test_a_floor_in_the_boxes_sets_the_height_even_when_the_boxes_were_drawn_at_different_heights():
     rng = np.random.default_rng(22)
     ox, oy, n = 40.0, -18.0, 20000
-    room = np.vstack([np.column_stack([np.full(n, ox), rng.uniform(oy - 3, oy + 3, n), rng.uniform(0.0, 2.5, n)]),
-                      np.column_stack([rng.uniform(ox, ox + 3, n), rng.uniform(oy - 3, oy + 3, n), np.zeros(n)])])
-    truth = {"A": ScanPose(yaw_deg=25.0, x_m=ox + 2, y_m=oy, z_m=0.3), "B": ScanPose(yaw_deg=100.0, x_m=ox + 2, y_m=oy + 1, z_m=0.3)}
+    room = np.vstack(
+        [
+            np.column_stack([np.full(n, ox), rng.uniform(oy - 3, oy + 3, n), rng.uniform(0.0, 2.5, n)]),
+            np.column_stack([rng.uniform(ox, ox + 3, n), rng.uniform(oy - 3, oy + 3, n), np.zeros(n)]),
+        ]
+    )
+    truth = {
+        "A": ScanPose(yaw_deg=25.0, x_m=ox + 2, y_m=oy, z_m=0.3),
+        "B": ScanPose(yaw_deg=100.0, x_m=ox + 2, y_m=oy + 1, z_m=0.3),
+    }
     with tempfile.TemporaryDirectory() as folder:
-        payloads, poses, anchors = _two_scans_one_link(folder, room, truth, {"A": [ox, oy, 0.4], "B": [ox, oy, 1.0]},
-                                                       start_dz=0.15)
-        result = align_from_anchors(payloads, poses, anchors, locked={"A": True}, subset=None, scans_folder=folder,
-                                    max_shift_m=2.0)
+        payloads, poses, anchors = _two_scans_one_link(
+            folder, room, truth, {"A": [ox, oy, 0.4], "B": [ox, oy, 1.0]}, start_dz=0.15
+        )
+        result = align_from_anchors(
+            payloads, poses, anchors, locked={"A": True}, subset=None, scans_folder=folder, max_shift_m=2.0
+        )
         row = _row_b(result)
         assert "where the floors and ceilings in the boxes meet" in row.matched_on, row.matched_on
         assert abs(result.poses["B"].z_m - truth["B"].z_m) < 0.02, (result.poses["B"].z_m, truth["B"].z_m)
@@ -610,8 +727,9 @@ def test_a_small_box_is_grown_until_it_holds_enough_points_and_says_so():
     grown into its neighbourhood and still matched at full resolution, not dropped for the whole scan."""
     with tempfile.TemporaryDirectory() as folder:
         payloads, poses, anchors, truth_b = _shared_corner_scene(folder, box_extent=(0.15, 0.15, 0.15))
-        result = align_from_anchors(payloads, poses, anchors, locked={"A": True}, subset=None, scans_folder=folder,
-                                    max_shift_m=2.0)
+        result = align_from_anchors(
+            payloads, poses, anchors, locked={"A": True}, subset=None, scans_folder=folder, max_shift_m=2.0
+        )
         said = _row_b(result).matched_on
         assert said.startswith("the boxes at full resolution") and "grown by" in said, said
         assert _row_b(result).applied, _row_b(result).reason
@@ -620,23 +738,41 @@ def test_a_small_box_is_grown_until_it_holds_enough_points_and_says_so():
 
 def test_a_spot_with_almost_no_points_even_grown_falls_back_to_the_whole_scan_and_says_how_few():
     from open_point_stitch.align_anchors import MIN_REGION_POINTS, _BoxPoints, _points_to_match
+
     payload = _payload_from_points(_room_points(np.random.default_rng(0)))
     member = AnchorMember(scan="B", points=[], centroid=(0.0, 0.0, 0.0), extent=(0.2, 0.2, 0.2), n_points=0)
-    got = _points_to_match("A", payload, ScanPose(), _BoxPoints(np.zeros((5000, 3))), np.zeros((5000, 3)),
-                           "B", payload, ScanPose(), _BoxPoints(np.zeros((12, 3)), grown_m=1.0), member)
+    got = _points_to_match(
+        "A",
+        payload,
+        ScanPose(),
+        _BoxPoints(np.zeros((5000, 3))),
+        np.zeros((5000, 3)),
+        "B",
+        payload,
+        ScanPose(),
+        _BoxPoints(np.zeros((12, 3)), grown_m=1.0),
+        member,
+    )
     assert not got.used_regions
     assert got.matched_on.startswith("the whole scan at preview resolution"), got.matched_on
-    assert "too few full-resolution points even grown" in got.matched_on and f"needs {MIN_REGION_POINTS}" in got.matched_on
+    assert (
+        "too few full-resolution points even grown" in got.matched_on and f"needs {MIN_REGION_POINTS}" in got.matched_on
+    )
 
 
 def test_a_missing_scan_file_falls_back_and_is_logged_not_silent():
     with tempfile.TemporaryDirectory() as folder:
         payloads, poses, anchors, _ = _shared_corner_scene(folder)
         os.remove(os.path.join(folder, "B.pts"))
-        result, logged = _capture_log(lambda: align_from_anchors(payloads, poses, anchors, locked={"A": True}, subset=None,
-                                                                  scans_folder=folder, max_shift_m=2.0))
+        result, logged = _capture_log(
+            lambda: align_from_anchors(
+                payloads, poses, anchors, locked={"A": True}, subset=None, scans_folder=folder, max_shift_m=2.0
+            )
+        )
         assert "not available" in _row_b(result).matched_on, _row_b(result).matched_on
-        assert any(r.levelno >= logging.WARNING and "'B'" in r.getMessage() for r in logged), [r.getMessage() for r in logged]
+        assert any(r.levelno >= logging.WARNING and "'B'" in r.getMessage() for r in logged), [
+            r.getMessage() for r in logged
+        ]
 
 
 def test_an_unreadable_scan_file_falls_back_and_is_logged_once_however_many_anchors_name_it():
@@ -646,8 +782,11 @@ def test_an_unreadable_scan_file_falls_back_and_is_logged_once_however_many_anch
             fh.write("this is not a point cloud\n")
         m_a, m_b = anchors[0].members
         two = anchors + [Anchor(id="corner-2", members=[m_a, m_b])]
-        result, logged = _capture_log(lambda: align_from_anchors(payloads, poses, two, locked={"A": True}, subset=None,
-                                                                  scans_folder=folder, max_shift_m=2.0))
+        result, logged = _capture_log(
+            lambda: align_from_anchors(
+                payloads, poses, two, locked={"A": True}, subset=None, scans_folder=folder, max_shift_m=2.0
+            )
+        )
         assert "not available" in _row_b(result).matched_on, _row_b(result).matched_on
         errors = [r for r in logged if r.levelno >= logging.ERROR]
         assert len(errors) == 1, [r.getMessage() for r in logged]
@@ -675,22 +814,31 @@ def _capture_log(run):
 
 def test_full_res_region_returns_exactly_the_points_in_the_box_and_reads_each_file_once():
     from open_point_stitch.align_anchors import full_res_region
+
     with tempfile.TemporaryDirectory() as folder:
         pts = np.array([[0.0, 0.0, 0.0], [0.4, 0.0, 0.0], [0.6, 0.0, 0.0], [0.0, -0.5, 0.0], [5.0, 5.0, 5.0]])
         _write_pts(folder, "S", pts)
         member = AnchorMember(scan="S", points=[], centroid=(0.0, 0.0, 0.0), extent=(1.0, 1.0, 1.0), n_points=0)
         cache: dict = {}
         got = full_res_region(folder, member, cache)
-        assert got.tolist() == [[0.0, 0.0, 0.0], [0.4, 0.0, 0.0], [0.0, -0.5, 0.0]], got   # 0.5 m half-width is inclusive
-        os.remove(os.path.join(folder, "S.pts"))                                            # gone from disk, still in the cache
-        assert len(full_res_region(folder, member, cache, margin_m=0.2)) == 4               # 0.6 m is inside once grown by 0.2
-        assert full_res_region(folder, AnchorMember(scan="nope", points=[], centroid=(0, 0, 0), extent=(1, 1, 1), n_points=0), cache) is None
+        assert got.tolist() == [[0.0, 0.0, 0.0], [0.4, 0.0, 0.0], [0.0, -0.5, 0.0]], (
+            got
+        )  # 0.5 m half-width is inclusive
+        os.remove(os.path.join(folder, "S.pts"))  # gone from disk, still in the cache
+        assert len(full_res_region(folder, member, cache, margin_m=0.2)) == 4  # 0.6 m is inside once grown by 0.2
+        assert (
+            full_res_region(
+                folder, AnchorMember(scan="nope", points=[], centroid=(0, 0, 0), extent=(1, 1, 1), n_points=0), cache
+            )
+            is None
+        )
 
 
 def test_raw_to_world_points_agrees_with_the_preview_convention_and_the_single_point_form():
     """The full-resolution points are moved to the world by the same rule the preview points are, or the two paths
     would disagree about where a scan sits."""
     from open_point_stitch.lib.poses import raw_to_world_point, raw_to_world_points, world_cloud_points_as_drawn
+
     rng = np.random.default_rng(4)
     level, floor_z = _small_tilt(2.5, axis=(0.2, 1.0, 0.0)), -1.6
     raw = np.column_stack([rng.uniform(-6, 6, 50), rng.uniform(-6, 6, 50), rng.uniform(-2.8, 1.5, 50)])
@@ -704,6 +852,14 @@ def test_raw_to_world_points_agrees_with_the_preview_convention_and_the_single_p
 
 def test_points_in_box_is_inclusive_and_never_narrower_than_the_floor():
     from open_point_stitch.lib.geometry import MIN_HALF_EXTENT_M, points_in_box
-    pts = np.array([[0.5, 0.0, 0.0], [0.5001, 0.0, 0.0], [MIN_HALF_EXTENT_M, 0.0, 0.0], [MIN_HALF_EXTENT_M + 0.01, 0.0, 0.0]])
+
+    pts = np.array(
+        [[0.5, 0.0, 0.0], [0.5001, 0.0, 0.0], [MIN_HALF_EXTENT_M, 0.0, 0.0], [MIN_HALF_EXTENT_M + 0.01, 0.0, 0.0]]
+    )
     assert points_in_box(pts, (0, 0, 0), (1.0, 1.0, 1.0)).tolist() == [True, False, True, True]
-    assert points_in_box(pts, (0, 0, 0), (0.0, 0.0, 0.0)).tolist() == [False, False, True, False]   # a click still gets a margin
+    assert points_in_box(pts, (0, 0, 0), (0.0, 0.0, 0.0)).tolist() == [
+        False,
+        False,
+        True,
+        False,
+    ]  # a click still gets a margin

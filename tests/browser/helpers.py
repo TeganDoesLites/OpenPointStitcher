@@ -1,4 +1,5 @@
 """Helpers the workspace browser tests share: opening the page, reading its state, the project's saved files."""
+
 from __future__ import annotations
 
 import json
@@ -25,9 +26,18 @@ LOAD_TIMEOUT_MS = 60_000
 
 
 # A seeded automatic run's last_run, in the shape _stamp_last_run writes: what #seedSummary is built from.
-SEEDED_LAST_RUN = {"kind": "align_auto", "at": "2026-09-05T12:00:00Z", "n_pairs_attempted": 91, "n_accepted": 24,
-                   "connected": True, "n_unregistered": 0, "elapsed_s": 1380.0, "n_pairs_before_filter": 91,
-                   "n_placement_seeds": 91, "adjacency_padding_m": 3.0}
+SEEDED_LAST_RUN = {
+    "kind": "align_auto",
+    "at": "2026-09-05T12:00:00Z",
+    "n_pairs_attempted": 91,
+    "n_accepted": 24,
+    "connected": True,
+    "n_unregistered": 0,
+    "elapsed_s": 1380.0,
+    "n_pairs_before_filter": 91,
+    "n_placement_seeds": 91,
+    "adjacency_padding_m": 3.0,
+}
 
 
 def _goto(page):
@@ -37,17 +47,22 @@ def _goto(page):
     # Real 404 responses are tracked (the console text never has the URL). Expected: /favicon.ico and /api/placement
     # on a project with no save yet.
     page.expected_404 = False
+
     def _on_response(r):
         path = r.url.split("?", 1)[0].rstrip("/")
         if r.status == 404 and (path.endswith("/favicon.ico") or path.endswith("/api/placement")):
             page.expected_404 = True
+
     page.on("response", _on_response)
     t0 = time.time()
-    page.goto(f"{WORKSPACE_URL}/?project={urllib.parse.quote(WORKSPACE_PROJECT)}",
-              wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
+    page.goto(
+        f"{WORKSPACE_URL}/?project={urllib.parse.quote(WORKSPACE_PROJECT)}",
+        wait_until="domcontentloaded",
+        timeout=LOAD_TIMEOUT_MS,
+    )
     t1 = time.time()
     _wait_previews(page)
-    PAGE_LOADS.append((t1 - t0, time.time() - t1))   # (page itself, every scan's preview) for the timing line
+    PAGE_LOADS.append((t1 - t0, time.time() - t1))  # (page itself, every scan's preview) for the timing line
     # The one-time "review first?" prompt would hold back every run a test starts; only its own test turns it on.
     page.evaluate("() => { try { localStorage.setItem(nudgeOffKey(), '1'); } catch (e) {} }")
     return errors
@@ -58,9 +73,11 @@ PAGE_LOADS: list = []
 
 def _wait_previews(page):
     """Until every scan in the list has its preview (none still says "building preview")."""
-    page.wait_for_function("""() => { const rows = document.querySelectorAll('#scanlist .scan');
+    page.wait_for_function(
+        """() => { const rows = document.querySelectorAll('#scanlist .scan');
         return rows.length > 0 && [...rows].every(r => !r.textContent.includes('building preview')); }""",
-                           timeout=LOAD_TIMEOUT_MS)
+        timeout=LOAD_TIMEOUT_MS,
+    )
 
 
 def _reload(page):
@@ -81,10 +98,12 @@ def _js_coverage_start(page):
     session.send("Profiler.enable")
     session.send("Profiler.startPreciseCoverage", {"callCount": True, "detailed": False})
     page._js_cov = (session, {})
-    for method in ("goto", "reload"):                   # a navigation drops the counts so far: take them first
+    for method in ("goto", "reload"):  # a navigation drops the counts so far: take them first
+
         def counted(*a, _original=getattr(page, method), **k):
             _js_coverage_take(page)
             return _original(*a, **k)
+
         setattr(page, method, counted)
 
 
@@ -212,8 +231,10 @@ def _run_then_cancel(page, kind="align_auto_seeded") -> dict:
     assert page.locator("#bRunMenu").is_disabled(), "resource controls did not lock while the job runs"
     page.wait_for_timeout(1000)  # let it get past "starting" before asking it to stop
     page.locator("#bCancelJob").click()
-    page.wait_for_function("() => { const t = $('out').value; "
-                           "return t.includes('cancelled') || t.includes('AUTOMATIC ALIGN FAILED'); }", timeout=120_000)
+    page.wait_for_function(
+        "() => { const t = $('out').value; return t.includes('cancelled') || t.includes('AUTOMATIC ALIGN FAILED'); }",
+        timeout=120_000,
+    )
     return sent.value.post_data_json
 
 
@@ -224,7 +245,9 @@ def _setting_reaches_run(page, tab, box, key, default) -> dict:
     assert page.locator(f"#{box}").is_checked() is default, f"{box} should be {'on' if default else 'off'} by default"
     page.locator(f"#{box}").set_checked(not default)
     try:
-        assert _saved_settings(page, **{key: not default}).get(key) is (not default), "the change did not reach the server"
+        assert _saved_settings(page, **{key: not default}).get(key) is (not default), (
+            "the change did not reach the server"
+        )
         page.keyboard.press("Escape")
         body = _run_then_cancel(page)
         assert body.get(key) is (not default), f"the run was not told the setting: {body}"
@@ -289,7 +312,7 @@ def _restore_and_rebuild_plain(placement_path: str, original: bytes, name: str) 
     try:
         call(f"{WORKSPACE_URL}/api/scans/{urllib.parse.quote(name)}/reprocess", "POST", timeout=300)
     finally:
-        with open(placement_path, "wb") as fh:          # the rebuild records reprocessed_with: [] in the file
+        with open(placement_path, "wb") as fh:  # the rebuild records reprocessed_with: [] in the file
             fh.write(original)
 
 
@@ -324,6 +347,6 @@ class ProjectFile:
         return data
 
     def put_back(self, page) -> None:
-        page.goto("about:blank")                       # off the page first, so it cannot autosave over the restore
+        page.goto("about:blank")  # off the page first, so it cannot autosave over the restore
         with open(self.path, "wb") as fh:
             fh.write(self.original)

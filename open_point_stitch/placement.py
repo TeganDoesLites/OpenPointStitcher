@@ -44,16 +44,26 @@ class Placement:
             name=s["name"],
             level_rotation=np.array(s.get("level_rotation", np.eye(3).tolist()), dtype=float),
             floor_z=float(s.get("floor_z_local_m", 0.0)),
-            yaw_deg=pose.yaw_deg, tx=pose.x_m, ty=pose.y_m, tz=pose.z_m,
-            pitch_deg=pose.pitch_deg, roll_deg=pose.roll_deg,
+            yaw_deg=pose.yaw_deg,
+            tx=pose.x_m,
+            ty=pose.y_m,
+            tz=pose.z_m,
+            pitch_deg=pose.pitch_deg,
+            roll_deg=pose.roll_deg,
             locked=bool(s.get("locked", False)),
         )
 
     @property
     def pose(self) -> ScanPose:
         """Where the workspace draws this scan; pose.place() moves levelled, floor-relative points into the venue."""
-        return ScanPose(yaw_deg=self.yaw_deg, x_m=self.tx, y_m=self.ty, z_m=self.tz,
-                        pitch_deg=self.pitch_deg, roll_deg=self.roll_deg)
+        return ScanPose(
+            yaw_deg=self.yaw_deg,
+            x_m=self.tx,
+            y_m=self.ty,
+            z_m=self.tz,
+            pitch_deg=self.pitch_deg,
+            roll_deg=self.roll_deg,
+        )
 
     def matrix(self) -> np.ndarray:
         """4x4 taking this scan's RAW points into the shared world frame."""
@@ -83,12 +93,11 @@ def is_placement_schema(value) -> bool:
     return value == SCHEMA or value in LEGACY_SCHEMAS
 
 
-def save_placements(path: str, placements: Iterable[Placement],
-                    note: str = "") -> None:
+def save_placements(path: str, placements: Iterable[Placement], note: str = "") -> None:
     payload = {
         "schema": SCHEMA,
-        "note": note or ("per-scan yaw + xyz in a shared world frame; scans are "
-                         "gravity levelled, so roll and pitch are not stored"),
+        "note": note
+        or ("per-scan yaw + xyz in a shared world frame; scans are gravity levelled, so roll and pitch are not stored"),
         "scans": [
             {
                 "name": p.name,
@@ -113,17 +122,21 @@ class AnchorMember:
     """One scan's region of a link, in that scan's raw local frame."""
 
     scan: str
-    points: list[tuple[float, float, float]]   # raw local frame; may be a
-                                                 # subsample of a larger pick
+    points: list[tuple[float, float, float]]  # raw local frame; may be a
+    # subsample of a larger pick
     centroid: tuple[float, float, float]
-    extent: tuple[float, float, float]          # dx, dy, dz bounding size
-    n_points: int                               # TRUE count, even if `points` is thinned for storage
+    extent: tuple[float, float, float]  # dx, dy, dz bounding size
+    n_points: int  # TRUE count, even if `points` is thinned for storage
 
     @classmethod
     def from_dict(cls, m: dict) -> AnchorMember:
-        return cls(scan=m["scan"], points=[tuple(pt) for pt in m.get("points", [])],
-                   centroid=tuple(m["centroid"]), extent=tuple(m.get("extent", (0.0, 0.0, 0.0))),
-                   n_points=int(m.get("n_points", len(m.get("points", [])))))
+        return cls(
+            scan=m["scan"],
+            points=[tuple(pt) for pt in m.get("points", [])],
+            centroid=tuple(m["centroid"]),
+            extent=tuple(m.get("extent", (0.0, 0.0, 0.0))),
+            n_points=int(m.get("n_points", len(m.get("points", [])))),
+        )
 
 
 @dataclass
@@ -137,8 +150,11 @@ class Anchor:
     @classmethod
     def from_dict(cls, a: dict, index: int = 0) -> Anchor:
         """One `anchors` entry of a placement file, the same way for every reader; an entry with no id gets one."""
-        return cls(id=a.get("id", f"anchor-{index}"), label=a.get("label", ""),
-                   members=[AnchorMember.from_dict(m) for m in a.get("members", [])])
+        return cls(
+            id=a.get("id", f"anchor-{index}"),
+            label=a.get("label", ""),
+            members=[AnchorMember.from_dict(m) for m in a.get("members", [])],
+        )
 
 
 @dataclass
@@ -154,7 +170,7 @@ class Exclusion:
     n_points: int
     # Hand-drawn outlines from review. When present they decide, and the box is only for drawing.
     shapes: list = field(default_factory=list)
-    source: str = ""              # "review" for the review view's removals, "" for an Exclude region box
+    source: str = ""  # "review" for the review view's removals, "" for an Exclude region box
 
     @property
     def is_removal(self) -> bool:
@@ -165,10 +181,16 @@ class Exclusion:
     @classmethod
     def from_dict(cls, e: dict) -> Exclusion:
         """One `exclusions` entry of a placement file, the same way for every reader."""
-        return cls(id=e["id"], scan=e["scan"], points=[tuple(pt) for pt in e.get("points", [])],
-                   centroid=tuple(e["centroid"]), extent=tuple(e.get("extent", (0.0, 0.0, 0.0))),
-                   n_points=int(e.get("n_points", len(e.get("points", [])))),
-                   shapes=list(e.get("shapes") or []), source=str(e.get("source", "")))
+        return cls(
+            id=e["id"],
+            scan=e["scan"],
+            points=[tuple(pt) for pt in e.get("points", [])],
+            centroid=tuple(e["centroid"]),
+            extent=tuple(e.get("extent", (0.0, 0.0, 0.0))),
+            n_points=int(e.get("n_points", len(e.get("points", [])))),
+            shapes=list(e.get("shapes") or []),
+            source=str(e.get("source", "")),
+        )
 
 
 @dataclass
@@ -191,15 +213,21 @@ def _migrate_old_pin(p: dict, placements: dict[str, Placement], path: str) -> An
         placement = placements[name]
         leveled = np.array([xy[0], xy[1], placement.floor_z])
         raw = leveled @ placement.level_rotation
-        members.append(AnchorMember(
-            scan=name, points=[tuple(float(v) for v in raw)],
-            centroid=tuple(float(v) for v in raw), extent=(0.0, 0.0, 0.0), n_points=1,
-        ))
-    return Anchor(id=f"migrated-{end_a[0]}-{end_b[0]}", members=members,
-                  label="migrated from a point pin, height approximate")
+        members.append(
+            AnchorMember(
+                scan=name,
+                points=[tuple(float(v) for v in raw)],
+                centroid=tuple(float(v) for v in raw),
+                extent=(0.0, 0.0, 0.0),
+                n_points=1,
+            )
+        )
+    return Anchor(
+        id=f"migrated-{end_a[0]}-{end_b[0]}", members=members, label="migrated from a point pin, height approximate"
+    )
 
 
-MAX_LANDMARK_POINTS = 400      # points kept per scan to seed the match; the box decides what is matched
+MAX_LANDMARK_POINTS = 400  # points kept per scan to seed the match; the box decides what is matched
 
 
 def landmark_key(name: str) -> str:
@@ -224,8 +252,15 @@ def anchors_from_landmarks(landmarks: list[dict]) -> list[Anchor]:
             lo = np.min([np.asarray(m["centroid"]) - np.asarray(m.get("extent", (0, 0, 0))) / 2 for m in marks], axis=0)
             hi = np.max([np.asarray(m["centroid"]) + np.asarray(m.get("extent", (0, 0, 0))) / 2 for m in marks], axis=0)
             pts = [tuple(p) for m in marks for p in m.get("points", [])][:MAX_LANDMARK_POINTS]
-            members.append(AnchorMember(scan=scan, points=pts, centroid=tuple((lo + hi) / 2), extent=tuple(hi - lo),
-                                        n_points=int(sum(m.get("n_points", 0) for m in marks))))
+            members.append(
+                AnchorMember(
+                    scan=scan,
+                    points=pts,
+                    centroid=tuple((lo + hi) / 2),
+                    extent=tuple(hi - lo),
+                    n_points=int(sum(m.get("n_points", 0) for m in marks)),
+                )
+            )
         name = next(iter(by_scan.values()))[0]["name"]
         out.append(Anchor(id=f"landmark:{key}", members=members, label=f"landmark: {name}"))
     return out
@@ -235,9 +270,7 @@ def load_placements(path: str) -> LoadedPlacements:
     with open(path) as fh:
         raw = json.load(fh)
     if not is_placement_schema(raw.get("schema")):
-        raise ValueError(
-            f"{path}: expected schema {SCHEMA!r}, found {raw.get('schema')!r}"
-        )
+        raise ValueError(f"{path}: expected schema {SCHEMA!r}, found {raw.get('schema')!r}")
     out = {}
     all_identity = True
     for s in raw.get("scans", []):
@@ -263,14 +296,15 @@ def load_placements(path: str) -> LoadedPlacements:
             "%s: %d anchor(s) saved in the old point-pin format. Converting "
             "each to a 2-member region anchor now; re-save from the workspace to "
             "make this permanent.",
-            path, len(old_pins),
+            path,
+            len(old_pins),
         )
         for p in old_pins:
             migrated = _migrate_old_pin(p, out, path)
             if migrated:
                 anchors.append(migrated)
 
-    anchors += anchors_from_landmarks(raw.get("landmarks", []))      # named in review
+    anchors += anchors_from_landmarks(raw.get("landmarks", []))  # named in review
     exclusions = [Exclusion.from_dict(e) for e in raw.get("exclusions", [])]
 
     return LoadedPlacements(placements=out, anchors=anchors, exclusions=exclusions)
@@ -280,12 +314,13 @@ def load_placements(path: str) -> LoadedPlacements:
 # Named landmarks (marked in review) as boxes in the venue, for the plan-view and 3D drawings.
 # -------------------------------------------------------------------------------------------------------------------
 
+
 @dataclass
 class LandmarkBox:
     name: str
     kind: str
     scan: str
-    corners: np.ndarray        # (8, 3) in the venue: the four bottom corners, then the four top ones
+    corners: np.ndarray  # (8, 3) in the venue: the four bottom corners, then the four top ones
 
 
 def world_boxes(landmarks: list[dict], placements: dict[str, Placement]) -> list[LandmarkBox]:
@@ -296,11 +331,18 @@ def world_boxes(landmarks: list[dict], placements: dict[str, Placement]) -> list
         if p is None or e.get("centroid") is None or not e.get("name"):
             continue
         c, half = np.asarray(e["centroid"], float), np.asarray(e.get("extent", (0, 0, 0)), float) / 2
-        signs = np.array([[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
-                          [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]], float)
+        signs = np.array(
+            [[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1], [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]], float
+        )
         m = p.matrix()
-        out.append(LandmarkBox(name=e["name"], kind=e.get("kind", "other"), scan=e["scan"],
-                               corners=(c + signs * half) @ m[:3, :3].T + m[:3, 3]))
+        out.append(
+            LandmarkBox(
+                name=e["name"],
+                kind=e.get("kind", "other"),
+                scan=e["scan"],
+                corners=(c + signs * half) @ m[:3, :3].T + m[:3, 3],
+            )
+        )
     return out
 
 
@@ -309,5 +351,6 @@ def label_points(boxes: list[LandmarkBox]) -> list[tuple[str, np.ndarray]]:
     groups: dict[str, list[LandmarkBox]] = {}
     for b in boxes:
         groups.setdefault(landmark_key(b.name), []).append(b)
-    return [(f"{g[0].name} ({g[0].kind})", np.mean([b.corners.mean(axis=0) for b in g], axis=0))
-            for g in groups.values()]
+    return [
+        (f"{g[0].name} ({g[0].kind})", np.mean([b.corners.mean(axis=0) for b in g], axis=0)) for g in groups.values()
+    ]

@@ -1,6 +1,7 @@
 """The door and cabinet finder (open_point_stitch/find_panels.py): a closet door set 2.5 cm into a slightly twisted
 wall is found by its step from the wall's own line, an open door leaf standing at an angle is proposed, a suggested
 label's outline selects the panel's points in its scan's raw frame, and the forest runs as stored."""
+
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -32,14 +33,18 @@ def _twisted_wall_with_closet(rng, set_in=0.025, twist_deg=0.6):
 def test_a_closet_door_set_into_a_twisted_wall_is_found_by_its_step():
     rng = np.random.default_rng(1)
     pts = _twisted_wall_with_closet(rng)
-    wall = SimpleNamespace(normal=np.array([0.0, 1.0]), offset=float(np.tan(np.radians(0.6)) * 2.5))   # a whole-wall fit
+    wall = SimpleNamespace(normal=np.array([0.0, 1.0]), offset=float(np.tan(np.radians(0.6)) * 2.5))  # a whole-wall fit
     found = fp.find_closed_doors(pts, [wall], ceiling=2.5)
     assert len(found) == 1, [(p.width, p.bottom, p.top, p.step) for p in found]
     p = found[0]
-    lo, hi = sorted(-a for a in p.along)        # along runs the normal turned +90 degrees: -x for a wall facing +y
+    lo, hi = sorted(-a for a in p.along)  # along runs the normal turned +90 degrees: -x for a wall facing +y
     assert abs(p.step + 0.025) < 0.006, f"step {p.step * 100:.1f} cm, set in 2.5 cm"
-    assert abs(lo - 2.0) <= 0.1 and abs(hi - 2.8) <= 0.1 and abs(p.top - 2.05) <= 0.1 and p.bottom <= 0.1, \
-        (lo, hi, p.bottom, p.top)
+    assert abs(lo - 2.0) <= 0.1 and abs(hi - 2.8) <= 0.1 and abs(p.top - 2.05) <= 0.1 and p.bottom <= 0.1, (
+        lo,
+        hi,
+        p.bottom,
+        p.top,
+    )
     # The same wall flush: nothing.
     assert fp.find_closed_doors(_twisted_wall_with_closet(rng, set_in=0.0), [wall], ceiling=2.5) == []
     print(f"    closet door found {p.step * 100:+.1f} cm from a wall twisted 0.6 degrees, {lo:.2f}-{hi:.2f} m along")
@@ -68,26 +73,49 @@ def test_a_suggested_label_outline_selects_the_panel_in_raw_coordinates():
     rot = np.array([[np.cos(ang), -np.sin(ang), 0], [np.sin(ang), np.cos(ang), 0], [0, 0, 1]])
     shift = np.array([3.0, -1.0, 1.4])
     nv, av = np.array([0.6, 0.8, 0.0]), np.array([-0.8, 0.6, 0.0])
-    loc = rng.uniform([-0.8, -0.15, -0.3], [0.8, 0.15, 2.3], (40000, 3))        # along, out of plane, height
+    loc = rng.uniform([-0.8, -0.15, -0.3], [0.8, 0.15, 2.3], (40000, 3))  # along, out of plane, height
     world = np.outer(loc[:, 0], av) + np.outer(1.5 + loc[:, 1], nv) + np.outer(loc[:, 2], [0, 0, 1])
     raw = (world - shift) @ rot
-    p = fp.Panel("closed door", np.zeros(3), np.array([0.6, 0.8, 0.0]), 0.8, 0.0, 2.0, 0.02, 1.0, np.zeros(0, int),
-                 offset=1.5, along=(-0.4, 0.4))
+    p = fp.Panel(
+        "closed door",
+        np.zeros(3),
+        np.array([0.6, 0.8, 0.0]),
+        0.8,
+        0.0,
+        2.0,
+        0.02,
+        1.0,
+        np.zeros(0, int),
+        offset=1.5,
+        along=(-0.4, 0.4),
+    )
     hit = shape_mask(raw, fp.label_shape(p, (rot, shift)))
     av = av[:2]
-    want = (np.abs(world[:, :2] @ [0.6, 0.8] - 1.5) <= 0.04) & (world[:, :2] @ av >= -0.4) & \
-        (world[:, :2] @ av <= 0.4) & (world[:, 2] >= 0) & (world[:, 2] <= 2.0)
+    want = (
+        (np.abs(world[:, :2] @ [0.6, 0.8] - 1.5) <= 0.04)
+        & (world[:, :2] @ av >= -0.4)
+        & (world[:, :2] @ av <= 0.4)
+        & (world[:, 2] >= 0)
+        & (world[:, 2] <= 2.0)
+    )
     assert want.sum() > 100 and (hit == want).mean() > 0.999, (hit.sum(), want.sum())
     print(f"    outline selects {hit.sum()} of {want.sum()} points of the panel, no others")
 
 
 def test_the_forest_runs_as_stored_and_the_shipped_one_matches_the_code():
-    tree = {"feature": [0, -1, 1, -1, -1], "threshold": [0.5, 0, 2.0, 0, 0], "left": [1, -1, 3, -1, -1],
-            "right": [2, -1, 4, -1, -1], "value": [[0, 0], [1, 0], [0, 0], [0.25, 0.75], [0, 1]]}
+    tree = {
+        "feature": [0, -1, 1, -1, -1],
+        "threshold": [0.5, 0, 2.0, 0, 0],
+        "left": [1, -1, 3, -1, -1],
+        "right": [2, -1, 4, -1, -1],
+        "value": [[0, 0], [1, 0], [0, 0], [0.25, 0.75], [0, 1]],
+    }
     model = {"classes": ["a", "b"], "trees": [tree, {**tree, "value": [[0, 0], [0, 1], [0, 0], [1, 0], [1, 0]]}]}
     got = fp.judge(np.array([[0.0, 9.0], [1.0, 1.0], [1.0, 3.0]]), model)
     assert np.allclose(got, [[0.5, 0.5], [0.625, 0.375], [0.5, 0.5]]), got
     shipped = fp.load_panel_model()
     assert shipped["features"] == list(fp.PANEL_FEATURES) and {"door", "cabinet"} <= set(shipped["classes"])
-    print(f"    forest by hand right; shipped one has {len(shipped['trees'])} trees, held out: "
-          + ", ".join(f"{c} {v['found']:.0%} found" for c, v in shipped["held_out"].items() if c in ("door", "cabinet")))
+    print(
+        f"    forest by hand right; shipped one has {len(shipped['trees'])} trees, held out: "
+        + ", ".join(f"{c} {v['found']:.0%} found" for c, v in shipped["held_out"].items() if c in ("door", "cabinet"))
+    )

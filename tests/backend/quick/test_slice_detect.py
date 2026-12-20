@@ -1,5 +1,6 @@
 """The slice stack (slice_stack.py) and the detectors built on it (slice_detect.py), on synthetic rooms: a soffit, a
 hanging duct, a door into a closet, a window, a curved wall and a pitched vault."""
+
 from __future__ import annotations
 
 
@@ -9,7 +10,7 @@ from open_point_stitch import slice_stack  # noqa: E402
 from open_point_stitch.slice_detect import ceiling_features, curved_walls, openings  # noqa: E402
 
 
-S = 0.03   # point spacing
+S = 0.03  # point spacing
 
 
 def _grid(a0, a1, b0, b1):
@@ -20,7 +21,7 @@ def _grid(a0, a1, b0, b1):
 def _wall_x(x, y0, y1, z0=0.0, z1=3.0, holes=()):
     y, z = _grid(y0, y1, z0, z1)
     keep = np.ones(len(y), bool)
-    for (ya, yb, za, zb) in holes:
+    for ya, yb, za, zb in holes:
         keep &= ~((y > ya) & (y < yb) & (z > za) & (z < zb))
     return np.column_stack([np.full(keep.sum(), x), y[keep], z[keep]])
 
@@ -28,7 +29,7 @@ def _wall_x(x, y0, y1, z0=0.0, z1=3.0, holes=()):
 def _wall_y(y, x0, x1, z0=0.0, z1=3.0, holes=()):
     x, z = _grid(x0, x1, z0, z1)
     keep = np.ones(len(x), bool)
-    for (xa, xb, za, zb) in holes:
+    for xa, xb, za, zb in holes:
         keep &= ~((x > xa) & (x < xb) & (z > za) & (z < zb))
     return np.column_stack([x[keep], np.full(keep.sum(), y), z[keep]])
 
@@ -48,17 +49,22 @@ def _room():
         _flat(0.0, 0, 8, 0, 6),
         _flat(3.0, 0, 8, 0, 5.4),
         _flat(2.6, 0, 8, 5.4, 6),
-        _wall_y(5.4, 0, 8, 2.6, 3.0),                                       # soffit face
+        _wall_y(5.4, 0, 8, 2.6, 3.0),  # soffit face
         _wall_y(0.0, 0, 8, holes=[(3.0, 3.9, -1, 2.1)]),
         _wall_y(6.0, 0, 8, 0, 2.6),
         _wall_x(0.0, 0, 6),
         _wall_x(8.0, 0, 6, holes=[(2.0, 3.2, 0.9, 2.1)]),
         # duct: underside, two sides, top
-        _flat(2.55, 2, 6, 2.9, 3.2), _flat(2.75, 2, 6, 2.9, 3.2),
-        _wall_y(2.9, 2, 6, 2.55, 2.75), _wall_y(3.2, 2, 6, 2.55, 2.75),
+        _flat(2.55, 2, 6, 2.9, 3.2),
+        _flat(2.75, 2, 6, 2.9, 3.2),
+        _wall_y(2.9, 2, 6, 2.55, 2.75),
+        _wall_y(3.2, 2, 6, 2.55, 2.75),
         # closet behind the door: back wall, sides, floor and its own ceiling
-        _wall_y(-0.7, 2.8, 4.1, 0, 2.4), _wall_x(2.8, -0.7, 0, 0, 2.4), _wall_x(4.1, -0.7, 0, 0, 2.4),
-        _flat(0.0, 2.8, 4.1, -0.7, 0), _flat(2.4, 2.8, 4.1, -0.7, 0),
+        _wall_y(-0.7, 2.8, 4.1, 0, 2.4),
+        _wall_x(2.8, -0.7, 0, 0, 2.4),
+        _wall_x(4.1, -0.7, 0, 0, 2.4),
+        _flat(0.0, 2.8, 4.1, -0.7, 0),
+        _flat(2.4, 2.8, 4.1, -0.7, 0),
     ]
     p = np.vstack(parts)
     return p + rng.normal(0, 0.004, p.shape)
@@ -66,11 +72,11 @@ def _room():
 
 def test_stack_profiles():
     st = slice_stack.build(_room())
-    wall = st.profile([-0.05, 3.0]) | st.profile([0.05, 3.0])          # the wall sits on a cell boundary
-    assert wall[st.band_index(0.5):st.band_index(2.5)].all()
+    wall = st.profile([-0.05, 3.0]) | st.profile([0.05, 3.0])  # the wall sits on a cell boundary
+    assert wall[st.band_index(0.5) : st.band_index(2.5)].all()
     middle = st.profile([1.0, 1.0])
     top = st.band_index(3.0)
-    assert middle[0] and middle[top - 1:top + 1].any() and not middle[st.band_index(1.5)]
+    assert middle[0] and middle[top - 1 : top + 1].any() and not middle[st.band_index(1.5)]
 
 
 def test_soffit_and_hanging_duct():
@@ -120,7 +126,7 @@ def test_straight_wall_is_not_curved():
 
 def test_pitched_vault():
     x, y = _grid(0, 8, 0, 6)
-    z = 3.0 + 0.5 * (4 - np.abs(x - 4))            # ridge along y at x = 4, 3 m at the walls, 5 m at the ridge
+    z = 3.0 + 0.5 * (4 - np.abs(x - 4))  # ridge along y at x = 4, 3 m at the walls, 5 m at the ridge
     roof = np.column_stack([x, y, z])
     pts = np.vstack([roof, _flat(0, 0, 8, 0, 6)])
     main, feats = ceiling_features(slice_stack.build(pts))

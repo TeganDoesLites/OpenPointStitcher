@@ -1,13 +1,14 @@
 """The budgets QA holds the code to, in one place: memory per test, and file size. The near-copy ratchet is dupscan.py."""
+
 from __future__ import annotations
 
 import os
 
 import dupscan
 
-MEMORY_BUDGET_MB = 3072          # 15 GB of Docker memory / 3 GB = five tests side by side (qa.py MAX_LANES)
-SOURCE_WARN_LINES = 1000         # a source file longer than this is listed in every QA summary
-TEST_FAIL_LINES = 800            # a test file longer than this fails QA
+MEMORY_BUDGET_MB = 3072  # 15 GB of Docker memory / 3 GB = five tests side by side (qa.py MAX_LANES)
+SOURCE_WARN_LINES = 1000  # a source file longer than this is listed in every QA summary
+TEST_FAIL_LINES = 800  # a test file longer than this fails QA
 
 
 def memory_verdict(used_mb: float, marker) -> str | None:
@@ -15,8 +16,10 @@ def memory_verdict(used_mb: float, marker) -> str | None:
     if marker is not None:
         return None if marker.kwargs.get("reason") else "memory_heavy needs a reason: memory_heavy(reason='...')"
     if used_mb > MEMORY_BUDGET_MB:
-        return (f"used {used_mb:.0f} MB, over the {MEMORY_BUDGET_MB} MB budget. Use less (a dense N x N matrix is the "
-                "usual cause), or mark the test @pytest.mark.memory_heavy(reason='why it needs this much')")
+        return (
+            f"used {used_mb:.0f} MB, over the {MEMORY_BUDGET_MB} MB budget. Use less (a dense N x N matrix is the "
+            "usual cause), or mark the test @pytest.mark.memory_heavy(reason='why it needs this much')"
+        )
     return None
 
 

@@ -1,5 +1,6 @@
 """Re-processing one scan with its removals: the preview is rebuilt without the removed points, cached apart from
 the plain one, and what changed is reported in plain words."""
+
 from __future__ import annotations
 
 import os
@@ -23,7 +24,9 @@ def _write_room_with_sofa(path: str) -> None:
     """A 6 x 4 m room (floor, four walls) with a 2.5 m long, 1 m high sofa back standing across the middle."""
     rng = np.random.default_rng(5)
     parts = box_room_parts(rng)
-    parts.append(np.column_stack([rng.uniform(1.75, 4.25, 6000), 2.0 + rng.normal(0, .004, 6000), rng.uniform(0, 1.0, 6000)]))
+    parts.append(
+        np.column_stack([rng.uniform(1.75, 4.25, 6000), 2.0 + rng.normal(0, 0.004, 6000), rng.uniform(0, 1.0, 6000)])
+    )
     _write_grey(path, np.vstack(parts))
 
 
@@ -34,9 +37,18 @@ def _write_grey(path: str, pts) -> None:
 def _sofa_removal() -> Exclusion:
     """A lasso round the sofa back in plan view (x 1.6 to 4.4 m, y 1.8 to 2.2 m), as the review view stores it."""
     poly = [[160, 820], [440, 820], [440, 780], [160, 780]]
-    return Exclusion.from_dict({"id": "review-1", "scan": "room", "points": [], "centroid": [3, 2, .5],
-                                "extent": [3, .4, 1], "n_points": 0, "source": "review",
-                                "shapes": [{"a": PLAN_A, "b": PLAN_B, "poly": poly}]})
+    return Exclusion.from_dict(
+        {
+            "id": "review-1",
+            "scan": "room",
+            "points": [],
+            "centroid": [3, 2, 0.5],
+            "extent": [3, 0.4, 1],
+            "n_points": 0,
+            "source": "review",
+            "shapes": [{"a": PLAN_A, "b": PLAN_B, "poly": poly}],
+        }
+    )
 
 
 def _walls_near_y2(payload) -> int:
@@ -51,7 +63,7 @@ def test_re_processing_finds_the_walls_again_without_the_removed_points():
         assert _walls_near_y2(plain) == 1, f"the sofa back should be found as a wall first: {plain['walls']}"
         edited, cached = build_workspace.build_scan_payload_cached(path, cache, [_sofa_removal()])
         assert not cached and _walls_near_y2(edited) == 0, edited["walls"]
-        removed = plain["points"] - edited["points"]                  # the sofa, and the floor under it (plan lasso)
+        removed = plain["points"] - edited["points"]  # the sofa, and the floor under it (plan lasso)
         assert 6000 < removed < 6000 + 400, (plain["points"], edited["points"])
         again, cached = build_workspace.build_scan_payload_cached(path, cache, [_sofa_removal()])
         assert cached and again == edited, "the re-processed preview was not served from its own cache"
@@ -72,21 +84,38 @@ def _write_room_with_stairs(path: str) -> None:
     parts = box_room_parts(rng)
     for k in range(8):
         x = 1.0 + 0.25 * k
-        parts.append(np.column_stack([rng.uniform(x, x + 0.25, 1500), rng.uniform(0.5, 1.5, 1500),
-                                      np.full(1500, -0.2 * (k + 1)) + rng.normal(0, .003, 1500)]))
+        parts.append(
+            np.column_stack(
+                [
+                    rng.uniform(x, x + 0.25, 1500),
+                    rng.uniform(0.5, 1.5, 1500),
+                    np.full(1500, -0.2 * (k + 1)) + rng.normal(0, 0.003, 1500),
+                ]
+            )
+        )
     _write_grey(path, np.vstack(parts))
 
 
 def _stairs_mark() -> Exclusion:
     """A plan-view outline round the staircase (x 0.9 to 3.1 m, y 0.4 to 1.6 m)."""
     poly = [[90, 960], [310, 960], [310, 840], [90, 840]]
-    return Exclusion.from_dict({"id": "stairs-1", "scan": "room", "points": [], "centroid": [2, 1, .8],
-                                "extent": [0, 0, 0], "n_points": 0, "source": "stairs",
-                                "shapes": [{"a": PLAN_A, "b": PLAN_B, "poly": poly}]})
+    return Exclusion.from_dict(
+        {
+            "id": "stairs-1",
+            "scan": "room",
+            "points": [],
+            "centroid": [2, 1, 0.8],
+            "extent": [0, 0, 0],
+            "n_points": 0,
+            "source": "stairs",
+            "shapes": [{"a": PLAN_A, "b": PLAN_B, "poly": poly}],
+        }
+    )
 
 
 def test_marked_stairs_stay_in_the_scan_but_are_not_taken_for_floors():
     from open_point_stitch.find_floors_ceilings import without_stairs
+
     with tempfile.TemporaryDirectory() as tmp:
         path, cache = os.path.join(tmp, "room.pts"), os.path.join(tmp, ".workspace_cache")
         _write_room_with_stairs(path)
@@ -105,9 +134,13 @@ def test_marked_stairs_stay_in_the_scan_but_are_not_taken_for_floors():
 
 
 def test_a_scan_is_rebuilt_with_the_removals_it_was_re_processed_with_only():
-    saved = {"scans": [{"name": "room", "reprocessed_with": ["review-1"]}, {"name": "other"}],
-             "exclusions": [vars(_sofa_removal()),
-                            {"id": "review-2", "scan": "room", "points": [], "centroid": [0, 0, 0], "extent": [1, 1, 1]}]}
+    saved = {
+        "scans": [{"name": "room", "reprocessed_with": ["review-1"]}, {"name": "other"}],
+        "exclusions": [
+            vars(_sofa_removal()),
+            {"id": "review-2", "scan": "room", "points": [], "centroid": [0, 0, 0], "extent": [1, 1, 1]},
+        ],
+    }
     got = _reprocessed_exclusions(saved, "room")
     assert [e.id for e in got] == ["review-1"] and got[0].shapes, got
     assert _reprocessed_exclusions(saved, "other") is None

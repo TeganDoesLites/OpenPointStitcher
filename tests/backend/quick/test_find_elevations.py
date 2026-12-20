@@ -1,5 +1,6 @@
 """Tests for find_elevations.py: a wall drawn as an image from two scans, and the shift between the two images.
 Synthetic textured walls with a known shift."""
+
 from __future__ import annotations
 
 
@@ -8,7 +9,7 @@ import numpy as np
 from open_point_stitch.find_elevations import Elevation, match_elevations, render_elevation  # noqa: E402
 
 
-NORMAL, OFFSET = np.array([1.0, 0.0]), 0.0          # the wall is the plane x = 0; along it runs y
+NORMAL, OFFSET = np.array([1.0, 0.0]), 0.0  # the wall is the plane x = 0; along it runs y
 A_RANGE, H_RANGE = (-1.0, 9.0), (-0.5, 4.0)
 
 
@@ -16,7 +17,10 @@ def _texture(seed: int):
     """A wall's colour as a function of (along, height): soft blobs and a few sharp-edged panels, like real paint and posters."""
     rng = np.random.default_rng(seed)
     blobs = [(rng.uniform(0, 8), rng.uniform(0, 3), rng.uniform(0.05, 0.3), rng.uniform(-0.4, 0.4)) for _ in range(90)]
-    panels = [(rng.uniform(0, 7.5), rng.uniform(0, 2.5), rng.uniform(0.2, 0.7), rng.uniform(0.2, 0.7), rng.uniform(-0.3, 0.3)) for _ in range(25)]
+    panels = [
+        (rng.uniform(0, 7.5), rng.uniform(0, 2.5), rng.uniform(0.2, 0.7), rng.uniform(0.2, 0.7), rng.uniform(-0.3, 0.3))
+        for _ in range(25)
+    ]
 
     def gray(a, h):
         g = np.full(a.shape, 0.5)
@@ -25,6 +29,7 @@ def _texture(seed: int):
         for pa, ph, w, hh, amp in panels:
             g += amp * ((a >= pa) & (a < pa + w) & (h >= ph) & (h < ph + hh))
         return np.clip(g, 0, 1)
+
     return gray
 
 
@@ -77,7 +82,7 @@ def test_a_blank_wall_and_two_different_walls_give_no_shift():
 def test_too_little_wall_seen_is_not_drawn_and_mixed_pixel_sizes_are_refused():
     pts, col = _wall()
     assert render_elevation(pts[:100], col[:100], NORMAL, OFFSET, A_RANGE, H_RANGE) is None
-    far = pts + np.array([5.0, 0.0, 0.0])                                    # nothing near the plane
+    far = pts + np.array([5.0, 0.0, 0.0])  # nothing near the plane
     assert render_elevation(far, col, NORMAL, OFFSET, A_RANGE, H_RANGE) is None
     a = _elev(pts, col)
     b = Elevation(image=a.image, covered=a.covered, a0=a.a0, h1=a.h1, res=a.res * 2)

@@ -1,4 +1,5 @@
 """Browser tests: The scan list: selecting, naming, colouring and ordering scans."""
+
 from __future__ import annotations
 
 import json
@@ -52,9 +53,7 @@ def test_scan_alias_persists(page):
 
     saved = call(f"{WORKSPACE_URL}/api/placement", "GET", timeout=10)
     saved_scan = next(s for s in saved["scans"] if s["name"] == real_name)
-    assert saved_scan.get("alias") == alias, (
-        f"server saved alias={saved_scan.get('alias')!r}, expected {alias!r}"
-    )
+    assert saved_scan.get("alias") == alias, f"server saved alias={saved_scan.get('alias')!r}, expected {alias!r}"
     assert saved_scan["name"] == real_name, (
         "the alias overwrote the real file name in the saved placement - "
         "exports and reports must keep naming the real file"
@@ -101,8 +100,10 @@ def test_scan_display_colour_persists_and_stays_out_of_export(page):
     assert reloaded_col == [0x33, 0x99, 0xFF], (
         f"after reload, s.col={reloaded_col!r}, expected the picked colour to survive"
     )
-    print(f"    picked {chosen_hex!r} -> s.col={got_col!r}, survives Save+reload, "
-          f"absent as a real-colour field in the saved file")
+    print(
+        f"    picked {chosen_hex!r} -> s.col={got_col!r}, survives Save+reload, "
+        f"absent as a real-colour field in the saved file"
+    )
 
 
 def test_a_scan_dragged_to_the_top_is_the_reference_after_a_reload(page, project_file):
@@ -117,9 +118,17 @@ def test_a_scan_dragged_to_the_top_is_the_reference_after_a_reload(page, project
     _save(page)
     assert project_file.read().get("reference_scan") == second, "the save did not record the reference scan"
     sent = []
-    page.route("**/api/jobs", lambda route: (sent.append(route.request.post_data_json),
-                                             route.fulfill(status=500, json={"error": "not run in this test"}))
-               if route.request.method == "POST" else route.continue_())
+    page.route(
+        "**/api/jobs",
+        lambda route: (
+            (
+                sent.append(route.request.post_data_json),
+                route.fulfill(status=500, json={"error": "not run in this test"}),
+            )
+            if route.request.method == "POST"
+            else route.continue_()
+        ),
+    )
     _pick_run(page, "align_auto_seeded")
     _press_run(page)
     page.wait_for_function("() => /not run in this test/.test($('out').value)", timeout=30_000)
@@ -127,7 +136,9 @@ def test_a_scan_dragged_to_the_top_is_the_reference_after_a_reload(page, project
     assert sent and sent[-1].get("reference_scan") == second, f"the run was not told the reference scan: {sent}"
     _goto(page)
     page.wait_for_function(f"() => S.length && S[drawOrder[0]].name === {json.dumps(second)}", timeout=30_000)
-    print(f"    dragged {second!r} to the top, star moved, saved and sent as reference_scan, back on top after a reload")
+    print(
+        f"    dragged {second!r} to the top, star moved, saved and sent as reference_scan, back on top after a reload"
+    )
 
 
 def test_sidebar_selection_controls_icons_and_majority_rule(page):
@@ -188,5 +199,7 @@ def test_sidebar_selection_controls_icons_and_majority_rule(page):
     assert locks == [False, False, False], (
         f"majority of the selection was locked, so the action should unlock all three, got {locks}"
     )
-    print("    select all/none visible in the sidebar, empty-space deselect, SVG icons "
-          "with names, and lock by majority rule")
+    print(
+        "    select all/none visible in the sidebar, empty-space deselect, SVG icons "
+        "with names, and lock by majority rule"
+    )

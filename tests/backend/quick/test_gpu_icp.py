@@ -1,6 +1,7 @@
 """Tests for the GPU ICP (align_gpu.py) and the screen-then-confirm path in register_pair: it agrees with the
 CPU ICP, gives the same answer every run, takes the card's answer (or the CPU's when asked to double-check), and
 falls back to the CPU when there is no GPU or it fails. Tests that need a GPU skip without one."""
+
 from __future__ import annotations
 
 
@@ -24,6 +25,7 @@ pytestmark = pytest.mark.gpu
 def _card() -> bool:
     try:
         from open_point_stitch.limits import gpu_status
+
         return bool(gpu_status()["gpu_usable"])
     except Exception:  # noqa: BLE001
         return False
@@ -44,7 +46,7 @@ def _turned(yaw_deg, shift):
     return m
 
 
-OFF = _turned(0.0, (0.12, -0.05, 0.0))                             # a placement that is a little off
+OFF = _turned(0.0, (0.12, -0.05, 0.0))  # a placement that is a little off
 
 
 def _room(rng, n=7000):
@@ -62,14 +64,23 @@ def _pair(shift=(0.25, -0.15, 0.0), yaw_deg=2.0):
     pts = _room(np.random.default_rng(5))
     moved = pts @ yaw_matrix3(yaw_deg).T + np.array(shift)
     cfg = PipelineConfig()
-    return (preprocess_scan(Scan(name="A", path="A.pts", points=pts), 0, cfg),
-            preprocess_scan(Scan(name="B", path="B.pts", points=moved), 1, cfg), cfg)
+    return (
+        preprocess_scan(Scan(name="A", path="A.pts", points=pts), 0, cfg),
+        preprocess_scan(Scan(name="B", path="B.pts", points=moved), 1, cfg),
+        cfg,
+    )
 
 
 def _cpu_icp(a, b, init, dist, cfg):
     reg = o3d.pipelines.registration
-    r = reg.registration_icp(a.down, b.down, dist, init, reg.TransformationEstimationPointToPlane(),
-                             reg.ICPConvergenceCriteria(max_iteration=cfg.icp_max_iteration))
+    r = reg.registration_icp(
+        a.down,
+        b.down,
+        dist,
+        init,
+        reg.TransformationEstimationPointToPlane(),
+        reg.ICPConvergenceCriteria(max_iteration=cfg.icp_max_iteration),
+    )
     return np.asarray(r.transformation), float(r.fitness), float(r.inlier_rmse)
 
 
@@ -77,6 +88,7 @@ def test_the_gpu_icp_agrees_with_the_cpu_icp():
     if _no_card():
         return
     from open_point_stitch.align_gpu import cloud_for, icp_point_to_plane
+
     a, b, cfg = _pair()
     init = np.eye(4)
     for dist in (0.3, 0.1, 0.04):
@@ -93,6 +105,7 @@ def test_a_batch_gives_each_start_the_answer_it_would_get_alone_and_repeats_exac
     if _no_card():
         return
     from open_point_stitch.align_gpu import cloud_for, icp_point_to_plane, icp_point_to_plane_batch
+
     a, b, cfg = _pair()
     cs, ct = cloud_for(a), cloud_for(b)
     starts = [np.eye(4)]
@@ -104,7 +117,9 @@ def test_a_batch_gives_each_start_the_answer_it_would_get_alone_and_repeats_exac
         assert np.array_equal(x[0], y[0]) and x[1] == y[1], "the GPU ICP did not repeat exactly"
     for start, got in zip(starts, once):
         alone = icp_point_to_plane(cs, ct, start, 0.1, cfg.icp_max_iteration)
-        assert np.abs(alone[0] - got[0]).max() < 1e-5 and abs(alone[1] - got[1]) < 1e-6, "a batch changed a start's answer"
+        assert np.abs(alone[0] - got[0]).max() < 1e-5 and abs(alone[1] - got[1]) < 1e-6, (
+            "a batch changed a start's answer"
+        )
 
 
 def test_the_full_gpu_ladder_weights_pairings_the_way_the_cpu_ladder_does():
@@ -115,6 +130,7 @@ def test_the_full_gpu_ladder_weights_pairings_the_way_the_cpu_ladder_does():
     import dataclasses
     from open_point_stitch.align_gpu import ladder_batch
     from open_point_stitch.align_pair import fine_register_ladder
+
     a, b, cfg = _pair()
     off = OFF
     for kw, tol_cm in (({"thickness_trust": True}, 1e-6), ({"thickness_trust": True, "midair_trust": True}, 1e-6)):
@@ -154,7 +170,7 @@ def test_the_screen_and_confirm_path_returns_the_cpus_answer_for_its_winner():
     cpu = _run(a, b, cfg, off)
     gpu = _run(a, b, PipelineConfig(use_gpu_ladder=True, gpu_cpu_check=True), off)
     align_pair._gpu_ready, real_ready = (lambda: False), align_pair._gpu_ready
-    try:                                                          # the same check with the card gone after the screen
+    try:  # the same check with the card gone after the screen
         on_cpu = align_pair._careful_ladders(a, b, [off], cfg)[0][0]
     finally:
         align_pair._gpu_ready = real_ready
@@ -162,7 +178,9 @@ def test_the_screen_and_confirm_path_returns_the_cpus_answer_for_its_winner():
     assert np.linalg.norm(on_card[:3, 3] - on_cpu[:3, 3]) < 1e-8, "the full ladder differs between card and CPU"
     assert gpu.gpu_screened is True and gpu.gpu_verified >= 1, (gpu.gpu_screened, gpu.gpu_verified)
     assert gpu.accepted == cpu.accepted and gpu.method == cpu.method, (gpu.method, cpu.method)
-    assert np.linalg.norm(gpu.transform[:3, 3] - cpu.transform[:3, 3]) < 0.01, "the confirmed winner is not the CPU's answer"
+    assert np.linalg.norm(gpu.transform[:3, 3] - cpu.transform[:3, 3]) < 0.01, (
+        "the confirmed winner is not the CPU's answer"
+    )
     assert gpu.gpu_vs_cpu_cm is not None and gpu.gpu_vs_cpu_cm < 5.0, gpu.gpu_vs_cpu_cm
     row = gpu.as_row()
     assert row["gpu_screened"] is True and row["gpu_verified"] == gpu.gpu_verified
@@ -173,6 +191,7 @@ def test_the_from_scratch_gpu_pipeline_finds_a_synthetic_pair():
     if _no_card():
         return
     from open_point_stitch.align_gpu import prepare_all_gpu, register_pair_cuda_gated
+
     a, b, cfg = _pair(shift=(0.6, -0.4, 0.0), yaw_deg=20.0)
     ga, gb = prepare_all_gpu([a, b], cfg)
     r = register_pair_cuda_gated(a, b, ga, gb, cfg)
@@ -195,7 +214,9 @@ def test_with_no_card_the_pair_runs_wholly_on_the_cpu():
     finally:
         align_pair._gpu_ready = real
     assert got.gpu_screened is None and got.gpu_verified is None
-    assert np.abs(got.transform - cpu.transform).max() < 1e-9 and got.fitness == cpu.fitness, "no card must mean the CPU answer"
+    assert np.abs(got.transform - cpu.transform).max() < 1e-9 and got.fitness == cpu.fitness, (
+        "no card must mean the CPU answer"
+    )
 
 
 def test_a_gpu_failure_falls_back_to_the_cpu_instead_of_failing_the_pair():
@@ -203,17 +224,21 @@ def test_a_gpu_failure_falls_back_to_the_cpu_instead_of_failing_the_pair():
     off = OFF
     cpu = _run(a, b, cfg, off)
     import open_point_stitch.align_gpu as icp_gpu
+
     real_ready, real_ladder = align_pair._gpu_ready, icp_gpu.ladder_batch
     align_pair._gpu_ready = lambda: True
 
     def boom(*args, **kwargs):
         raise RuntimeError("the card went away")
+
     icp_gpu.ladder_batch = boom
     try:
         got = _run(a, b, PipelineConfig(use_gpu_ladder=True), off)
     finally:
         align_pair._gpu_ready, icp_gpu.ladder_batch = real_ready, real_ladder
-    assert got.gpu_screened is None and np.abs(got.transform - cpu.transform).max() < 1e-9, "a GPU error must fall back to the CPU answer"
+    assert got.gpu_screened is None and np.abs(got.transform - cpu.transform).max() < 1e-9, (
+        "a GPU error must fall back to the CPU answer"
+    )
 
 
 def test_a_full_card_sends_each_pair_to_the_cpu_until_it_frees_up():
@@ -221,13 +246,19 @@ def test_a_full_card_sends_each_pair_to_the_cpu_until_it_frees_up():
     off = OFF
     cpu = _run(a, b, cfg, off)
     from open_point_stitch import limits
+
     real_ready, real_full = align_pair._gpu_ready, limits.card_too_full
     align_pair._gpu_ready = lambda: True
     asked, card = [], {"full": True}
 
     def full(needs_gb):
         asked.append(needs_gb)
-        return "the graphics card is nearly full (9.9 of 10.2 GB in use, most likely by another program)" if card["full"] else ""
+        return (
+            "the graphics card is nearly full (9.9 of 10.2 GB in use, most likely by another program)"
+            if card["full"]
+            else ""
+        )
+
     limits.card_too_full = full
     try:
         align_pair.reset_gpu_stop()
@@ -249,6 +280,7 @@ def test_a_full_card_sends_each_pair_to_the_cpu_until_it_frees_up():
 
 def test_the_card_check_says_nothing_when_the_card_cannot_be_read_or_has_room():
     from open_point_stitch import limits
+
     real = limits.card_memory
     try:
         limits.card_memory = lambda: None
@@ -263,6 +295,7 @@ def test_the_card_check_says_nothing_when_the_card_cannot_be_read_or_has_room():
 
 def test_a_real_card_reports_its_memory_for_every_program_on_it():
     from open_point_stitch.limits import card_memory
+
     if _no_card():
         return
     mem = card_memory()
@@ -276,6 +309,7 @@ def test_the_gpu_ladder_is_off_unless_asked_for():
 def test_a_visible_card_that_cannot_run_the_gpu_code_is_not_usable():
     # e.g. a GTX 1060 under this build: visible, but no kernel for it
     from open_point_stitch import limits
+
     cuda = o3d.core.cuda
     real = (cuda.is_available, cuda.device_count, limits._cuda_kernel_runs)
     cuda.is_available, cuda.device_count = (lambda: True), (lambda: 1)
@@ -292,6 +326,7 @@ def test_a_visible_card_that_cannot_run_the_gpu_code_is_not_usable():
 
 def test_a_real_visible_card_passes_the_kernel_check():
     from open_point_stitch.limits import gpu_status
+
     st = gpu_status()
     if not st["cuda_device_available"]:
         print("    SKIP: no CUDA device visible here")

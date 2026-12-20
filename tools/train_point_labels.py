@@ -9,6 +9,7 @@ learned: their points are whatever is seen through them. Classes with too few la
 is any label named with --skip. Reading a scan, it lists labels whose points sit at an unlikely height (a floor at the
 ceiling, say: drawn from above without slicing the ceiling off), so they can be fixed or skipped. Needs
 scikit-learn, which the image has; running the result needs numpy only."""
+
 from __future__ import annotations
 
 import argparse
@@ -27,8 +28,8 @@ sys.path.insert(0, ROOT)
 from open_point_stitch import point_labels as pl  # noqa: E402
 
 OPENINGS = {"doorway", "window"}
-MIN_CLASS_POINTS = 2000        # thinned points across all scans: fewer and the class is left out
-PER_CLASS_PER_SCAN = 4000      # training sample cap, so walls and floors do not drown the rest
+MIN_CLASS_POINTS = 2000  # thinned points across all scans: fewer and the class is left out
+PER_CLASS_PER_SCAN = 4000  # training sample cap, so walls and floors do not drown the rest
 
 
 def scan_table(project: str, work: str, skip=frozenset()) -> list[dict]:
@@ -42,27 +43,50 @@ def scan_table(project: str, work: str, skip=frozenset()) -> list[dict]:
     scans = {s["name"]: s for s in placement["scans"]}
     out = []
     for name in sorted({lab["scan"] for lab in placement.get("labels", [])}):
-        mine = [lab for lab in placement["labels"]
-                if lab["scan"] == name and lab["cls"] not in OPENINGS and lab["id"] not in skip
-                and lab.get("source", "label") == "label"]          # suggestions count once kept in review
+        mine = [
+            lab
+            for lab in placement["labels"]
+            if lab["scan"] == name
+            and lab["cls"] not in OPENINGS
+            and lab["id"] not in skip
+            and lab.get("source", "label") == "label"
+        ]  # suggestions count once kept in review
         s = scans.get(name)
         path = os.path.join(project, "scans-raw", name + ".pts")
         if s is None or not os.path.exists(path):
             print(f"  skipped {name}: not in the project's scans")
             continue
-        key = hashlib.sha256(json.dumps([mine, s.get("level_rotation"), s.get("floor_z_local_m"), pl.FEATURES,
-                                         pl.VOXEL_M, os.path.getsize(path)], sort_keys=True).encode()).hexdigest()[:16]
+        key = hashlib.sha256(
+            json.dumps(
+                [
+                    mine,
+                    s.get("level_rotation"),
+                    s.get("floor_z_local_m"),
+                    pl.FEATURES,
+                    pl.VOXEL_M,
+                    os.path.getsize(path),
+                ],
+                sort_keys=True,
+            ).encode()
+        ).hexdigest()[:16]
         cache = os.path.join(work, f"{key}.npz")
         if os.path.exists(cache):
             z = np.load(cache, allow_pickle=False)
-            out.append({"scan": name, "project": os.path.basename(project), "x": z["x"], "y": z["y"].tolist(),
-                        "classes": z["classes"].tolist()})
+            out.append(
+                {
+                    "scan": name,
+                    "project": os.path.basename(project),
+                    "x": z["x"],
+                    "y": z["y"].tolist(),
+                    "classes": z["classes"].tolist(),
+                }
+            )
             continue
         scan = read_pts(path)
         height = levelled_points(scan.points, s["level_rotation"], s.get("floor_z_local_m"))[:, 2]
         names = []
         label = np.full(scan.n_points, -1)
-        for lab in mine:                              # drawn order: the last label over a point wins
+        for lab in mine:  # drawn order: the last label over a point wins
             if lab["cls"] not in names:
                 names.append(lab["cls"])
             hit = np.zeros(scan.n_points, bool)
@@ -81,6 +105,7 @@ def scan_table(project: str, work: str, skip=frozenset()) -> list[dict]:
 def thinned_features(scan, s: dict):
     """(kept point index, their levelled points, their features) for one scan and its placement entry s."""
     from open_point_stitch.lib.poses import levelled_points
+
     keep, _ = pl.thin(scan.points)
     lev = levelled_points(scan.points[keep], s["level_rotation"], s.get("floor_z_local_m"))
     return keep, lev, pl.features(lev, None if scan.colors is None else scan.colors[keep], scan.points[keep])
@@ -93,10 +118,15 @@ def _check_height(scan: str, lab: dict, h) -> None:
         return
     low, high = float((h < 0.3).mean()), float((h > 2.1).mean())
     cls = lab["cls"]
-    if (cls == "floor" and high > 0.5) or (cls == "ceiling" and low > 0.5) or \
-            (cls not in ("floor", "ceiling", "hanging") and low + high > 0.8):
-        print(f"  CHECK {scan}: label {lab['id']} '{cls}' has {len(h):,} points, {low:.0%} at floor height and "
-              f"{high:.0%} at ceiling height (skip it with --skip {lab['id']})")
+    if (
+        (cls == "floor" and high > 0.5)
+        or (cls == "ceiling" and low > 0.5)
+        or (cls not in ("floor", "ceiling", "hanging") and low + high > 0.8)
+    ):
+        print(
+            f"  CHECK {scan}: label {lab['id']} '{cls}' has {len(h):,} points, {low:.0%} at floor height and "
+            f"{high:.0%} at ceiling height (skip it with --skip {lab['id']})"
+        )
 
 
 def _sample(tables, classes, rng):
@@ -114,14 +144,26 @@ def _sample(tables, classes, rng):
 
 def _fit(x, y, hidden, seed):
     from sklearn.neural_network import MLPClassifier
+
     mean, scale = x.mean(axis=0), x.std(axis=0)
     scale[scale < 1e-9] = 1.0
-    net = MLPClassifier(hidden_layer_sizes=hidden, alpha=1e-3, batch_size=512, learning_rate_init=2e-3,
-                        max_iter=60, early_stopping=True, n_iter_no_change=6, random_state=seed)
+    net = MLPClassifier(
+        hidden_layer_sizes=hidden,
+        alpha=1e-3,
+        batch_size=512,
+        learning_rate_init=2e-3,
+        max_iter=60,
+        early_stopping=True,
+        n_iter_no_change=6,
+        random_state=seed,
+    )
     net.fit((x - mean) / scale, y)
-    return {"mean": mean.tolist(), "scale": scale.tolist(),
-            "layers": [[w.tolist(), b.tolist()] for w, b in zip(net.coefs_, net.intercepts_)],
-            "fitted_classes": net.classes_.tolist()}
+    return {
+        "mean": mean.tolist(),
+        "scale": scale.tolist(),
+        "layers": [[w.tolist(), b.tolist()] for w, b in zip(net.coefs_, net.intercepts_)],
+        "fitted_classes": net.classes_.tolist(),
+    }
 
 
 def _predict(model, x, n_classes):
@@ -144,11 +186,19 @@ def report(conf: np.ndarray, classes: list[str]) -> dict:
     acc = tp.sum() / conf.sum()
     miou = float(np.nanmean([r["iou"] for r in rows.values()]))
     print(f"  overall: {acc:.1%} of labelled points right, mean IoU {miou:.2f}")
-    print("  (found: share of the class's points the network called that class; right: share of the points it "
-          "called that class that are)")
+    print(
+        "  (found: share of the class's points the network called that class; right: share of the points it "
+        "called that class that are)"
+    )
     worst = np.argsort(-(conf - np.diag(np.diag(conf))).ravel())[:6]
-    print("  commonest mix-ups: " + ", ".join(f"{classes[k // len(classes)]} called {classes[k % len(classes)]} "
-                                               f"{conf.ravel()[k]:,}" for k in worst if conf.ravel()[k]))
+    print(
+        "  commonest mix-ups: "
+        + ", ".join(
+            f"{classes[k // len(classes)]} called {classes[k % len(classes)]} {conf.ravel()[k]:,}"
+            for k in worst
+            if conf.ravel()[k]
+        )
+    )
     return {"accuracy": float(acc), "mean_iou": miou, "classes": rows}
 
 
@@ -180,7 +230,7 @@ def main() -> int:
     for t in tables:
         y = np.asarray(t["y"])
         local = np.array([classes.index(c) if c in classes else -1 for c in t["classes"]] + [-1])
-        t["y_global"] = local[y]                       # y == -1 indexes the trailing -1
+        t["y_global"] = local[y]  # y == -1 indexes the trailing -1
     print(f"\nclasses: {', '.join(f'{c} {counts[c]:,}' for c in classes)}")
     if dropped:
         print(f"left out, too few points (under {MIN_CLASS_POINTS:,}): {dropped}")
@@ -192,7 +242,7 @@ def main() -> int:
         per_scan = {}
         for i, t in enumerate(tables):
             rng = np.random.default_rng(args.seed)
-            x, y = _sample(tables[:i] + tables[i + 1:], classes, rng)
+            x, y = _sample(tables[:i] + tables[i + 1 :], classes, rng)
             model = _fit(x, y, hidden, args.seed)
             lab = t["y_global"] >= 0
             got = _predict(model, t["x"][lab], len(classes))
@@ -208,13 +258,19 @@ def main() -> int:
     rng = np.random.default_rng(args.seed)
     x, y = _sample(tables, classes, rng)
     model = _fit(x, y, hidden, args.seed)
-    model.update({
-        "features": list(pl.FEATURES), "classes": classes, "voxel_m": pl.VOXEL_M,
-        "trained": datetime.date.today().isoformat(),
-        "trained_on": sorted({f"{t['project']}: {t['scan']}" for t in tables}),
-        "training_points": int(len(y)), "left_out": dropped, "skipped_labels": sorted(args.skip),
-        "held_out_test": holdout,
-    })
+    model.update(
+        {
+            "features": list(pl.FEATURES),
+            "classes": classes,
+            "voxel_m": pl.VOXEL_M,
+            "trained": datetime.date.today().isoformat(),
+            "trained_on": sorted({f"{t['project']}: {t['scan']}" for t in tables}),
+            "training_points": int(len(y)),
+            "left_out": dropped,
+            "skipped_labels": sorted(args.skip),
+            "held_out_test": holdout,
+        }
+    )
     # Every class keeps its own output: fitted_classes maps the net's outputs onto classes.
     if model["fitted_classes"] != list(range(len(classes))):
         raise SystemExit(f"a class had no training points: {model['fitted_classes']}")

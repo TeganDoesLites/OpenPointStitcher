@@ -1,4 +1,5 @@
 """Every test in this folder is a slow test: whole registrations on real or generated venues."""
+
 import pytest
 from folders import mark_folder
 

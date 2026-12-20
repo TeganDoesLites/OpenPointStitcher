@@ -1,5 +1,6 @@
 """Tests for find_landmarks.py: clustering the points no plane explains into things, matching things between scans
 by their separations, the end-to-end candidate from two synthetic scans, and that the option is off by default."""
+
 from __future__ import annotations
 
 
@@ -9,8 +10,12 @@ import open3d as o3d
 from open_point_stitch import align_pair  # noqa: E402
 from open_point_stitch.config import PipelineConfig  # noqa: E402
 from open_point_stitch.find_landmarks import (  # noqa: E402
-    Landmark, find_landmarks, landmark_candidates, match_landmarks,
-    build_scan_landmarks, _organic_fraction,
+    Landmark,
+    find_landmarks,
+    landmark_candidates,
+    match_landmarks,
+    build_scan_landmarks,
+    _organic_fraction,
 )
 from open_point_stitch.find_surfaces import ScanFeatures  # noqa: E402
 from open_point_stitch.prepare import preprocess_scan  # noqa: E402
@@ -31,9 +36,12 @@ def _blob(rng, centre, spread, n, h0, h1):
 
 def test_separate_things_become_separate_landmarks_and_noise_is_ignored():
     rng = np.random.default_rng(1)
-    parts = [_blob(rng, (2.0, 3.0), 0.12, 300, 0.2, 1.4), _blob(rng, (6.0, 1.0), 0.25, 500, 0.3, 1.0),
-             _blob(rng, (9.0, 7.0), 0.10, 200, 0.2, 2.0)]
-    lone = (rng.uniform(0, 10, (30, 2)), rng.uniform(0.3, 1.5, 30))                    # scattered single points
+    parts = [
+        _blob(rng, (2.0, 3.0), 0.12, 300, 0.2, 1.4),
+        _blob(rng, (6.0, 1.0), 0.25, 500, 0.3, 1.0),
+        _blob(rng, (9.0, 7.0), 0.10, 200, 0.2, 2.0),
+    ]
+    lone = (rng.uniform(0, 10, (30, 2)), rng.uniform(0.3, 1.5, 30))  # scattered single points
     xy = np.vstack([p[0] for p in parts] + [lone[0]])
     h = np.concatenate([p[1] for p in parts] + [lone[1]])
     found = find_landmarks(xy, h)
@@ -46,8 +54,8 @@ def test_separate_things_become_separate_landmarks_and_noise_is_ignored():
 
 def test_things_off_the_floor_range_or_far_too_big_are_not_landmarks():
     rng = np.random.default_rng(2)
-    floor_bits = _blob(rng, (1.0, 1.0), 0.2, 400, 0.0, 0.05)                           # on the floor: not a thing
-    ceiling_bits = _blob(rng, (4.0, 4.0), 0.2, 400, 2.9, 3.4)                          # up at the ceiling
+    floor_bits = _blob(rng, (1.0, 1.0), 0.2, 400, 0.0, 0.05)  # on the floor: not a thing
+    ceiling_bits = _blob(rng, (4.0, 4.0), 0.2, 400, 2.9, 3.4)  # up at the ceiling
     long_run = (np.column_stack([np.linspace(0, 12, 900), rng.normal(0, 0.05, 900)]), rng.uniform(0.3, 1.0, 900))
     xy = np.vstack([floor_bits[0], ceiling_bits[0], long_run[0]])
     h = np.concatenate([floor_bits[1], ceiling_bits[1], long_run[1]])
@@ -55,14 +63,32 @@ def test_things_off_the_floor_range_or_far_too_big_are_not_landmarks():
 
 
 def _lm(x, y, top=1.2, base=0.1, length=0.8, width=0.5):
-    return Landmark(xy=np.array([x, y], dtype=float), h=(top + base) / 2, length=length, width=width, top=top, base=base,
-                    n_points=100, brightness=0.0, weight=float(np.log1p(100)))
+    return Landmark(
+        xy=np.array([x, y], dtype=float),
+        h=(top + base) / 2,
+        length=length,
+        width=width,
+        top=top,
+        base=base,
+        n_points=100,
+        brightness=0.0,
+        weight=float(np.log1p(100)),
+    )
 
 
 def _arrangement():
     """Eight things with a lopsided layout, so it looks different turned round and in a mirror."""
     pos = [(1.0, 1.0), (3.0, 2.6), (6.6, 0.4), (1.8, 5.7), (5.0, 4.1), (9.2, 3.4), (6.1, 8.3), (0.6, 9.2)]
-    sizes = [(0.8, 0.5, 1.2), (1.5, 0.6, 0.9), (0.6, 0.6, 1.6), (1.0, 0.7, 1.0), (2.0, 0.8, 1.1), (0.7, 0.5, 1.4), (1.2, 0.9, 0.8), (0.9, 0.6, 1.3)]
+    sizes = [
+        (0.8, 0.5, 1.2),
+        (1.5, 0.6, 0.9),
+        (0.6, 0.6, 1.6),
+        (1.0, 0.7, 1.0),
+        (2.0, 0.8, 1.1),
+        (0.7, 0.5, 1.4),
+        (1.2, 0.9, 0.8),
+        (0.9, 0.6, 1.3),
+    ]
     return [_lm(x, y, top=t, length=l, width=w) for (x, y), (l, w, t) in zip(pos, sizes)]
 
 
@@ -75,7 +101,11 @@ def _moved(lms, yaw_deg, shift, noise=0.05, seed=3):
 
 def test_a_known_pose_is_recovered_with_noise_extra_things_and_missing_things():
     src = _arrangement()
-    tgt = _moved(src[:6], 37.0, np.array([4.0, -3.0])) + [_lm(11.0, 2.0, top=1.5), _lm(-2.0, 6.5, top=0.7, length=1.6), _lm(4.0, 12.0, top=1.0)]
+    tgt = _moved(src[:6], 37.0, np.array([4.0, -3.0])) + [
+        _lm(11.0, 2.0, top=1.5),
+        _lm(-2.0, 6.5, top=0.7, length=1.6),
+        _lm(4.0, 12.0, top=1.0),
+    ]
     matches = match_landmarks(src, tgt)
     assert matches, "nothing matched"
     best = matches[0]
@@ -111,8 +141,10 @@ def test_too_few_things_says_nothing():
 def _scene(rng):
     """A floor, two walls and spheres (curved, so no plane strips them) at lopsided places. Surfaces are jittered a few mm
     like a real scan: a perfect lattice at exactly the voxel size stalls Open3D's normal orientation."""
+
     def jitter(p):
         return p + rng.normal(0, 0.004, p.shape)
+
     fx, fy = np.meshgrid(np.arange(0, 14, 0.07), np.arange(0, 10, 0.07))
     floor = jitter(np.column_stack([fx.ravel(), fy.ravel(), np.zeros(fx.size)]))
     wy, wz = np.meshgrid(np.arange(0, 10, 0.07), np.arange(0, 3, 0.07))
@@ -120,8 +152,15 @@ def _scene(rng):
     wx, wz2 = np.meshgrid(np.arange(0, 14, 0.07), np.arange(0, 3, 0.07))
     wall_y = jitter(np.column_stack([wx.ravel(), np.zeros(wx.size), wz2.ravel()]))
     spheres = []
-    for (cx, cy, cz, r) in [(3.0, 2.5, 0.8, 0.45), (7.5, 2.0, 1.2, 0.6), (11.0, 4.0, 0.7, 0.35), (4.5, 6.5, 1.0, 0.5),
-                            (9.0, 7.5, 1.5, 0.7), (12.5, 8.5, 0.9, 0.4), (6.0, 4.5, 0.6, 0.3)]:
+    for cx, cy, cz, r in [
+        (3.0, 2.5, 0.8, 0.45),
+        (7.5, 2.0, 1.2, 0.6),
+        (11.0, 4.0, 0.7, 0.35),
+        (4.5, 6.5, 1.0, 0.5),
+        (9.0, 7.5, 1.5, 0.7),
+        (12.5, 8.5, 0.9, 0.4),
+        (6.0, 4.5, 0.6, 0.3),
+    ]:
         v = rng.normal(size=(1500, 3))
         v /= np.linalg.norm(v, axis=1)[:, None]
         spheres.append(np.array([cx, cy, cz]) + r * v)
@@ -133,9 +172,12 @@ def test_two_synthetic_scans_of_a_room_with_things_in_it_give_the_true_pose_as_a
     a = _scene(rng)
     yaw, t = np.radians(33.0), np.array([3.5, -2.0, 0.0])
     rot = np.array([[np.cos(yaw), -np.sin(yaw), 0], [np.sin(yaw), np.cos(yaw), 0], [0, 0, 1]])
-    b = a @ rot.T + t                                                                    # the same room seen from elsewhere
+    b = a @ rot.T + t  # the same room seen from elsewhere
     cfg = PipelineConfig()
-    pa, pb = preprocess_scan(Scan(name="A", path="A.pts", points=a), 0, cfg), preprocess_scan(Scan(name="B", path="B.pts", points=b), 1, cfg)
+    pa, pb = (
+        preprocess_scan(Scan(name="A", path="A.pts", points=a), 0, cfg),
+        preprocess_scan(Scan(name="B", path="B.pts", points=b), 1, cfg),
+    )
     cands, matches, src_lms, tgt_lms = landmark_candidates(pa.down, pb.down, top_k=5)
     assert len(src_lms) >= 5 and len(tgt_lms) >= 5, (len(src_lms), len(tgt_lms))
     truth = np.eye(4)
@@ -143,14 +185,22 @@ def test_two_synthetic_scans_of_a_room_with_things_in_it_give_the_true_pose_as_a
     errors = []
     for full in cands:
         delta = np.linalg.inv(truth) @ full
-        errors.append((float(np.linalg.norm(delta[:3, 3])), float(np.degrees(np.arccos(np.clip((np.trace(delta[:3, :3]) - 1) / 2, -1, 1))))))
+        errors.append(
+            (
+                float(np.linalg.norm(delta[:3, 3])),
+                float(np.degrees(np.arccos(np.clip((np.trace(delta[:3, :3]) - 1) / 2, -1, 1)))),
+            )
+        )
     assert any(e[0] < 0.15 and e[1] < 1.5 for e in errors[:3]), errors
 
 
 def test_landmarks_are_only_used_when_asked_for():
     rng = np.random.default_rng(9)
     pts = _scene(rng)[::8]
-    a, b = Scan(name="A", path="A.pts", points=pts), Scan(name="B", path="B.pts", points=pts + np.array([0.3, 0.1, 0.0]))
+    a, b = (
+        Scan(name="A", path="A.pts", points=pts),
+        Scan(name="B", path="B.pts", points=pts + np.array([0.3, 0.1, 0.0])),
+    )
     assert PipelineConfig().use_landmarks is False
     calls = []
     real = align_pair.landmark_candidates
@@ -224,7 +274,7 @@ def test_build_scan_landmarks_ignores_a_stale_residual_idx_and_still_finds_real_
     """build_scan_landmarks must ignore a caller's residual_idx and recompute its own: one computed from a slightly
     different down cloud is off by a few points. A deliberately wrong residual_idx is passed in here."""
     rng = np.random.default_rng(15)
-    scene = _scene(rng)                                          # floor + 2 walls + 7 spheres, see its own docstring
+    scene = _scene(rng)  # floor + 2 walls + 7 spheres, see its own docstring
     scan = preprocess_scan(Scan(name="S", path="S.pts", points=scene), 0, PipelineConfig())
     features = ScanFeatures(surfaces=[], residual_idx=np.array([999999, 1000000]))  # deliberately wrong/stale
     build_scan_landmarks(features, scan.down, np.eye(3), 0.0, min_points=10)
@@ -243,13 +293,21 @@ def test_build_scan_landmarks_raw_xyz_lands_near_a_real_spheres_own_centre():
     # raw = (scene + [0, 0, floor_z]) @ r.
     raw = (scene + [0.0, 0.0, floor_z]) @ r
     pcd = o3d.geometry.PointCloud(o3d.utility.Vector3dVector(raw))
-    features = ScanFeatures(surfaces=[], residual_idx=np.array([]))   # ignored - see the test above
+    features = ScanFeatures(surfaces=[], residual_idx=np.array([]))  # ignored - see the test above
     build_scan_landmarks(features, pcd, r, floor_z, min_points=10)
     assert len(features.landmarks) >= 3, features.landmarks
-    known_centres_raw = [(np.array([cx, cy, cz]) + [0.0, 0.0, floor_z]) @ r
-                         for (cx, cy, cz, _r) in
-                         [(3.0, 2.5, 0.8, 0.45), (7.5, 2.0, 1.2, 0.6), (11.0, 4.0, 0.7, 0.35),
-                          (4.5, 6.5, 1.0, 0.5), (9.0, 7.5, 1.5, 0.7), (12.5, 8.5, 0.9, 0.4), (6.0, 4.5, 0.6, 0.3)]]
+    known_centres_raw = [
+        (np.array([cx, cy, cz]) + [0.0, 0.0, floor_z]) @ r
+        for (cx, cy, cz, _r) in [
+            (3.0, 2.5, 0.8, 0.45),
+            (7.5, 2.0, 1.2, 0.6),
+            (11.0, 4.0, 0.7, 0.35),
+            (4.5, 6.5, 1.0, 0.5),
+            (9.0, 7.5, 1.5, 0.7),
+            (12.5, 8.5, 0.9, 0.4),
+            (6.0, 4.5, 0.6, 0.3),
+        ]
+    ]
     for lm in features.landmarks:
         assert lm.raw_xyz is not None
         nearest = min(np.linalg.norm(lm.raw_xyz - c) for c in known_centres_raw)
@@ -257,8 +315,18 @@ def test_build_scan_landmarks_raw_xyz_lands_near_a_real_spheres_own_centre():
 
 
 def _lm_raw(x, y, z, length=0.8, h=0.85, weight=5.0):
-    return Landmark(xy=np.array([x, y]), h=h, length=length, width=length * 0.7, top=h + length / 2, base=h - length / 2,
-                    n_points=100, brightness=0.0, weight=weight, raw_xyz=np.array([x, y, z]))
+    return Landmark(
+        xy=np.array([x, y]),
+        h=h,
+        length=length,
+        width=length * 0.7,
+        top=h + length / 2,
+        base=h - length / 2,
+        n_points=100,
+        brightness=0.0,
+        weight=weight,
+        raw_xyz=np.array([x, y, z]),
+    )
 
 
 def _lfeatures(*landmarks):
@@ -286,6 +354,15 @@ def test_landmark_agreement_height_or_size_mismatch_does_not_pair():
 
 
 def test_landmark_agreement_with_no_raw_xyz_says_nothing():
-    a = Landmark(xy=np.array([0.0, 0.0]), h=0.5, length=0.5, width=0.4, top=0.7, base=0.3,
-                n_points=100, brightness=0.0, weight=5.0)   # raw_xyz left at its default (None)
+    a = Landmark(
+        xy=np.array([0.0, 0.0]),
+        h=0.5,
+        length=0.5,
+        width=0.4,
+        top=0.7,
+        base=0.3,
+        n_points=100,
+        brightness=0.0,
+        weight=5.0,
+    )  # raw_xyz left at its default (None)
     assert landmark_agreement(np.eye(4), _lfeatures(a), _lfeatures(_lm_raw(0.0, 0.0, 0.5)), CFG) == (0.0, 0)

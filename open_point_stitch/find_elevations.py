@@ -15,25 +15,33 @@ log = logging.getLogger(__name__)
 
 @dataclass
 class Elevation:
-    image: np.ndarray         # uint8, rows run from the top height downwards, columns along the wall
-    covered: np.ndarray       # bool, pixels that have at least one point
-    a0: float                 # along-wall coordinate of the left edge of column 0
-    h1: float                 # height of the top edge of row 0
-    res: float                # metres per pixel
-    supported: np.ndarray | None = None   # bool, pixels close enough to points to trust (gaps between points are filled in)
+    image: np.ndarray  # uint8, rows run from the top height downwards, columns along the wall
+    covered: np.ndarray  # bool, pixels that have at least one point
+    a0: float  # along-wall coordinate of the left edge of column 0
+    h1: float  # height of the top edge of row 0
+    res: float  # metres per pixel
+    supported: np.ndarray | None = (
+        None  # bool, pixels close enough to points to trust (gaps between points are filled in)
+    )
 
 
 @dataclass
 class ElevationShift:
-    along_m: float            # how far to move the SECOND scan along the wall to line up with the first
-    up_m: float               # and upward
+    along_m: float  # how far to move the SECOND scan along the wall to line up with the first
+    up_m: float  # and upward
     n_inliers: int
     n_matches: int
 
 
 def render_elevation(
-    points: np.ndarray, colors: np.ndarray, normal: np.ndarray, offset: float,
-    a_range: tuple[float, float], h_range: tuple[float, float], res: float = 0.03, slab: float = 0.10,
+    points: np.ndarray,
+    colors: np.ndarray,
+    normal: np.ndarray,
+    offset: float,
+    a_range: tuple[float, float],
+    h_range: tuple[float, float],
+    res: float = 0.03,
+    slab: float = 0.10,
 ) -> Elevation | None:
     """A grey image of one wall: the points within `slab` of the plane `normal . xy = offset` (`points` are x, y, z with z
     up, in a frame both scans share), drawn by position along the wall and height. Lighting gradients are taken out so two
@@ -72,7 +80,9 @@ def render_elevation(
     return Elevation(image=out, covered=covered, a0=float(a0), h1=float(h1), res=float(res), supported=weight > 0.25)
 
 
-def match_elevations(a: Elevation, b: Elevation, ratio: float = 0.8, min_inliers: int = 8, tol_px: float = 2.5) -> ElevationShift | None:
+def match_elevations(
+    a: Elevation, b: Elevation, ratio: float = 0.8, min_inliers: int = 8, tol_px: float = 2.5
+) -> ElevationShift | None:
     """The shift that lines b's image of the wall up with a's: SIFT features in both, matched, and the one shift most
     matches agree on. None if too few agree (a blank wall, or two different walls)."""
     if abs(a.res - b.res) > 1e-9:

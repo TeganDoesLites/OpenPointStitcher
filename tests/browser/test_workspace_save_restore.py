@@ -1,4 +1,5 @@
 """Browser tests: Saving, reloading, backups and the move log."""
+
 from __future__ import annotations
 
 import json
@@ -25,7 +26,9 @@ def test_fresh_load_preserves_saved_pose(page, project_file):
 
     Plants the sample venue's saved poses into this run's QA project, reloads, and compares every pose. A project of
     other scans gets the venue's poses in turn, one per scan. Needs PROJECT_DIR; skips without it."""
-    fixture_path = os.path.join(os.path.dirname(__file__), "..", "support", "fixtures", "wedding_venue_1_placement.json")
+    fixture_path = os.path.join(
+        os.path.dirname(__file__), "..", "support", "fixtures", "wedding_venue_1_placement.json"
+    )
     with open(fixture_path) as fh:
         fixture = json.load(fh)
     # The fixture names scans by room; match each to the project's scan file of that room, whatever its prefix.
@@ -33,7 +36,7 @@ def test_fresh_load_preserves_saved_pose(page, project_file):
     on_disk = [f[:-4] for f in os.listdir(raw_dir) if f.endswith(".pts")] if os.path.isdir(raw_dir) else []
     for s in fixture["scans"]:
         s["name"] = next((n for n in on_disk if n == s["name"] or n.endswith(" " + s["name"])), s["name"])
-    if not set(on_disk) & {s["name"] for s in fixture["scans"]}:   # not the venue's scans: lend its poses out
+    if not set(on_disk) & {s["name"] for s in fixture["scans"]}:  # not the venue's scans: lend its poses out
         fixture["scans"] = [dict(s, name=n) for s, n in zip(fixture["scans"], sorted(on_disk))]
     # Put back afterwards: on other scans the venue's poses would scatter them for every later test.
     project_file.write(fixture)
@@ -41,12 +44,12 @@ def test_fresh_load_preserves_saved_pose(page, project_file):
     n_expected = len(fixture["scans"])
     page.wait_for_function(
         "(n) => Array.isArray(S) && S.filter(s => s.hasSavedPose).length === n",
-        arg=n_expected, timeout=LOAD_TIMEOUT_MS,
+        arg=n_expected,
+        timeout=LOAD_TIMEOUT_MS,
     )
 
     live = page.evaluate(
-        "() => Object.fromEntries(S.map(s => "
-        "[s.name, {x: s.x, y: s.y, yawDeg: s.yaw * 180 / Math.PI, z: s.dz}]))"
+        "() => Object.fromEntries(S.map(s => [s.name, {x: s.x, y: s.y, yawDeg: s.yaw * 180 / Math.PI, z: s.dz}]))"
     )
 
     missing = [s["name"] for s in fixture["scans"] if s["name"] not in live]
@@ -63,11 +66,8 @@ def test_fresh_load_preserves_saved_pose(page, project_file):
             f"x {got['x']!r} vs saved {s['x_m']!r}, y {got['y']!r} vs {s['y_m']!r}, "
             f"z {got['z']!r} vs {s['z_m']!r}"
         )
-        assert dyaw < 1e-6, (
-            f"{s['name']}: yaw moved on fresh load - {got['yawDeg']!r} vs saved {s['yaw_deg']!r} deg"
-        )
-    print(f"    all {n_expected} scans reloaded with their saved pose "
-          f"unchanged (largest deviation {worst:.2e})")
+        assert dyaw < 1e-6, f"{s['name']}: yaw moved on fresh load - {got['yawDeg']!r} vs saved {s['yaw_deg']!r} deg"
+    print(f"    all {n_expected} scans reloaded with their saved pose unchanged (largest deviation {worst:.2e})")
 
 
 def test_save_reload_same_pose(page):
@@ -106,7 +106,7 @@ def test_backup_list_and_restore_work_from_the_file_menu(page):
         _save(page)
 
     save_at(x0 + 1.0)
-    save_at(x0 + 2.0)     # this save backs up the x0 + 1 layout
+    save_at(x0 + 2.0)  # this save backs up the x0 + 1 layout
     page.locator('.menubtn[data-menu="menuFile"]').click()
     page.locator("#mRestoreBackup").click()
     page.locator("#backupsList [data-restore]").first.wait_for(timeout=15_000)
@@ -118,7 +118,7 @@ def test_backup_list_and_restore_work_from_the_file_menu(page):
     assert abs(x - (x0 + 1.0)) < 1e-6, f"restored x {x}, expected the backed-up {x0 + 1.0}"
     if PROJECT_DIR:
         assert os.path.isfile(os.path.join(PROJECT_DIR, "backups", backup_id)), f"{backup_id} is not in backups/"
-    save_at(x0)           # leave the shared QA project as it was
+    save_at(x0)  # leave the shared QA project as it was
     print(f"    restored {backup_id} from backups/: {name} back at x {x:.3f} m")
 
 
@@ -127,10 +127,10 @@ def test_saved_versions_can_be_pinned_and_tidied_from_the_restore_list(page):
     if not PROJECT_DIR:
         print("    SKIP: needs the QA project folder to plant old saved versions")
         return
-    _goto(page)                          # opening tidies automatically, so plant the old versions after
+    _goto(page)  # opening tidies automatically, so plant the old versions after
     folder = os.path.join(PROJECT_DIR, "backups")
     os.makedirs(folder, exist_ok=True)
-    old = [f"placement.backup-20260101T10{m}00.000Z.json" for m in ("00", "10", "20")]   # one old day
+    old = [f"placement.backup-20260101T10{m}00.000Z.json" for m in ("00", "10", "20")]  # one old day
     for name in old:
         with open(os.path.join(folder, name), "w") as fh:
             fh.write('{"schema": "x"}')
@@ -150,7 +150,7 @@ def test_saved_versions_can_be_pinned_and_tidied_from_the_restore_list(page):
     assert "removed" in page.locator("#out").input_value(), page.locator("#out").input_value()
     left = [n for n in old if os.path.exists(os.path.join(folder, n))]
     assert left == [old[0], old[2]], f"expected the pinned one and that day's newest to stay, got {left}"
-    page.locator(f'#backupsList [data-pin="{old[0]}"]').click()     # unpin, then leave the project as it was
+    page.locator(f'#backupsList [data-pin="{old[0]}"]').click()  # unpin, then leave the project as it was
     page.locator(f'#backupsList [data-pin="{old[0]}"][data-pinned="0"]').wait_for(timeout=10_000)
     page.locator("#backupsCancel").click()
     for n in left:
@@ -160,6 +160,7 @@ def test_saved_versions_can_be_pinned_and_tidied_from_the_restore_list(page):
 
 def test_saved_versions_settings_survive_a_save_and_a_reload(page):
     """The Saved versions tab reaches the server, and a Save keeps the project's settings."""
+
     def saved_settings(**want) -> dict:
         return _saved_settings(page, **want)
 
@@ -175,11 +176,14 @@ def test_saved_versions_settings_survive_a_save_and_a_reload(page):
         assert s.get("backup_auto_tidy") is False and s.get("backup_keep_all_hours") == 3, s
         page.keyboard.press("Escape")
         _save(page)
-        assert saved_settings(backup_auto_tidy=False).get("backup_auto_tidy") is False, "Save dropped the project's settings"
+        assert saved_settings(backup_auto_tidy=False).get("backup_auto_tidy") is False, (
+            "Save dropped the project's settings"
+        )
         _goto(page)
         open_tab()
-        assert not page.locator("#cbAutoTidy").is_checked() and page.locator("#backupKeepAll").input_value() == "3", \
+        assert not page.locator("#cbAutoTidy").is_checked() and page.locator("#backupKeepAll").input_value() == "3", (
             "the saved-version settings did not come back after a Save and a reload"
+        )
     finally:
         page.locator("#cbAutoTidy").check()
         page.select_option("#backupKeepAll", "1")
@@ -214,7 +218,7 @@ def test_hand_moves_are_logged_to_the_project_folder(page):
         _click_empty_props_area(page)
         for _ in range(5):
             page.keyboard.press("ArrowRight")
-        page.wait_for_timeout(1800)                       # the 0.8 s quiet gap, then the write
+        page.wait_for_timeout(1800)  # the 0.8 s quiet gap, then the write
         got = lines()
         assert len(got) == 1, f"5 arrow presses should be ONE logged move, got {len(got)}: {got}"
         assert got[0]["scan"] == name and got[0]["kind"] == "nudge" and got[0]["how"] == "arrow keys", got[0]
@@ -232,8 +236,10 @@ def test_hand_moves_are_logged_to_the_project_folder(page):
         page.wait_for_timeout(1800)
         assert len(lines()) == 2, "with the setting off a move was still written"
         page.evaluate("() => { $('cbHandLog').click(); }")  # back on; it is saved per project
-        print(f"    5 arrow presses -> 1 line ({got[0]['how']}), undo -> 1 line marked undo, setting off -> nothing; "
-              f"setting text: {title[:60]!r}")
+        print(
+            f"    5 arrow presses -> 1 line ({got[0]['how']}), undo -> 1 line marked undo, setting off -> nothing; "
+            f"setting text: {title[:60]!r}"
+        )
     finally:
         if os.path.exists(log):
             os.remove(log)

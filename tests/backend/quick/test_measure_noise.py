@@ -1,4 +1,5 @@
 """measure_noise: a scan's flat-wall scatter recovers a known noise, and the link weight follows it."""
+
 from __future__ import annotations
 
 

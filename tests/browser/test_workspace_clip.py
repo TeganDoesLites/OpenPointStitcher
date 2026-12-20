@@ -1,4 +1,5 @@
 """Browser tests: Clipping the view by slice and by box."""
+
 from __future__ import annotations
 
 import math
@@ -31,7 +32,9 @@ def test_react_clip_sliders_all_visible_and_independent(page):
         box = page.locator(f"#rc-clip-{axis}-root").bounding_box()
         assert box and box["width"] > 0, f"#rc-clip-{axis}-root has no visible size"
 
-    before = {ax: dict(page.evaluate(f"() => ({{on: clip.{ax}.on, lo: clip.{ax}.lo, hi: clip.{ax}.hi}})")) for ax in "xyz"}
+    before = {
+        ax: dict(page.evaluate(f"() => ({{on: clip.{ax}.on, lo: clip.{ax}.lo, hi: clip.{ax}.hi}})")) for ax in "xyz"
+    }
 
     z_thumbs = page.locator("#rc-clip-z-root [role=slider]")
     thumb_box = z_thumbs.first.bounding_box()
@@ -43,7 +46,9 @@ def test_react_clip_sliders_all_visible_and_independent(page):
     page.mouse.up()
     page.wait_for_timeout(200)
 
-    after = {ax: dict(page.evaluate(f"() => ({{on: clip.{ax}.on, lo: clip.{ax}.lo, hi: clip.{ax}.hi}})")) for ax in "xyz"}
+    after = {
+        ax: dict(page.evaluate(f"() => ({{on: clip.{ax}.on, lo: clip.{ax}.lo, hi: clip.{ax}.hi}})")) for ax in "xyz"
+    }
     assert after["z"] != before["z"], f"dragging Z's slider did not change clip.z: {before['z']} -> {after['z']}"
     assert after["x"] == before["x"], f"dragging Z's slider also changed clip.x: {before['x']} -> {after['x']}"
     assert after["y"] == before["y"], f"dragging Z's slider also changed clip.y: {before['y']} -> {after['y']}"
@@ -66,8 +71,10 @@ def test_react_clip_sliders_all_visible_and_independent(page):
     page.keyboard.press("h")
     page.wait_for_timeout(500)
 
-    print(f"    Z drag changed clip.z {before['z']} -> {after['z']}, X/Y untouched; "
-          f"X checkbox toggled clip.x.on {x_on_before} -> {x_on_after} without stranding hotkeys")
+    print(
+        f"    Z drag changed clip.z {before['z']} -> {after['z']}, X/Y untouched; "
+        f"X checkbox toggled clip.x.on {x_on_before} -> {x_on_after} without stranding hotkeys"
+    )
 
 
 def _points_bbox_in_band(page, scan_i, target_h, band):
@@ -96,8 +103,7 @@ def _points_bbox_in_band(page, scan_i, target_h, band):
     )
     # None (nothing in this band) is legitimate and checked by the caller; a non-finite box is not.
     if box is not None:
-        _assert_finite(f"_points_bbox_in_band(scan_i={scan_i})",
-                       x0=box["x0"], y0=box["y0"], x1=box["x1"], y1=box["y1"])
+        _assert_finite(f"_points_bbox_in_band(scan_i={scan_i})", x0=box["x0"], y0=box["y0"], x1=box["x1"], y1=box["y1"])
     return box
 
 
@@ -116,21 +122,27 @@ def test_clip_range_reaches_below_zero_on_the_real_venue(page):
     lo, hi = page.evaluate("() => [clip.z.rangeMin, clip.z.rangeMax]")
     assert lo < 0 < hi, f"expected the real venue's Z range to straddle zero, got [{lo}, {hi}] (cm)"
     page.wait_for_function(
-        "() => document.querySelectorAll('#rc-clip-z-root [role=slider]').length === 2", timeout=LOAD_TIMEOUT_MS)
+        "() => document.querySelectorAll('#rc-clip-z-root [role=slider]').length === 2", timeout=LOAD_TIMEOUT_MS
+    )
     page.wait_for_timeout(150)  # one frame for the slider to read the real bounds
     mins = page.evaluate(
-        "() => [...document.querySelectorAll('#rc-clip-z-root [role=slider]')].map(e => +e.getAttribute('aria-valuemin'))")
+        "() => [...document.querySelectorAll('#rc-clip-z-root [role=slider]')].map(e => +e.getAttribute('aria-valuemin'))"
+    )
     maxs = page.evaluate(
-        "() => [...document.querySelectorAll('#rc-clip-z-root [role=slider]')].map(e => +e.getAttribute('aria-valuemax'))")
-    assert mins == [lo, lo] and maxs == [hi, hi], f"Z slider bounds {mins}/{maxs} disagree with clip.z range [{lo}, {hi}]"
-    print(f"    clip range [{lo/100:.2f}, {hi/100:.2f}] m, and the Z slider's own bounds match it")
+        "() => [...document.querySelectorAll('#rc-clip-z-root [role=slider]')].map(e => +e.getAttribute('aria-valuemax'))"
+    )
+    assert mins == [lo, lo] and maxs == [hi, hi], (
+        f"Z slider bounds {mins}/{maxs} disagree with clip.z range [{lo}, {hi}]"
+    )
+    print(f"    clip range [{lo / 100:.2f}, {hi / 100:.2f}] m, and the Z slider's own bounds match it")
 
 
 def test_clip_vertical_thumbs_cannot_cross(page):
     """Dragging the lower thumb past the upper one clamps instead of crossing."""
     _goto(page)
     page.wait_for_function(
-        "() => document.querySelectorAll('#rc-clip-y-root [role=slider]').length === 2", timeout=LOAD_TIMEOUT_MS)
+        "() => document.querySelectorAll('#rc-clip-y-root [role=slider]').length === 2", timeout=LOAD_TIMEOUT_MS
+    )
     page.wait_for_function("() => clip.y.rangeMin != null", timeout=LOAD_TIMEOUT_MS)
     lo_min, hi_max = page.evaluate("() => [clip.y.rangeMin, clip.y.rangeMax]")
     mid = (lo_min + hi_max) // 2
@@ -172,15 +184,16 @@ def test_clip_sliders_are_long_keep_a_thin_slice_and_step_like_a_ct_scan(page):
     cx = upper["x"] + upper["width"] / 2
     page.mouse.move(cx, upper["y"] + upper["height"] / 2)
     page.mouse.down()
-    page.mouse.move(cx, thumbs.first.bounding_box()["y"] + 40, steps=10)   # the upper end dragged far below the lower
+    page.mouse.move(cx, thumbs.first.bounding_box()["y"] + 40, steps=10)  # the upper end dragged far below the lower
     page.mouse.up()
     lo, hi = page.evaluate("() => [clip.y.lo, clip.y.hi]")
     assert hi - lo == 5, f"the ends came {hi - lo} cm apart, the thinnest slice is 5 cm"
 
     _set_clip(page, "y", mid - 100, mid + 100, on=True)
     # The slider reads the slice once a frame; on a busy test machine that took 600 ms, so wait for it, not a fixed time.
-    page.wait_for_function("() => document.querySelector('#rc-clip-y-root .clipBand').getBoundingClientRect().height > 10",
-                           timeout=10_000)
+    page.wait_for_function(
+        "() => document.querySelector('#rc-clip-y-root .clipBand').getBoundingClientRect().height > 10", timeout=10_000
+    )
     band = page.locator("#rc-clip-y-root .clipBand").bounding_box()
     bx, by = band["x"] + band["width"] / 2, band["y"] + band["height"] / 2
     page.mouse.move(bx, by)
@@ -236,14 +249,18 @@ def test_clip_bounded_region_works_outside_plan_view(page):
     status = page.locator("#out").input_value()
     m = re.search(
         r"clip-bounded: z ([\-\d.]+) to ([\-\d.]+) m of the hits; active band\(s\): "
-        r"Z ([\-\d.]+) to ([\-\d.]+) m", status)
+        r"Z ([\-\d.]+) to ([\-\d.]+) m",
+        status,
+    )
     assert m, f"no clip-bounded region reported in the status log (still in Iso view): {status!r}"
     z_min, z_max, band_lo, band_hi = (float(v) for v in m.groups())
     eps = 1e-6
     assert band_lo - eps <= z_min <= band_hi + eps, f"collected z_min {z_min} outside band [{band_lo}, {band_hi}]"
     assert band_lo - eps <= z_max <= band_hi + eps, f"collected z_max {z_max} outside band [{band_lo}, {band_hi}]"
-    print(f"    Iso view, Z band [{band_lo:.3f}, {band_hi:.3f}] m, collected z in "
-          f"[{z_min:.3f}, {z_max:.3f}] m - clipping held outside Plan")
+    print(
+        f"    Iso view, Z band [{band_lo:.3f}, {band_hi:.3f}] m, collected z in "
+        f"[{z_min:.3f}, {z_max:.3f}] m - clipping held outside Plan"
+    )
 
     if page.locator("#bCancelAnchor").count():
         page.locator("#bCancelAnchor").click()
@@ -265,8 +282,11 @@ def test_clip_bounded_hits_report_world_height_even_when_the_scan_is_lifted(page
     assert res, "no points collected from a whole-canvas box inside the band, so the check proved nothing"
     assert 1.75 - 1e-6 <= res["zmin"] and res["zmax"] <= 2.25 + 1e-6, (
         f"reported hit heights [{res['zmin']:.3f}, {res['zmax']:.3f}] m are not inside the world band [1.75, 2.25] "
-        f"they were collected under: a local height is being compared to a world band")
-    print(f"    {res['n']} hits of a scan lifted 1.25 m, reported z [{res['zmin']:.3f}, {res['zmax']:.3f}] m, inside world band [1.75, 2.25]")
+        f"they were collected under: a local height is being compared to a world band"
+    )
+    print(
+        f"    {res['n']} hits of a scan lifted 1.25 m, reported z [{res['zmin']:.3f}, {res['zmax']:.3f}] m, inside world band [1.75, 2.25]"
+    )
 
 
 def _shader_world(lx, ly, h, pose):
@@ -300,28 +320,39 @@ def test_markers_and_region_boxes_follow_a_tilted_scan(page):
         want = _shader_world(p["lx"], p["ly"], p["h"], pose)
         got = p["w"]
         assert max(abs(a - b) for a, b in zip(want, got)) < 1e-4, f"marker at {got}, its point is drawn at {want}"
-        untilted_z = p["h"] + pose["dz"]   # what the old place() + height offset gave
+        untilted_z = p["h"] + pose["dz"]  # what the old place() + height offset gave
         worst_old = max(worst_old, abs(untilted_z - want[2]))
     assert worst_old > 0.05, f"test proves nothing: the old untilted height was only {worst_old:.3f} m off"
 
     # A small box around one point's drawn position must collect only points drawn inside it.
     probe = res["pts"][2]
-    box = page.evaluate(r"""(w) => { const p = proj(w[0], w[1], w[2]);
-        return {x0: p[0] - 4, y0: p[1] - 4, x1: p[0] + 4, y1: p[1] + 4}; }""", probe["w"])
-    hits = page.evaluate(r"""([name, box]) => { const s = S.find(q => q.name === name);
+    box = page.evaluate(
+        r"""(w) => { const p = proj(w[0], w[1], w[2]);
+        return {x0: p[0] - 4, y0: p[1] - 4, x1: p[0] + 4, y1: p[1] + 4}; }""",
+        probe["w"],
+    )
+    hits = page.evaluate(
+        r"""([name, box]) => { const s = S.find(q => q.name === name);
         const h = collectBoxHits(s, box); if (!h) return null;
         return h.rawHits.map(r => { const lv = leveledFromRaw(s, r); return [lv.xy[0], lv.xy[1], lv.h]; }); }""",
-                         [res["name"], box])
+        [res["name"], box],
+    )
     assert hits, "no points collected around a point that is drawn there"
-    screen = page.evaluate(r"""(ws) => ws.map(w => proj(w[0], w[1], w[2]))""",
-                           [list(_shader_world(x, y, h, pose)) for x, y, h in hits])
-    outside = [sp for sp in screen if not (box["x0"] - 0.5 <= sp[0] <= box["x1"] + 0.5 and box["y0"] - 0.5 <= sp[1] <= box["y1"] + 0.5)]
+    screen = page.evaluate(
+        r"""(ws) => ws.map(w => proj(w[0], w[1], w[2]))""", [list(_shader_world(x, y, h, pose)) for x, y, h in hits]
+    )
+    outside = [
+        sp
+        for sp in screen
+        if not (box["x0"] - 0.5 <= sp[0] <= box["x1"] + 0.5 and box["y0"] - 0.5 <= sp[1] <= box["y1"] + 0.5)
+    ]
     assert not outside, f"{len(outside)} of {len(hits)} collected points are drawn outside the box, e.g. {outside[:2]}"
 
     # Each marker circle hides with its own point: a Z band keeping only some of them.
     zs = sorted(p["w"][2] for p in res["pts"])
     lo_cm, hi_cm = round((zs[0] - 0.001) * 100, 3), round((zs[2] + 0.001) * 100, 3)
-    counts = page.evaluate(r"""([name, pts, lo, hi]) => { const s = S.find(q => q.name === name);
+    counts = page.evaluate(
+        r"""([name, pts, lo, hi]) => { const s = S.find(q => q.name === name);
         const keepEx = exclusions;
         exclusions = [{id: 'exclude-test', scan: name, points: pts, centroid: pts[0], extent: [0,0,0], n_points: pts.length}];
         let n = 0; const arc = cx.arc; cx.arc = function(...a) { n++; return arc.apply(this, a); };
@@ -332,11 +363,14 @@ def test_markers_and_region_boxes_follow_a_tilted_scan(page):
         clip.z.lo = -99900; clip.z.hi = -99800; const none = count();
         cx.arc = arc; clip.z.on = false; clipMasterOn = master; exclusions = keepEx;
         const [ks, kp] = window.__markerTestKeep; Object.assign(ks, kp); draw(); return {all, some, none}; }""",
-                           [res["name"], [p["raw"] for p in res["pts"]], lo_cm, hi_cm])
+        [res["name"], [p["raw"] for p in res["pts"]], lo_cm, hi_cm],
+    )
     # Each draw is one circle per visible point plus the centre dot.
     assert counts == {"all": 6, "some": 4, "none": 0}, counts
-    print(f"    {res['name']} turned, tilted 2/3 deg, lifted 1.06 m: markers on their points (old height up to "
-          f"{worst_old*100:.0f} cm off), {len(hits)} box hits all drawn in the box, circles {counts}")
+    print(
+        f"    {res['name']} turned, tilted 2/3 deg, lifted 1.06 m: markers on their points (old height up to "
+        f"{worst_old * 100:.0f} cm off), {len(hits)} box hits all drawn in the box, circles {counts}"
+    )
 
 
 def test_link_and_exclusion_markers_hide_with_x_y_slices_and_a_hidden_scan(page):
@@ -381,7 +415,10 @@ def test_link_and_exclusion_markers_hide_with_x_y_slices_and_a_hidden_scan(page)
         assert r["all"] >= 6, (which, r)
         for a in ("x", "y"):
             assert r[f"{a}_none"] < r["all"] and r[f"{a}_some"] < r["all"], (which, a, r)
-        assert r["x_none"] <= (2 if which == "links" else 0) and r["y_none"] <= (2 if which == "links" else 0), (which, r)
+        assert r["x_none"] <= (2 if which == "links" else 0) and r["y_none"] <= (2 if which == "links" else 0), (
+            which,
+            r,
+        )
         assert r["hidden"] <= (2 if which == "links" else 0), (which, r)
     print(f"    circles drawn per case: {got}")
 
@@ -400,13 +437,18 @@ def test_clip_state_survives_a_reload(page):
     page.wait_for_function("() => $('out').value.includes('saved to')", timeout=10_000)
     _reload(page)
 
-    after = page.evaluate("() => ({x: {on: clip.x.on, lo: clip.x.lo, hi: clip.x.hi}, "
-                           "z: {on: clip.z.on, lo: clip.z.lo, hi: clip.z.hi}})")
+    after = page.evaluate(
+        "() => ({x: {on: clip.x.on, lo: clip.x.lo, hi: clip.x.hi}, z: {on: clip.z.on, lo: clip.z.lo, hi: clip.z.hi}})"
+    )
     assert after["x"] == {"on": True, "lo": x_lo, "hi": x_hi}, f"X clip state did not survive reload: {after['x']}"
     assert after["z"] == {"on": True, "lo": z_lo, "hi": z_hi}, f"Z clip state did not survive reload: {after['z']}"
     page.wait_for_timeout(150)  # one frame for the sliders to re-read the restored state
-    assert page.locator("#rc-clip-x-root input[type=checkbox]").is_checked(), "X's edge checkbox did not show the restored on-state"
-    assert page.locator("#rc-clip-z-root input[type=checkbox]").is_checked(), "Z's edge checkbox did not show the restored on-state"
+    assert page.locator("#rc-clip-x-root input[type=checkbox]").is_checked(), (
+        "X's edge checkbox did not show the restored on-state"
+    )
+    assert page.locator("#rc-clip-z-root input[type=checkbox]").is_checked(), (
+        "Z's edge checkbox did not show the restored on-state"
+    )
     print(f"    clip state before {before['x']}/{before['z']} matches after reload {after['x']}/{after['z']}")
 
     page.evaluate("() => { clip.x.on = false; clip.z.on = false; }")
@@ -418,8 +460,9 @@ def test_clip_all_three_axes_together_form_a_box(page):
     """X, Y and Z bands together clip to a box, and a link region collects only inside it."""
     _goto(page)
     scan_i = _select_scan_row(page, 0)
-    page.wait_for_function("() => clip.x.rangeMin != null && clip.y.rangeMin != null && clip.z.rangeMin != null",
-                           timeout=LOAD_TIMEOUT_MS)
+    page.wait_for_function(
+        "() => clip.x.rangeMin != null && clip.y.rangeMin != null && clip.z.rangeMin != null", timeout=LOAD_TIMEOUT_MS
+    )
 
     bounds = {}
     for ax in ("x", "y", "z"):
@@ -460,7 +503,9 @@ def test_clip_all_three_axes_together_form_a_box(page):
     )
 
     page.locator('[data-tool="anchor"]').click()
-    rect = page.evaluate("() => { const r = cv.getBoundingClientRect(); return {x:r.x, y:r.y, w:r.width, h:r.height}; }")
+    rect = page.evaluate(
+        "() => { const r = cv.getBoundingClientRect(); return {x:r.x, y:r.y, w:r.width, h:r.height}; }"
+    )
     x0, y0 = rect["x"] + 5, rect["y"] + 5
     x1, y1 = rect["x"] + rect["w"] - 5, rect["y"] + rect["h"] - 5
     page.mouse.move(x0, y0)
@@ -478,8 +523,10 @@ def test_clip_all_three_axes_together_form_a_box(page):
     assert "X " in status and "Y " in status and "Z " in status, (
         f"status line did not name all three active axes: {status!r}"
     )
-    print(f"    box [{bounds['x']}, {bounds['y']}, {bounds['z']}] m: {check['insideCount']} of {check['total']} "
-          f"points inside per isClipped, anchor collected {n_collected} through the real UI path")
+    print(
+        f"    box [{bounds['x']}, {bounds['y']}, {bounds['z']}] m: {check['insideCount']} of {check['total']} "
+        f"points inside per isClipped, anchor collected {n_collected} through the real UI path"
+    )
 
     if page.locator("#bCancelAnchor").count():
         page.locator("#bCancelAnchor").click()

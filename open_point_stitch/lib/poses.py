@@ -113,7 +113,7 @@ def fit_yaw_shift_2d(src, tgt, weights=None, require_spread: bool = False) -> tu
         if w.shape[0] != src.shape[0]:
             raise ValueError("weights must have one entry per correspondence")
         if np.any(np.isnan(w)):
-            raise ValueError("weights must not contain NaN")     # NaN passes the w < 0 check below
+            raise ValueError("weights must not contain NaN")  # NaN passes the w < 0 check below
         if np.any(w < 0):
             raise ValueError("weights must be non-negative")
     wsum = float(w.sum())
@@ -127,14 +127,14 @@ def fit_yaw_shift_2d(src, tgt, weights=None, require_spread: bool = False) -> tu
     num = float(np.sum(w * (a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0])))
     den = float(np.sum(w * (a[:, 0] * b[:, 0] + a[:, 1] * b[:, 1])))
     if require_spread and abs(num) < 1e-12 and abs(den) < 1e-12:
-        raise ValueError("picked points are coincident, so yaw is undetermined. Pick two "
-                         "features that are far apart.")
+        raise ValueError("picked points are coincident, so yaw is undetermined. Pick two features that are far apart.")
     theta = float(np.arctan2(num, den))
     return theta, tc - rot2(theta) @ sc
 
 
-def solve_yaw_translation(src: np.ndarray, tgt: np.ndarray,
-                          weights: np.ndarray | None = None) -> tuple[float, np.ndarray]:
+def solve_yaw_translation(
+    src: np.ndarray, tgt: np.ndarray, weights: np.ndarray | None = None
+) -> tuple[float, np.ndarray]:
     """Least-squares yaw (degrees) and 3D translation mapping src onto tgt, both levelled (N x 3, N >= 2). Height
     is the weighted mean height difference."""
     src = np.asarray(src, dtype=float).reshape(-1, 3)
@@ -150,6 +150,7 @@ def solve_yaw_translation(src: np.ndarray, tgt: np.ndarray,
 @dataclass
 class ScanPose:
     """Where the workspace draws a scan: heading, position of its floor-level origin, and the hand-set tilt."""
+
     yaw_deg: float = 0.0
     x_m: float = 0.0
     y_m: float = 0.0
@@ -164,12 +165,20 @@ class ScanPose:
         position reads as zero too unless strict, which raises KeyError. prefix="human_" reads the hand placement
         saved beside the pose. Placement.from_dict reads the pose through this."""
         pose = (lambda k: float(s[prefix + k])) if strict else (lambda k: float(s.get(prefix + k, 0.0)))
-        return cls(yaw_deg=pose("yaw_deg"), x_m=pose("x_m"), y_m=pose("y_m"), z_m=pose("z_m"),
-                   pitch_deg=float(s.get(prefix + "pitch_deg", 0.0)), roll_deg=float(s.get(prefix + "roll_deg", 0.0)))
+        return cls(
+            yaw_deg=pose("yaw_deg"),
+            x_m=pose("x_m"),
+            y_m=pose("y_m"),
+            z_m=pose("z_m"),
+            pitch_deg=float(s.get(prefix + "pitch_deg", 0.0)),
+            roll_deg=float(s.get(prefix + "roll_deg", 0.0)),
+        )
 
     def place(self, local: np.ndarray) -> np.ndarray:
         """Levelled, floor-relative points (N x 3) to where the workspace draws them: yaw, roll, pitch, then shift."""
-        return local @ tilt_matrix3(self.pitch_deg, self.roll_deg, self.yaw_deg).T + np.array([self.x_m, self.y_m, self.z_m])
+        return local @ tilt_matrix3(self.pitch_deg, self.roll_deg, self.yaw_deg).T + np.array(
+            [self.x_m, self.y_m, self.z_m]
+        )
 
 
 def world_cloud_points(payload: dict, pose: ScanPose) -> np.ndarray:
@@ -182,8 +191,9 @@ def world_cloud_points(payload: dict, pose: ScanPose) -> np.ndarray:
 
 def world_cloud_points_as_drawn(payload: dict, pose: ScanPose) -> np.ndarray:
     """Preview points where the workspace draws them, hand tilt included."""
-    return pose.place(np.column_stack([np.asarray(payload["xy"], dtype=float).reshape(-1, 2),
-                                       np.asarray(payload["h"], dtype=float)]))
+    return pose.place(
+        np.column_stack([np.asarray(payload["xy"], dtype=float).reshape(-1, 2), np.asarray(payload["h"], dtype=float)])
+    )
 
 
 def raw_to_world_points(raw_xyz, level_rotation: np.ndarray, floor_z: float, pose: ScanPose) -> np.ndarray:
@@ -212,5 +222,11 @@ def common_motion(before: list[np.ndarray], after: list[np.ndarray]) -> tuple[fl
 def carry_pose(pose: ScanPose, yaw_deg: float, shift: np.ndarray) -> ScanPose:
     """pose moved along with a whole-layout turn about the world origin and shift, as common_motion returns."""
     xy = yaw_matrix2(yaw_deg) @ np.array([pose.x_m, pose.y_m]) + np.asarray(shift[:2], dtype=float)
-    return ScanPose(yaw_deg=pose.yaw_deg + yaw_deg, x_m=float(xy[0]), y_m=float(xy[1]), z_m=pose.z_m + float(shift[2]),
-                    pitch_deg=pose.pitch_deg, roll_deg=pose.roll_deg)
+    return ScanPose(
+        yaw_deg=pose.yaw_deg + yaw_deg,
+        x_m=float(xy[0]),
+        y_m=float(xy[1]),
+        z_m=pose.z_m + float(shift[2]),
+        pitch_deg=pose.pitch_deg,
+        roll_deg=pose.roll_deg,
+    )

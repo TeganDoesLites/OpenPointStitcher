@@ -1,5 +1,6 @@
 """Floors, ceilings (flat, dropped, sloped) and walls of the placed scans as 3D planes, in one DXF in metres.
 Where several scans saw the same surface it is drawn once, and the file records how far apart the scans had it."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -14,32 +15,44 @@ from .lib.files import write_drawing
 from .lib.groups import connected_groups
 from .placement import Placement, label_points
 
-CELL_M = 0.05             # plan grid the pieces of one surface are joined on
-SAME_PLANE_M = 0.05       # pieces from different scans this close in height where they overlap are one surface
-SAME_TILT_DEG = 3.0       # ... and tilted within this of each other
-WALL_JOIN_GAP_M = 0.30    # wall pieces on one line with gaps this small are one wall
-WALL_WORDS = {"full": "wall", "half wall": "half wall", "hanging": "wall hanging from the ceiling",
-              "behind curtain": "wall behind a curtain"}
-WALL_SNAP_M = 0.15       # a wall ending this close to the floor or ceiling piece is drawn to it
-SIMPLIFY_M = 0.05         # joined outlines are straightened to within this
-LAYERS = (("FLOOR", 5), ("CEILING", 30), ("CEILING_SLOPED", 40), ("FLAT_SURFACES", 8), ("WALLS", 7),
-          ("LANDMARKS", 3), ("LABELS", 3), ("INFO", 2))
+CELL_M = 0.05  # plan grid the pieces of one surface are joined on
+SAME_PLANE_M = 0.05  # pieces from different scans this close in height where they overlap are one surface
+SAME_TILT_DEG = 3.0  # ... and tilted within this of each other
+WALL_JOIN_GAP_M = 0.30  # wall pieces on one line with gaps this small are one wall
+WALL_WORDS = {
+    "full": "wall",
+    "half wall": "half wall",
+    "hanging": "wall hanging from the ceiling",
+    "behind curtain": "wall behind a curtain",
+}
+WALL_SNAP_M = 0.15  # a wall ending this close to the floor or ceiling piece is drawn to it
+SIMPLIFY_M = 0.05  # joined outlines are straightened to within this
+LAYERS = (
+    ("FLOOR", 5),
+    ("CEILING", 30),
+    ("CEILING_SLOPED", 40),
+    ("FLAT_SURFACES", 8),
+    ("WALLS", 7),
+    ("LANDMARKS", 3),
+    ("LABELS", 3),
+    ("INFO", 2),
+)
 
 
 @dataclass
 class Surface:
     """One floor, ceiling, flat surface or wall, in the venue's frame (metres)."""
 
-    kind: str                                  # "floor", "ceiling", "surface" or "wall"
-    normal: np.ndarray                         # unit; up for floors and ceilings, level for walls
-    offset: float                              # plane: normal . p = offset
-    outlines: list = field(default_factory=list)   # closed 3D outlines, each (n, 3), on the plane
+    kind: str  # "floor", "ceiling", "surface" or "wall"
+    normal: np.ndarray  # unit; up for floors and ceilings, level for walls
+    offset: float  # plane: normal . p = offset
+    outlines: list = field(default_factory=list)  # closed 3D outlines, each (n, 3), on the plane
     scans: list = field(default_factory=list)
-    spread_m: float = 0.0                      # how far apart the scans that saw it had it
-    rms_m: float = 0.0                         # how far its points sit from the plane, worst scan
+    spread_m: float = 0.0  # how far apart the scans that saw it had it
+    rms_m: float = 0.0  # how far its points sit from the plane, worst scan
     label: str = ""
     sloped: bool = False
-    wall_kind: str = "full"                    # walls: "full", "half wall", "hanging" or "behind curtain"
+    wall_kind: str = "full"  # walls: "full", "half wall", "hanging" or "behind curtain"
 
     @property
     def layer(self) -> str:
@@ -70,9 +83,18 @@ def scan_surfaces(name: str, pieces: list[dict], walls: list[dict], placement: P
         local = [np.column_stack([q, _z_on(n, off, q)]) for q in polys]
         wn = rot @ n
         world = [q @ rot.T + shift for q in local]
-        out.append(Surface(kind=pc["kind"], normal=wn, offset=float(wn @ world[0][0]), outlines=world, scans=[name],
-                           rms_m=float(pc.get("rms_m", 0.0)), label=pc.get("label", ""),
-                           sloped=float(pc.get("slope_deg", 0.0)) > 3.0))
+        out.append(
+            Surface(
+                kind=pc["kind"],
+                normal=wn,
+                offset=float(wn @ world[0][0]),
+                outlines=world,
+                scans=[name],
+                rms_m=float(pc.get("rms_m", 0.0)),
+                label=pc.get("label", ""),
+                sloped=float(pc.get("slope_deg", 0.0)) > 3.0,
+            )
+        )
     floors = [pc for pc in pieces if pc["kind"] == "floor"]
     ceils = [pc for pc in pieces if pc["kind"] == "ceiling"]
     for w in walls:
@@ -82,19 +104,27 @@ def scan_surfaces(name: str, pieces: list[dict], walls: list[dict], placement: P
         mid = (a + b) / 2
         floor_z = _height_near(floors, mid, default=0.0)
         ceil_z = _height_near(ceils, mid, default=floor_z + float(w.get("h", 2.4)))
-        if w.get("z_lo") is None:                     # behind a curtain, or not measured: floor to ceiling
+        if w.get("z_lo") is None:  # behind a curtain, or not measured: floor to ceiling
             lo, hi = floor_z, ceil_z
-        else:                                         # its own bottom and top, onto the floor or ceiling when that close
+        else:  # its own bottom and top, onto the floor or ceiling when that close
             lo = floor_z if abs(w["z_lo"] - floor_z) < WALL_SNAP_M else float(w["z_lo"])
             hi = ceil_z if abs(w["z_hi"] - ceil_z) < WALL_SNAP_M else float(w["z_hi"])
         local = np.array([[*a, lo], [*b, lo], [*b, hi], [*a, hi]])
         world = local @ rot.T + shift
         d = (b - a) / np.linalg.norm(b - a)
         wn = rot @ np.array([d[1], -d[0], 0.0])
-        if wn[0] < -1e-9 or (abs(wn[0]) <= 1e-9 and wn[1] < 0):   # one way round, so scans' copies can be joined
+        if wn[0] < -1e-9 or (abs(wn[0]) <= 1e-9 and wn[1] < 0):  # one way round, so scans' copies can be joined
             wn = -wn
-        out.append(Surface(kind="wall", normal=wn, offset=float(wn @ world[0]), outlines=[world], scans=[name],
-                           wall_kind=w.get("kind", "full")))
+        out.append(
+            Surface(
+                kind="wall",
+                normal=wn,
+                offset=float(wn @ world[0]),
+                outlines=[world],
+                scans=[name],
+                wall_kind=w.get("kind", "full"),
+            )
+        )
     return out
 
 
@@ -152,7 +182,7 @@ def _join_flat(surfaces: list[Surface]) -> list[Surface]:
             cells |= rasters[i]
         rows, cols = np.nonzero(cells)
         rc = np.column_stack([cols, rows]) * CELL_M + lo
-        seen = np.array([rasters[i][rows, cols] > 0 for i in members])           # which scan saw which cell
+        seen = np.array([rasters[i][rows, cols] > 0 for i in members])  # which scan saw which cell
         heights = np.array([_z_on(s.normal, s.offset, rc) for s in ss])
         # The scans' own planes averaged, each by how much it saw. A plane fitted through the patchwork instead
         # would tilt wherever one scan sits a little higher than the next.
@@ -176,10 +206,19 @@ def _join_flat(surfaces: list[Surface]) -> list[Surface]:
         if not outlines:
             continue
         big = ss[int(np.argmax(seen.sum(axis=1)))]
-        out.append(Surface(kind=big.kind, normal=n, offset=off, outlines=outlines,
-                           scans=sorted({x for s in ss for x in s.scans}), spread_m=spread,
-                           rms_m=max(s.rms_m for s in ss), sloped=big.sloped,
-                           label=_label(big.kind, big.sloped, n, outlines)))
+        out.append(
+            Surface(
+                kind=big.kind,
+                normal=n,
+                offset=off,
+                outlines=outlines,
+                scans=sorted({x for s in ss for x in s.scans}),
+                spread_m=spread,
+                rms_m=max(s.rms_m for s in ss),
+                sloped=big.sloped,
+                label=_label(big.kind, big.sloped, n, outlines),
+            )
+        )
     return out
 
 
@@ -187,8 +226,11 @@ def _label(kind: str, sloped: bool, n: np.ndarray, outlines: list[np.ndarray]) -
     z = np.concatenate([o[:, 2] for o in outlines])
     tilt = geometry.angle_between(n, np.array([0, 0, 1.0]))
     if kind == "surface":
-        return f"flat surface {metres(z.min())} to {metres(z.max())} m, tilted {tilt:.0f} deg" if sloped \
+        return (
+            f"flat surface {metres(z.min())} to {metres(z.max())} m, tilted {tilt:.0f} deg"
+            if sloped
             else f"flat surface {metres(float(np.median(z)))} m"
+        )
     if sloped:
         return f"sloped {kind}, {tilt:.0f} deg, {metres(z.min())} to {metres(z.max())} m"
     return f"{kind} {metres(float(np.median(z)))} m"
@@ -227,9 +269,18 @@ def _join_walls(walls: list[Surface]) -> list[Surface]:
         ends = [base - along * float(base @ along) + along * v for v in (t.min(), t.max())]
         quad = np.array([[*ends[0][:2], z0], [*ends[1][:2], z0], [*ends[1][:2], z1], [*ends[0][:2], z1]])
         spread = float(np.ptp([s.offset for s in group])) if len(group) > 1 else 0.0
-        out.append(Surface(kind="wall", normal=n, offset=off, outlines=[quad],
-                           scans=sorted({x for s in group for x in s.scans}), spread_m=spread, wall_kind=a.wall_kind,
-                           label=f"{WALL_WORDS[a.wall_kind]} {float(np.ptp(t)):.2f} m long, {metres(z0)} to {metres(z1)} m"))
+        out.append(
+            Surface(
+                kind="wall",
+                normal=n,
+                offset=off,
+                outlines=[quad],
+                scans=sorted({x for s in group for x in s.scans}),
+                spread_m=spread,
+                wall_kind=a.wall_kind,
+                label=f"{WALL_WORDS[a.wall_kind]} {float(np.ptp(t)):.2f} m long, {metres(z0)} to {metres(z1)} m",
+            )
+        )
     return out
 
 
@@ -271,8 +322,14 @@ def dxf_text(surfaces: list[Surface], note: str = "", landmarks: list | None = N
         label(c, 0.15, text, "LANDMARKS")
     if surfaces:
         lo = np.min([o.min(axis=0) for s in surfaces for o in s.outlines], axis=0)
-        dxf.label(lo[0], lo[1] - 1.0, lo[2], 0.4,
-                  "Floors, ceilings and walls as 3D planes, units metres" + (f", {note}" if note else ""), "INFO")
+        dxf.label(
+            lo[0],
+            lo[1] - 1.0,
+            lo[2],
+            0.4,
+            "Floors, ceilings and walls as 3D planes, units metres" + (f", {note}" if note else ""),
+            "INFO",
+        )
     return dxf.text()
 
 
@@ -286,10 +343,17 @@ def preview_png(surfaces: list[Surface], px_per_m: float = 40.0) -> bytes:
     lo = pts.min(axis=0) - 0.5
     size = np.ceil((pts.max(axis=0) + 0.5 - lo) * px_per_m).astype(int)
     img = np.full((size[1], size[0], 3), 20, np.uint8)
-    colour = {"FLOOR": (230, 140, 70), "CEILING": (60, 150, 255), "CEILING_SLOPED": (40, 100, 200),
-              "FLAT_SURFACES": (150, 150, 150)}
-    to_px = lambda o: np.column_stack([(o[:, 0] - lo[0]) * px_per_m,
-                                       size[1] - 1 - (o[:, 1] - lo[1]) * px_per_m]).round().astype(np.int32)
+    colour = {
+        "FLOOR": (230, 140, 70),
+        "CEILING": (60, 150, 255),
+        "CEILING_SLOPED": (40, 100, 200),
+        "FLAT_SURFACES": (150, 150, 150),
+    }
+    to_px = lambda o: (
+        np.column_stack([(o[:, 0] - lo[0]) * px_per_m, size[1] - 1 - (o[:, 1] - lo[1]) * px_per_m])
+        .round()
+        .astype(np.int32)
+    )
     for s in sorted(flat, key=lambda s: s.kind != "floor"):
         layer = np.zeros_like(img)
         cv2.fillPoly(layer, [to_px(o) for o in s.outlines], colour[s.layer])
@@ -301,13 +365,18 @@ def preview_png(surfaces: list[Surface], px_per_m: float = 40.0) -> bytes:
     return png.tobytes() if ok else b""
 
 
-def write_3d(surfaces: list[Surface], folder: str, note: str = "", stem: str = "surfaces_3d",
-             landmarks: list | None = None) -> dict:
+def write_3d(
+    surfaces: list[Surface], folder: str, note: str = "", stem: str = "surfaces_3d", landmarks: list | None = None
+) -> dict:
     """Write <stem>.dxf and a top-down <stem>.png into `folder`; returns what was written."""
     dxf_path, png_path = write_drawing(folder, stem, dxf_text(surfaces, note, landmarks), preview_png(surfaces))
     count = {k: sum(1 for s in surfaces if s.kind == k) for k in ("floor", "ceiling", "surface", "wall")}
     shared = [s.spread_m for s in surfaces if len(s.scans) > 1]
-    return {"dxf_path": dxf_path, "png_path": png_path, **{f"n_{k}": v for k, v in count.items()},
-            "n_sloped": sum(1 for s in surfaces if s.kind == "ceiling" and s.sloped),
-            "spread_median_cm": round(float(np.median(shared)) * 100, 1) if shared else None,
-            "labels": [s.label for s in surfaces if s.kind != "wall"]}
+    return {
+        "dxf_path": dxf_path,
+        "png_path": png_path,
+        **{f"n_{k}": v for k, v in count.items()},
+        "n_sloped": sum(1 for s in surfaces if s.kind == "ceiling" and s.sloped),
+        "spread_median_cm": round(float(np.median(shared)) * 100, 1) if shared else None,
+        "labels": [s.label for s in surfaces if s.kind != "wall"],
+    }

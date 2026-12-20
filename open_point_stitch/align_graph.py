@@ -2,6 +2,7 @@
 edges anchor the optimiser, and the rest may be down-weighted or pruned (cfg.posegraph_edge_prune_threshold). And the
 four-degree-of-freedom solve behind "Align from links": yaw and position per scan from constraints that know which
 directions they pin down."""
+
 from __future__ import annotations
 
 import logging
@@ -21,7 +22,7 @@ reg = o3d.pipelines.registration
 
 @dataclass
 class GlobalResult:
-    poses: list[np.ndarray]           # world-from-scan 4x4 per scan index
+    poses: list[np.ndarray]  # world-from-scan 4x4 per scan index
     n_odometry_edges: int
     n_loop_edges: int
     connected: bool
@@ -34,9 +35,13 @@ def _detector_weighted_information(info: np.ndarray, r: PairResult, cfg: Pipelin
     edges that already passed every gate, it is not a second veto."""
     if not cfg.posegraph_detector_weighting_enabled or r.vote_detector_score is None:
         return info
-    evidence = ((r.vote_n_planes_considered or 0) + (r.vote_n_corners_considered or 0)
-                + (r.vote_n_edges_considered or 0) + (r.vote_n_openings_considered or 0)
-                + (r.vote_n_landmarks_considered or 0))
+    evidence = (
+        (r.vote_n_planes_considered or 0)
+        + (r.vote_n_corners_considered or 0)
+        + (r.vote_n_edges_considered or 0)
+        + (r.vote_n_openings_considered or 0)
+        + (r.vote_n_landmarks_considered or 0)
+    )
     if evidence < cfg.posegraph_detector_weight_min_evidence:
         return info
     floor = cfg.posegraph_detector_weight_floor
@@ -65,9 +70,9 @@ def build_and_optimize(
     connected = len(components) == 1
     if not connected:
         log.warning(
-            "Scans form %d disconnected groups: %s. Only the largest group can "
-            "be aligned into one coherent cloud.",
-            len(components), components,
+            "Scans form %d disconnected groups: %s. Only the largest group can be aligned into one coherent cloud.",
+            len(components),
+            components,
         )
 
     pose_graph = reg.PoseGraph()
@@ -113,8 +118,10 @@ def build_and_optimize(
             uncertain = abs(r.target - r.source) != 1
         pose_graph.edges.append(
             reg.PoseGraphEdge(
-                r.source, r.target,
-                r.transform, _detector_weighted_information(r.information, r, cfg),
+                r.source,
+                r.target,
+                r.transform,
+                _detector_weighted_information(r.information, r, cfg),
                 uncertain=uncertain,
             )
         )
@@ -124,8 +131,7 @@ def build_and_optimize(
             n_odo += 1
 
     option = reg.GlobalOptimizationOption(
-        max_correspondence_distance=cfg.voxel_size
-        * cfg.posegraph_max_correspondence_distance_mult,
+        max_correspondence_distance=cfg.voxel_size * cfg.posegraph_max_correspondence_distance_mult,
         edge_prune_threshold=cfg.posegraph_edge_prune_threshold,
         preference_loop_closure=cfg.posegraph_preference_loop_closure,
         reference_node=min(cfg.posegraph_reference_node, n_scans - 1),
@@ -140,8 +146,7 @@ def build_and_optimize(
         )
 
     poses = [np.array(node.pose, copy=True) for node in pose_graph.nodes]
-    log.info("pose graph optimized: %d nodes, %d odometry edges, %d loop edges",
-             n_scans, n_odo, n_loop)
+    log.info("pose graph optimized: %d nodes, %d odometry edges, %d loop edges", n_scans, n_odo, n_loop)
 
     return GlobalResult(
         poses=poses,
@@ -158,8 +163,8 @@ def build_and_optimize(
 # the others to other constraints.
 # -------------------------------------------------------------------------------------------------------------------
 
-SIGMA_POINT_M = 0.03        # how far a matched point may honestly sit from its surface
-PRIOR_POSITION_M = 1.0      # the weak pull toward where a scan is now: this far is "no surprise"
+SIGMA_POINT_M = 0.03  # how far a matched point may honestly sit from its surface
+PRIOR_POSITION_M = 1.0  # the weak pull toward where a scan is now: this far is "no surprise"
 PRIOR_YAW_RAD = np.radians(5.0)
 _UP = np.array([0.0, 0.0, 1.0])
 
@@ -168,27 +173,48 @@ _UP = np.array([0.0, 0.0, 1.0])
 class Constraint:
     """One pair `b` against `a`. `target_b` is where matching put b, as (yaw radians, dx, dy, dz) change from
     its current pose; `info` is 8 x 8 over the changes of [b, a], from `edge_information`."""
+
     b: str
     a: str
     target_b: np.ndarray
     info: np.ndarray
 
 
-def edge_information(b_points: np.ndarray, a_points: np.ndarray, a_normals: np.ndarray, weights: np.ndarray,
-                     t_b: np.ndarray, t_a: np.ndarray) -> np.ndarray:
+def edge_information(
+    b_points: np.ndarray,
+    a_points: np.ndarray,
+    a_normals: np.ndarray,
+    weights: np.ndarray,
+    t_b: np.ndarray,
+    t_a: np.ndarray,
+) -> np.ndarray:
     """How tightly these matched points pin down the change in [yaw, x, y, z] of scan b and of scan a, from
     distances measured along the surface normal. `b_points` are b's matched points at their matched position, `a_points`
     the points they matched, `t_b`/`t_a` the scans' positions (a yaw turns a scan about its own origin)."""
     turn_b = np.cross(_UP, b_points - t_b)
     turn_a = np.cross(_UP, a_points - t_a)
-    j = np.hstack([(a_normals * turn_b).sum(axis=1, keepdims=True), a_normals,
-                   -(a_normals * turn_a).sum(axis=1, keepdims=True), -a_normals])
-    return (j * weights[:, None]).T @ j / SIGMA_POINT_M ** 2
+    j = np.hstack(
+        [
+            (a_normals * turn_b).sum(axis=1, keepdims=True),
+            a_normals,
+            -(a_normals * turn_a).sum(axis=1, keepdims=True),
+            -a_normals,
+        ]
+    )
+    return (j * weights[:, None]).T @ j / SIGMA_POINT_M**2
 
 
-def robust_edge(b_points: np.ndarray, a_points: np.ndarray, a_normals: np.ndarray, weights: np.ndarray,
-                t_b: np.ndarray, t_a: np.ndarray, rounds: int = 6, cutoff: float = 3.0,
-                floor_ratio: float = 1e-4) -> tuple[np.ndarray, np.ndarray]:
+def robust_edge(
+    b_points: np.ndarray,
+    a_points: np.ndarray,
+    a_normals: np.ndarray,
+    weights: np.ndarray,
+    t_b: np.ndarray,
+    t_a: np.ndarray,
+    rounds: int = 6,
+    cutoff: float = 3.0,
+    floor_ratio: float = 1e-4,
+) -> tuple[np.ndarray, np.ndarray]:
     """(step, info) for one pair. `step` is the change in [yaw radians, dx, dy, dz] of scan b that best closes the
     distances between its matched points and the surfaces they matched, measured along the surface normal; `info` is
     `edge_information` with the same weights. Nearest-point matching pairs a wall the other scan never saw with its floor,
@@ -201,7 +227,7 @@ def robust_edge(b_points: np.ndarray, a_points: np.ndarray, a_normals: np.ndarra
     w = weights
     for _ in range(rounds):
         r = distance + j @ step
-        away = r - np.median(r)     # judged against the typical pair, not against zero: the typical pair is what is off
+        away = r - np.median(r)  # judged against the typical pair, not against zero: the typical pair is what is off
         scale = max(1.4826 * np.median(np.abs(away)), 0.01)
         w = weights * (1.0 - np.clip(np.abs(away) / (cutoff * scale), 0.0, 1.0) ** 2) ** 2
         h = (j * w[:, None]).T @ j
@@ -228,7 +254,7 @@ def solve_4dof(constraints: list[Constraint], free: list[str]) -> dict[str, np.n
         target = np.concatenate([c.target_b, np.zeros(4)])
         a_mat[np.ix_(glob, glob)] += c.info[np.ix_(local, local)]
         rhs[glob] += (c.info @ target)[local]
-    prior = np.tile([1.0 / PRIOR_YAW_RAD ** 2] + [1.0 / PRIOR_POSITION_M ** 2] * 3, len(free))
+    prior = np.tile([1.0 / PRIOR_YAW_RAD**2] + [1.0 / PRIOR_POSITION_M**2] * 3, len(free))
     a_mat += np.diag(prior)
     delta = np.linalg.solve(a_mat, rhs) if n else np.zeros(0)
-    return {name: delta[at[name]:at[name] + 4] for name in free}
+    return {name: delta[at[name] : at[name] + 4] for name in free}

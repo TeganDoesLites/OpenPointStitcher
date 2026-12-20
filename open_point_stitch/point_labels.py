@@ -4,6 +4,7 @@ running it needs numpy and scipy only. Suggestions only: nothing in alignment or
 
 The network sees the scan levelled with its floor at height 0 (levelled_points), thinned to one point per VOXEL_M
 cube; every point of the full scan then takes the answer of the point kept from its cube."""
+
 from __future__ import annotations
 
 import os
@@ -14,14 +15,33 @@ from scipy.spatial import cKDTree
 from .lib.files import TrainedModel
 
 VOXEL_M = 0.04
-NEAR_K, WIDE_K = 16, 48            # neighbours for the local shape, close up and wider
-COLUMN_M = 0.25                    # plan cells for the column features
+NEAR_K, WIDE_K = 16, 48  # neighbours for the local shape, close up and wider
+COLUMN_M = 0.25  # plan cells for the column features
 FEATURES = (
-    "height", "below_ceiling", "height_share",
-    "near_linear", "near_planar", "near_scatter", "near_upright", "near_log_radius",
-    "wide_linear", "wide_planar", "wide_scatter", "wide_upright", "wide_log_radius",
-    "column_bottom", "column_top", "column_log_points", "above_column_bottom", "below_column_top",
-    "red", "green", "blue", "brightness", "saturation", "log_range",
+    "height",
+    "below_ceiling",
+    "height_share",
+    "near_linear",
+    "near_planar",
+    "near_scatter",
+    "near_upright",
+    "near_log_radius",
+    "wide_linear",
+    "wide_planar",
+    "wide_scatter",
+    "wide_upright",
+    "wide_log_radius",
+    "column_bottom",
+    "column_top",
+    "column_log_points",
+    "above_column_bottom",
+    "below_column_top",
+    "red",
+    "green",
+    "blue",
+    "brightness",
+    "saturation",
+    "log_range",
 )
 MODEL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "point_labels.json")
 _MODEL = TrainedModel(MODEL_PATH, FEATURES, "the point classifier")
@@ -52,14 +72,15 @@ def _shape(points: np.ndarray, tree: cKDTree, k: int) -> np.ndarray:
     out = np.zeros((len(points), 5))
     k = min(k, len(points))
     for s in range(0, len(points), _CHUNK):
-        q = points[s:s + _CHUNK]
+        q = points[s : s + _CHUNK]
         dist, idx = tree.query(q, k=k)
         nb = points[idx] - points[idx].mean(axis=1, keepdims=True)
         cov = np.einsum("nki,nkj->nij", nb, nb) / k
-        val, vec = np.linalg.eigh(cov)                       # ascending
+        val, vec = np.linalg.eigh(cov)  # ascending
         l3, l2, l1 = [np.maximum(val[:, i], 1e-12) for i in range(3)]
-        out[s:s + _CHUNK] = np.column_stack([(l1 - l2) / l1, (l2 - l3) / l1, l3 / l1, np.abs(vec[:, 2, 0]),
-                                             np.log(np.maximum(dist[:, -1], 1e-3))])
+        out[s : s + _CHUNK] = np.column_stack(
+            [(l1 - l2) / l1, (l2 - l3) / l1, l3 / l1, np.abs(vec[:, 2, 0]), np.log(np.maximum(dist[:, -1], 1e-3))]
+        )
     return out
 
 
@@ -85,15 +106,26 @@ def features(levelled: np.ndarray, colors: np.ndarray | None, raw: np.ndarray) -
     if colors is None:
         rgb = np.full((len(levelled), 3), 0.5)
     else:
-        rgb = np.asarray(colors, float)          # 0..1, as read_pts gives them
+        rgb = np.asarray(colors, float)  # 0..1, as read_pts gives them
     mx, mn = rgb.max(axis=1), rgb.min(axis=1)
-    return np.column_stack([
-        h, ceiling - h, h / ceiling,
-        _shape(levelled, tree, NEAR_K), _shape(levelled, tree, WIDE_K),
-        col[:, 0], col[:, 1], col[:, 2], h - col[:, 0], col[:, 1] - h,
-        rgb, rgb.mean(axis=1), (mx - mn) / np.maximum(mx, 1e-3),
-        np.log(np.maximum(np.linalg.norm(raw[:, :2], axis=1), 0.1)),
-    ])
+    return np.column_stack(
+        [
+            h,
+            ceiling - h,
+            h / ceiling,
+            _shape(levelled, tree, NEAR_K),
+            _shape(levelled, tree, WIDE_K),
+            col[:, 0],
+            col[:, 1],
+            col[:, 2],
+            h - col[:, 0],
+            col[:, 1] - h,
+            rgb,
+            rgb.mean(axis=1),
+            (mx - mn) / np.maximum(mx, 1e-3),
+            np.log(np.maximum(np.linalg.norm(raw[:, :2], axis=1), 0.1)),
+        ]
+    )
 
 
 def load_model(path: str | None = None) -> dict:
@@ -113,10 +145,12 @@ def probabilities(feats: np.ndarray, model: dict) -> np.ndarray:
     return e / e.sum(axis=1, keepdims=True)
 
 
-def classify(raw: np.ndarray, colors: np.ndarray | None, level_rotation, floor_z: float | None,
-             model: dict | None = None) -> tuple[list[str], np.ndarray, np.ndarray]:
+def classify(
+    raw: np.ndarray, colors: np.ndarray | None, level_rotation, floor_z: float | None, model: dict | None = None
+) -> tuple[list[str], np.ndarray, np.ndarray]:
     """(class names, class index per point of raw, confidence per point)."""
     from .lib.poses import levelled_points
+
     model = model or load_model()
     keep, owner = thin(raw)
     lev = levelled_points(raw[keep], level_rotation, floor_z)

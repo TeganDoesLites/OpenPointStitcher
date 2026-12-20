@@ -30,8 +30,11 @@ def test_roundtrip_with_color():
     assert scan.header_count == 2
 
 
-@pytest.mark.parametrize("rows, has_color", [("0 0 0\n1 2 3", False), ("0 0 0 10 20 30\n1 2 3 40 50 60", True)],
-                         ids=["xyz_only", "xyz_and_colour_without_intensity"])
+@pytest.mark.parametrize(
+    "rows, has_color",
+    [("0 0 0\n1 2 3", False), ("0 0 0 10 20 30\n1 2 3 40 50 60", True)],
+    ids=["xyz_only", "xyz_and_colour_without_intensity"],
+)
 def test_xyz_only(rows, has_color):
     p = _tmp("cols.pts")
     with open(p, "w") as fh:

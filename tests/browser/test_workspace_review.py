@@ -1,4 +1,5 @@
 """Browser tests: Review view: removing points, labels, stairs, colour and the as-imported view."""
+
 from __future__ import annotations
 
 import base64
@@ -74,9 +75,7 @@ def test_exclude_region_roundtrip(page):
     page.locator("#bSave").click()
     page.wait_for_function("() => $('out').value.includes('saved to')", timeout=10_000)
     saved_after = call(f"{WORKSPACE_URL}/api/placement", "GET", timeout=10)
-    assert saved_after.get("exclusions", []) == [], (
-        "restored exclusion is still on the server after saving"
-    )
+    assert saved_after.get("exclusions", []) == [], "restored exclusion is still on the server after saving"
     print(f"    excluded a region of {scan_name!r}, saved, survived reload, restored, re-saved clean")
 
 
@@ -86,7 +85,9 @@ def test_an_exclude_box_started_on_the_spin_handle_is_a_box_not_a_spin(page):
     _select_scan_row(page, 0)
     page.locator('[data-view="plan"]').click()
     page.locator('[data-tool="exclude"]').click()
-    g = page.evaluate("() => { const g = gizmoAt(S[sel]); return {kx: g.kx, ky: g.ky, cx: g.c[0], cy: g.c[1], yaw: S[sel].yaw}; }")
+    g = page.evaluate(
+        "() => { const g = gizmoAt(S[sel]); return {kx: g.kx, ky: g.ky, cx: g.c[0], cy: g.c[1], yaw: S[sel].yaw}; }"
+    )
     rect = _canvas_rect(page)
     sx, sy = _to_viewport(rect, (g["kx"], g["ky"]))
     # To beside the centre, not onto it: at yaw 0 the handle is straight above the centre, and a box with no width
@@ -119,17 +120,24 @@ def test_review_view_removes_points_by_box_lasso_and_brush_and_the_server_cuts_t
     rect = page.locator("#cv").bounding_box()
     cx0, cy0 = rect["x"] + rect["width"] / 2, rect["y"] + rect["height"] / 2
     page.locator('#reviewBar [data-rvtool="box"]').click()
-    page.mouse.move(cx0 - 40, cy0 - 40); page.mouse.down(); page.mouse.move(cx0 + 40, cy0 + 40, steps=5); page.mouse.up()
+    page.mouse.move(cx0 - 40, cy0 - 40)
+    page.mouse.down()
+    page.mouse.move(cx0 + 40, cy0 + 40, steps=5)
+    page.mouse.up()
     n_box = page.evaluate("() => review.sel.n")
     assert n_box > 0, "the box selected nothing in the middle of the scan"
     page.locator('#reviewBar [data-rvtool="lasso"]').click()
     page.keyboard.down("Shift")
-    page.mouse.move(cx0 + 60, cy0 - 30); page.mouse.down()
+    page.mouse.move(cx0 + 60, cy0 - 30)
+    page.mouse.down()
     for dx, dy in ((120, -30), (120, 30), (60, 30), (60, -30)):
         page.mouse.move(cx0 + dx, cy0 + dy, steps=4)
     page.mouse.up()
     page.locator('#reviewBar [data-rvtool="brush"]').click()
-    page.mouse.move(cx0 - 120, cy0); page.mouse.down(); page.mouse.move(cx0 - 80, cy0 + 40, steps=8); page.mouse.up()
+    page.mouse.move(cx0 - 120, cy0)
+    page.mouse.down()
+    page.mouse.move(cx0 - 80, cy0 + 40, steps=8)
+    page.mouse.up()
     page.keyboard.up("Shift")
     n_sel, n_shapes = page.evaluate("() => [review.sel.n, review.sel.shapes.length]")
     assert n_shapes == 3 and n_sel >= n_box, f"shift should add: {n_shapes} shapes, {n_sel} points (box {n_box})"
@@ -161,6 +169,7 @@ def test_review_view_removes_points_by_box_lasso_and_brush_and_the_server_cuts_t
     from open_point_stitch.exclusions import excluded_mask
     from open_point_stitch.placement import load_placements
     from open_point_stitch.pts_file import read_pts
+
     name = page.evaluate("(i) => S[i].name", scan_i)
     regions = [e for e in load_placements(project_file.path).exclusions if e.scan == name and e.shapes]
     raw = np.array(page.evaluate("(i) => Array.from(reviewRawPoints(S[i]))", scan_i), dtype=float).reshape(-1, 3)
@@ -171,9 +180,11 @@ def test_review_view_removes_points_by_box_lasso_and_brush_and_the_server_cuts_t
     pts = read_pts(os.path.join(PROJECT_DIR, "scans-raw", name + ".pts")).points
     cut = int(excluded_mask(pts, regions).sum())
     assert cut > hidden, f"the server cuts only {cut} full-resolution points for {hidden} preview points"
-    print(f"    review: box, lasso and brush selected {n_sel} preview points; removed, undone, redone, saved; "
-          f"server agrees on {n_preview - differ} of {n_preview} preview points and cuts {cut:,} of "
-          f"{len(pts):,} full-resolution points")
+    print(
+        f"    review: box, lasso and brush selected {n_sel} preview points; removed, undone, redone, saved; "
+        f"server agrees on {n_preview - differ} of {n_preview} preview points and cuts {cut:,} of "
+        f"{len(pts):,} full-resolution points"
+    )
 
 
 @pytest.mark.timeout(300)
@@ -192,11 +203,18 @@ def test_stairs_marked_in_review_survive_a_reload_and_re_processing_flags_the_sa
         rect = page.locator("#cv").bounding_box()
         cx0, cy0 = rect["x"] + rect["width"] / 2, rect["y"] + rect["height"] / 2
         page.locator('#reviewBar [data-rvtool="box"]').click()
-        page.mouse.move(cx0 - 30, cy0 - 30); page.mouse.down(); page.mouse.move(cx0 + 30, cy0 + 30, steps=4); page.mouse.up()
+        page.mouse.move(cx0 - 30, cy0 - 30)
+        page.mouse.down()
+        page.mouse.move(cx0 + 30, cy0 + 30, steps=4)
+        page.mouse.up()
         n_sel = page.evaluate("() => review.sel.n")
         page.locator("#rvStairs").click()
         marked = page.evaluate("(i) => S[i]._stairs.reduce((a, v) => a + v, 0)", scan_i)
-        assert marked == n_sel > 0 and page.evaluate("() => glr.nPoints") == drawn, (marked, n_sel, "stairs must stay drawn")
+        assert marked == n_sel > 0 and page.evaluate("() => glr.nPoints") == drawn, (
+            marked,
+            n_sel,
+            "stairs must stay drawn",
+        )
         assert page.evaluate("() => stairs.length") == 1 and page.evaluate("() => exclusions.length") == 0
 
         _save(page)
@@ -211,10 +229,12 @@ def test_stairs_marked_in_review_survive_a_reload_and_re_processing_flags_the_sa
         page_idx = page.evaluate("(i) => S[i]._stairs.reduce((a, v, k) => (v && a.push(k), a), [])", scan_i)
         differ = len(set(server_idx) ^ set(page_idx))
         assert server_idx and differ <= max(2, len(page_idx) // 500), (len(server_idx), len(page_idx), differ)
-        print(f"    stairs: {n_sel} preview points marked, kept and drawn; after re-processing the server flags "
-              f"{len(server_idx)}, the page {len(page_idx)} ({differ} differ)")
+        print(
+            f"    stairs: {n_sel} preview points marked, kept and drawn; after re-processing the server flags "
+            f"{len(server_idx)}, the page {len(page_idx)} ({differ} differ)"
+        )
     finally:
-        if name:                                       # the fixture puts the file back; this rebuilds the scan
+        if name:  # the fixture puts the file back; this rebuilds the scan
             _restore_and_rebuild_plain(project_file.path, project_file.original, name)
 
 
@@ -244,8 +264,10 @@ def test_review_count_next_scan_and_the_prompt_before_a_first_run(page, project_
     assert page.locator("#reviewNudgeText").inner_text() == f"Reviewed 1 of {n} scans."
 
     starts = []
-    page.route("**/api/jobs", lambda route: (starts.append(1), route.abort()) if route.request.method == "POST"
-               else route.continue_())
+    page.route(
+        "**/api/jobs",
+        lambda route: (starts.append(1), route.abort()) if route.request.method == "POST" else route.continue_(),
+    )
     _pick_run(page, "align_auto_seeded")
     _press_run(page)
     page.wait_for_function("() => getComputedStyle($('reviewNudgeModal')).display !== 'none'")
@@ -271,10 +293,12 @@ def test_review_selected_walks_through_exactly_the_picked_scans(page):
     """Select all then Review selected reviews every scan in list order; a hand-picked pair (click, Ctrl+click) reviews
     just those two and stops after the second."""
     _goto(page)
-    page.wait_for_function("() => S && S.filter(s => !s.deleted).length >= 3 && S.every(s => s.deleted || s.ready)",
-                           timeout=120_000)
-    order = page.evaluate("() => [...document.querySelectorAll('#scanlist .scan')].map(r => +r.dataset.i)"
-                          ".filter(i => !S[i].deleted)")
+    page.wait_for_function(
+        "() => S && S.filter(s => !s.deleted).length >= 3 && S.every(s => s.deleted || s.ready)", timeout=120_000
+    )
+    order = page.evaluate(
+        "() => [...document.querySelectorAll('#scanlist .scan')].map(r => +r.dataset.i).filter(i => !S[i].deleted)"
+    )
     assert page.locator("#selbar #sbReviewSelected").is_visible(), "Review selected is not on the scan list bar"
 
     page.locator("#sbSelectAll").click()
@@ -324,25 +348,23 @@ def test_as_imported_view_round_trip(page):
         f"every scan should have a recorded as-imported pose by now: {as_imported}"
     )
     _type_x(page, "2.71828")
-    before = page.evaluate(
-        "() => S.map(s => ({x:s.x,y:s.y,yaw:s.yaw,dz:s.dz,pitch:s.pitch,roll:s.roll}))"
-    )
+    before = page.evaluate("() => S.map(s => ({x:s.x,y:s.y,yaw:s.yaw,dz:s.dz,pitch:s.pitch,roll:s.roll}))")
     assert abs(before[0]["x"] - 2.71828) < 1e-4, "setup: typing into the x box did not move the scan"
 
     page.locator('.menubtn[data-menu="menuView"]').click()
     page.locator("#cbAsImported").click()
     page.wait_for_function("() => viewAsImported === true")
 
-    during = page.evaluate(
-        "() => S.map(s => ({x:s.x,y:s.y,yaw:s.yaw,dz:s.dz,pitch:s.pitch,roll:s.roll}))"
-    )
+    during = page.evaluate("() => S.map(s => ({x:s.x,y:s.y,yaw:s.yaw,dz:s.dz,pitch:s.pitch,roll:s.roll}))")
     for p, rec in zip(during, as_imported):
-        assert (abs(p["x"] - rec["x"]) < 1e-9 and abs(p["y"] - rec["y"]) < 1e-9
-                and abs(p["yaw"] - rec["yaw"]) < 1e-9 and abs(p["dz"] - rec["dz"]) < 1e-9
-                and abs(p["pitch"] - rec["pitch"]) < 1e-9 and abs(p["roll"] - rec["roll"]) < 1e-9), (
-            f"the as-imported view did not draw this scan at its recorded grid slot: "
-            f"drawn={p} recorded={rec}"
-        )
+        assert (
+            abs(p["x"] - rec["x"]) < 1e-9
+            and abs(p["y"] - rec["y"]) < 1e-9
+            and abs(p["yaw"] - rec["yaw"]) < 1e-9
+            and abs(p["dz"] - rec["dz"]) < 1e-9
+            and abs(p["pitch"] - rec["pitch"]) < 1e-9
+            and abs(p["roll"] - rec["roll"]) < 1e-9
+        ), f"the as-imported view did not draw this scan at its recorded grid slot: drawn={p} recorded={rec}"
 
     state_text = page.locator("#stateLine").inner_text()
     assert "As imported" in state_text, f"the state label did not say 'As imported' during the view: {state_text!r}"
@@ -351,12 +373,12 @@ def test_as_imported_view_round_trip(page):
     page.locator("#cbAsImported").click()
     page.wait_for_function("() => viewAsImported === false")
 
-    after = page.evaluate(
-        "() => S.map(s => ({x:s.x,y:s.y,yaw:s.yaw,dz:s.dz,pitch:s.pitch,roll:s.roll}))"
-    )
+    after = page.evaluate("() => S.map(s => ({x:s.x,y:s.y,yaw:s.yaw,dz:s.dz,pitch:s.pitch,roll:s.roll}))")
     assert after == before, f"round trip was not bit-identical:\nbefore={before}\nafter={after}"
     assert not page.locator("#bSave").is_disabled(), "Save must be re-enabled once the view turns back off"
-    print(f"    {len(before)} scan(s): as-imported view drew every one at its recorded grid slot, then restored exactly")
+    print(
+        f"    {len(before)} scan(s): as-imported view drew every one at its recorded grid slot, then restored exactly"
+    )
 
 
 def test_revert_to_as_imported(page):
@@ -380,8 +402,7 @@ def test_revert_to_as_imported(page):
 
     reverted = _pose(page, scan_i)
     assert all(abs(reverted[k] - expected[k]) < 1e-9 for k in expected), (
-        f"revert to as imported did not return to the recorded grid slot: "
-        f"reverted={reverted} expected={expected}"
+        f"revert to as imported did not return to the recorded grid slot: reverted={reverted} expected={expected}"
     )
     print(f"    moved scan to x=1.5, 'revert to as imported' brought it back to its grid slot {reverted}")
 
@@ -393,7 +414,9 @@ def _point_colour_sameness(page) -> tuple[float, int]:
     box = page.evaluate("""() => { const r = cv.getBoundingClientRect(), bar = $('reviewBar').getBoundingClientRect();
         return [0.15, Math.max(bar.bottom - r.top + 4, 0) / r.height, 0.85, 0.85]; }""")
     bg = page.evaluate("() => themeCanvas.rgb.map(v => Math.round(v * 255))")
-    return tuple(page.evaluate("""async ([b64, box, bg]) => {
+    return tuple(
+        page.evaluate(
+            """async ([b64, box, bg]) => {
         const img = await createImageBitmap(await (await fetch('data:image/png;base64,' + b64)).blob());
         const c = new OffscreenCanvas(img.width, img.height), g = c.getContext('2d'); g.drawImage(img, 0, 0);
         const x0 = Math.round(box[0] * img.width), y0 = Math.round(box[1] * img.height);
@@ -404,16 +427,20 @@ def _point_colour_sameness(page) -> tuple[float, int]:
           const key = (d[k] >> 5) * 64 + (d[k + 1] >> 5) * 8 + (d[k + 2] >> 5);
           bins.set(key, (bins.get(key) || 0) + 1); n++;
         }
-        return [n ? Math.max(...bins.values()) / n : 0, n]; }""", [base64.b64encode(png).decode(), box, bg]))
+        return [n ? Math.max(...bins.values()) / n : 0, n]; }""",
+            [base64.b64encode(png).decode(), box, bg],
+        )
+    )
 
 
 def test_review_opens_in_true_colour_and_turning_it_off_there_makes_the_scan_one_colour(page):
     """Review opens in True colour whatever the main view had, and restores the main view's choice on leaving. Next scan
     keeps the tool, the colour choice and open labelling tools."""
     _goto(page)
-    page.evaluate("() => { $('cbCol').checked = false; draw(); }")           # the main view in false colour
+    page.evaluate("() => { $('cbCol').checked = false; draw(); }")  # the main view in false colour
     rows = page.locator("#scanlist .scan")
-    rows.nth(0).click(); rows.nth(1).click(modifiers=["Control"])
+    rows.nth(0).click()
+    rows.nth(1).click(modifiers=["Control"])
     page.locator('[data-view="plan"]').click()
     page.locator("#sbReviewSelected").click()
     # The ceiling sliced off (the review bar's own button) with the slice's bottom moved back down to the floor, as
@@ -429,7 +456,9 @@ def test_review_opens_in_true_colour_and_turning_it_off_there_makes_the_scan_one
     same, n_flat = _point_colour_sameness(page)
     assert n_true > 2000 and n_flat > 2000, f"too few point pixels to judge: {n_true}, {n_flat}"
     # Overlapping see-through points spread the one colour over a few brightness steps, so it holds less than all.
-    assert same >= 0.4 and same > mixed + 0.3, f"one colour should hold most point pixels: {mixed:.2f} true, {same:.2f} off"
+    assert same >= 0.4 and same > mixed + 0.3, (
+        f"one colour should hold most point pixels: {mixed:.2f} true, {same:.2f} off"
+    )
     page.locator('#reviewBar [data-rvtool="walls"]').click()
     page.locator("#rvLabelOpen").click()
     page.locator("#rvNext").click()
@@ -441,8 +470,10 @@ def test_review_opens_in_true_colour_and_turning_it_off_there_makes_the_scan_one
     page.evaluate("() => $('cbCol').checked = true")
     page.locator("#rvDone").click()
     assert not page.evaluate("() => $('cbCol').checked"), "leaving review did not put the main view's False colour back"
-    print(f"    point pixels in their commonest colour: {mixed:.0%} in true colour, {same:.0%} with it off; "
-          f"next scan kept walls, colour and labelling")
+    print(
+        f"    point pixels in their commonest colour: {mixed:.0%} in true colour, {same:.0%} with it off; "
+        f"next scan kept walls, colour and labelling"
+    )
 
 
 def test_labels_given_in_review_colour_the_points_list_on_their_tab_and_survive_a_reload(page, project_file):
@@ -461,9 +492,12 @@ def test_labels_given_in_review_colour_the_points_list_on_their_tab_and_survive_
     assert len(kinds) == 16 and {"doorway", "cabinet", "sink", "tub", "toilet", "person", "animal"} <= set(kinds), kinds
     rect = page.locator("#cv").bounding_box()
     cx0, cy0 = rect["x"] + rect["width"] / 2, rect["y"] + rect["height"] / 2
-    page.evaluate("() => { clip.z.on = false; draw(); }")          # the middle of the view may be empty once sliced
+    page.evaluate("() => { clip.z.on = false; draw(); }")  # the middle of the view may be empty once sliced
     page.locator('#reviewBar [data-rvtool="box"]').click()
-    page.mouse.move(cx0 - 40, cy0 - 40); page.mouse.down(); page.mouse.move(cx0 + 40, cy0 + 40, steps=5); page.mouse.up()
+    page.mouse.move(cx0 - 40, cy0 - 40)
+    page.mouse.down()
+    page.mouse.move(cx0 + 40, cy0 + 40, steps=5)
+    page.mouse.up()
     n_sel = page.evaluate("() => review.sel.n")
     assert n_sel > 0, "the box selected nothing"
     page.locator("#rvLabelPick").select_option("wall")
@@ -487,27 +521,50 @@ def test_a_suggested_label_is_drawn_paler_kept_or_dropped_and_saved_as_it_is(pag
     it an ordinary label. Restores the file."""
     _goto(page)
     scan = page.evaluate("() => S[0].name")
-    box = {"poly": [[-1e6, -1e6], [1e6, -1e6], [1e6, 1e6], [-1e6, 1e6]],
-           "a": [[1, 0, 0, 0], [0, 1, 0, 0]], "b": [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]]}
+    box = {
+        "poly": [[-1e6, -1e6], [1e6, -1e6], [1e6, 1e6], [-1e6, 1e6]],
+        "a": [[1, 0, 0, 0], [0, 1, 0, 0]],
+        "b": [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]],
+    }
     data = json.loads(project_file.original)
-    data["labels"] = [{"id": "suggest-t-0", "scan": scan, "cls": "door", "source": "suggestion", "confidence": 0.8,
-                       "shapes": [box], "n_points": 10},
-                      {"id": "suggest-t-1", "scan": scan, "cls": "cabinet", "source": "suggestion",
-                       "confidence": 0.7, "shapes": [box], "n_points": 10}]
+    data["labels"] = [
+        {
+            "id": "suggest-t-0",
+            "scan": scan,
+            "cls": "door",
+            "source": "suggestion",
+            "confidence": 0.8,
+            "shapes": [box],
+            "n_points": 10,
+        },
+        {
+            "id": "suggest-t-1",
+            "scan": scan,
+            "cls": "cabinet",
+            "source": "suggestion",
+            "confidence": 0.7,
+            "shapes": [box],
+            "n_points": 10,
+        },
+    ]
     project_file.write(data)
     _goto(page)
     _show_bottom_tab(page, "labels")
     rows = page.locator('#labelsList [data-suggested="1"]')
     assert rows.count() == 2 and "80% sure" in rows.nth(0).inner_text(), rows.all_inner_texts()
-    door, cab = page.evaluate("() => [LABEL_CLASSES.find(c => c[0]==='door')[2], _paler(LABEL_CLASSES.find(c => c[0]==='cabinet')[2])]")
+    door, cab = page.evaluate(
+        "() => [LABEL_CLASSES.find(c => c[0]==='door')[2], _paler(LABEL_CLASSES.find(c => c[0]==='cabinet')[2])]"
+    )
     assert cab != page.evaluate("() => LABEL_CLASSES.find(c => c[0]==='cabinet')[2]"), "a suggestion is not paler"
-    assert page.evaluate("() => labelIndexOf(S[0])[0]") >= page.evaluate("() => SUGGESTED"), \
+    assert page.evaluate("() => labelIndexOf(S[0])[0]") >= page.evaluate("() => SUGGESTED"), (
         "the last suggestion over a point does not mark it as suggested"
+    )
     page.locator('[data-keeplabel="suggest-t-0"]').click()
     page.locator('[data-droplabel="suggest-t-1"]').click()
     assert page.evaluate("() => labels.length") == 1
-    assert page.evaluate("() => labelIndexOf(S[0])[0]") == page.evaluate("() => LABEL_CLASSES.findIndex(c => c[0]==='door')"), \
-        "a kept suggestion is not drawn as an ordinary label"
+    assert page.evaluate("() => labelIndexOf(S[0])[0]") == page.evaluate(
+        "() => LABEL_CLASSES.findIndex(c => c[0]==='door')"
+    ), "a kept suggestion is not drawn as an ordinary label"
     _save(page)
     saved = project_file.read()["labels"]
     assert [(e["id"], e["source"]) for e in saved] == [("suggest-t-0", "label")], saved
@@ -519,4 +576,6 @@ def test_a_suggested_label_is_drawn_paler_kept_or_dropped_and_saved_as_it_is(pag
     _save(page)
     saved = project_file.read()["labels"]
     assert saved[0]["source"] == "suggestion" and saved[0]["confidence"] == 0.7, saved
-    print("    two suggestions listed paler with keep and drop; kept one saved as a label, untouched one stays a suggestion")
+    print(
+        "    two suggestions listed paler with keep and drop; kept one saved as a label, untouched one stays a suggestion"
+    )

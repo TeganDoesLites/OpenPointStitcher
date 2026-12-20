@@ -1,11 +1,12 @@
 """Browser tests: Exporting from the File menu and the run window."""
+
 from __future__ import annotations
 
 import json
 import os
 import pytest
 
-from helpers import (_open_settings, PROJECT_DIR, _goto, _pick_run, _press_run, _saved_settings)
+from helpers import _open_settings, PROJECT_DIR, _goto, _pick_run, _press_run, _saved_settings
 
 
 @pytest.mark.timeout(320)
@@ -13,7 +14,9 @@ def test_plan_view_export_from_the_file_menu_writes_a_dxf(page):
     """File > Export plan view (DXF) cuts the placed scans and writes a DXF and a picture into the project. The band is
     the Z clip when it is on."""
     _goto(page)
-    assert "not built yet" not in page.locator("#menuFile").inner_text(), "the File menu still says the export is not built"
+    assert "not built yet" not in page.locator("#menuFile").inner_text(), (
+        "the File menu still says the export is not built"
+    )
     page.locator('.menubtn[data-menu="menuFile"]').click()
     page.locator("#mExportPlan").click()
     page.wait_for_function("() => /PLAN VIEW EXPORTED|PLAN EXPORT FAILED/.test($('out').value)", timeout=280_000)
@@ -29,7 +32,9 @@ def test_plan_view_export_from_the_file_menu_writes_a_dxf(page):
         assert latest["plan_view_dxf"].startswith("plan_view-"), latest
         with open(dxf, encoding="ascii") as fh:
             body = fh.read()
-        assert "AC1009" in body and "PLAN_CUT" in body and body.rstrip().endswith("EOF"), "the DXF is not a whole R12 file"
+        assert "AC1009" in body and "PLAN_CUT" in body and body.rstrip().endswith("EOF"), (
+            "the DXF is not a whole R12 file"
+        )
         assert body.count("POLYLINE") >= 4, f"only {body.count('POLYLINE')} outline markers in the DXF"
         assert os.path.getsize(os.path.join(exports, latest["plan_view_png"])) > 2000
         assert not os.path.exists(os.path.join(PROJECT_DIR, "plan_view.dxf")), "an export landed at the top level"
@@ -70,11 +75,29 @@ def test_export_from_the_file_menu_saves_then_starts_the_export_and_reports_it(p
     server's answer is faked; tests/backend/quick/test_export_job.py runs the real job."""
     _goto(page)
     sent = []
-    page.route("**/api/jobs", lambda route: (sent.append(route.request.post_data_json), route.fulfill(json={"id": "fakeexport"}))
-               if route.request.method == "POST" else route.continue_())
-    page.route("**/api/jobs/fakeexport", lambda route: route.fulfill(json={
-        "id": "fakeexport", "state": "done", "progress": None,
-        "result": {"points": 1234567, "output_path": "/projects/qa/exports/merged-x.pts", "skipped_no_placement": []}}))
+    page.route(
+        "**/api/jobs",
+        lambda route: (
+            (sent.append(route.request.post_data_json), route.fulfill(json={"id": "fakeexport"}))
+            if route.request.method == "POST"
+            else route.continue_()
+        ),
+    )
+    page.route(
+        "**/api/jobs/fakeexport",
+        lambda route: route.fulfill(
+            json={
+                "id": "fakeexport",
+                "state": "done",
+                "progress": None,
+                "result": {
+                    "points": 1234567,
+                    "output_path": "/projects/qa/exports/merged-x.pts",
+                    "skipped_no_placement": [],
+                },
+            }
+        ),
+    )
     page.locator('.menubtn[data-menu="menuFile"]').click()
     with page.expect_response(lambda r: r.url.endswith("/api/placement") and r.request.method == "POST"):
         page.locator("#mExport").click()
@@ -82,7 +105,8 @@ def test_export_from_the_file_menu_saves_then_starts_the_export_and_reports_it(p
     out = page.locator("#out").input_value()
     assert "EXPORTED: 1,234,567 points -> /projects/qa/exports/merged-x.pts" in out, out[-400:]
     assert sent and sent[0]["kind"] == "export" and {"threads", "gpu", "remove_strays"} <= set(sent[0]), sent
-    page.unroute("**/api/jobs"); page.unroute("**/api/jobs/fakeexport")
+    page.unroute("**/api/jobs")
+    page.unroute("**/api/jobs/fakeexport")
     print(f"    saved, asked for {sent[0]}, reported the file")
 
 
@@ -91,18 +115,39 @@ def test_export_tightened_with_links_is_off_by_default_and_reaches_the_export(pa
     Export; the export's per-link lines are reported. The server's answer is faked."""
     _goto(page)
     sent = []
-    page.route("**/api/jobs", lambda route: (sent.append(route.request.post_data_json), route.fulfill(json={"id": "fakeexport"}))
-               if route.request.method == "POST" else route.continue_())
-    page.route("**/api/jobs/fakeexport", lambda route: route.fulfill(json={
-        "id": "fakeexport", "state": "done", "progress": None,
-        "result": {"points": 1000, "output_path": "/projects/qa/exports/merged-y.pts", "skipped_no_placement": [],
-                   "refine_log": [{"scan": "nowhere", "against": "x", "icp_fitness": 0.42, "shift_mean_m": 0.03,
-                                   "applied": True}]}}))
+    page.route(
+        "**/api/jobs",
+        lambda route: (
+            (sent.append(route.request.post_data_json), route.fulfill(json={"id": "fakeexport"}))
+            if route.request.method == "POST"
+            else route.continue_()
+        ),
+    )
+    page.route(
+        "**/api/jobs/fakeexport",
+        lambda route: route.fulfill(
+            json={
+                "id": "fakeexport",
+                "state": "done",
+                "progress": None,
+                "result": {
+                    "points": 1000,
+                    "output_path": "/projects/qa/exports/merged-y.pts",
+                    "skipped_no_placement": [],
+                    "refine_log": [
+                        {"scan": "nowhere", "against": "x", "icp_fitness": 0.42, "shift_mean_m": 0.03, "applied": True}
+                    ],
+                },
+            }
+        ),
+    )
     _open_settings(page, "Export")
     assert not page.locator("#cbExportRefine").is_checked(), "tightening with links should be off by default"
     page.locator("#cbExportRefine").check()
     try:
-        assert _saved_settings(page, export_refine=True).get("export_refine") is True, "ticking did not reach the server"
+        assert _saved_settings(page, export_refine=True).get("export_refine") is True, (
+            "ticking did not reach the server"
+        )
         page.keyboard.press("Escape")
         page.locator('.menubtn[data-menu="menuFile"]').click()
         page.locator("#mExport").click()
@@ -110,7 +155,8 @@ def test_export_tightened_with_links_is_off_by_default_and_reaches_the_export(pa
         assert sent and sent[-1].get("refine") is True, f"the export was not told to tighten with links: {sent}"
         assert "tightened with links: nowhere moved (fit 0.42" in page.locator("#out").input_value()
     finally:
-        page.unroute("**/api/jobs"); page.unroute("**/api/jobs/fakeexport")
+        page.unroute("**/api/jobs")
+        page.unroute("**/api/jobs/fakeexport")
         _open_settings(page, "Export")
         page.locator("#cbExportRefine").uncheck()
         assert _saved_settings(page, export_refine=False).get("export_refine") is False, "the setting was not put back"

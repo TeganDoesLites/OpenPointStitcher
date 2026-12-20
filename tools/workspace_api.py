@@ -1,4 +1,5 @@
 """Talking to a running workspace over HTTP, for QA, the tests and the measurement scripts."""
+
 from __future__ import annotations
 
 import json
@@ -21,8 +22,9 @@ def _url(base, path: str) -> str:
 def request(base, method: str, path: str = "", body=None, timeout: float = 120.0) -> tuple[int, dict]:
     """(status, JSON reply). An error status comes back as its status and reply, not as an exception."""
     data = None if body is None else json.dumps(body).encode("utf-8")
-    req = urllib.request.Request(_url(base, path), data=data, method=method,
-                                 headers={"Content-Type": "application/json"})
+    req = urllib.request.Request(
+        _url(base, path), data=data, method=method, headers={"Content-Type": "application/json"}
+    )
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.status, json.loads(r.read() or b"{}")
@@ -33,8 +35,9 @@ def request(base, method: str, path: str = "", body=None, timeout: float = 120.0
 def call(base, method: str, path: str = "", body=None, timeout: float = 120.0) -> dict:
     """The JSON reply; an error status raises urllib.error.HTTPError."""
     data = None if body is None else json.dumps(body).encode("utf-8")
-    req = urllib.request.Request(_url(base, path), data=data, method=method,
-                                 headers={"Content-Type": "application/json"})
+    req = urllib.request.Request(
+        _url(base, path), data=data, method=method, headers={"Content-Type": "application/json"}
+    )
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read() or b"{}")
 

@@ -1,5 +1,6 @@
 """The per-scan and whole-layout movement limits of a seeded run, measured from where each scan started (the default)
 or only against the other scans (relative), so a layout that slides as one piece reads as no movement."""
+
 from __future__ import annotations
 
 
@@ -26,8 +27,18 @@ PAYLOADS = {"a": _payload(1), "b": _payload(2), "c": _payload(3)}
 
 
 def _checks(proposed: dict, fixed=(), locked=()) -> list[MoveCheck]:
-    return [MoveCheck(name=n, start=START[n], proposed=proposed[n], payload=PAYLOADS[n], anchor=n in fixed,
-                      locked=n in locked, fitness=0.5) for n in START]
+    return [
+        MoveCheck(
+            name=n,
+            start=START[n],
+            proposed=proposed[n],
+            payload=PAYLOADS[n],
+            anchor=n in fixed,
+            locked=n in locked,
+            fitness=0.5,
+        )
+        for n in START
+    ]
 
 
 def test_common_motion_recovers_a_whole_layout_turn_and_shift():
@@ -75,7 +86,7 @@ def test_one_scan_moved_against_the_rest_is_still_caught_and_carried_with_the_la
 
 def test_a_fixed_scan_out_of_step_with_the_rest_declines_the_run():
     proposed = {n: _slid(START[n], 0.0, (2.0, 0.0, 0.0)) for n in START}
-    proposed["a"] = START["a"]                       # the reference scan never moves
+    proposed["a"] = START["a"]  # the reference scan never moves
     out = _limit_moves(_checks(proposed, fixed=("a",)), 0.5, 5.0, 0.20, relative=True)
     assert out.layout_tripped, out
     assert all(out.final[n] == START[n] for n in START)

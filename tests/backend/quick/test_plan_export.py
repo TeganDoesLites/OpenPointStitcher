@@ -1,5 +1,6 @@
 """Tests for export_plan.py: a room with a known shape and placement comes out as outlines of that shape, in the
 right place, in a DXF that reads back."""
+
 from __future__ import annotations
 
 import os
@@ -14,9 +15,9 @@ from open_point_stitch.lib.poses import yaw_matrix2  # noqa: E402
 from open_point_stitch.pts_file import Scan  # noqa: E402
 
 
-ROOM = (6.0, 4.0)        # metres, x by y, in the scan's own frame
-FLOOR_Z = -1.4           # where this scan's floor sits in its own levelled frame
-CEILING_GAP = 2.5        # floor to ceiling
+ROOM = (6.0, 4.0)  # metres, x by y, in the scan's own frame
+FLOOR_Z = -1.4  # where this scan's floor sits in its own levelled frame
+CEILING_GAP = 2.5  # floor to ceiling
 
 
 def _room_scan(seed: int = 0, name: str = "room") -> Scan:
@@ -24,15 +25,25 @@ def _room_scan(seed: int = 0, name: str = "room") -> Scan:
     rng = np.random.default_rng(seed)
     w, d = ROOM
     pts = []
-    for (x0, y0, x1, y1) in ((-w / 2, -d / 2, w / 2, -d / 2), (w / 2, -d / 2, w / 2, d / 2),
-                             (w / 2, d / 2, -w / 2, d / 2), (-w / 2, d / 2, -w / 2, -d / 2)):
+    for x0, y0, x1, y1 in (
+        (-w / 2, -d / 2, w / 2, -d / 2),
+        (w / 2, -d / 2, w / 2, d / 2),
+        (w / 2, d / 2, -w / 2, d / 2),
+        (-w / 2, d / 2, -w / 2, -d / 2),
+    ):
         n = int(np.hypot(x1 - x0, y1 - y0) * 4000)
         t = rng.uniform(0, 1, n)
         z = rng.uniform(FLOOR_Z, FLOOR_Z + CEILING_GAP, n)
-        pts.append(np.column_stack([x0 + t * (x1 - x0), y0 + t * (y1 - y0), z]) + rng.normal(0, 0.008, (n, 3)) * [1, 1, 0])
+        pts.append(
+            np.column_stack([x0 + t * (x1 - x0), y0 + t * (y1 - y0), z]) + rng.normal(0, 0.008, (n, 3)) * [1, 1, 0]
+        )
     n = 60000
     pts.append(np.column_stack([rng.uniform(-w / 2, w / 2, n), rng.uniform(-d / 2, d / 2, n), np.full(n, FLOOR_Z)]))
-    pts.append(np.column_stack([rng.uniform(-w / 2, w / 2, n), rng.uniform(-d / 2, d / 2, n), np.full(n, FLOOR_Z + CEILING_GAP)]))
+    pts.append(
+        np.column_stack(
+            [rng.uniform(-w / 2, w / 2, n), rng.uniform(-d / 2, d / 2, n), np.full(n, FLOOR_Z + CEILING_GAP)]
+        )
+    )
     return Scan(name=name, path=f"{name}.pts", points=np.vstack(pts))
 
 
@@ -83,8 +94,14 @@ def test_should_cancel_stops_between_scans_and_raises_cancelled_error():
     placements = {"room_a": _placement("room_a"), "room_b": _placement("room_b")}
     seen = []
     try:
-        plan_cut(scans, placements, [], *band, should_cancel=lambda: len(seen) >= 1,
-                progress_cb=lambda phase, detail: seen.append(detail))
+        plan_cut(
+            scans,
+            placements,
+            [],
+            *band,
+            should_cancel=lambda: len(seen) >= 1,
+            progress_cb=lambda phase, detail: seen.append(detail),
+        )
         raise AssertionError("expected CancelledError, plan_cut returned normally")
     except CancelledError as exc:
         assert "1/2" in str(exc), f"should say how far it got: {exc}"
@@ -92,7 +109,7 @@ def test_should_cancel_stops_between_scans_and_raises_cancelled_error():
 
 
 def test_a_room_comes_out_as_the_outline_of_its_walls_in_the_right_place():
-    band = (2.0, 2.6)   # 1.0 to 1.6 m above this scan's floor, which sits at world height 1.0
+    band = (2.0, 2.6)  # 1.0 to 1.6 m above this scan's floor, which sits at world height 1.0
     cut = plan_cut([_room_scan()], {"room": _placement()}, [], *band)
     assert cut.points_in_cut > 10000 and cut.scans_used == 1
     assert len(cut.polylines) == 2, f"a walled room cuts to an outer and an inner outline, got {len(cut.polylines)}"
@@ -137,7 +154,9 @@ def test_write_plan_makes_the_dxf_and_a_preview():
 
 
 def test_default_band_sits_above_the_typical_floor():
-    lo, hi = default_band({"a": Placement(name="a", tz=1.0), "b": Placement(name="b", tz=1.2), "c": Placement(name="c", tz=1.1)})
+    lo, hi = default_band(
+        {"a": Placement(name="a", tz=1.0), "b": Placement(name="b", tz=1.2), "c": Placement(name="c", tz=1.1)}
+    )
     assert abs(lo - 2.1) < 1e-9 and abs(hi - 2.7) < 1e-9
 
 
@@ -150,6 +169,8 @@ def test_nothing_in_the_band_gives_an_empty_drawing_not_a_crash():
 
 def test_specks_are_dropped_and_a_huge_area_coarsens_the_cell_instead_of_running_out_of_memory():
     rng = np.random.default_rng(1)
-    xy = np.vstack([rng.normal(0, 0.02, (50, 2)), [[900.0, 900.0]] * 30 + rng.normal(0, 0.02, (30, 2))]).astype(np.float32)
+    xy = np.vstack([rng.normal(0, 0.02, (50, 2)), [[900.0, 900.0]] * 30 + rng.normal(0, 0.02, (30, 2))]).astype(
+        np.float32
+    )
     outlines, _, _, cell = trace_outlines(xy)
     assert cell > 0.02 and len(outlines) == 0

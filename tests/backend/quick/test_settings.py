@@ -1,5 +1,6 @@
 """Tests for the per-stage settings: the levelling tilt limit and the alignment-only range limit, and that both
 leave the defaults exactly as they were."""
+
 from __future__ import annotations
 
 import os
@@ -58,6 +59,7 @@ def test_an_explicit_limit_beats_the_default_and_nonsense_is_refused():
 
 def test_previews_built_under_one_tilt_limit_are_not_reused_under_another():
     import build_workspace
+
     here = os.path.abspath(__file__)
     try:
         set_default_max_tilt(15.0)
@@ -71,6 +73,7 @@ def test_previews_built_under_one_tilt_limit_are_not_reused_under_another():
 
 def test_levelling_off_leaves_the_process_default_where_it_was():
     from open_point_stitch.server import _apply_process_settings
+
     set_default_max_tilt(15.0)
     _apply_process_settings({"level_tilt_deg": 0})
     assert align_gravity.DEFAULT_MAX_TILT_DEG == 15.0
@@ -78,6 +81,7 @@ def test_levelling_off_leaves_the_process_default_where_it_was():
 
 def test_scanner_level_keeps_the_floor_height_and_slope_but_no_turn():
     from open_point_stitch.align_gravity import as_scanner_level
+
     pcd = _tilted_floor(2.0)
     pcd.translate((0.0, 0.0, -1.3))
     level = estimate_level(pcd)
@@ -104,6 +108,6 @@ def test_a_range_limit_leaves_out_far_points_when_aligning_and_off_keeps_them():
 
 
 def test_a_range_limit_that_would_leave_nothing_is_ignored_rather_than_emptying_the_scan():
-    pts = _two_clusters()[4000:]                       # only the far cluster
+    pts = _two_clusters()[4000:]  # only the far cluster
     down, _, _, _ = _compute_prepared("t", pts, None, PipelineConfig(max_range_m=2.0))
     assert len(down.points) > 100

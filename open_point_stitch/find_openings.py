@@ -18,26 +18,28 @@ log = logging.getLogger(__name__)
 
 @dataclass
 class Opening:
-    kind: str                       # "door", "window", or whatever a registered detector names
+    kind: str  # "door", "window", or whatever a registered detector names
     wall_index: int
-    along: float                    # centre of the opening, measured along the wall from its first point
+    along: float  # centre of the opening, measured along the wall from its first point
     width: float
-    height: float                   # top minus sill
-    sill: float                     # height of the opening's base above the floor
-    centre: np.ndarray              # 3D centre in the levelled frame (z is absolute, floor_z + height above floor)
-    normal: np.ndarray              # the wall's unit normal in the levelled XY plane
-    clear_fraction: float           # how empty the opening actually is, 0..1
-    bounded: float                  # how much wall sits around it (above, and below a window), 0..1
+    height: float  # top minus sill
+    sill: float  # height of the opening's base above the floor
+    centre: np.ndarray  # 3D centre in the levelled frame (z is absolute, floor_z + height above floor)
+    normal: np.ndarray  # the wall's unit normal in the levelled XY plane
+    clear_fraction: float  # how empty the opening actually is, 0..1
+    bounded: float  # how much wall sits around it (above, and below a window), 0..1
     # Set by scan_openings, in the scan's RAW frame, which is what the vote compares:
     position: np.ndarray | None = None
-    direction: np.ndarray | None = None    # unit vector along the wall
+    direction: np.ndarray | None = None  # unit vector along the wall
     wall_normal: np.ndarray | None = None  # unit vector across the wall
-    cohesion: float = 0.0                     # clear_fraction * bounded
+    cohesion: float = 0.0  # clear_fraction * bounded
 
     def describe(self) -> str:
-        return (f"{self.kind} on W{self.wall_index}: {self.width:.2f} m wide x {self.height:.2f} m tall, "
-                f"{self.along:.2f} m along the wall, sill {self.sill:.2f} m, clear {self.clear_fraction:.2f}, "
-                f"bounded {self.bounded:.2f}")
+        return (
+            f"{self.kind} on W{self.wall_index}: {self.width:.2f} m wide x {self.height:.2f} m tall, "
+            f"{self.along:.2f} m along the wall, sill {self.sill:.2f} m, clear {self.clear_fraction:.2f}, "
+            f"bounded {self.bounded:.2f}"
+        )
 
 
 # A detector looks at one wall face-on and returns what it finds. New kinds (alcoves, columns) are added by
@@ -82,13 +84,15 @@ def find_wall_openings(
     n_cols = max(int(np.ceil((a.max() - a0) / cell)), 4)
     n_rows = int(np.ceil((max_top + 1.0) / cell))
     grid = np.zeros((n_rows, n_cols), dtype=bool)
-    grid[np.clip((np.clip(h, 0, None) / cell).astype(int), 0, n_rows - 1),
-         np.clip(((a - a0) / cell).astype(int), 0, n_cols - 1)] = True
+    grid[
+        np.clip((np.clip(h, 0, None) / cell).astype(int), 0, n_rows - 1),
+        np.clip(((a - a0) / cell).astype(int), 0, n_cols - 1),
+    ] = True
     col_any = grid.any(axis=0)
     if not col_any.any():
         return []
     first, last = np.flatnonzero(col_any)[[0, -1]]
-    cum = np.vstack([np.zeros((1, n_cols)), np.cumsum(grid, axis=0)])   # cum[r]: occupied cells in rows below r
+    cum = np.vstack([np.zeros((1, n_cols)), np.cumsum(grid, axis=0)])  # cum[r]: occupied cells in rows below r
 
     def band(lo_m: float, hi_m: float) -> np.ndarray:
         """Per column, the share of occupied cells between two heights (metres above the floor)."""
@@ -110,11 +114,17 @@ def find_wall_openings(
                 # A run touching either end is where the wall stops, not an opening in it.
                 if not (min_width <= width <= max_width and i > first and j < last):
                     continue
-                clear = 1.0 - float(inside[i:j + 1].mean())
-                head = float(above[i:j + 1].mean())
-                foot = float(below[i:j + 1].mean())
-                side = np.concatenate([inside[max(i - 3, 0):i], inside[j + 1:j + 4]])
-                if clear >= min_clear and head >= min_bounded and foot >= min_bounded and side.size and side.mean() >= min_bounded:
+                clear = 1.0 - float(inside[i : j + 1].mean())
+                head = float(above[i : j + 1].mean())
+                foot = float(below[i : j + 1].mean())
+                side = np.concatenate([inside[max(i - 3, 0) : i], inside[j + 1 : j + 4]])
+                if (
+                    clear >= min_clear
+                    and head >= min_bounded
+                    and foot >= min_bounded
+                    and side.size
+                    and side.mean() >= min_bounded
+                ):
                     found.append((i, j, sill, float(top), clear, min(head, foot), width))
 
     # Keep the biggest, best-bounded reading of each opening: the same gap is found at several sills and tops.
@@ -130,10 +140,20 @@ def find_wall_openings(
         along = a0 + (i + j + 1) / 2.0 * cell
         xy = wall.normal * wall.offset + along_v * along
         height = top - sill
-        out.append(Opening(
-            kind="door" if sill == 0.0 else "window", wall_index=wall.index, along=float(along - a0), width=float(width),
-            height=float(height), sill=float(sill), centre=np.array([xy[0], xy[1], floor_z + sill + height / 2.0]),
-            normal=np.asarray(wall.normal, dtype=float), clear_fraction=float(clear), bounded=float(bounded)))
+        out.append(
+            Opening(
+                kind="door" if sill == 0.0 else "window",
+                wall_index=wall.index,
+                along=float(along - a0),
+                width=float(width),
+                height=float(height),
+                sill=float(sill),
+                centre=np.array([xy[0], xy[1], floor_z + sill + height / 2.0]),
+                normal=np.asarray(wall.normal, dtype=float),
+                clear_fraction=float(clear),
+                bounded=float(bounded),
+            )
+        )
     return out
 
 
@@ -149,7 +169,9 @@ def find_openings(points_levelled: np.ndarray, walls: list[Wall], floor_z: float
     return out
 
 
-def scan_openings(points_raw: np.ndarray, level_rotation: np.ndarray, floor_z: float, walls: list[Wall]) -> list[Opening]:
+def scan_openings(
+    points_raw: np.ndarray, level_rotation: np.ndarray, floor_z: float, walls: list[Wall]
+) -> list[Opening]:
     """One scan's openings, each also placed in the scan's RAW frame (position, and the directions along and across its wall)."""
     rot = np.asarray(level_rotation, dtype=float)
     found = find_openings(np.asarray(points_raw, dtype=float) @ rot.T, walls, floor_z)
@@ -165,6 +187,7 @@ def build_scan_openings(features, points_raw: np.ndarray, down, level_rotation: 
     """Fill features.openings for one scan. down is its voxel-downsampled cloud (walls are found on that, openings on
     every raw point). Never raises: a scan whose openings cannot be found just has none."""
     from .find_walls import extract_walls
+
     try:
         walls = extract_walls(down, level_rotation=np.asarray(level_rotation, dtype=float))
         features.openings = scan_openings(points_raw, level_rotation, floor_z, walls)

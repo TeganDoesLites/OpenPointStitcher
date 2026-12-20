@@ -2,6 +2,7 @@
 
 Excluding is a cut done once here for every consumer; survivors stay full resolution and the scan on disk is never
 written."""
+
 from __future__ import annotations
 
 from dataclasses import replace
@@ -109,7 +110,7 @@ def payload_without_excluded(payload: dict, regions: list[Exclusion]) -> dict:
         return payload
     xy = np.asarray(payload["xy"], dtype=float).reshape(-1, 2)
     levelled = np.column_stack([xy, np.asarray(payload["h"], dtype=float) + float(payload["floor_z"])])
-    out = excluded_mask(levelled @ np.asarray(payload["level_rotation"], dtype=float), own)   # back to the raw frame
+    out = excluded_mask(levelled @ np.asarray(payload["level_rotation"], dtype=float), own)  # back to the raw frame
     return payload_subset(payload, ~out) if out.any() else payload
 
 

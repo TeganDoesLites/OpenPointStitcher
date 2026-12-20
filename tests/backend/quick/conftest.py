@@ -1,4 +1,5 @@
 """Every test in this folder is a quick test: pure checks on synthetic data."""
+
 import pytest
 from folders import mark_folder
 

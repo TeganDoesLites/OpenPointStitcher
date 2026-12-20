@@ -1,4 +1,5 @@
 """tools/score_stitch.py: a stitch report scored against a hand placement names the scans and links that are off."""
+
 from __future__ import annotations
 
 import numpy as np
@@ -21,13 +22,25 @@ def test_names_the_scan_and_the_link_that_are_off():
     run = {"a": _shift(10), "b": _shift(13), "c": _shift(18)}
     report = {
         "scans": [{"name": n} for n in "abc"],
-        "pose_graph": {"components": [[0, 1, 2]],
-                       "full_poses": [{"index": i, "name": n, "matrix": run[n].tolist()} for i, n in enumerate("abc")]},
+        "pose_graph": {
+            "components": [[0, 1, 2]],
+            "full_poses": [{"index": i, "name": n, "matrix": run[n].tolist()} for i, n in enumerate("abc")],
+        },
         "pairs": [
-            {"source_name": "a", "target_name": "b", "accepted": True, "seeded_from": "walls",
-             "transform": _shift(-3).tolist()},
-            {"source_name": "b", "target_name": "c", "accepted": True, "seeded_from": "gravity",
-             "transform": _shift(-5).tolist()},
+            {
+                "source_name": "a",
+                "target_name": "b",
+                "accepted": True,
+                "seeded_from": "walls",
+                "transform": _shift(-3).tolist(),
+            },
+            {
+                "source_name": "b",
+                "target_name": "c",
+                "accepted": True,
+                "seeded_from": "gravity",
+                "transform": _shift(-5).tolist(),
+            },
             {"source_name": "a", "target_name": "c", "accepted": False, "transform": np.eye(4).tolist()},
         ],
         "pair_times": {"n_pairs": 3, "total_s": 12.0},
@@ -38,4 +51,3 @@ def test_names_the_scan_and_the_link_that_are_off():
     assert abs(s["scans_off"]["c"] - 2.0) < 1e-6
     assert s["n_links_accepted"] == 2
     assert [(l["a"], l["b"], l["from"]) for l in s["links_off"]] == [("b", "c", "gravity")]
-

@@ -23,6 +23,7 @@ The defaults are measured on a real, carefully aligned 11-scan flat (December 20
 from the start, floors 0.09; GPS 3.2 m off at the median, 1.5:1 elongated, drifting about 0.4 m a scan, five
 distinct fixes for eleven scans. Wall bow, ripple, dark dropout and the snaps are not measured: plausible sizes only.
 tests/backend/quick/test_phone_scanner.py checks the generated statistics against the measured ones."""
+
 from __future__ import annotations
 
 import math
@@ -37,21 +38,21 @@ METRES_PER_DEGREE = 111_320.0
 class PhoneNoise:
     # Pose drift: random walks whose spread grows with the square root of the distance walked.
     heading_deg_per_sqrt_m: float = 0.05
-    tilt_deg_per_sqrt_m: float = 0.012        # pitch and roll, each
-    position_m_per_sqrt_m: float = 0.0014     # x and y, each
+    tilt_deg_per_sqrt_m: float = 0.012  # pitch and roll, each
+    position_m_per_sqrt_m: float = 0.0014  # x and y, each
     height_m_per_sqrt_m: float = 0.0012
-    scale_sd: float = 0.0011                  # the whole scan a fraction too big or small
-    step_m: float = 0.1                       # random-walk step
+    scale_sd: float = 0.0011  # the whole scan a fraction too big or small
+    step_m: float = 0.1  # random-walk step
     # Relocalisation snaps: chance per scan, and the size range of the jump.
     snap_chance: float = 0.2
     snap_m: tuple = (0.01, 0.04)
     snap_deg: tuple = (0.1, 0.4)
     # Surfaces.
-    wall_bow_m: float = 0.004                 # largest bow at a wall's middle; each wall its own share of it
-    grazing_noise: bool = True                # range noise grows as 1 / sqrt(cos incidence), up to 2.2 x
-    dark_below: float = 0.15                  # surfaces darker than this (mean colour) return fewer points...
-    dark_return: float = 0.45                 # ...this share of them
-    ripple_m: float = 0.0015                  # depth-smoothing ripple, peak
+    wall_bow_m: float = 0.004  # largest bow at a wall's middle; each wall its own share of it
+    grazing_noise: bool = True  # range noise grows as 1 / sqrt(cos incidence), up to 2.2 x
+    dark_below: float = 0.15  # surfaces darker than this (mean colour) return fewer points...
+    dark_return: float = 0.45  # ...this share of them
+    ripple_m: float = 0.0015  # depth-smoothing ripple, peak
     ripple_wavelength_m: tuple = (0.4, 1.5)
     # Height bend with horizontal distance from where the scan started.
     ceiling_bend_per_m: float = -0.0032
@@ -59,20 +60,21 @@ class PhoneNoise:
     # Gravity: the scan's own frame tilted off level by a Rayleigh-sized angle (median 1.18 x this), any direction.
     level_tilt_deg: float = 0.19
     # GPS.
-    gps_sd_m: tuple = (3.2, 2.1)              # along and across the session's long axis
-    gps_trend_m: float = 0.4                  # per scan, one direction per session
-    gps_grid_m: float = 4.8                   # indoor fixes snap to a coarse grid: few distinct fixes, ~5 m jumps
-    gps_anchor: tuple = (10.0, 20.0)          # lat, lon of the venue's origin: made up, nowhere in particular
+    gps_sd_m: tuple = (3.2, 2.1)  # along and across the session's long axis
+    gps_trend_m: float = 0.4  # per scan, one direction per session
+    gps_grid_m: float = 4.8  # indoor fixes snap to a coarse grid: few distinct fixes, ~5 m jumps
+    gps_anchor: tuple = (10.0, 20.0)  # lat, lon of the venue's origin: made up, nowhere in particular
 
 
 @dataclass
 class Trajectory:
     """One walk's pose error, sampled along the distance walked. err columns: yaw, pitch, roll (radians), dx, dy, dz
     (metres): what the phone believes minus the truth."""
+
     start: np.ndarray
-    waypoint_s: np.ndarray       # distance walked at each waypoint
-    s: np.ndarray                # distance walked at each sample
-    err: np.ndarray              # (len(s), 6)
+    waypoint_s: np.ndarray  # distance walked at each waypoint
+    s: np.ndarray  # distance walked at each sample
+    err: np.ndarray  # (len(s), 6)
     scale: float
     snap_s: float | None = None
     snap: np.ndarray = field(default_factory=lambda: np.zeros(6))
@@ -91,7 +93,7 @@ class Trajectory:
         c, s = np.cos(e[:, 0]), np.sin(e[:, 0])
         x, y = rel[:, 0] * c - rel[:, 1] * s, rel[:, 0] * s + rel[:, 1] * c
         z = rel[:, 2]
-        pitch, roll = e[:, 1], e[:, 2]                       # small: first order is plenty below a degree
+        pitch, roll = e[:, 1], e[:, 2]  # small: first order is plenty below a degree
         x, y, z = x + pitch * z, y - roll * z, z - pitch * x + roll * y
         return np.column_stack([x, y, z]) + self.start + e[:, 3:]
 
@@ -107,12 +109,19 @@ def trajectory(walk, noise: PhoneNoise, rng) -> Trajectory:
     n = int(math.ceil(length / noise.step_m)) + 1
     s = np.linspace(0.0, length, n)
     ds = s[1] - s[0] if n > 1 else noise.step_m
-    sd = np.array([math.radians(noise.heading_deg_per_sqrt_m), math.radians(noise.tilt_deg_per_sqrt_m),
-                   math.radians(noise.tilt_deg_per_sqrt_m), noise.position_m_per_sqrt_m,
-                   noise.position_m_per_sqrt_m, noise.height_m_per_sqrt_m]) * math.sqrt(ds)
+    sd = np.array(
+        [
+            math.radians(noise.heading_deg_per_sqrt_m),
+            math.radians(noise.tilt_deg_per_sqrt_m),
+            math.radians(noise.tilt_deg_per_sqrt_m),
+            noise.position_m_per_sqrt_m,
+            noise.position_m_per_sqrt_m,
+            noise.height_m_per_sqrt_m,
+        ]
+    ) * math.sqrt(ds)
     steps = rng.normal(0.0, 1.0, (n, 6)) * sd
     steps[0] = 0.0
-    err = np.cumsum(steps, axis=0)     # heading and tilt errors act about the scan's start (place()), as a lever
+    err = np.cumsum(steps, axis=0)  # heading and tilt errors act about the scan's start (place()), as a lever
     snap_s, snap = None, np.zeros(6)
     if rng.random() < noise.snap_chance and length > 2.0:
         snap_s = float(rng.uniform(0.25, 0.85) * length)
@@ -134,6 +143,7 @@ def level_error(noise: PhoneNoise, rng) -> tuple[float, float]:
 
 
 # ---- surface effects, called by synthetic_venue._scan for walks with a PhoneNoise ----
+
 
 def unit_normal(surface) -> np.ndarray:
     n = np.cross(surface.e1, surface.e2)
@@ -190,6 +200,7 @@ def height_bend(surface, p: np.ndarray, eye: np.ndarray, start: np.ndarray, nois
 
 # ---- GPS ----
 
+
 def gps_fixes(origins_xy: np.ndarray, noise: PhoneNoise, rng) -> tuple[list[tuple[float, float]], np.ndarray]:
     """Each scan's GeoData (lat, lon) from its true start position (venue x east, y north, metres), in walking order,
     and the error of each fix in metres (n x 2)."""
@@ -200,7 +211,7 @@ def gps_fixes(origins_xy: np.ndarray, noise: PhoneNoise, rng) -> tuple[list[tupl
     offset = rng.uniform(0.0, noise.gps_grid_m, 2)
     fixes = []
     for i, o in enumerate(np.asarray(origins_xy, float)):
-        guess = rot.T @ (o + trend * i) + rng.normal(0.0, 1.0, 2) * noise.gps_sd_m    # in the long axis' frame
+        guess = rot.T @ (o + trend * i) + rng.normal(0.0, 1.0, 2) * noise.gps_sd_m  # in the long axis' frame
         if noise.gps_grid_m:
             guess = np.round((guess - offset) / noise.gps_grid_m) * noise.gps_grid_m + offset
         fixes.append(rot @ guess)

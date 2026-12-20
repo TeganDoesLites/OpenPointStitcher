@@ -11,10 +11,10 @@ from dataclasses import dataclass, asdict, field
 @dataclass
 class PipelineConfig:
     # --- Preprocessing -------------------------------------------------
-    voxel_size: float = 0.05           # 5 cm downsample for registration work
-    normal_radius_mult: float = 2.0    # normal search radius = mult * voxel
+    voxel_size: float = 0.05  # 5 cm downsample for registration work
+    normal_radius_mult: float = 2.0  # normal search radius = mult * voxel
     normal_max_nn: int = 30
-    fpfh_radius_mult: float = 5.0      # FPFH search radius = mult * voxel
+    fpfh_radius_mult: float = 5.0  # FPFH search radius = mult * voxel
     fpfh_max_nn: int = 100
 
     # Coarse strategy:
@@ -29,13 +29,13 @@ class PipelineConfig:
     assume_level: bool = True
     max_tilt_deg: float = 6.0
 
-    gravity_grid_res: float = 0.10     # metres per cell in the top down image
+    gravity_grid_res: float = 0.10  # metres per cell in the top down image
     gravity_yaw_step_deg: float = 1.0
     gravity_top_k: int = 8
 
     # --- Coarse registration (FPFH + RANSAC) ---------------------------
     ransac_distance_mult: float = 1.5  # correspondence distance = mult * voxel
-    ransac_n: int = 3                  # points sampled per RANSAC iteration
+    ransac_n: int = 3  # points sampled per RANSAC iteration
     ransac_max_iteration: int = 4_000_000
     ransac_confidence: float = 0.999
     ransac_edge_length_ratio: float = 0.9
@@ -45,7 +45,7 @@ class PipelineConfig:
     ransac_voxel_size: float | None = 0.15
 
     # --- Fine registration (ICP) ---------------------------------------
-    icp_distance_mult: float = 0.4     # tighter than RANSAC, by design
+    icp_distance_mult: float = 0.4  # tighter than RANSAC, by design
     icp_max_iteration: int = 60
     icp_method: str = "point_to_plane"  # point_to_plane | point_to_point | colored
 
@@ -58,15 +58,15 @@ class PipelineConfig:
     full_res_refine: bool = False
 
     # Pair acceptance
-    min_fitness: float = 0.05          # below this, a pair is not trusted
-    max_rmse: float = 0.10             # 10 cm, above this a pair is not trusted
+    min_fitness: float = 0.05  # below this, a pair is not trusted
+    max_rmse: float = 0.10  # 10 cm, above this a pair is not trusted
     min_correspondences: int = 500
 
     # Direct-overlap check on top of fitness, so a pose cannot pass by pushing one cloud inside another.
     # Needs full-resolution scans; skipped (not failed) when a caller does not supply them.
     overlap_gate_enabled: bool = True
-    overlap_gate_threshold_m: float = 0.15   # 15 cm
-    overlap_gate_min_frac: float = 0.05      # smaller of the two directions, at or above 5%
+    overlap_gate_threshold_m: float = 0.15  # 15 cm
+    overlap_gate_min_frac: float = 0.05  # smaller of the two directions, at or above 5%
 
     # Pairs always rejected regardless of score, for pairs scoring cannot tell right from wrong. Each entry is a
     # frozenset of two scan names; a project sets its own in its file ("excluded_pairs").
@@ -75,9 +75,9 @@ class PipelineConfig:
     # Local search around a hand-placed seed: the seed is one candidate plus this many sampled nearby, all ranked
     # with the unseeded path's own candidates.
     local_search_n: int = 12
-    local_search_radius_m: float = 1.5   # xy jitter, uniform in [-r, r]
-    local_search_height_m: float = 0.3   # z jitter - height is usually the most trustworthy axis
-    local_search_yaw_deg: float = 5.0    # yaw jitter, uniform in [-y, y] degrees
+    local_search_radius_m: float = 1.5  # xy jitter, uniform in [-r, r]
+    local_search_height_m: float = 0.3  # z jitter - height is usually the most trustworthy axis
+    local_search_yaw_deg: float = 5.0  # yaw jitter, uniform in [-y, y] degrees
 
     # "Run from my alignment": the radius pairs are chosen within (shared surface), and the per-scan limit's fallback.
     local_only_bound_m: float = 0.5
@@ -90,7 +90,7 @@ class PipelineConfig:
     # Outside proposals (seed_key -> 4x4 raw source to raw target) that join a seeded pair's candidates when
     # within the placement gate, and a wider per-scan bound for them. Not set by the workspace.
     proposals: dict = field(default_factory=dict)
-    proposal_agree: dict = field(default_factory=dict)   # seed_key -> how many of the proposer's matches agreed
+    proposal_agree: dict = field(default_factory=dict)  # seed_key -> how many of the proposer's matches agreed
     proposal_gate_m: float = 1.5
     proposal_gate_deg: float = 15.0
     scan_bound_m: float | None = 1.5
@@ -124,8 +124,8 @@ class PipelineConfig:
     # that share little surface. Off: results are exactly as without it.
     use_keypoint_solver: bool = False
     keypoint_max: int = 800
-    keypoint_structure_only: bool = True   # keypoints on walls, floor and ceiling only, not furniture
-    keypoint_noise_mult: float = 1.0       # noise bound for the solver, as a multiple of the search voxel
+    keypoint_structure_only: bool = True  # keypoints on walls, floor and ceiling only, not furniture
+    keypoint_noise_mult: float = 1.0  # noise bound for the solver, as a multiple of the search voxel
     keypoint_top_k: int = 3
     # Coarse-to-fine density-grid aligner (align_grid): off by default, adds candidates only.
     use_grid_aligner: bool = False
@@ -159,12 +159,16 @@ class PipelineConfig:
     posegraph_reference_node: int = 0
     # Weight each accepted pose-graph edge by how strongly the detectors agreed on it.
     posegraph_detector_weighting_enabled: bool = False
-    posegraph_detector_weight_floor: float = 0.2   # a strongly-disagreeing edge is downweighted, never zeroed by this alone
-    posegraph_detector_weight_min_evidence: int = 2   # fewer matches than this: leave the edge untouched, not enough to judge by
+    posegraph_detector_weight_floor: float = (
+        0.2  # a strongly-disagreeing edge is downweighted, never zeroed by this alone
+    )
+    posegraph_detector_weight_min_evidence: int = (
+        2  # fewer matches than this: leave the edge untouched, not enough to judge by
+    )
 
     # --- Adjacency -------------------------------------------------------
-    adjacency_mode: str = "all"        # all | sequential | bbox
-    bbox_padding: float = 1.0          # metres of slack when testing bbox overlap
+    adjacency_mode: str = "all"  # all | sequential | bbox
+    bbox_padding: float = 1.0  # metres of slack when testing bbox overlap
 
     # Seeded runs: attempt pairs that share surface, within this radius (the expected placement error),
     # rather than pairs whose bounding boxes touch.
@@ -180,12 +184,16 @@ class PipelineConfig:
     detector_vote_enabled: bool = True
     # score.py's colour family classifier; separate from find_surfaces._rgb_to_hsv's floor.
     colour_saturation_floor: float = 0.12
-    colour_hue_tolerance_deg: float = 35.0   # how close two hues must be to "agree"
+    colour_hue_tolerance_deg: float = 35.0  # how close two hues must be to "agree"
     # Six colour families with centres 60 degrees apart around the hue wheel. score.hue_family picks the
     # nearest centre, so the wrap at 0/360 needs no special case.
     colour_family_edges: tuple = (
-        ("red", 0.0), ("orange", 60.0), ("yellow", 120.0),
-        ("green", 180.0), ("blue", 240.0), ("purple", 300.0),
+        ("red", 0.0),
+        ("orange", 60.0),
+        ("yellow", 120.0),
+        ("green", 180.0),
+        ("blue", 240.0),
+        ("purple", 300.0),
     )
     # How close a candidate's transformed surfaces must land to the target's to count as the same surface.
     # Deliberately not local_only_bound_m, which would hide the placement error this needs to see.
@@ -206,15 +214,15 @@ class PipelineConfig:
     # Corners are a stronger signal than single planes: a corner with three specific angles is nearly unique.
     vote_corner_position_bound_m: float = 0.6
     vote_corner_angle_tolerance_deg: float = 20.0
-    vote_corner_min_cohesion: float = 0.5   # find_corners.Corner.cohesion floor to trust one at all
+    vote_corner_min_cohesion: float = 0.5  # find_corners.Corner.cohesion floor to trust one at all
     # Read only by tests.
     vote_min_corners: int = 1
     vote_weight_corner: float = 0.30
 
     # Edges: two surfaces meeting along a line. Far more common than three-plane corners in real rooms.
-    vote_edge_position_bound_m: float = 0.6   # perpendicular gap between the two lines
+    vote_edge_position_bound_m: float = 0.6  # perpendicular gap between the two lines
     vote_edge_angle_tolerance_deg: float = 20.0
-    vote_edge_min_overlap_m: float = 0.25     # shared run before it counts as the same line
+    vote_edge_min_overlap_m: float = 0.25  # shared run before it counts as the same line
     vote_edge_min_cohesion: float = 0.5
     # A gate, not a graded penalty. Genuine matches differ by a few degrees; 20 is about three times that spread.
     vote_edge_fold_tolerance_deg: float = 20.0
@@ -232,7 +240,7 @@ class PipelineConfig:
     vote_opening_angle_tolerance_deg: float = 10.0
     vote_opening_size_tolerance_m: float = 0.35
     vote_opening_min_cohesion: float = 0.5
-    vote_opening_wall_thickness_m: float = 0.30   # a door seen from two rooms sits a wall's thickness apart
+    vote_opening_wall_thickness_m: float = 0.30  # a door seen from two rooms sits a wall's thickness apart
     vote_weight_opening: float = 0.15
 
     # Landmarks (find_landmarks): can raise a candidate, never veto one. Looser than openings because a
@@ -249,7 +257,7 @@ class PipelineConfig:
 
     # Output. Both of these discard points, so both are off by default: reduction belongs downstream, where a
     # person can see what is being removed.
-    merge_voxel_size: float | None = None   # metres; None keeps every point
+    merge_voxel_size: float | None = None  # metres; None keeps every point
     outlier_nb_neighbors: int | None = None  # None keeps every point
     outlier_std_ratio: float = 2.0
     # Six decimals is well under a micron and keeps the file a sensible size.
@@ -261,7 +269,7 @@ class PipelineConfig:
     random_seed: int = 42
 
     # --- Resources ---------------------------------------------------------
-    threads: int | None = None      # None means "let the libraries decide"
+    threads: int | None = None  # None means "let the libraries decide"
 
     # Run the expensive stages through Open3D's tensor API (the CUDA-capable path). Off by default: its results
     # differ slightly from the legacy path.
@@ -290,6 +298,6 @@ class PipelineConfig:
         # asdict() cannot serialise a frozenset.
         d = asdict(self)
         d["excluded_pairs"] = sorted(sorted(pair) for pair in self.excluded_pairs)
-        d["proposals"] = len(self.proposals)       # a count, not every 4x4
+        d["proposals"] = len(self.proposals)  # a count, not every 4x4
         d["proposal_agree"] = len(self.proposal_agree)
         return d

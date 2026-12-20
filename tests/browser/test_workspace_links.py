@@ -1,4 +1,5 @@
 """Browser tests: Links, anchors and the links table."""
+
 from __future__ import annotations
 
 import glob
@@ -45,12 +46,18 @@ def test_bent_scan_flags_show_in_the_links_panel_and_log_after_reload(page, proj
     original_last_run = data.get("last_run")
     scan, other = data["scans"][0], data["scans"][1]
     shown = scan.get("alias") or scan["name"]
-    shown_other = "back room (test name)"             # the compared scan must show by its shown name too
-    text = (f"{scan['name']} reads 15 cm off on its east wall (compared with {other['name']}) while its other walls "
-            f"agree within 3 cm. It may have drifted during the scan.")
+    shown_other = "back room (test name)"  # the compared scan must show by its shown name too
+    text = (
+        f"{scan['name']} reads 15 cm off on its east wall (compared with {other['name']}) while its other walls "
+        f"agree within 3 cm. It may have drifted during the scan."
+    )
     other["alias"] = shown_other
-    data["last_run"] = {"kind": "align_auto", "at": "2026-10-04T12:00:00Z", "n_pairs_attempted": 3,
-                        "bent_scans": [{"scan": scan["name"], "kind": "bent", "text": text}]}
+    data["last_run"] = {
+        "kind": "align_auto",
+        "at": "2026-10-04T12:00:00Z",
+        "n_pairs_attempted": 3,
+        "bent_scans": [{"scan": scan["name"], "kind": "bent", "text": text}],
+    }
     project_file.write(data)
     _goto(page)
     panel = page.locator("#bentScans")
@@ -120,7 +127,9 @@ def test_links_table_shows_a_refined_seed_pair_as_moved_not_kept(page):
     assert res["on"] is True and res["state"] == "refined", f"a refined_seed pair should read 'refined': {res}"
     assert "kept, fine-tuned" in html, "the links table does not show the 'kept, fine-tuned' label"
     assert "kept placement" not in html, "a moved pair is still labelled 'kept placement'"
-    assert "fine-tuned by 33 cm" in why and res["shownA"] in why, f"the explanation is missing or uses file names: {why!r}"
+    assert "fine-tuned by 33 cm" in why and res["shownA"] in why, (
+        f"the explanation is missing or uses file names: {why!r}"
+    )
     print(f"    a refined_seed pair reads 'kept, fine-tuned' and explains itself: {why[:90]}...")
 
 
@@ -138,10 +147,12 @@ def test_clear_links_zero_anchors(page):
 
     # Clear all links backs up before it overwrites; existing backups are noted first so an older one is not taken for
     # the new one.
-    backups_before = set(glob.glob(os.path.join(PROJECT_DIR, "backups", "placement.backup-*.json"))) if PROJECT_DIR else None
+    backups_before = (
+        set(glob.glob(os.path.join(PROJECT_DIR, "backups", "placement.backup-*.json"))) if PROJECT_DIR else None
+    )
 
     page.on("dialog", lambda d: d.accept())
-    _show_bottom_tab(page, "anchors")                 # Clear all links lives on the Anchors tab
+    _show_bottom_tab(page, "anchors")  # Clear all links lives on the Anchors tab
     with page.expect_response(
         lambda r: r.url.endswith("/api/placement") and r.request.method == "POST"
     ) as clear_resp_info:
@@ -153,14 +164,17 @@ def test_clear_links_zero_anchors(page):
 
     def server_anchors():
         return call(f"{WORKSPACE_URL}/api/placement", "GET", timeout=10).get("anchors", [])
+
     # An earlier save can still be landing under load: wait for the clear, then check nothing brings links back.
     deadline = time.time() + 15
     while server_anchors() and time.time() < deadline:
         page.wait_for_timeout(500)
     page.wait_for_timeout(1500)
     left = server_anchors()
-    assert left == [], (f"server still holds {len(left)} anchor(s) after Clear all links: "
-                        f"{[(a.get('id'), [m.get('scan') for m in a.get('members', [])]) for a in left]}")
+    assert left == [], (
+        f"server still holds {len(left)} anchor(s) after Clear all links: "
+        f"{[(a.get('id'), [m.get('scan') for m in a.get('members', [])]) for a in left]}"
+    )
 
     if backups_before is not None:
         backups_after = set(glob.glob(os.path.join(PROJECT_DIR, "backups", "placement.backup-*.json")))
@@ -178,11 +192,15 @@ def test_clear_links_zero_anchors(page):
                     holding.append(path)
         assert holding, f"none of the new backups {sorted(new_backups)} holds the anchor that was about to be cleared"
         backup_path = holding[-1]
-        print(f"    built {n_anchors} anchor(s), cleared, server confirms 0, "
-              f"backup written to {os.path.basename(backup_path)} with the anchor still in it")
+        print(
+            f"    built {n_anchors} anchor(s), cleared, server confirms 0, "
+            f"backup written to {os.path.basename(backup_path)} with the anchor still in it"
+        )
     else:
-        print(f"    built {n_anchors} anchor(s), cleared, server confirms 0 "
-              f"(PROJECT_DIR not set, skipped checking for a backup file)")
+        print(
+            f"    built {n_anchors} anchor(s), cleared, server confirms 0 "
+            f"(PROJECT_DIR not set, skipped checking for a backup file)"
+        )
 
 
 def test_links_table_shows_real_pair_results(page):
@@ -216,8 +234,10 @@ def test_links_table_shows_real_pair_results(page):
     assert result["weakOn"] is True, "a REJECTED pair must still be visible - it is the one worth triaging"
     assert result["weakState"] == "weak", f"a rejected pair should read 'weak', got {result['weakState']!r}"
     assert "0.0843" in result["rowHtml"], "the rendered table does not show the real fitness number"
-    print(f"    LINKS has {n_rows} real row(s) for {n_scans} scans; "
-          f"an accepted pair shows on/ok with real numbers, a rejected one stays visible as 'weak'")
+    print(
+        f"    LINKS has {n_rows} real row(s) for {n_scans} scans; "
+        f"an accepted pair shows on/ok with real numbers, a rejected one stays visible as 'weak'"
+    )
 
 
 def test_persisted_links_survive_reload_and_show_declined_and_stale(page):
@@ -249,18 +269,23 @@ def test_persisted_links_survive_reload_and_show_declined_and_stale(page):
     result["rowHtml"] = page.evaluate("() => document.getElementById('links').innerHTML")
     assert result["declinedOn"] is True
     assert result["declinedState"] == "declined", (
-        f"a kept_placement pair should read 'declined', got {result['declinedState']!r}")
+        f"a kept_placement pair should read 'declined', got {result['declinedState']!r}"
+    )
     assert result["declinedFit"] == "0.0500", (
-        f"a fresh declined row should still carry its numbers: {result['declinedFit']!r}")
+        f"a fresh declined row should still carry its numbers: {result['declinedFit']!r}"
+    )
     assert result["staleState"] == "stale", (
-        f"a pair recorded against an old pose should read 'stale', got {result['staleState']!r}")
-    assert result["staleFit"] is None, (
-        "a stale row must not show a number that no longer describes the current scans")
+        f"a pair recorded against an old pose should read 'stale', got {result['staleState']!r}"
+    )
+    assert result["staleFit"] is None, "a stale row must not show a number that no longer describes the current scans"
     assert "kept placement" in result["rowHtml"], (
-        "the table must say 'kept placement' in plain language, not a raw state code")
+        "the table must say 'kept placement' in plain language, not a raw state code"
+    )
     assert "stale" in result["rowHtml"]
-    print(f"    declined pair reads {result['declinedState']!r} with real numbers; "
-          f"moved-scan pair reads {result['staleState']!r} with no numbers")
+    print(
+        f"    declined pair reads {result['declinedState']!r} with real numbers; "
+        f"moved-scan pair reads {result['staleState']!r} with no numbers"
+    )
 
 
 def test_pose_row_status_line_does_not_call_a_capped_row_moved(page):
@@ -274,11 +299,15 @@ def test_pose_row_status_line_does_not_call_a_capped_row_moved(page):
     ]""")
     assert "moved" in lines[0] and "1.74" in lines[0], f"a real move should report its tilt: {lines[0]!r}"
     assert "moved" not in lines[1], f"a capped row must not be reported as moved: {lines[1]!r}"
-    assert "null" not in lines[1] and "None" not in lines[1], f"a capped row must not leak the raw null value: {lines[1]!r}"
+    assert "null" not in lines[1] and "None" not in lines[1], (
+        f"a capped row must not leak the raw null value: {lines[1]!r}"
+    )
     assert "kept your placement" in lines[1], f"a capped row should say its placement was kept: {lines[1]!r}"
     assert lines[2] == "  C: kept - locked; automatic align does not move a locked scan"
-    print("    a real move reports its tilt, a capped row says 'kept your placement' with no tilt number, "
-          "a locked scan reports its own reason - all three distinct")
+    print(
+        "    a real move reports its tilt, a capped row says 'kept your placement' with no tilt number, "
+        "a locked scan reports its own reason - all three distinct"
+    )
 
 
 def test_one_end_of_an_anchor_can_be_redrawn_without_dropping_it(page, project_file):
@@ -293,19 +322,24 @@ def test_one_end_of_an_anchor_can_be_redrawn_without_dropping_it(page, project_f
 
     page.locator(f'[data-redraw="{last}:1"]').click()
     assert page.evaluate("() => redrawTarget !== null"), "clicking redraw did not arm a redraw"
-    rows.nth(0).click()                                    # the wrong scan: refused, still waiting
+    rows.nth(0).click()  # the wrong scan: refused, still waiting
     _drag_finish_anchor_region(page, i0)
     assert page.evaluate("() => redrawTarget !== null"), "a box on the wrong scan ended the redraw"
     rows.nth(1).click()
     _drag_finish_anchor_region(page, i1, 0.2, 12)
     after = page.evaluate("() => JSON.stringify(anchors[anchors.length - 1].members.map(m => [m.scan, m.centroid]))")
-    assert page.evaluate("() => anchors.length") == n and page.evaluate("() => redrawTarget === null"), "the redraw did not finish in place"
+    assert page.evaluate("() => anchors.length") == n and page.evaluate("() => redrawTarget === null"), (
+        "the redraw did not finish in place"
+    )
     old, new = json.loads(before), json.loads(after)
     assert old[0] == new[0], "redrawing one end changed the other"
     assert old[1][0] == new[1][0] and old[1][1] != new[1][1], "the redrawn end kept its old region"
 
     page.locator("#bUndo").click()
-    assert page.evaluate("() => JSON.stringify(anchors[anchors.length - 1].members.map(m => [m.scan, m.centroid]))") == before, "Undo did not bring the old end back"
+    assert (
+        page.evaluate("() => JSON.stringify(anchors[anchors.length - 1].members.map(m => [m.scan, m.centroid]))")
+        == before
+    ), "Undo did not bring the old end back"
     print("    redrew one end in place, the other end stayed, a wrong-scan box was refused, Undo restored the old end")
 
 
@@ -345,18 +379,25 @@ def test_unlink_and_link_buttons_in_the_links_table(page):
 
 
 def test_turn_buttons_and_revert_to_my_placement_in_the_selected_panel(page, project_file):
-    """"Revert this scan to my placement" (shown for a scan a run moved) puts it back on the hand placement; the yaw
+    """ "Revert this scan to my placement" (shown for a scan a run moved) puts it back on the hand placement; the yaw
     buttons -15 and +1 then turn it by exactly that. In that order: a hand turn makes the scan's place the hand
     placement, so the revert button goes. Puts the project file back."""
     _goto(page)
-    pos = page.evaluate("() => [...document.querySelectorAll('#scanlist .scan')].findIndex("
-                        "r => !S.find(x => x.i === +r.dataset.i).lock)")       # a locked scan's buttons are off
+    pos = page.evaluate(
+        "() => [...document.querySelectorAll('#scanlist .scan')].findIndex("
+        "r => !S.find(x => x.i === +r.dataset.i).lock)"
+    )  # a locked scan's buttons are off
     assert pos >= 0, "every scan in the QA project is locked"
     scan_i = _select_scan_row(page, pos)
-    page.evaluate("""(i) => { const s = S.find(x => x.i === i);       // as a run leaves it: moved, and saying so
-      s.x += 0.3; s.y -= 0.2; s.alignMovedM = 0.36; s.alignMovedDeg = 0; renderAll(); }""", scan_i)
+    page.evaluate(
+        """(i) => { const s = S.find(x => x.i === i);       // as a run leaves it: moved, and saying so
+      s.x += 0.3; s.y -= 0.2; s.alignMovedM = 0.36; s.alignMovedDeg = 0; renderAll(); }""",
+        scan_i,
+    )
     page.locator("#bRevertOne").click()
-    hand = page.evaluate("(i) => { const s = S.find(x => x.i === i); return [s.humanX, s.humanY, s.humanYaw]; }", scan_i)
+    hand = page.evaluate(
+        "(i) => { const s = S.find(x => x.i === i); return [s.humanX, s.humanY, s.humanYaw]; }", scan_i
+    )
     now = _pose(page, scan_i)
     assert max(abs(now["x"] - hand[0]), abs(now["y"] - hand[1]), abs(now["yaw"] - hand[2])) < 1e-9, (now, hand)
     yaw0 = now["yaw"]
@@ -379,9 +420,11 @@ def test_drop_buttons_on_the_landmarks_labels_and_measurements_tabs(page, projec
       measurements.push({id: 'ms-t', a: end, b: end, site_m: 3, entered: '3 m', unit: 'm', note: ''});
       renderAll();
     }""")
-    for tab, button, arr in (("landmarks", '[data-droplandmark="lm-t"]', "landmarks"),
-                             ("labels", '[data-droplabel="lb-t"]', "labels"),
-                             ("measurements", '[data-dropmeasure="ms-t"]', "measurements")):
+    for tab, button, arr in (
+        ("landmarks", '[data-droplandmark="lm-t"]', "landmarks"),
+        ("labels", '[data-droplabel="lb-t"]', "labels"),
+        ("measurements", '[data-dropmeasure="ms-t"]', "measurements"),
+    ):
         _show_bottom_tab(page, tab)
         page.locator(button).click()
         assert page.evaluate(f"() => {arr}.length") == 0, f"{tab}: drop left the entry"

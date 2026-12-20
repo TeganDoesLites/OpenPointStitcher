@@ -1,5 +1,6 @@
 """Tests for register_pair: its wire format (strict JSON, no bare NaN), seeded behaviour, the detector vote and
 progress reporting."""
+
 from __future__ import annotations
 
 import dataclasses
@@ -31,8 +32,9 @@ def _pair(seed, shift=(0.2, 0.1, 0.0), cfg=None, n=2000, names=("A", "B")):
 
 def _seeded(prep_a, prep_b, cfg, init=None, **kw):
     """register_pair as a seeded (local_only) run from the hand placement."""
-    return register_pair(prep_a, prep_b, cfg, init=np.eye(4) if init is None else init, seeded_from="manual",
-                         local_only=True, **kw)
+    return register_pair(
+        prep_a, prep_b, cfg, init=np.eye(4) if init is None else init, seeded_from="manual", local_only=True, **kw
+    )
 
 
 def _features(scan):
@@ -48,8 +50,10 @@ def _off(dx):
 def _rejects_non_strict_json(text: str) -> bool:
     """True if text only parses because of Python's NaN/Infinity extension to json.loads, i.e. what a browser's
     JSON.parse would refuse. Raising from parse_constant makes the parser strict."""
+
     def _reject(tok):
         raise ValueError(f"non-finite JSON constant: {tok}")
+
     try:
         json.loads(text, parse_constant=_reject)
         return False
@@ -59,7 +63,7 @@ def _rejects_non_strict_json(text: str) -> bool:
 
 def test_local_only_result_has_no_nan_in_its_wire_format():
     _, _, prep_a, prep_b, cfg = _pair(7)
-    row = _seeded(prep_a, prep_b, cfg).as_row()          # a seeded (local_only) run never runs a coarse stage
+    row = _seeded(prep_a, prep_b, cfg).as_row()  # a seeded (local_only) run never runs a coarse stage
     assert row["coarse_fitness"] is None, "no coarse stage ran - NaN must serialise as null, not NaN"
     assert row["coarse_rmse_m"] is None
     # The server's transport (json.dumps(..., allow_nan=False)) must not raise, and its output must be strict JSON.
@@ -89,11 +93,14 @@ def test_achievable_overlap_frac_high_for_coincident_low_for_far_apart():
     assert achievable_overlap_frac(a, b_far, np.eye(4), radius, cfg) < 0.01
 
 
-@pytest.mark.parametrize("seed, on", [(13, False), (17, True)],
-                         ids=["off_by_default_leaves_achievable_none", "when_enabled_measures_achievable"])
+@pytest.mark.parametrize(
+    "seed, on",
+    [(13, False), (17, True)],
+    ids=["off_by_default_leaves_achievable_none", "when_enabled_measures_achievable"],
+)
 def test_relative_fitness_gate(seed, on):
     cfg = PipelineConfig(relative_fitness_gate_enabled=True, relative_fitness_min_ratio=0.0) if on else None
-    a, b, prep_a, prep_b, cfg = _pair(seed, cfg=cfg)   # relative_fitness_gate_enabled defaults False
+    a, b, prep_a, prep_b, cfg = _pair(seed, cfg=cfg)  # relative_fitness_gate_enabled defaults False
     row = _seeded(prep_a, prep_b, cfg, src_scan=a, tgt_scan=b).as_row()
     if not on:
         assert row["achievable_frac"] is None and row["fitness_over_achievable"] is None
@@ -102,8 +109,9 @@ def test_relative_fitness_gate(seed, on):
         assert row["fitness_over_achievable"] is not None
 
 
-@pytest.mark.parametrize("seed, enabled", [(19, False), (23, True)],
-                         ids=["when_the_vote_never_ran", "without_scan_features_even_if_enabled"])
+@pytest.mark.parametrize(
+    "seed, enabled", [(19, False), (23, True)], ids=["when_the_vote_never_ran", "without_scan_features_even_if_enabled"]
+)
 def test_vote_diagnostics_stay_none(seed, enabled):
     """PairResult.vote_* default to None, not 0, when the vote never ran: None means "did not run", 0 would mean
     "ran and found nothing". detector_vote_enabled=True with no ScanFeatures must not run the vote on empty input."""
@@ -134,14 +142,29 @@ def test_vote_diagnostics_populate_when_the_vote_actually_runs():
 def test_the_opening_voice_runs_through_register_pair_and_leaves_its_numbers():
     """A door present in both scans' features is compared, counted and reported."""
     from open_point_stitch.find_openings import Opening
+
     shift = np.array([0.2, 0.1, 0.0])
     a, b, prep_a, prep_b, cfg = _pair(29, shift, PipelineConfig(detector_vote_enabled=True))
     feat_a, feat_b = _features(a), _features(b)
 
     def door(position):
-        return Opening(kind="door", wall_index=0, along=0.0, width=0.9, height=2.1, sill=0.0, centre=np.array(position),
-                       normal=np.array([1.0, 0.0]), clear_fraction=1.0, bounded=1.0, position=np.array(position),
-                       direction=np.array([0.0, 1.0, 0.0]), wall_normal=np.array([1.0, 0.0, 0.0]), cohesion=1.0)
+        return Opening(
+            kind="door",
+            wall_index=0,
+            along=0.0,
+            width=0.9,
+            height=2.1,
+            sill=0.0,
+            centre=np.array(position),
+            normal=np.array([1.0, 0.0]),
+            clear_fraction=1.0,
+            bounded=1.0,
+            position=np.array(position),
+            direction=np.array([0.0, 1.0, 0.0]),
+            wall_normal=np.array([1.0, 0.0, 0.0]),
+            cohesion=1.0,
+        )
+
     feat_a.openings = [door([0.0, 1.0, 1.0])]
     feat_b.openings = [door(list(np.array([0.0, 1.0, 1.0]) + shift))]
 
@@ -152,7 +175,7 @@ def test_the_opening_voice_runs_through_register_pair_and_leaves_its_numbers():
 
 def test_a_good_placement_is_returned_untouched_not_fiddled_with():
     """A pair that is already right comes back exactly as handed in, not refined by a centimetre."""
-    _, _, prep_a, prep_b, cfg = _pair(11, (0.0, 0.0, 0.0))   # already perfectly aligned
+    _, _, prep_a, prep_b, cfg = _pair(11, (0.0, 0.0, 0.0))  # already perfectly aligned
     init = np.eye(4)
     result = _seeded(prep_a, prep_b, cfg, init=init)
     assert result.accepted, "keeping a good placement is a success, not a rejection"
@@ -170,7 +193,7 @@ def test_a_placement_that_is_really_wrong_still_gets_corrected():
     """The other half: declining must not become never moving. A seed genuinely off by a quarter of a metre has to
     be improved on."""
     _, _, prep_a, prep_b, cfg = _pair(13, (0.0, 0.0, 0.0))
-    wrong = _off(0.25)   # a quarter metre out, well beyond the detectors' noise
+    wrong = _off(0.25)  # a quarter metre out, well beyond the detectors' noise
     result = _seeded(prep_a, prep_b, cfg, init=wrong)
     assert result.accepted
     assert not result.declined_no_improvement, "a 25cm error is worth correcting"
@@ -181,8 +204,8 @@ def test_a_placement_that_is_really_wrong_still_gets_corrected():
 def test_detector_voting_is_on_by_default():
     """A job that does not say gets the vote. The server reads PipelineConfig's default, so this is where it lives."""
     assert PipelineConfig().detector_vote_enabled is True
-    assert PipelineConfig.detector_vote_enabled is True   # what server.py reads when a job says nothing
-    assert PipelineConfig(detector_vote_enabled=False).detector_vote_enabled is False   # still switchable off
+    assert PipelineConfig.detector_vote_enabled is True  # what server.py reads when a job says nothing
+    assert PipelineConfig(detector_vote_enabled=False).detector_vote_enabled is False  # still switchable off
 
 
 def test_a_refined_seed_that_fails_the_gate_is_labelled_as_refined_not_kept():
@@ -190,7 +213,7 @@ def test_a_refined_seed_that_fails_the_gate_is_labelled_as_refined_not_kept():
     placement, and it is labelled as refined, with by how much."""
     # fitness cannot exceed 1.0, so the gate always rejects
     _, _, prep_a, prep_b, cfg = _pair(13, (0.0, 0.0, 0.0), PipelineConfig(min_fitness=1.01))
-    wrong = _off(0.25)   # off enough that a candidate beats the placement, so it is the GATE that rejects it
+    wrong = _off(0.25)  # off enough that a candidate beats the placement, so it is the GATE that rejects it
     result = _seeded(prep_a, prep_b, cfg, init=wrong)
     moved = float(np.linalg.norm(result.transform[:3, 3] - wrong[:3, 3]))
     assert result.accepted and not result.declined_no_improvement
@@ -221,8 +244,13 @@ def test_register_pair_reports_detector_substages_when_vote_runs():
     assert len(feat_a.surfaces) >= 3, "setup: expected the floor+2-wall room to yield real surfaces"
     stages = []
     _seeded(prep_a, prep_b, cfg, src_features=feat_a, tgt_features=feat_b, progress_cb=stages.append)
-    for expected in ("matching planes", "matching corners", "matching edges",
-                     "matching doors and windows", "matching landmarks"):
+    for expected in (
+        "matching planes",
+        "matching corners",
+        "matching edges",
+        "matching doors and windows",
+        "matching landmarks",
+    ):
         assert expected in stages, f"{expected!r} never reported: {stages}"
 
 
@@ -230,6 +258,7 @@ def test_run_pairwise_folds_the_substage_into_the_same_progress_cb():
     """pipeline.run_pairwise uses the server's (done, total, desc) progress shape: desc gains a ": {stage}" suffix
     while a pair is in flight, and done does not count the pair until it finishes."""
     from open_point_stitch.pipeline import run_pairwise
+
     _, _, prep_a, prep_b, cfg = _pair(5, (0.3, -0.2, 0.0), PipelineConfig(coarse_method="ransac", concurrency=1))
     calls = []
     run_pairwise([prep_a, prep_b], [(0, 1)], cfg, progress_cb=lambda d, t, desc: calls.append((d, t, desc)))
@@ -246,8 +275,19 @@ def test_run_pairwise_folds_the_substage_into_the_same_progress_cb():
 def test_a_pair_that_kept_the_placement_with_nothing_to_measure_still_serialises():
     """A kept placement with no nearby points has rmse = infinity, which must not reach the wire as Infinity."""
     from open_point_stitch.align_pair import PairResult
-    res = PairResult(source=0, target=4, source_name="a", target_name="b", transform=np.eye(4), information=np.eye(6),
-                     fitness=0.0, rmse=float("inf"), method="kept_placement", accepted=True)
+
+    res = PairResult(
+        source=0,
+        target=4,
+        source_name="a",
+        target_name="b",
+        transform=np.eye(4),
+        information=np.eye(6),
+        fitness=0.0,
+        rmse=float("inf"),
+        method="kept_placement",
+        accepted=True,
+    )
     row = res.as_row()
     assert row["rmse_m"] is None and row["fitness"] == 0.0, (row["rmse_m"], row["fitness"])
     text = json.dumps(row, allow_nan=False)
@@ -257,31 +297,39 @@ def test_a_pair_that_kept_the_placement_with_nothing_to_measure_still_serialises
 def test_thick_surfaces_read_thick_and_are_trusted_less_in_the_pose_graph():
     """The same room, once crisp and once with 3 cm of scatter."""
     from open_point_stitch.align_pair import _information_matrix, surface_thickness
+
     rng = np.random.default_rng(11)
     crisp = corner_room(rng, n=6000)
     fuzzy = crisp + rng.normal(0, 0.03, crisp.shape)
     cfg_on = PipelineConfig(thickness_trust=True)
-    preps = [preprocess_scan(Scan(name=n, path=f"{n}.pts", points=p), i, cfg_on)
-             for i, (n, p) in enumerate([("crisp", crisp), ("crisp2", crisp + 0.001), ("fuzzy", fuzzy)])]
+    preps = [
+        preprocess_scan(Scan(name=n, path=f"{n}.pts", points=p), i, cfg_on)
+        for i, (n, p) in enumerate([("crisp", crisp), ("crisp2", crisp + 0.001), ("fuzzy", fuzzy)])
+    ]
     thin, thick = (float(np.median(surface_thickness(p, cfg_on))) for p in (preps[0], preps[2]))
     assert thick > 2 * thin, (thin, thick)
     off = _information_matrix(preps[0], preps[2], np.eye(4), PipelineConfig())
     on = _information_matrix(preps[0], preps[2], np.eye(4), cfg_on)
     assert np.trace(on) < 0.5 * np.trace(off), (np.trace(on), np.trace(off))
-    assert np.allclose(_information_matrix(preps[0], preps[1], np.eye(4), PipelineConfig()),
-                       _information_matrix(preps[0], preps[1], np.eye(4), PipelineConfig())), "off must not change"
+    assert np.allclose(
+        _information_matrix(preps[0], preps[1], np.eye(4), PipelineConfig()),
+        _information_matrix(preps[0], preps[1], np.eye(4), PipelineConfig()),
+    ), "off must not change"
 
 
 @pytest.mark.parametrize("trust", ["thickness", "midair"])
 def test_seeded_refinement_with_trust_still_recovers_a_known_shift(trust):
     from open_point_stitch.align_pair import fine_register_ladder
+
     if trust == "thickness":
         _, _, a, b, cfg = _pair(12, (0.15, -0.1, 0.0), PipelineConfig(thickness_trust=True), n=6000)
         got = np.asarray(fine_register_ladder(b, a, np.eye(4), cfg).transformation)
         assert np.allclose(got[:3, 3], [-0.15, 0.1, 0.0], atol=0.02), got[:3, 3]
     else:
         a, b, cfg = _two_rooms(18, [0.15, -0.1, 0.0])
-        got = np.asarray(fine_register_ladder(a, b, np.eye(4), dataclasses.replace(cfg, midair_trust=True)).transformation)
+        got = np.asarray(
+            fine_register_ladder(a, b, np.eye(4), dataclasses.replace(cfg, midair_trust=True)).transformation
+        )
         assert np.allclose(got[:3, 3], [0.15, -0.1, 0.0], atol=0.02), got[:3, 3]
 
 
@@ -296,6 +344,7 @@ def test_every_pair_result_says_how_sure_it_is_in_plain_words():
 def test_candidate_recording_is_off_unless_asked_and_writes_every_clue_when_on():
     """OPENPOINT_DUMP_CANDIDATES writes one JSON line per candidate."""
     import tempfile
+
     _, _, a, b, cfg = _pair(13)
     os.environ.pop("OPENPOINT_DUMP_CANDIDATES", None)
     _seeded(a, b, cfg)
@@ -307,13 +356,15 @@ def test_candidate_recording_is_off_unless_asked_and_writes_every_clue_when_on()
         finally:
             os.environ.pop("OPENPOINT_DUMP_CANDIDATES", None)
         rows = [json.loads(line) for line in open(path)]
-    assert rows and all({"T", "src_centre", "surface_fit", "detector_score", "origin"} <= set(r) for r in rows), rows[:1]
+    assert rows and all({"T", "src_centre", "surface_fit", "detector_score", "origin"} <= set(r) for r in rows), rows[
+        :1
+    ]
     assert rows[0]["src"] == "A" and rows[0]["tgt"] == "B"
 
 
 def test_an_outside_proposal_near_the_placement_can_pull_a_rough_seed_in_and_a_far_one_is_ignored():
     """Outside proposals join a seeded pair's candidates."""
-    shift = np.array([0.9, -0.6, 0.0])                    # 1.08 m: beyond the strict 0.5 m bound
+    shift = np.array([0.9, -0.6, 0.0])  # 1.08 m: beyond the strict 0.5 m bound
     strict = dict(candidate_bound_m=0.5, candidate_bound_deg=5.0)
     _, _, a, b, cfg = _pair(15, shift, PipelineConfig(**strict), n=4000)
     near = np.eye(4)
@@ -337,28 +388,34 @@ def _two_rooms(seed: int, shift):
 def test_midair_weight_is_full_on_a_surface_and_low_for_a_lone_point():
     """Mid-air trust weights."""
     rng = np.random.default_rng(16)
-    pts = np.vstack([corner_room(rng, n=4000), [[0.0, 0.0, 1.5]]])          # one point floating mid-room
+    pts = np.vstack([corner_room(rng, n=4000), [[0.0, 0.0, 1.5]]])  # one point floating mid-room
     cfg = PipelineConfig()
     p = preprocess_scan(Scan(name="M16", path="M.pts", points=pts), 0, cfg)
     from open_point_stitch.align_pair import MIDAIR_MIN_W, midair_weight
+
     w = midair_weight(p, cfg)
     lone = int(np.argmin(np.linalg.norm(np.asarray(p.down.points) - [0.0, 0.0, 1.5], axis=1)))
     assert w[lone] == MIDAIR_MIN_W, w[lone]
-    assert np.median(w) > 0.8, np.median(w)              # this synthetic room is sparser than a real scan
+    assert np.median(w) > 0.8, np.median(w)  # this synthetic room is sparser than a real scan
 
 
 def test_weighted_steps_match_open3d_when_every_weight_is_one():
     """The mid-air path differs from the plain one only by its weights."""
     from open_point_stitch import align_pair as ap
+
     a, b, cfg = _two_rooms(17, [0.12, -0.08, 0.0])
     for p in (a, b):
         ap._MIDAIR[(p.name, len(p.down.points))] = np.ones(len(p.down.points))
     dist = cfg.voxel_size * 1.5
     ours = ap._weighted_information(a, b, dist, np.eye(4), cfg)
-    theirs = np.asarray(o3d.pipelines.registration.get_information_matrix_from_point_clouds(a.down, b.down, dist, np.eye(4)))
+    theirs = np.asarray(
+        o3d.pipelines.registration.get_information_matrix_from_point_clouds(a.down, b.down, dist, np.eye(4))
+    )
     assert np.allclose(ours, theirs), (ours[0], theirs[0])
     plain = np.asarray(ap.fine_register_ladder(a, b, np.eye(4), cfg).transformation)
-    weighted = np.asarray(ap.fine_register_ladder(a, b, np.eye(4), dataclasses.replace(cfg, midair_trust=True)).transformation)
+    weighted = np.asarray(
+        ap.fine_register_ladder(a, b, np.eye(4), dataclasses.replace(cfg, midair_trust=True)).transformation
+    )
     assert np.linalg.norm(plain[:3, 3] - weighted[:3, 3]) < 0.002, (plain[:3, 3], weighted[:3, 3])
 
 
@@ -366,13 +423,20 @@ def test_learned_trust_is_per_patch_and_scales_the_judge():
     """Learned trust weights."""
     from open_point_stitch import point_trust as pt
     from open_point_stitch import score
+
     a, b, cfg = _two_rooms(19, [0.0, 0.0, 0.0])
     pid, table = pt.patch_table(pt.point_features(a, cfg), np.asarray(a.down.points))
     assert table.shape[1] == len(pt.FEATURES) and pid.max() == len(table) - 1
     keys = np.floor(np.asarray(a.down.points) / pt.PATCH_M).astype(int)
     same = pid[:50, None] == pid[None, :50]
-    assert np.array_equal(same, (keys[:50, None] == keys[None, :50]).all(-1) & (pid[:50, None] >= 0)), "one patch per cube"
-    pt._MODEL.cached = {"features": list(pt.FEATURES), "coef": [np.log(0.02)] + [0.0] * len(pt.FEATURES), "floor_m": 0.01}
+    assert np.array_equal(same, (keys[:50, None] == keys[None, :50]).all(-1) & (pid[:50, None] >= 0)), (
+        "one patch per cube"
+    )
+    pt._MODEL.cached = {
+        "features": list(pt.FEATURES),
+        "coef": [np.log(0.02)] + [0.0] * len(pt.FEATURES),
+        "floor_m": 0.01,
+    }
     pt._LEARNED.clear()
     try:
         w = pt.learned_weight(a, dataclasses.replace(cfg, learned_trust=True))
@@ -383,7 +447,10 @@ def test_learned_trust_is_per_patch_and_scales_the_judge():
         ones = np.ones(len(a.down.points)), np.ones(len(b.down.points))
         same_w = score.score_candidate_fast(a.down, b.down, nns, np.eye(4), cfg, src_w=ones[0], tgt_w=ones[1])
         half = score.score_candidate_fast(a.down, b.down, nns, np.eye(4), cfg, src_w=ones[0], tgt_w=ones[1] * 0.5)
-        assert abs(plain.surface_fit - same_w.surface_fit) < 1e-12 and abs(half.surface_fit - 0.5 * plain.surface_fit) < 1e-12
+        assert (
+            abs(plain.surface_fit - same_w.surface_fit) < 1e-12
+            and abs(half.surface_fit - 0.5 * plain.surface_fit) < 1e-12
+        )
     finally:
         pt._MODEL.cached = None
         pt._LEARNED.clear()
@@ -392,6 +459,7 @@ def test_learned_trust_is_per_patch_and_scales_the_judge():
 def test_the_seed_judge_ranks_candidates_and_decides_whether_to_move():
     """A judge that likes proposals moves to one; a judge that dislikes them keeps the placement."""
     from open_point_stitch import score as sj
+
     a, b, cfg = _two_rooms(20, [0.9, -0.6, 0.0])
     near = np.eye(4)
     near[:3, 3] = [0.94, -0.63, 0.0]
@@ -401,10 +469,19 @@ def test_the_seed_judge_ranks_candidates_and_decides_whether_to_move():
         for weight, expect_proposer in ((10.0, True), (-10.0, False)):
             w = np.zeros(len(sj.FEATURES))
             w[k] = weight
-            sj._MODEL.cached = {"features": sj.FEATURES, "mean": [0.0] * len(w), "std": [1.0] * len(w), "w": w.tolist(), "b": 0.0}
+            sj._MODEL.cached = {
+                "features": sj.FEATURES,
+                "mean": [0.0] * len(w),
+                "std": [1.0] * len(w),
+                "w": w.tolist(),
+                "b": 0.0,
+            }
             res = _seeded(a, b, cfg)
             moved = np.allclose(res.transform[:3, 3], [0.9, -0.6, 0.0], atol=0.02)
-            assert moved == expect_proposer and (res.seeded_from == "proposer") == expect_proposer, (weight, res.seeded_from)
+            assert moved == expect_proposer and (res.seeded_from == "proposer") == expect_proposer, (
+                weight,
+                res.seeded_from,
+            )
     finally:
         sj._MODEL.cached = None
 
@@ -414,8 +491,10 @@ def _refine_stage_keeps(stage: str) -> tuple:
     the other and raw fitness is made to prefer it (what nesting does). Returns (result, the nested pose)."""
     import types
     from open_point_stitch import align_pair
-    a, b, prep_a, prep_b, cfg = _pair(13, (0.0, 0.0, 0.0),
-                                      PipelineConfig(use_colored_icp=stage == "colour", full_res_refine=stage == "full"))
+
+    a, b, prep_a, prep_b, cfg = _pair(
+        13, (0.0, 0.0, 0.0), PipelineConfig(use_colored_icp=stage == "colour", full_res_refine=stage == "full")
+    )
     wrong = _off(0.25)
     nested = np.eye(4)
     nested[2, 3] = -1.25
@@ -423,22 +502,24 @@ def _refine_stage_keeps(stage: str) -> tuple:
 
     def score(src, tgt, init, cfg_, local_only=False):
         if np.allclose(init, nested):
-            return nested.copy(), 1.0, 0.01, 5000           # raw fitness says the nested pose is best
+            return nested.copy(), 1.0, 0.01, 5000  # raw fitness says the nested pose is best
         return real_score(src, tgt, init, cfg_, local_only=local_only)
 
     align_pair._score = score
     align_pair.colored_refine = lambda *args, **kw: types.SimpleNamespace(transformation=nested.copy())
     align_pair.full_res_refine = lambda *args, **kw: nested.copy()
     try:
-        result = register_pair(prep_a, prep_b, cfg, init=wrong, seeded_from="manual", src_scan=a, tgt_scan=b,
-                               local_only=True)
+        result = register_pair(
+            prep_a, prep_b, cfg, init=wrong, seeded_from="manual", src_scan=a, tgt_scan=b, local_only=True
+        )
     finally:
         align_pair._score, align_pair.colored_refine, align_pair.full_res_refine = real_score, real_colour, real_full
     return result, nested
 
 
-@pytest.mark.parametrize("stage, label", [("colour", "colored"), ("full", "+full_res")],
-                         ids=["a_colour_refine", "a_full_resolution_refine"])
+@pytest.mark.parametrize(
+    "stage, label", [("colour", "colored"), ("full", "+full_res")], ids=["a_colour_refine", "a_full_resolution_refine"]
+)
 def test_a_refine_that_nests_one_cloud_inside_the_other_is_not_kept(stage, label):
     result, nested = _refine_stage_keeps(stage)
     assert not np.allclose(result.transform, nested), "kept a nested pose because raw fitness preferred it"

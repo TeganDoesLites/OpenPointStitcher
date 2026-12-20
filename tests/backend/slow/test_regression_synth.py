@@ -42,15 +42,24 @@ def _register(folder: str) -> dict:
     prep = preprocess_all([src, tgt], cfg)
     result = register_pair(prep[0], prep[1], cfg)
     transform = np.asarray(result.transform, dtype=np.float64)
-    return {"source": result.source_name, "target": result.target_name, "transform": transform.tolist(),
-            "digest": hashlib.sha256(transform.tobytes()).hexdigest()[:16], "fitness": float(result.fitness),
-            "rmse": float(result.rmse), "tilt_deg": float(result.tilt_deg), "strategy": result.seeded_from,
-            "points": [src.n_points, tgt.n_points], "seconds": round(time.time() - t0, 1)}
+    return {
+        "source": result.source_name,
+        "target": result.target_name,
+        "transform": transform.tolist(),
+        "digest": hashlib.sha256(transform.tobytes()).hexdigest()[:16],
+        "fitness": float(result.fitness),
+        "rmse": float(result.rmse),
+        "tilt_deg": float(result.tilt_deg),
+        "strategy": result.seeded_from,
+        "points": [src.n_points, tgt.n_points],
+        "seconds": round(time.time() - t0, 1),
+    }
 
 
 def _errors(run: dict, truth: dict, bar_points: np.ndarray) -> tuple[float, float]:
     """(mean distance in metres between where the answer and the truth put the bar scan's points, turn in degrees)."""
     from open_point_stitch.lib.poses import rotation_angle_deg
+
     got = np.array(run["transform"])
     if run["source"] != truth["source"]:
         got = np.linalg.inv(got)
@@ -69,8 +78,12 @@ def main() -> int:
         print(f"venue: bar {truth['source_points']:,} points into hall {truth['target_points']:,} points")
         runs = [_register(folder)]
         if os.environ.get("OPENPOINT_TEST_CROSS_PROCESS", "1") != "0":
-            out = subprocess.run([sys.executable, os.path.abspath(__file__), "--worker", folder],
-                                 capture_output=True, text=True, check=False)
+            out = subprocess.run(
+                [sys.executable, os.path.abspath(__file__), "--worker", folder],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
             if out.returncode != 0:
                 print(out.stdout + out.stderr)
                 print("FAIL: the second process could not register the pair")
@@ -83,12 +96,16 @@ def main() -> int:
         t_err, r_err = _errors(run, truth, bar_points)
         ok = t_err <= MAX_TRANSLATION_ERROR_M and r_err <= MAX_ROTATION_ERROR_DEG
         failed |= not ok
-        print(f"{i + 1:>4} {run['fitness']:>8.4f} {run['rmse']:>8.4f} {run['tilt_deg']:>6.2f} {t_err * 100:>9.2f}cm "
-              f"{r_err:>8.3f}d {run['seconds']:>6.1f}s  {run['strategy']}  {run['digest']}"
-              f"{'' if ok else '   <-- WRONG'}")
+        print(
+            f"{i + 1:>4} {run['fitness']:>8.4f} {run['rmse']:>8.4f} {run['tilt_deg']:>6.2f} {t_err * 100:>9.2f}cm "
+            f"{r_err:>8.3f}d {run['seconds']:>6.1f}s  {run['strategy']}  {run['digest']}"
+            f"{'' if ok else '   <-- WRONG'}"
+        )
     if failed:
-        print(f"FAIL: the answer is more than {MAX_TRANSLATION_ERROR_M * 100:.0f} cm or {MAX_ROTATION_ERROR_DEG} "
-              f"degrees from the known truth")
+        print(
+            f"FAIL: the answer is more than {MAX_TRANSLATION_ERROR_M * 100:.0f} cm or {MAX_ROTATION_ERROR_DEG} "
+            f"degrees from the known truth"
+        )
         return 1
     if len({r["digest"] for r in runs}) > 1:
         print("FAIL: two separate processes gave different answers on the same files with the same code")

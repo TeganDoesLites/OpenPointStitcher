@@ -11,6 +11,7 @@ B: ceiling features (main level, dropped, soffit or duct run, hanging, sloped, v
 Each scan is levelled with the placement's saved level and floor, thinned to one point per THIN_M cube. The picture
 shows B: the ceiling height map in grey (lighter is higher), wall cells in blue, ceiling features outlined by kind,
 curved walls in magenta, and openings as numbered dots listed in the report."""
+
 from __future__ import annotations
 
 import argparse
@@ -30,8 +31,14 @@ from open_point_stitch.lib.poses import levelled_points  # noqa: E402
 from open_point_stitch.pts_file import read_pts  # noqa: E402
 
 THIN_M = 0.02
-KIND_BGR = {"dropped ceiling": (0, 165, 255), "soffit or duct run": (0, 0, 255), "hanging (duct, pipe or beam)": (0, 255, 255),
-            "sloped": (0, 200, 0), "vault (pitched)": (200, 0, 200), "vault (curved)": (255, 0, 120)}
+KIND_BGR = {
+    "dropped ceiling": (0, 165, 255),
+    "soffit or duct run": (0, 0, 255),
+    "hanging (duct, pipe or beam)": (0, 255, 255),
+    "sloped": (0, 200, 0),
+    "vault (pitched)": (200, 0, 200),
+    "vault (curved)": (255, 0, 120),
+}
 
 
 def _thin(pts: np.ndarray) -> np.ndarray:
@@ -42,6 +49,7 @@ def _thin(pts: np.ndarray) -> np.ndarray:
 
 def _normals(pts: np.ndarray) -> np.ndarray:
     import open3d as o3d
+
     pc = o3d.geometry.PointCloud(o3d.utility.Vector3dVector(pts))
     pc.estimate_normals(o3d.geometry.KDTreeSearchParamHybrid(radius=0.08, max_nn=30))
     return np.asarray(pc.normals)
@@ -51,21 +59,33 @@ def run_a(raw: np.ndarray, lev: np.ndarray, level_rotation, floor_z: float) -> d
     out: dict = {}
     try:
         from open_point_stitch.find_floors_ceilings import find_floors_and_ceilings
+
         pieces = find_floors_and_ceilings(lev)
-        out["ceilings"] = [{"label": p.label or p.kind, "height_m": round(p.height_m, 2), "slope_deg": round(p.slope_deg, 1),
-                            "area_m2": round(p.area_m2, 1)} for p in pieces if p.kind == "ceiling"]
-    except Exception as exc:              # a detector failing on one scan is a result, not a crash
+        out["ceilings"] = [
+            {
+                "label": p.label or p.kind,
+                "height_m": round(p.height_m, 2),
+                "slope_deg": round(p.slope_deg, 1),
+                "area_m2": round(p.area_m2, 1),
+            }
+            for p in pieces
+            if p.kind == "ceiling"
+        ]
+    except Exception as exc:  # a detector failing on one scan is a result, not a crash
         out["ceilings_error"] = repr(exc)
     try:
         import open3d as o3d
         from open_point_stitch.find_openings import find_openings
         from open_point_stitch.find_walls import extract_walls
+
         pc = o3d.geometry.PointCloud(o3d.utility.Vector3dVector(raw))
         pc.estimate_normals(o3d.geometry.KDTreeSearchParamHybrid(radius=0.1, max_nn=30))
         walls = extract_walls(pc, np.asarray(level_rotation))
         ops = find_openings(lev, walls, 0.0)
-        out["openings"] = [{"kind": o.kind, "width_m": round(o.width, 2), "sill_m": round(o.sill, 2),
-                            "height_m": round(o.height, 2)} for o in ops]
+        out["openings"] = [
+            {"kind": o.kind, "width_m": round(o.width, 2), "sill_m": round(o.sill, 2), "height_m": round(o.height, 2)}
+            for o in ops
+        ]
     except Exception as exc:
         out["openings_error"] = repr(exc)
     return out
@@ -73,6 +93,7 @@ def run_a(raw: np.ndarray, lev: np.ndarray, level_rotation, floor_z: float) -> d
 
 def run_b(lev: np.ndarray, normals: np.ndarray) -> tuple[dict, object, list, list, list]:
     from open_point_stitch.find_walls import walls_from_above
+
     stack = slice_stack.build(lev, normals)
     main, feats = sd.ceiling_features(stack)
     curves = sd.curved_walls(stack, main)
@@ -80,11 +101,22 @@ def run_b(lev: np.ndarray, normals: np.ndarray) -> tuple[dict, object, list, lis
     ops = sd.openings(lev, walls, stack, main, viewpoint=(0.0, 0.0))
     out = {
         "main_ceiling_m": None if not np.isfinite(main) else round(float(main), 2),
-        "ceilings": [{"kind": f.kind, "height_m": round(f.height_m, 2), "below_main_m": round(f.below_main_m, 2),
-                      "length_m": round(f.length_m, 1), "width_m": round(f.width_m, 1),
-                      "slope_deg": round(f.slope_deg, 1), "area_m2": round(f.area_m2, 1)} for f in feats],
-        "curved_walls": [{"radius_m": round(c.radius_m, 2), "length_m": round(c.length_m, 1), "rms_m": round(c.rms_m, 3)}
-                         for c in curves],
+        "ceilings": [
+            {
+                "kind": f.kind,
+                "height_m": round(f.height_m, 2),
+                "below_main_m": round(f.below_main_m, 2),
+                "length_m": round(f.length_m, 1),
+                "width_m": round(f.width_m, 1),
+                "slope_deg": round(f.slope_deg, 1),
+                "area_m2": round(f.area_m2, 1),
+            }
+            for f in feats
+        ],
+        "curved_walls": [
+            {"radius_m": round(c.radius_m, 2), "length_m": round(c.length_m, 1), "rms_m": round(c.rms_m, 3)}
+            for c in curves
+        ],
         "walls_from_above": len(walls),
         "openings": [o.summary for o in ops],
     }
@@ -93,8 +125,9 @@ def run_b(lev: np.ndarray, normals: np.ndarray) -> tuple[dict, object, list, lis
 
 def picture(path: str, stack, feats, curves, ops) -> None:
     import cv2
+
     cm = stack.ceiling_map()
-    scale = 4                                            # pixels per cell
+    scale = 4  # pixels per cell
     finite = np.isfinite(cm)
     lo, hi = (np.nanpercentile(cm, 2), np.nanpercentile(cm, 98)) if finite.any() else (0, 1)
     g = np.zeros(cm.shape, np.uint8)
@@ -158,10 +191,14 @@ def main() -> int:
         picture(os.path.join(args.out, stem + ".png"), stack, feats, curves, ops)
         report[name] = {"A": a, "B": b, "seconds": round(time.time() - t0, 1)}
         print(f"\n== {name}  ({len(raw):,} points, {time.time() - t0:.0f}s)")
-        print(f"  A ceilings: {[(c['label'], c['height_m'], c['slope_deg']) for c in a.get('ceilings', [])]}"
-              f"{'  ERROR ' + a['ceilings_error'] if 'ceilings_error' in a else ''}")
-        print(f"  B ceiling {b['main_ceiling_m']} m; features: "
-              f"{[(c['kind'], c['height_m'], c['length_m'], c['width_m']) for c in b['ceilings']]}")
+        print(
+            f"  A ceilings: {[(c['label'], c['height_m'], c['slope_deg']) for c in a.get('ceilings', [])]}"
+            f"{'  ERROR ' + a['ceilings_error'] if 'ceilings_error' in a else ''}"
+        )
+        print(
+            f"  B ceiling {b['main_ceiling_m']} m; features: "
+            f"{[(c['kind'], c['height_m'], c['length_m'], c['width_m']) for c in b['ceilings']]}"
+        )
         print(f"  B curved walls: {b['curved_walls']}")
         print(f"  A openings: {a.get('openings', a.get('openings_error'))}")
         for k, o in enumerate(b["openings"], 1):

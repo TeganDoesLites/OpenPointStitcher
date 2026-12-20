@@ -1,4 +1,5 @@
 """The server side of a job, for tests that run stand-in jobs in their own process (jobs.run_job_in_process)."""
+
 from __future__ import annotations
 
 import threading

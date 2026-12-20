@@ -1,5 +1,6 @@
 """Tests for merge.place_merge's should_cancel: checked between full-resolution scan loads and between refine links,
 where a large export spends its time."""
+
 from __future__ import annotations
 
 import json
@@ -34,10 +35,8 @@ def test_should_cancel_stops_between_scan_loads_and_writes_nothing():
             return calls["n"] > 1  # let the first scan load through, stop before the second
 
         try:
-            place_merge(FIXTURE_DIR, placement_path, out_path, PipelineConfig(),
-                       should_cancel=should_cancel)
+            place_merge(FIXTURE_DIR, placement_path, out_path, PipelineConfig(), should_cancel=should_cancel)
             raise AssertionError("expected CancelledError, place_merge returned normally")
         except CancelledError as exc:
             assert "1/3" in str(exc), f"should say how far it got: {exc}"
-        assert not os.path.exists(out_path), (
-            "a lossless export must write nothing at all on cancel, not a partial file")
+        assert not os.path.exists(out_path), "a lossless export must write nothing at all on cancel, not a partial file"

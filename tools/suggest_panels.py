@@ -8,6 +8,7 @@ paler than drawn labels, with keep and drop; training ignores them until kept.
 Candidates come from each scan and from all scans stitched by their placement (denser where they overlap); a
 stitched find is suggested in every scan that saw it. Running again replaces the earlier suggestions that were
 neither kept nor dropped; nothing drawn or kept is touched, and nothing goes where most points are labelled."""
+
 from __future__ import annotations
 
 import argparse
@@ -31,9 +32,10 @@ def suggestions(project: str, placement: dict, min_conf: float, model: dict) -> 
     by_name = {s["name"]: s for s in scans}
     stamp = time.strftime("%Y%m%d%H%M%S")
     cloud = fp.project_cloud(scans)
-    finds = []                                   # (class, confidence, panel, [(scan name, map)])
-    sets = [(s["levelled"], s["start_levelled"], s["colors"], [(s["name"], s["to_levelled"])], fp.MAX_PLANES)
-            for s in scans]
+    finds = []  # (class, confidence, panel, [(scan name, map)])
+    sets = [
+        (s["levelled"], s["start_levelled"], s["colors"], [(s["name"], s["to_levelled"])], fp.MAX_PLANES) for s in scans
+    ]
     sets.append((cloud["points"], cloud["view"], cloud["colors"], None, 400))
     for pts, view, colors, owners, planes in sets:
         found, feats, _ = fp.candidates(pts, view, colors, max_planes=planes)
@@ -46,7 +48,7 @@ def suggestions(project: str, placement: dict, min_conf: float, model: dict) -> 
             if cls not in SUGGEST or pr[k] < min_conf:
                 continue
             who = owners
-            if who is None:                      # stitched: every scan with points in it
+            if who is None:  # stitched: every scan with points in it
                 seen = np.unique(cloud["scan"][p.point_index], return_counts=True)
                 who = [(scans[i]["name"], scans[i]["to_world"]) for i, n in zip(*seen) if n >= 30]
             finds.append((cls, float(pr[k]), p, who))
@@ -60,11 +62,20 @@ def suggestions(project: str, placement: dict, min_conf: float, model: dict) -> 
             if hit.sum() < 30:
                 continue
             if (s["label"][hit] != "").mean() > 0.5 or taken[name][hit].mean() > 0.3:
-                continue                         # labelled already, or an earlier suggestion has it
+                continue  # labelled already, or an earlier suggestion has it
             taken[name] |= hit
-            out.append({"id": f"suggest-{stamp}-{len(out)}", "scan": name, "cls": cls, "source": "suggestion",
-                        "confidence": round(conf, 3), "shapes": [shape], "n_points": int(hit.sum()),
-                        "note": f"{p.width:.2f} m wide, {p.bottom:.2f}-{p.top:.2f} m"})
+            out.append(
+                {
+                    "id": f"suggest-{stamp}-{len(out)}",
+                    "scan": name,
+                    "cls": cls,
+                    "source": "suggestion",
+                    "confidence": round(conf, 3),
+                    "shapes": [shape],
+                    "n_points": int(hit.sum()),
+                    "note": f"{p.width:.2f} m wide, {p.bottom:.2f}-{p.top:.2f} m",
+                }
+            )
     return out
 
 
@@ -88,6 +99,7 @@ def main() -> int:
 
     def apply(fresh: dict) -> None:
         fresh["labels"] = [e for e in fresh.get("labels", []) if e.get("source", "label") != "suggestion"] + found
+
     server._write_placement_merged(args.project, apply)
     print(f"added to {os.path.join(args.project, 'placement.json')} (the previous one is in backups/)")
     return 0

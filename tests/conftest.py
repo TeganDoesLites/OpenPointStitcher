@@ -1,5 +1,6 @@
 """What every pytest run here shares: the PASS/FAIL lines tools/qa.py reads, file splitting, browser-suite filtering
 and the order of the few tests that must run late."""
+
 from __future__ import annotations
 
 import json
@@ -13,8 +14,12 @@ import quality
 
 # Developer-only test files, not in the public repository. They used to sit in tests/; one still there is collected with
 # its old layer and a warning says where it belongs (a file is in a suite by its folder).
-LOCAL_ONLY = {"test_check_docs.py": "quick", "test_bug_library.py": "quick", "test_score_walls.py": "quick",
-              "test_cancel_stages.py": "slow"}
+LOCAL_ONLY = {
+    "test_check_docs.py": "quick",
+    "test_bug_library.py": "quick",
+    "test_score_walls.py": "quick",
+    "test_cancel_stages.py": "slow",
+}
 ISOLATED_TIMEOUT_S = 90  # own browser launch adds a few seconds over the normal 60s cap
 
 
@@ -40,7 +45,7 @@ def memory_budget(request):
     @pytest.mark.memory_heavy(reason=...). Also appends "MB<TAB>test" to $QA_MEMORY_LOG for the QA summary's ten
     heaviest. Sees this process only (not a server or child process the test starts)."""
     before = _memory_mb()
-    try:   # Linux: start the high-water mark afresh, so one test's peak is not blamed on the next
+    try:  # Linux: start the high-water mark afresh, so one test's peak is not blamed on the next
         with open("/proc/self/clear_refs", "w", encoding="ascii") as fh:
             fh.write("5")
         reset = True
@@ -54,7 +59,7 @@ def memory_budget(request):
     log = os.environ.get("QA_MEMORY_LOG")
     if log:
         fd = os.open(log, os.O_WRONLY | os.O_APPEND | os.O_CREAT)
-        os.write(fd, f"{max(used, 0):.0f}\t{request.node.nodeid}\n".encode())   # one write: processes do not interleave
+        os.write(fd, f"{max(used, 0):.0f}\t{request.node.nodeid}\n".encode())  # one write: processes do not interleave
         os.close(fd)
     why = quality.memory_verdict(used, request.node.get_closest_marker("memory_heavy"))
     if why:
@@ -78,14 +83,17 @@ def pytest_itemcollected(item):
         item.add_marker(getattr(pytest.mark, layer))
         if item.path not in _WARNED:
             _WARNED.add(item.path)
-            print(f"WARNING: tests/{item.path.name} is still in the tests/ root: move it to tests/backend/{layer}/ "
-                  f"(it runs as a {layer} test until then)", flush=True)
+            print(
+                f"WARNING: tests/{item.path.name} is still in the tests/ root: move it to tests/backend/{layer}/ "
+                f"(it runs as a {layer} test until then)",
+                flush=True,
+            )
 
 
 _WARNED: set = set()
 
 
-@pytest.hookimpl(trylast=True)   # after -m has deselected, so a part is a share of what will really run
+@pytest.hookimpl(trylast=True)  # after -m has deselected, so a part is a share of what will really run
 def pytest_collection_modifyitems(config, items):
     def order(item):
         late = item.get_closest_marker("run_late")
@@ -100,8 +108,14 @@ def pytest_collection_modifyitems(config, items):
         rows = []
         for i in items:
             split = i.get_closest_marker("split")
-            rows.append({"file": i.path.relative_to(config.rootpath).as_posix(), "name": i.name,
-                         "marks": sorted({m.name for m in i.iter_markers()}), "split": split.args[0] if split else 1})
+            rows.append(
+                {
+                    "file": i.path.relative_to(config.rootpath).as_posix(),
+                    "name": i.name,
+                    "marks": sorted({m.name for m in i.iter_markers()}),
+                    "split": split.args[0] if split else 1,
+                }
+            )
         with open(manifest, "w", encoding="utf-8") as fh:
             json.dump(rows, fh)
 
@@ -125,13 +139,16 @@ def pytest_collection_modifyitems(config, items):
         k, n = (int(x) for x in shard.split("/"))
         heavy = [i for i in picked if i.get_closest_marker("timeout").args[0] != 60]
         light = [i for i in picked if i not in heavy]
-        mine = set(heavy[k::n]) | set(light[(k + len(heavy)) % n::n])
+        mine = set(heavy[k::n]) | set(light[(k + len(heavy)) % n :: n])
         picked = [i for i in picked if i in mine]
         print(f"BROWSER SHARD {k + 1} of {n}: {len(picked)} test(s)", flush=True)
     if only or skip:
         left_out = [i.name for i in browser if i not in picked]
-        print(f"FILTERED RUN: {len(picked)} of {len(browser)} browser tests selected, NOT a full pass. "
-              f"Not run: {', '.join(left_out)}", flush=True)
+        print(
+            f"FILTERED RUN: {len(picked)} of {len(browser)} browser tests selected, NOT a full pass. "
+            f"Not run: {', '.join(left_out)}",
+            flush=True,
+        )
     _narrow(config, items, [i for i in items if i in picked or i not in browser])
 
 
@@ -143,8 +160,14 @@ def pytest_pyfunc_call(pyfuncitem):
     cmd = [sys.executable, "-m", "pytest", pyfuncitem.nodeid, "-q", "-s", "--tb=short", "-p", "no:cacheprovider"]
     env = dict(os.environ, QA_ISOLATED_CHILD="1", ONLY_TESTS="", SKIP_TESTS="", BROWSER_SHARD="")
     try:
-        proc = subprocess.run(cmd, cwd=str(pyfuncitem.config.rootpath), env=env, capture_output=True, text=True,
-                              timeout=ISOLATED_TIMEOUT_S)
+        proc = subprocess.run(
+            cmd,
+            cwd=str(pyfuncitem.config.rootpath),
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=ISOLATED_TIMEOUT_S,
+        )
     except subprocess.TimeoutExpired:
         pytest.fail(f"no answer after {ISOLATED_TIMEOUT_S}s in its own browser process", pytrace=False)
     if proc.returncode:

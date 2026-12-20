@@ -3,6 +3,7 @@
 Long jobs run in their own process; the page polls for progress. Binds 0.0.0.0 inside the container; what keeps
 it off the network is publishing the port on 127.0.0.1 only.
 """
+
 from __future__ import annotations
 
 import concurrent.futures
@@ -26,7 +27,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import numpy as np
 
 try:
-    import fcntl                     # the container is Linux; on Windows the thread lock alone is used
+    import fcntl  # the container is Linux; on Windows the thread lock alone is used
 except ImportError:
     fcntl = None
 
@@ -43,13 +44,32 @@ from open_point_stitch.align_tilt import apply_suggestions, full_resolution_inpu
 from open_point_stitch.overlap import nearest_distances
 from open_point_stitch.merge import place_merge
 from open_point_stitch.placement import world_boxes
-from open_point_stitch.placement import (SCHEMA as PLACEMENT_SCHEMA, Anchor, Exclusion, Placement,
-                                    anchors_from_landmarks, is_placement_schema, load_placements,
-                                    relative_transform)
+from open_point_stitch.placement import (
+    SCHEMA as PLACEMENT_SCHEMA,
+    Anchor,
+    Exclusion,
+    Placement,
+    anchors_from_landmarks,
+    is_placement_schema,
+    load_placements,
+    relative_transform,
+)
 from open_point_stitch.lib.files import write_json_atomic
-from open_point_stitch.lib.poses import (ScanPose, carry_pose, common_motion, pose_shift_m, rotation_angle_deg, tilt_of,
-                                        world_cloud_points, world_cloud_points_as_drawn, yaw_gap_deg, yaw_matrix2,
-                                        yaw_matrix3, yaw_of, yaw_transform)
+from open_point_stitch.lib.poses import (
+    ScanPose,
+    carry_pose,
+    common_motion,
+    pose_shift_m,
+    rotation_angle_deg,
+    tilt_of,
+    world_cloud_points,
+    world_cloud_points_as_drawn,
+    yaw_gap_deg,
+    yaw_matrix2,
+    yaw_matrix3,
+    yaw_of,
+    yaw_transform,
+)
 from open_point_stitch.export_plan import default_band, footprints_from_payloads, plan_cut, write_plan
 from open_point_stitch.wall_checks import measure_walls, summarise as summarise_walls
 from open_point_stitch.exclusions import filter_scans, for_export, payload_without_excluded
@@ -73,10 +93,10 @@ import build_workspace  # tools/build_workspace.py: the one place a preview payl
 log = logging.getLogger(__name__)
 
 
-
 # ---------------------------------------------------------------------------
 # Build and version identity
 # ---------------------------------------------------------------------------
+
 
 def build_info() -> dict:
     return {
@@ -96,6 +116,7 @@ def build_info() -> dict:
 # ---------------------------------------------------------------------------
 # placement file helpers: raw JSON on purpose, not via placement.Placement
 # ---------------------------------------------------------------------------
+
 
 def _placement_path(out_dir: str) -> str:
     return os.path.join(out_dir, "placement.json")
@@ -162,8 +183,9 @@ def _list_backups(out_dir: str) -> list[dict]:
             except ValueError:
                 continue
             seen.add(name)
-            rows.append({"id": name, "at": at, "size": os.path.getsize(os.path.join(folder, name)),
-                         "pinned": name in pins})
+            rows.append(
+                {"id": name, "at": at, "size": os.path.getsize(os.path.join(folder, name)), "pinned": name in pins}
+            )
     rows.sort(key=lambda r: (r["at"], r["id"]), reverse=True)
     return rows
 
@@ -192,8 +214,11 @@ def _tidy_backups(out_dir: str, dry_run: bool, settings: dict | None = None) -> 
     keep_all, hourly = _tidy_rules(settings)
     now = datetime.datetime.now(datetime.UTC)
     listing = _list_backups(out_dir)
-    got = (project_mod.plan_tidy(out_dir, listing, now, keep_all, hourly) if dry_run else
-           project_mod.tidy_backups(out_dir, listing, lambda i: _backup_file_path(out_dir, i), now, keep_all, hourly))
+    got = (
+        project_mod.plan_tidy(out_dir, listing, now, keep_all, hourly)
+        if dry_run
+        else project_mod.tidy_backups(out_dir, listing, lambda i: _backup_file_path(out_dir, i), now, keep_all, hourly)
+    )
     return dict(got, keep_all_hours=keep_all, hourly_days=hourly)
 
 
@@ -206,8 +231,12 @@ def _auto_tidy_backups(out_dir: str, settings: dict | None = None) -> None:
             return
         got = _tidy_backups(out_dir, dry_run=False, settings=settings)
         if got["n_removed"]:
-            log.info("tidied %d older saved versions (%.1f MB) in %s", got["n_removed"],
-                     got["bytes_removed"] / 1048576, out_dir)
+            log.info(
+                "tidied %d older saved versions (%.1f MB) in %s",
+                got["n_removed"],
+                got["bytes_removed"] / 1048576,
+                out_dir,
+            )
     except Exception:  # noqa: BLE001
         log.exception("automatic tidy of saved versions failed in %s (nothing else affected)", out_dir)
 
@@ -263,26 +292,31 @@ def _stamp_align(data: dict, kind: str) -> None:
 
 def _stamp_last_run(data: dict, kind: str, summary: dict) -> None:
     """Write the short last-run summary into the project file so the workspace can show it on open."""
-    data["last_run"] = {"kind": kind, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                        **summary}
+    data["last_run"] = {"kind": kind, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), **summary}
 
 
 def _record_as_imported(data: dict, scan: dict) -> None:
     """Record the pose a scan had when first built (gravity levelled only), once and never overwritten. x/y/yaw
     are the scan's current grid position, pitch/roll zero."""
     table = data.setdefault("as_imported", {})
-    table.setdefault(scan["name"], {
-        "yaw_deg": float(scan.get("yaw_deg", 0.0)), "pitch_deg": 0.0, "roll_deg": 0.0,
-        "x_m": float(scan.get("x_m", 0.0)), "y_m": float(scan.get("y_m", 0.0)),
-        "z_m": float(scan.get("z_m", 0.0)),
-    })
+    table.setdefault(
+        scan["name"],
+        {
+            "yaw_deg": float(scan.get("yaw_deg", 0.0)),
+            "pitch_deg": 0.0,
+            "roll_deg": 0.0,
+            "x_m": float(scan.get("x_m", 0.0)),
+            "y_m": float(scan.get("y_m", 0.0)),
+            "z_m": float(scan.get("z_m", 0.0)),
+        },
+    )
 
 
 def _apply_process_settings(settings: dict) -> None:
     """Make the project's levelling tilt limit the process default, so previews and alignments use it."""
     try:
         tilt = float(settings.get("level_tilt_deg", 15.0))
-        if tilt != 0:                       # 0: no scan is levelled to its floor; previews handle that themselves
+        if tilt != 0:  # 0: no scan is levelled to its floor; previews handle that themselves
             align_gravity.set_default_max_tilt(tilt)
     except (TypeError, ValueError):
         log.warning("ignoring an unusable levelling tilt setting: %r", settings.get("level_tilt_deg"))
@@ -335,8 +369,10 @@ def _compute_deviation(app: App) -> dict:
 def _tilt_inputs(app: App, payloads: dict, exclusions: list) -> dict:
     """Every point of each scan, not the thinned preview, exclusions and review removals cut; loaded once per open
     project and again for a scan whose exclusions changed. The tilt solve needs full resolution."""
+
     def cut_by(n: str) -> tuple:
         return tuple(sorted(e.id for e in exclusions if e.scan == n))
+
     with app._tilt_lock:
         missing = [n for n in payloads if app._tilt_inputs.get(n, (None,))[0] != cut_by(n)]
         if missing:
@@ -367,8 +403,9 @@ def _compute_tilt_suggestion(app: App, body: dict) -> dict:
         return {"ready": False, "reason": "need at least two placed, built scans"}
 
     picked = body.get("scan_names")
-    result = suggest_tilt(_tilt_inputs(app, payloads, exclusions), poses, locked=locked,
-                          subset=set(picked) if picked else None)
+    result = suggest_tilt(
+        _tilt_inputs(app, payloads, exclusions), poses, locked=locked, subset=set(picked) if picked else None
+    )
     cut = {n: payload_without_excluded(p, exclusions) for n, p in payloads.items()}
     near_before = near_share(cut, poses)
     near_after = near_share(cut, apply_suggestions(poses, result))
@@ -377,9 +414,11 @@ def _compute_tilt_suggestion(app: App, body: dict) -> dict:
         "suggestions": [vars(s) for s in result.suggestions.values()],
         "skipped": result.skipped,
         "agreement": summarise(result.before, result.after),
-        "near_5cm": {"mean_before": round(float(np.mean(list(near_before.values()))), 4),
-                     "mean_after": round(float(np.mean(list(near_after.values()))), 4),
-                     "per_scan": {n: [round(near_before[n], 4), round(near_after[n], 4)] for n in near_before}},
+        "near_5cm": {
+            "mean_before": round(float(np.mean(list(near_before.values()))), 4),
+            "mean_after": round(float(np.mean(list(near_after.values()))), 4),
+            "per_scan": {n: [round(near_before[n], 4), round(near_after[n], 4)] for n in near_before},
+        },
     }
 
 
@@ -431,8 +470,9 @@ def _for_disk(data: dict) -> dict:
         for item in data[key]:
             item = dict(item)
             if "members" in item:
-                item["members"] = [{k: (_round_floats(v) if k in _REGION_KEYS else v) for k, v in m.items()}
-                                   for m in item["members"]]
+                item["members"] = [
+                    {k: (_round_floats(v) if k in _REGION_KEYS else v) for k, v in m.items()} for m in item["members"]
+                ]
             for k in _REGION_KEYS:
                 if k in item:
                     item[k] = _round_floats(item[k])
@@ -448,7 +488,7 @@ def _write_placement_locked(out_dir: str, data: dict, backup_first: bool = True)
     backup = _backup_placement(out_dir) if backup_first else None
     if backup:
         log.info("backed up the previous placement to %s before overwriting it", backup)
-    write_json_atomic(path, _for_disk(data), separators=(",", ":"))     # compact
+    write_json_atomic(path, _for_disk(data), separators=(",", ":"))  # compact
     if backup:
         _auto_tidy_backups(out_dir, data.get("settings", {}))
 
@@ -471,7 +511,7 @@ def _write_placement_merged(out_dir: str, apply, backup_first: bool = True) -> d
     return fresh
 
 
-_SERVER_OWNED_KEYS = ("settings", "last_run", "excluded_pairs")   # the page never sends these
+_SERVER_OWNED_KEYS = ("settings", "last_run", "excluded_pairs")  # the page never sends these
 
 
 # How far a link may move a scan (Links button, and links as a run's second stage) unless the page says.
@@ -486,11 +526,13 @@ def _project_excluded_pairs(data: dict) -> frozenset:
 def _write_whole_placement(out_dir: str, data: dict) -> dict:
     """A Save or a restore: data replaces the layout, but the settings and last run already on disk are kept,
     since the page never sends them."""
+
     def _apply(fresh: dict) -> None:
         kept = {k: fresh[k] for k in _SERVER_OWNED_KEYS if k in fresh}
         fresh.clear()
         fresh.update(data)
         fresh.update(kept)
+
     return _write_placement_merged(out_dir, _apply)
 
 
@@ -517,6 +559,7 @@ def _normalise_incoming_placement(data: dict) -> dict:
 # jobs
 # ---------------------------------------------------------------------------
 
+
 def _thread_cap(params: dict):
     """A one-shot thread cap for one stage when the page asked for one; otherwise a context that does nothing."""
     threads = params.get("threads")
@@ -531,6 +574,7 @@ def _finish_cancelled(app: App, job_id: str, what: str, exc: BaseException) -> N
 def _job(failed: str, needs: str | None = None):
     """The frame every job function shares: when `needs` names the action, a saved placement must exist first; any
     error reaches the job, not the log alone. Cancelling stays inside each job, where it knows what is written."""
+
     def wrap(fn):
         @functools.wraps(fn)
         def run(app: App, job_id: str, params: dict) -> None:
@@ -542,15 +586,18 @@ def _job(failed: str, needs: str | None = None):
             except Exception as exc:  # noqa: BLE001 - job errors must reach the job, not the log alone
                 log.exception(failed)
                 app.jobs.fail(job_id, f"{type(exc).__name__}: {exc}")
+
         return run
+
     return wrap
 
 
 def _anchors_from_placement(data: dict) -> list:
     """The saved anchors as Anchor objects, exactly as stored (raw local frame). Shared by align-from-links and the
     links stage of a combined run, so the two never drift apart."""
-    return ([Anchor.from_dict(a, i) for i, a in enumerate(data.get("anchors", []))]
-            + anchors_from_landmarks(data.get("landmarks", [])))     # same name in two scans
+    return [Anchor.from_dict(a, i) for i, a in enumerate(data.get("anchors", []))] + anchors_from_landmarks(
+        data.get("landmarks", [])
+    )  # same name in two scans
 
 
 @_job("align job failed")
@@ -564,9 +611,11 @@ def _run_align(app: App, job_id: str, params: dict) -> None:
     app.jobs.set_progress(job_id, "waiting for scan previews", "")
     app.wait_for_all()
     if app.build_errors:
-        log.warning("align: %d scan(s) never got a preview and will be "
-                    "treated as unknown: %s", len(app.build_errors),
-                    list(app.build_errors))
+        log.warning(
+            "align: %d scan(s) never got a preview and will be treated as unknown: %s",
+            len(app.build_errors),
+            list(app.build_errors),
+        )
 
     subset = params.get("scan_names")
     subset_set = set(subset) if subset else None
@@ -583,8 +632,11 @@ def _run_align(app: App, job_id: str, params: dict) -> None:
 
     anchors = _anchors_from_placement(data)
     if not anchors:
-        app.jobs.fail(job_id, "No anchors in the saved placement. Draw anchors with the Anchor tool, or name "
-                                "the same landmark in two scans in review, for the scans you want aligned.")
+        app.jobs.fail(
+            job_id,
+            "No anchors in the saved placement. Draw anchors with the Anchor tool, or name "
+            "the same landmark in two scans in review, for the scans you want aligned.",
+        )
         return
 
     app.jobs.set_progress(job_id, "aligning", f"0/{len(anchors)} anchor(s)")
@@ -597,16 +649,29 @@ def _run_align(app: App, job_id: str, params: dict) -> None:
     with app._lock:
         align_payloads = {n: payload_without_excluded(p, exclusions) for n, p in app.payloads.items()}
     with cap:
-        result = align_from_anchors(align_payloads, poses, anchors, locked, subset_set, exclusions=exclusions,
-                                    scans_folder=app.scans_dir, max_shift_m=max_shift,
-                                    reference_scan=params.get("reference_scan") or data.get("reference_scan"),
-                                    progress_cb=progress_cb,
-                                    should_cancel=lambda: app.jobs.is_cancel_requested(job_id))
+        result = align_from_anchors(
+            align_payloads,
+            poses,
+            anchors,
+            locked,
+            subset_set,
+            exclusions=exclusions,
+            scans_folder=app.scans_dir,
+            max_shift_m=max_shift,
+            reference_scan=params.get("reference_scan") or data.get("reference_scan"),
+            progress_cb=progress_cb,
+            should_cancel=lambda: app.jobs.is_cancel_requested(job_id),
+        )
 
     if result.cancelled:
         # Cancelled: no pose written; whatever ran is kept only in the report.
-        report = {"rows": [], "skipped_anchors": result.skipped, "cancelled": True,
-                  "n_anchors": len(anchors), "n_anchors_completed": result.n_anchors_completed}
+        report = {
+            "rows": [],
+            "skipped_anchors": result.skipped,
+            "cancelled": True,
+            "n_anchors": len(anchors),
+            "n_anchors_completed": result.n_anchors_completed,
+        }
         _write_align_anchors_report(app.out_dir, report)
         app.jobs.finish_cancelled(job_id, report)
         return
@@ -642,22 +707,32 @@ def _run_align(app: App, job_id: str, params: dict) -> None:
                 continue  # scan no longer in the placement
             s.update(update)
         _stamp_align(fresh, "align")
-        _stamp_last_run(fresh, "align", {
-            "n_anchors": len(anchors), "n_moved": len(pose_updates),
-            "n_skipped_anchors": len(result.skipped),
-        })
+        _stamp_last_run(
+            fresh,
+            "align",
+            {
+                "n_anchors": len(anchors),
+                "n_moved": len(pose_updates),
+                "n_skipped_anchors": len(result.skipped),
+            },
+        )
 
-    app.jobs.commit(job_id)                     # writing results from here; Cancel waits
+    app.jobs.commit(job_id)  # writing results from here; Cancel waits
     _write_placement_merged(app.out_dir, _apply)
 
-    report = {"rows": [vars(r) for r in result.rows], "skipped_anchors": result.skipped,
-              "n_anchors": len(anchors), "n_anchors_completed": result.n_anchors_completed}
+    report = {
+        "rows": [vars(r) for r in result.rows],
+        "skipped_anchors": result.skipped,
+        "n_anchors": len(anchors),
+        "n_anchors_completed": result.n_anchors_completed,
+    }
     _write_align_anchors_report(app.out_dir, report)
     app.jobs.finish(job_id, report)
 
 
-def _decompose_pose(world_matrix: np.ndarray, level_rotation: np.ndarray,
-                    floor_z: float = 0.0) -> tuple[float, float, float, float, float]:
+def _decompose_pose(
+    world_matrix: np.ndarray, level_rotation: np.ndarray, floor_z: float = 0.0
+) -> tuple[float, float, float, float, float]:
     """Inverse of Placement.matrix(): recover yaw_deg, x, y, z and the residual tilt (degrees) left after removing
     the scan's own levelling. floor_z is the scan's floor level, which matrix() takes off before rotating."""
     level_rotation = np.asarray(level_rotation, dtype=float)
@@ -668,8 +743,9 @@ def _decompose_pose(world_matrix: np.ndarray, level_rotation: np.ndarray,
     return yaw_deg % 360.0, float(t[0]), float(t[1]), float(t[2]), tilt_deg
 
 
-def _centre_shift_for_dropped_tilt(world: np.ndarray, kept: np.ndarray,
-                                   centre_raw: np.ndarray) -> tuple[np.ndarray, float]:
+def _centre_shift_for_dropped_tilt(
+    world: np.ndarray, kept: np.ndarray, centre_raw: np.ndarray
+) -> tuple[np.ndarray, float]:
     """(shift, dropped tilt in degrees): the move that puts the scan's centre where world put it, once its tilt is
     replaced by the hand-set one in kept."""
     c = np.asarray(centre_raw, dtype=float)
@@ -703,28 +779,30 @@ def _layout_bound_check(seed_shifts_m: dict[str, float], bound_mean_m: float) ->
 @dataclasses.dataclass
 class MoveCheck:
     """One scan's proposed move in a seeded run. anchor: the scan the run is pinned to; locked scans never move."""
+
     name: str
     start: ScanPose
     proposed: ScanPose
     payload: dict
     anchor: bool = False
     locked: bool = False
-    fitness: float | None = None      # best accepted pair fit touching this scan, for the report
+    fitness: float | None = None  # best accepted pair fit touching this scan, for the report
 
 
 @dataclasses.dataclass
 class LimitOutcome:
-    final: dict                          # name -> ScanPose to keep
+    final: dict  # name -> ScanPose to keep
     capped: set
     layout_tripped: bool
     mean_shift_m: float
-    shifts: dict                         # name -> (m, deg) as judged; 0 for a refused scan; locked scans absent
-    rejected: list                       # one row per correction a limit threw away
-    common: tuple | None = None       # relative only: the whole layout's (yaw deg, [dx, dy, dz])
+    shifts: dict  # name -> (m, deg) as judged; 0 for a refused scan; locked scans absent
+    rejected: list  # one row per correction a limit threw away
+    common: tuple | None = None  # relative only: the whole layout's (yaw deg, [dx, dy, dz])
 
 
-def _limit_moves(checks: list[MoveCheck], bound_m: float, bound_deg: float, layout_bound_m: float,
-                 relative: bool) -> LimitOutcome:
+def _limit_moves(
+    checks: list[MoveCheck], bound_m: float, bound_deg: float, layout_bound_m: float, relative: bool
+) -> LimitOutcome:
     """Per-scan and whole-layout limits. relative=True first removes the turn and shift all scans made together; a
     refused scan is then carried with the layout, and a fixed scan out of step declines the run."""
     measured = "against the other scans" if relative else "from where it started"
@@ -732,8 +810,18 @@ def _limit_moves(checks: list[MoveCheck], bound_m: float, bound_deg: float, layo
     shifts, capped, rejected = {}, set(), []
 
     def refuse(c: MoveCheck, limit: str, m: float, d: float, lim_m: float, lim_deg: float | None) -> None:
-        rejected.append({"scan": c.name, "limit": limit, "measured": measured, "correction_m": m, "correction_deg": d,
-                         "limit_m": lim_m, "limit_deg": lim_deg, "fitness": c.fitness})
+        rejected.append(
+            {
+                "scan": c.name,
+                "limit": limit,
+                "measured": measured,
+                "correction_m": m,
+                "correction_deg": d,
+                "limit_m": lim_m,
+                "limit_deg": lim_deg,
+                "fitness": c.fitness,
+            }
+        )
 
     common = None
     if relative:
@@ -742,7 +830,7 @@ def _limit_moves(checks: list[MoveCheck], bound_m: float, bound_deg: float, layo
         names = [c.name for c in checks]
         fit_on = names
         yaw, shift = common_motion([before[n] for n in fit_on], [after[n] for n in fit_on])
-        for _ in range(3):              # refit without the scans moving against the rest, so they cannot drag it
+        for _ in range(3):  # refit without the scans moving against the rest, so they cannot drag it
             r = yaw_matrix3(yaw)
             rel = {n: float(np.linalg.norm(before[n] @ r.T + shift - after[n], axis=1).mean()) for n in names}
             inliers = [n for n in names if rel[n] <= bound_m]
@@ -752,11 +840,22 @@ def _limit_moves(checks: list[MoveCheck], bound_m: float, bound_deg: float, layo
             yaw, shift = common_motion([before[n] for n in fit_on], [after[n] for n in fit_on])
         r = yaw_matrix3(yaw)
         common = (round(float(yaw), 4), [round(float(v), 4) for v in shift])
-        judged = {c.name: (round(float(np.linalg.norm(before[c.name] @ r.T + shift - after[c.name], axis=1).mean()), 4),
-                           round(yaw_gap_deg(c.proposed.yaw_deg, c.start.yaw_deg + yaw), 3)) for c in checks}
+        judged = {
+            c.name: (
+                round(float(np.linalg.norm(before[c.name] @ r.T + shift - after[c.name], axis=1).mean()), 4),
+                round(yaw_gap_deg(c.proposed.yaw_deg, c.start.yaw_deg + yaw), 3),
+            )
+            for c in checks
+        }
     else:
-        judged = {c.name: (round(pose_shift_m(c.payload, c.start, c.proposed), 4),
-                           round(yaw_gap_deg(c.proposed.yaw_deg, c.start.yaw_deg), 3)) for c in checks if not c.locked}
+        judged = {
+            c.name: (
+                round(pose_shift_m(c.payload, c.start, c.proposed), 4),
+                round(yaw_gap_deg(c.proposed.yaw_deg, c.start.yaw_deg), 3),
+            )
+            for c in checks
+            if not c.locked
+        }
 
     fixed_out = False
     for c in checks:
@@ -784,17 +883,34 @@ def _limit_moves(checks: list[MoveCheck], bound_m: float, bound_deg: float, layo
             moved = c.name in shifts and shifts[c.name][0] != 0.0
             if tripped and moved:
                 refuse(c, "whole layout", shifts[c.name][0], shifts[c.name][1], layout_bound_m, None)
-            if moved or relative:       # relative: a refused scan was carried with the layout, so it goes back too
+            if moved or relative:  # relative: a refused scan was carried with the layout, so it goes back too
                 final[c.name] = c.start
-    return LimitOutcome(final=final, capped=capped, layout_tripped=tripped or fixed_out, mean_shift_m=mean_m,
-                        shifts=shifts, rejected=rejected, common=common)
+    return LimitOutcome(
+        final=final,
+        capped=capped,
+        layout_tripped=tripped or fixed_out,
+        mean_shift_m=mean_m,
+        shifts=shifts,
+        rejected=rejected,
+        common=common,
+    )
 
 
-_SEARCH_KNOBS = {"local_search_n": int, "local_search_radius_m": float, "local_search_yaw_deg": float,
-                 "local_search_height_m": float, "local_only_bound_m": float, "local_only_bound_deg": float,
-                 "min_improvement_frac": float, "scan_bound_m": float, "scan_bound_deg": float,
-                 "candidate_bound_m": float, "candidate_bound_deg": float,
-                 "proposal_gate_m": float, "proposal_gate_deg": float}
+_SEARCH_KNOBS = {
+    "local_search_n": int,
+    "local_search_radius_m": float,
+    "local_search_yaw_deg": float,
+    "local_search_height_m": float,
+    "local_only_bound_m": float,
+    "local_only_bound_deg": float,
+    "min_improvement_frac": float,
+    "scan_bound_m": float,
+    "scan_bound_deg": float,
+    "candidate_bound_m": float,
+    "candidate_bound_deg": float,
+    "proposal_gate_m": float,
+    "proposal_gate_deg": float,
+}
 
 
 def _final_placements(placements: dict, pose_updates: dict) -> dict[str, Placement]:
@@ -802,9 +918,17 @@ def _final_placements(placements: dict, pose_updates: dict) -> dict[str, Placeme
     out = {}
     for n, p in placements.items():
         u = pose_updates.get(n, {})
-        out[n] = Placement(name=n, level_rotation=p.level_rotation, floor_z=p.floor_z,
-                           yaw_deg=u.get("yaw_deg", p.yaw_deg), tx=u.get("x_m", p.tx), ty=u.get("y_m", p.ty),
-                           tz=u.get("z_m", p.tz), pitch_deg=p.pitch_deg, roll_deg=p.roll_deg)
+        out[n] = Placement(
+            name=n,
+            level_rotation=p.level_rotation,
+            floor_z=p.floor_z,
+            yaw_deg=u.get("yaw_deg", p.yaw_deg),
+            tx=u.get("x_m", p.tx),
+            ty=u.get("y_m", p.ty),
+            tz=u.get("z_m", p.tz),
+            pitch_deg=p.pitch_deg,
+            roll_deg=p.roll_deg,
+        )
     return out
 
 
@@ -819,8 +943,9 @@ def _reprocessed_exclusions(saved: dict, name: str, key: str = "exclusions") -> 
 
 def _preview_options_for(saved: dict) -> dict:
     """The preview options a project file asks for: its settings plus the scans that keep the scanner's level."""
-    return build_workspace.preview_options(saved.get("settings", {}),
-                                       [s["name"] for s in saved.get("scans", []) if s.get("keep_scanner_level")])
+    return build_workspace.preview_options(
+        saved.get("settings", {}), [s["name"] for s in saved.get("scans", []) if s.get("keep_scanner_level")]
+    )
 
 
 def _freeze_wall_edits(out_dir: str, saved: dict, paths: dict, cache_dir: str) -> dict:
@@ -832,8 +957,13 @@ def _freeze_wall_edits(out_dir: str, saved: dict, paths: dict, cache_dir: str) -
         edits = s.get("wall_edits") or []
         if not edits or edits[0].get("op") == "set" or s["name"] not in paths:
             continue
-        _, cpath = build_workspace._cache_key_and_path(paths[s["name"]], cache_dir, _reprocessed_exclusions(saved, s["name"]),
-                                                   _reprocessed_exclusions(saved, s["name"], "stairs"), options)
+        _, cpath = build_workspace._cache_key_and_path(
+            paths[s["name"]],
+            cache_dir,
+            _reprocessed_exclusions(saved, s["name"]),
+            _reprocessed_exclusions(saved, s["name"], "stairs"),
+            options,
+        )
         try:
             with open(cpath) as fh:
                 cached = json.load(fh)
@@ -841,8 +971,10 @@ def _freeze_wall_edits(out_dir: str, saved: dict, paths: dict, cache_dir: str) -
             continue
         if cached.get("_cache_key", {}).get("version", 0) >= build_workspace.WALL_FINDER_SINCE:
             continue
-        frozen[s["name"]] = (edits, wall_checks.frozen(cached["payload"].get("walls", []), edits,
-                                                      f"wall finder changed in {__version__}"))
+        frozen[s["name"]] = (
+            edits,
+            wall_checks.frozen(cached["payload"].get("walls", []), edits, f"wall finder changed in {__version__}"),
+        )
     if not frozen:
         return saved
 
@@ -850,6 +982,7 @@ def _freeze_wall_edits(out_dir: str, saved: dict, paths: dict, cache_dir: str) -
         for s in fresh.get("scans", []):
             if s["name"] in frozen and s.get("wall_edits") == frozen[s["name"]][0]:
                 s["wall_edits"] = frozen[s["name"]][1]
+
     log.info("kept the hand-corrected walls of %d scan(s) as they were, before the new wall finder runs", len(frozen))
     return _write_placement_merged(out_dir, _apply)
 
@@ -859,16 +992,27 @@ def _describe_reprocess(before: dict, after: dict) -> dict:
     b_walls, a_walls = before.get("walls", []), after.get("walls", [])
     gone = [w for w in b_walls if wall_checks.find_wall(a_walls, [w["x1"], w["y1"], w["x2"], w["y2"]]) is None]
     new = [w for w in a_walls if wall_checks.find_wall(b_walls, [w["x1"], w["y1"], w["x2"], w["y2"]]) is None]
-    out = {"points_before": before.get("points"), "points_after": after.get("points"),
-           "walls_before": len(b_walls), "walls_after": len(a_walls), "walls_gone": len(gone), "walls_new": len(new),
-           "floor_moved_cm": round((after.get("floor_z", 0.0) - before.get("floor_z", 0.0)) * 100, 1),
-           "tilt_before_deg": before.get("tilt"), "tilt_after_deg": after.get("tilt")}
+    out = {
+        "points_before": before.get("points"),
+        "points_after": after.get("points"),
+        "walls_before": len(b_walls),
+        "walls_after": len(a_walls),
+        "walls_gone": len(gone),
+        "walls_new": len(new),
+        "floor_moved_cm": round((after.get("floor_z", 0.0) - before.get("floor_z", 0.0)) * 100, 1),
+        "tilt_before_deg": before.get("tilt"),
+        "tilt_after_deg": after.get("tilt"),
+    }
     lines = []
     if out["points_before"] and out["points_after"] is not None:
-        lines.append(f"{out['points_after']:,} of {out['points_before']:,} points kept "
-                     f"({out['points_before'] - out['points_after']:,} left out).")
+        lines.append(
+            f"{out['points_after']:,} of {out['points_before']:,} points kept "
+            f"({out['points_before'] - out['points_after']:,} left out)."
+        )
+
     def lengths(ws: list) -> str:
         return ", ".join(f"{w.get('len', 0):.1f} m long" for w in ws)
+
     wall_line = f"walls: {len(b_walls)} before, {len(a_walls)} now"
     if gone:
         wall_line += f"; {len(gone)} no longer found ({lengths(gone)})"
@@ -876,10 +1020,15 @@ def _describe_reprocess(before: dict, after: dict) -> dict:
         wall_line += f"; {len(new)} newly found ({lengths(new)})"
     lines.append(wall_line + ".")
     if abs(out["floor_moved_cm"]) >= 0.5:
-        lines.append(f"the floor it found moved {abs(out['floor_moved_cm']):.0f} cm "
-                     f"{'up' if out['floor_moved_cm'] > 0 else 'down'}.")
-    if out["tilt_before_deg"] is not None and out["tilt_after_deg"] is not None \
-            and abs(out["tilt_after_deg"] - out["tilt_before_deg"]) >= 0.05:
+        lines.append(
+            f"the floor it found moved {abs(out['floor_moved_cm']):.0f} cm "
+            f"{'up' if out['floor_moved_cm'] > 0 else 'down'}."
+        )
+    if (
+        out["tilt_before_deg"] is not None
+        and out["tilt_after_deg"] is not None
+        and abs(out["tilt_after_deg"] - out["tilt_before_deg"]) >= 0.05
+    ):
         lines.append(f"its levelling changed from {out['tilt_before_deg']:.2f} to {out['tilt_after_deg']:.2f} degrees.")
     out["lines"] = lines
     return out
@@ -887,6 +1036,7 @@ def _describe_reprocess(before: dict, after: dict) -> dict:
 
 class _CountedReader:
     """A request body that remembers how much has been read, so the rest can be drained after a refusal."""
+
     def __init__(self, f):
         self.f, self.n = f, 0
 
@@ -929,14 +1079,27 @@ def _explain_run_moves(placements: dict, pose_updates: dict, prepared: list, res
     else:
         links = explain.measure_links(points, start, final, outcomes)
         moves, offered = explain.explain(points, start, final, links, locked), {}
-    return {"moves": [{"scan": m.scan, "text": m.text, "moved_m": round(m.moved_m, 4), "turned_deg": round(m.turned_deg, 3),
-                       "pulled_by": m.pulled_by, "held_by": m.held_by, "toward": m.toward,
-                       "toward_is_stronger": m.toward_is_stronger, "guarded": m.guarded,
-                       "hurt": [[o, round(b, 3), round(a, 3)] for o, b, a in m.hurt],
-                       "helped": [[o, round(b, 3), round(a, 3)] for o, b, a in m.helped]} for m in moves],
-            "summary": {**explain.summary(moves, links), "guard_on": guard_on},
-            "kept_back": sorted(offered),
-            "suggestions": {n: {k: pose_updates[n][k] for k in ("yaw_deg", "x_m", "y_m", "z_m")} for n in offered}}
+    return {
+        "moves": [
+            {
+                "scan": m.scan,
+                "text": m.text,
+                "moved_m": round(m.moved_m, 4),
+                "turned_deg": round(m.turned_deg, 3),
+                "pulled_by": m.pulled_by,
+                "held_by": m.held_by,
+                "toward": m.toward,
+                "toward_is_stronger": m.toward_is_stronger,
+                "guarded": m.guarded,
+                "hurt": [[o, round(b, 3), round(a, 3)] for o, b, a in m.hurt],
+                "helped": [[o, round(b, 3), round(a, 3)] for o, b, a in m.helped],
+            }
+            for m in moves
+        ],
+        "summary": {**explain.summary(moves, links), "guard_on": guard_on},
+        "kept_back": sorted(offered),
+        "suggestions": {n: {k: pose_updates[n][k] for k in ("yaw_deg", "x_m", "y_m", "z_m")} for n in offered},
+    }
 
 
 def _held_back_sigma(move_report: dict, prepared: list, poses: dict, cfg: PipelineConfig) -> dict:
@@ -945,6 +1108,7 @@ def _held_back_sigma(move_report: dict, prepared: list, poses: dict, cfg: Pipeli
     it when it looks for a pose between A and B. Thickness only, so it never fails the run: {} on any error."""
     try:
         from open_point_stitch import point_trust
+
         by = {pr.name: pr for pr in prepared}
 
         def world(name):
@@ -967,7 +1131,7 @@ def _held_back_sigma(move_report: dict, prepared: list, poses: dict, cfg: Pipeli
                 if got:
                     out.setdefault(name, {})[other] = got
         return out
-    except Exception:                                   # noqa: BLE001 - a missing sigma only means equal weights
+    except Exception:  # noqa: BLE001 - a missing sigma only means equal weights
         log.warning("held-back surface thickness failed", exc_info=True)
         return {}
 
@@ -982,11 +1146,17 @@ def _held_back_rows(move_report: dict, by_name: dict, sigma: dict | None = None)
         if start is None:
             continue
         m = why.get(name, {})
-        rows.append({"scan": name,
-                     "kept": {k: start.get(k, 0.0) for k in ("yaw_deg", "x_m", "y_m", "z_m")},
-                     "suggested": suggested,
-                     "moved_m": m.get("moved_m"), "turned_deg": m.get("turned_deg"),
-                     "helped": m.get("helped", []), "hurt": m.get("hurt", [])})
+        rows.append(
+            {
+                "scan": name,
+                "kept": {k: start.get(k, 0.0) for k in ("yaw_deg", "x_m", "y_m", "z_m")},
+                "suggested": suggested,
+                "moved_m": m.get("moved_m"),
+                "turned_deg": m.get("turned_deg"),
+                "helped": m.get("helped", []),
+                "hurt": m.get("hurt", []),
+            }
+        )
         if sigma and sigma.get(name):
             rows[-1]["sigma"] = sigma[name]
     return rows
@@ -996,7 +1166,7 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
     """Automatic align: solve from full-resolution geometry with the same registration as the stitch CLI, then
     carry the result so the root scan keeps its placed pose. With use_anchors set, a second stage runs
     align_from_anchors on this stage's result before anything is written, as one combined run."""
-    if os.environ.get("OPENPOINT_DUMP_CANDIDATES"):          # measurement only: label recorded candidates by run
+    if os.environ.get("OPENPOINT_DUMP_CANDIDATES"):  # measurement only: label recorded candidates by run
         os.environ["OPENPOINT_DUMP_RUN"] = job_id
     try:
         data = _read_placement(app.out_dir)
@@ -1012,7 +1182,7 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
 
         placements: dict[str, Placement] = {}
         for s in data["scans"]:
-            placements[s["name"]] = Placement.from_dict(s, strict=True)   # hand tilt kept for the root's target
+            placements[s["name"]] = Placement.from_dict(s, strict=True)  # hand tilt kept for the root's target
 
         # The exclusion list the workspace draws, parsed the same way as load_placements.
         exclusions = [Exclusion.from_dict(e) for e in data.get("exclusions", [])]
@@ -1028,8 +1198,11 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
             return
         if exclusions:
             scans = filter_scans(scans, exclusions)
-            log.info("automatic align: %d exclusion region(s) applied across %d scan(s)",
-                     len(exclusions), len({e.scan for e in exclusions}))
+            log.info(
+                "automatic align: %d exclusion region(s) applied across %d scan(s)",
+                len(exclusions),
+                len({e.scan for e in exclusions}),
+            )
         # Every later step that reads preview points (links, height settle) sees them with the same cuts.
         with app._lock:
             align_payloads = {n: payload_without_excluded(p, exclusions) for n, p in app.payloads.items()}
@@ -1052,14 +1225,16 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
         gpu_wanted = bool(params.get("gpu", False)) and limits.resolve_use_gpu(True)
         # The weighted step's search runs on the GPU whenever the run has the GPU on.
         cfg_kwargs["trust_search_on_gpu"] = gpu_wanted
-        if params.get("layout_bound_mean_m") is not None:   # diagnostic override
+        if params.get("layout_bound_mean_m") is not None:  # diagnostic override
             cfg_kwargs["local_only_layout_bound_mean_m"] = float(params["layout_bound_mean_m"])
         # Only used with seed_from_placement, the one branch that builds per-scan ScanFeatures. A job that does not
         # say takes PipelineConfig's default.
         cfg_kwargs["detector_vote_enabled"] = bool(
-            params.get("detector_vote_enabled", PipelineConfig.detector_vote_enabled))
+            params.get("detector_vote_enabled", PipelineConfig.detector_vote_enabled)
+        )
         cfg_kwargs["adaptive_search_voxel"] = bool(
-            params.get("adaptive_search_voxel", PipelineConfig.adaptive_search_voxel))
+            params.get("adaptive_search_voxel", PipelineConfig.adaptive_search_voxel)
+        )
         cfg_kwargs["use_landmarks"] = bool(params.get("use_landmarks", PipelineConfig.use_landmarks))
         cfg_kwargs["use_keypoint_solver"] = bool(params.get("use_keypoint_solver", PipelineConfig.use_keypoint_solver))
         cfg_kwargs["use_grid_aligner"] = bool(params.get("use_grid_aligner", PipelineConfig.use_grid_aligner))
@@ -1081,14 +1256,14 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
             cfg_kwargs["concurrency"] = min(concurrency, 2)
         if gpu_wanted and seeded_job:
             cfg_kwargs["use_gpu_ladder"] = True
-            for knob in ("gpu_verify_top", "gpu_screen_iterations"):          # measurement knobs; the page never sets them
+            for knob in ("gpu_verify_top", "gpu_screen_iterations"):  # measurement knobs; the page never sets them
                 if params.get(knob) is not None:
                     cfg_kwargs[knob] = int(params[knob])
             cfg_kwargs["gpu_cpu_check"] = bool(params.get("gpu_cpu_check", False))
-        for knob, cast in _SEARCH_KNOBS.items():                               # search experiments
+        for knob, cast in _SEARCH_KNOBS.items():  # search experiments
             if params.get(knob) is not None:
                 cfg_kwargs[knob] = cast(params[knob])
-        if params.get("proposals_path"):                                       # diagnostics only
+        if params.get("proposals_path"):  # diagnostics only
             with open(params["proposals_path"]) as fh:
                 loaded = json.load(fh)
             cfg_kwargs["proposals"] = {k: v["transform"] for k, v in loaded.items()}
@@ -1100,27 +1275,43 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
         if reference_scan in scan_names:
             cfg_kwargs["posegraph_reference_node"] = scan_names.index(reference_scan)
         cfg = PipelineConfig(**cfg_kwargs)
+
         # Each with needs a fresh limited_to() (one-shot), and the cap must not wrap the concurrent pairwise stage
         # or it deadlocks.
         def _cap():
             return _thread_cap(params)
 
         t_align_start = time.time()
-        marks = [("start", t_align_start)]       # stage timings for the report
+        marks = [("start", t_align_start)]  # stage timings for the report
         # Prepare in worker processes: several Open3D calls hold the GIL for seconds, which would freeze the workspace.
         # Stoppable between scans.
         app.jobs.set_progress(job_id, "preparing scans", f"0/{len(scans)}")
         prepared = preprocess_all_offloaded(
-            scans, cfg, threads=int(threads) if threads else None,
+            scans,
+            cfg,
+            threads=int(threads) if threads else None,
             should_cancel=lambda: app.jobs.is_cancel_requested(job_id),
-            progress_cb=lambda done, total: app.jobs.set_progress(job_id, "preparing scans", f"{done}/{total}"))
+            progress_cb=lambda done, total: app.jobs.set_progress(job_id, "preparing scans", f"{done}/{total}"),
+        )
         if prepared is None:
-            result = {"pairs": [], "cancelled": True, "cancelled_during": "preparing scans",
-                      "n_pairs_before_filter": 0, "n_pairs_after_filter": 0, "n_pairs_completed": 0,
-                      "n_placement_seeds": 0, "adjacency_method": None,
-                      "adjacency_padding_m": float(params.get("adjacency_padding_m", 3.0)),
-                      "use_gpu_pipeline": cfg.use_gpu_pipeline, "use_gpu_ladder": cfg.use_gpu_ladder, "gpu_cpu_check": cfg.gpu_cpu_check, "detector_vote_enabled": cfg.detector_vote_enabled, "adjacency_fractions": [],
-                      "pairwise_elapsed_s": 0.0, "total_elapsed_s": round(time.time() - t_align_start, 1)}
+            result = {
+                "pairs": [],
+                "cancelled": True,
+                "cancelled_during": "preparing scans",
+                "n_pairs_before_filter": 0,
+                "n_pairs_after_filter": 0,
+                "n_pairs_completed": 0,
+                "n_placement_seeds": 0,
+                "adjacency_method": None,
+                "adjacency_padding_m": float(params.get("adjacency_padding_m", 3.0)),
+                "use_gpu_pipeline": cfg.use_gpu_pipeline,
+                "use_gpu_ladder": cfg.use_gpu_ladder,
+                "gpu_cpu_check": cfg.gpu_cpu_check,
+                "detector_vote_enabled": cfg.detector_vote_enabled,
+                "adjacency_fractions": [],
+                "pairwise_elapsed_s": 0.0,
+                "total_elapsed_s": round(time.time() - t_align_start, 1),
+            }
             _write_align_auto_report(app.out_dir, result)
             app.jobs.finish_cancelled(job_id, result)
             return
@@ -1137,8 +1328,12 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
             if seed_from_placement:
                 # Attempt pairs matched by static surfaces, plus those found by the raw-point measure.
                 surf, fractions, features = pair_filter.feature_surface_pairs(
-                    scans, prepared, placements, cfg,
-                    progress_cb=lambda detail: app.jobs.set_progress(job_id, "finding features", detail))
+                    scans,
+                    prepared,
+                    placements,
+                    cfg,
+                    progress_cb=lambda detail: app.jobs.set_progress(job_id, "finding features", detail),
+                )
                 if cfg.detector_vote_enabled:
                     # The same per-scan pass, also given corners, with its own progress line.
                     n_placed = sum(1 for f in features if f is not None)
@@ -1146,8 +1341,11 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
                     for i, f in enumerate(features):
                         if f is not None:
                             k += 1
-                            app.jobs.set_progress(job_id, "finding features",
-                                                  f"corners, edges, doors and landmarks: {k}/{n_placed}: {scans[i].name}")
+                            app.jobs.set_progress(
+                                job_id,
+                                "finding features",
+                                f"corners, edges, doors and landmarks: {k}/{n_placed}: {scans[i].name}",
+                            )
                             find_corners.build_scan_corners(f)
                             find_corners.build_scan_edges(f)
                             _attach_openings_and_landmarks(app, f, scans[i], prepared[i])
@@ -1156,29 +1354,47 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
                 adjacency_method = "feature"
                 attempted_set = set(pairs)
                 for (i, j), f in fractions.items():
-                    adjacency_fraction_rows.append({
-                        "a": scans[i].name, "b": scans[j].name,
-                        "frac": f["frac"], "method": f.get("method", "feature"),
-                        "radius_m": f.get("radius_m"), "n_matches": f.get("n_matches"),
-                        "attempted": (i, j) in attempted_set,
-                    })
-                log.info("automatic align: %d candidate pair(s) (all), %d after feature-surface "
-                         "filtering (union: >=%.1f%% matched OR >=%.1f%% raw-point within %.2fm)",
-                         len(all_pairs), len(pairs), cfg.adjacency_feature_min_frac * 100,
-                         cfg.adjacency_surface_min_frac * 100, cfg.local_only_bound_m)
+                    adjacency_fraction_rows.append(
+                        {
+                            "a": scans[i].name,
+                            "b": scans[j].name,
+                            "frac": f["frac"],
+                            "method": f.get("method", "feature"),
+                            "radius_m": f.get("radius_m"),
+                            "n_matches": f.get("n_matches"),
+                            "attempted": (i, j) in attempted_set,
+                        }
+                    )
+                log.info(
+                    "automatic align: %d candidate pair(s) (all), %d after feature-surface "
+                    "filtering (union: >=%.1f%% matched OR >=%.1f%% raw-point within %.2fm)",
+                    len(all_pairs),
+                    len(pairs),
+                    cfg.adjacency_feature_min_frac * 100,
+                    cfg.adjacency_surface_min_frac * 100,
+                    cfg.local_only_bound_m,
+                )
             else:
                 # Decides which pairs are attempted (placed boxes plus padding), never the search within a pair.
                 placed = pair_filter.placed_pairs(scans, placements, padding_m)
                 pairs = [p for p in all_pairs if p in set(placed)]
                 adjacency_method = "bbox"
-                log.info("automatic align: %d candidate pair(s) (all), %d after placed-position "
-                         "filtering at %.1fm padding", len(all_pairs), len(pairs), padding_m)
+                log.info(
+                    "automatic align: %d candidate pair(s) (all), %d after placed-position filtering at %.1fm padding",
+                    len(all_pairs),
+                    len(pairs),
+                    padding_m,
+                )
                 # Unseeded pairs take minutes each: try only each scan's best few partners (OPS-09).
                 if not focus_scan:
                     pairs, pair_screen_info = screen_candidate_pairs(
-                        prepared, pairs, cfg,
+                        prepared,
+                        pairs,
+                        cfg,
                         progress_cb=lambda done, total: app.jobs.set_progress(
-                            job_id, "screening pairs", f"{done}/{total}"))
+                            job_id, "screening pairs", f"{done}/{total}"
+                        ),
+                    )
 
             if focus_scan:
                 pairs = [p for p in pairs if focus_scan in (scans[p[0]].name, scans[p[1]].name)]
@@ -1188,14 +1404,17 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
                 for i, j in pairs:
                     name_i, name_j = scans[i].name, scans[j].name
                     if name_i in placements and name_j in placements:
-                        seeds[seed_key(name_i, name_j)] = relative_transform(
-                            placements[name_i], placements[name_j])
-                log.info("automatic align: seeded %d of %d attempted pair(s) from the current placement",
-                         len(seeds), len(pairs))
+                        seeds[seed_key(name_i, name_j)] = relative_transform(placements[name_i], placements[name_j])
+                log.info(
+                    "automatic align: seeded %d of %d attempted pair(s) from the current placement",
+                    len(seeds),
+                    len(pairs),
+                )
 
         prepared_gpu = None
         if cfg.use_gpu_pipeline:
             from open_point_stitch.align_gpu import prepare_all_gpu
+
             app.jobs.set_progress(job_id, "preparing scans on the GPU", f"{len(prepared)} scan(s)")
             prepared_gpu = prepare_all_gpu(prepared, cfg)
         marks.append(("preparing scans and finding features", time.time()))
@@ -1203,24 +1422,36 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
 
         def progress_cb(done: int, total: int, desc: str) -> None:
             from open_point_stitch.align_pair import gpu_busy_now
+
             busy = " (on the processor: the graphics card is full)" if gpu_busy_now() else ""
             app.jobs.set_progress(job_id, "registering pairs", f"{done}/{total}{busy}: {desc}")
 
         t_pairwise_start = time.time()
-        results = run_pairwise(prepared, pairs, cfg, seeds=seeds, progress_cb=progress_cb, scans=scans,
-                               should_cancel=lambda: app.jobs.is_cancel_requested(job_id),
-                               seeded_local_only=seed_from_placement, features=features,
-                               prepared_gpu=prepared_gpu)
+        results = run_pairwise(
+            prepared,
+            pairs,
+            cfg,
+            seeds=seeds,
+            progress_cb=progress_cb,
+            scans=scans,
+            should_cancel=lambda: app.jobs.is_cancel_requested(job_id),
+            seeded_local_only=seed_from_placement,
+            features=features,
+            prepared_gpu=prepared_gpu,
+        )
         pairwise_elapsed_s = round(time.time() - t_pairwise_start, 1)
         marks.append(("matching pairs", time.time()))
         from open_point_stitch.align_pair import gpu_moved_pairs, gpu_stop_reason
+
         gpu_note = ""
         if start_full:
             gpu_note = f"{start_full[0].upper()}{start_full[1:]}, so this run used the processor, which is slower."
         elif gpu_stop_reason():
             why, moved = gpu_stop_reason(), gpu_moved_pairs()
-            gpu_note = (f"{why[0].upper()}{why[1:]}, so {moved} of {len(pairs)} pair(s) ran on the processor "
-                        "while it was full, which is slower.")
+            gpu_note = (
+                f"{why[0].upper()}{why[1:]}, so {moved} of {len(pairs)} pair(s) ran on the processor "
+                "while it was full, which is slower."
+            )
 
         if len(results) < len(pairs):
             # Cancelled: return before any pose is touched, keep finished pairs in the report.
@@ -1234,7 +1465,10 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
                 "adjacency_method": adjacency_method,
                 "adjacency_padding_m": padding_m,
                 # Record whether the detector vote was on for this run.
-                "use_gpu_pipeline": cfg.use_gpu_pipeline, "use_gpu_ladder": cfg.use_gpu_ladder, "gpu_cpu_check": cfg.gpu_cpu_check, "detector_vote_enabled": cfg.detector_vote_enabled,
+                "use_gpu_pipeline": cfg.use_gpu_pipeline,
+                "use_gpu_ladder": cfg.use_gpu_ladder,
+                "gpu_cpu_check": cfg.gpu_cpu_check,
+                "detector_vote_enabled": cfg.detector_vote_enabled,
                 "adjacency_fractions": adjacency_fraction_rows,
                 "pairwise_elapsed_s": pairwise_elapsed_s,
                 "total_elapsed_s": round(time.time() - t_align_start, 1),
@@ -1245,7 +1479,7 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
 
         if focus_scan and not any(r.accepted for r in results):
             # A re-check where no link held is an answer, not a failure: report it and move nothing.
-            app.jobs.commit(job_id)                 # writing results from here; Cancel waits
+            app.jobs.commit(job_id)  # writing results from here; Cancel waits
             result = {
                 "pairs": [r.as_row() for r in results],
                 "no_link_held": focus_scan,
@@ -1259,14 +1493,18 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
             return
 
         noise_stage = None
-        if params.get("noise_trust"):                   # diagnostics option
+        if params.get("noise_trust"):  # diagnostics option
             app.jobs.set_progress(job_id, "measuring each scan's noise on flat walls", "")
-            noise = {s.name: point_trust.scan_noise(s.name, s.points, placements[s.name].level_rotation)
-                     for s in scans if s.name in placements}
+            noise = {
+                s.name: point_trust.scan_noise(s.name, s.points, placements[s.name].level_rotation)
+                for s in scans
+                if s.name in placements
+            }
             for r in results:
                 if r.accepted and r.information is not None:
-                    r.information = r.information * point_trust.pair_weight(noise.get(r.source_name),
-                                                                               noise.get(r.target_name))
+                    r.information = r.information * point_trust.pair_weight(
+                        noise.get(r.source_name), noise.get(r.target_name)
+                    )
             noise_stage = {n: (None if v is None else round(v * 1000, 2)) for n, v in noise.items()}
 
         with _cap():
@@ -1301,35 +1539,49 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
             if name not in placements or name not in by_name:
                 continue
             if placements[name].locked:
-                pose_rows.append({"scan": name, "applied": False,
-                                  "reason": "locked; automatic align does not move a locked scan"})
+                pose_rows.append(
+                    {"scan": name, "applied": False, "reason": "locked; automatic align does not move a locked scan"}
+                )
                 continue
             # The root lands exactly on its placed pose by construction; every other scan gets only the yaw and
             # translation of the correction.
             world = root_target if idx == root_idx else correction_yaw_only @ global_result.poses[idx]
             yaw_deg, x_m, y_m, z_m, tilt_deg = _decompose_pose(
-                world, placements[name].level_rotation, placements[name].floor_z)
+                world, placements[name].level_rotation, placements[name].floor_z
+            )
             placed = placements[name]
-            kept = Placement(name=name, level_rotation=placed.level_rotation, floor_z=placed.floor_z,
-                             yaw_deg=yaw_deg, tx=x_m, ty=y_m, tz=z_m,
-                             pitch_deg=placed.pitch_deg, roll_deg=placed.roll_deg).matrix()
+            kept = Placement(
+                name=name,
+                level_rotation=placed.level_rotation,
+                floor_z=placed.floor_z,
+                yaw_deg=yaw_deg,
+                tx=x_m,
+                ty=y_m,
+                tz=z_m,
+                pitch_deg=placed.pitch_deg,
+                roll_deg=placed.roll_deg,
+            ).matrix()
             centre_shift, dropped_tilt = _centre_shift_for_dropped_tilt(world, kept, scans[idx].points.mean(axis=0))
-            if params.get("tilt_drop_keeps_centre", True):    # the solved tilt is dropped; keep its centre, not its origin
+            if params.get(
+                "tilt_drop_keeps_centre", True
+            ):  # the solved tilt is dropped; keep its centre, not its origin
                 x_m, y_m, z_m = x_m + centre_shift[0], y_m + centre_shift[1], z_m + centre_shift[2]
             s = by_name[name]
-            new_pose = ScanPose(yaw_deg=round(yaw_deg, 4), x_m=round(x_m, 5),
-                                y_m=round(y_m, 5), z_m=round(z_m, 5))
-            update = {"yaw_deg": new_pose.yaw_deg, "x_m": new_pose.x_m,
-                      "y_m": new_pose.y_m, "z_m": new_pose.z_m}
+            new_pose = ScanPose(yaw_deg=round(yaw_deg, 4), x_m=round(x_m, 5), y_m=round(y_m, 5), z_m=round(z_m, 5))
+            update = {"yaw_deg": new_pose.yaw_deg, "x_m": new_pose.x_m, "y_m": new_pose.y_m, "z_m": new_pose.z_m}
             # human is the user's original hand placement, which may be much older and is never changed by an alignment.
             human = ScanPose.from_dict(s, strict=True, prefix="human_")
             if name in app.payloads:
                 update["align_moved_m"] = round(pose_shift_m(app.payloads[name], human, new_pose), 4)
                 update["align_moved_deg"] = round(yaw_gap_deg(new_pose.yaw_deg, s["human_yaw_deg"]), 3)
             pose_updates[name] = update
-            row = {"scan": name, "applied": True, "residual_tilt_deg": round(tilt_deg, 3),
-                   "dropped_tilt_deg": round(dropped_tilt, 3),
-                   "centre_shift_m": [round(float(v), 4) for v in centre_shift]}
+            row = {
+                "scan": name,
+                "applied": True,
+                "residual_tilt_deg": round(tilt_deg, 3),
+                "dropped_tilt_deg": round(dropped_tilt, 3),
+                "centre_shift_m": [round(float(v), 4) for v in centre_shift],
+            }
             pose_rows.append(row)
             proposals[name] = (new_pose, idx, row)
 
@@ -1338,18 +1590,37 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
         limits_relative = bool(params.get("limits_relative", False))
         limit_outcome = None
         if seed_from_placement:
-            checks = [MoveCheck(name=n, start=ScanPose.from_dict(by_name[n], strict=True), proposed=p[0],
-                                payload=app.payloads[n], anchor=p[1] == root_idx, fitness=best_fit.get(p[1]))
-                      for n, p in proposals.items() if n in app.payloads]
+            checks = [
+                MoveCheck(
+                    name=n,
+                    start=ScanPose.from_dict(by_name[n], strict=True),
+                    proposed=p[0],
+                    payload=app.payloads[n],
+                    anchor=p[1] == root_idx,
+                    fitness=best_fit.get(p[1]),
+                )
+                for n, p in proposals.items()
+                if n in app.payloads
+            ]
             if limits_relative:
-                checks += [MoveCheck(name=s["name"], start=ScanPose.from_dict(s, strict=True),
-                                     proposed=ScanPose.from_dict(s, strict=True), payload=app.payloads[s["name"]],
-                                     locked=True) for s in data["scans"]
-                           if s.get("locked") and s["name"] in app.payloads and s["name"] in placements]
+                checks += [
+                    MoveCheck(
+                        name=s["name"],
+                        start=ScanPose.from_dict(s, strict=True),
+                        proposed=ScanPose.from_dict(s, strict=True),
+                        payload=app.payloads[s["name"]],
+                        locked=True,
+                    )
+                    for s in data["scans"]
+                    if s.get("locked") and s["name"] in app.payloads and s["name"] in placements
+                ]
             limit_outcome = _limit_moves(
-                checks, cfg.scan_bound_m if cfg.scan_bound_m is not None else cfg.local_only_bound_m,
+                checks,
+                cfg.scan_bound_m if cfg.scan_bound_m is not None else cfg.local_only_bound_m,
                 cfg.scan_bound_deg if cfg.scan_bound_deg is not None else cfg.local_only_bound_deg,
-                cfg.local_only_layout_bound_mean_m, relative=limits_relative)
+                cfg.local_only_layout_bound_mean_m,
+                relative=limits_relative,
+            )
             for n, (new_pose, _, row) in proposals.items():
                 kept = limit_outcome.final.get(n, new_pose)
                 if kept == new_pose:
@@ -1357,23 +1628,39 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
                 s = by_name[n]
                 human = ScanPose.from_dict(s, strict=True, prefix="human_")
                 if n not in limit_outcome.capped or limit_outcome.layout_tripped or not limits_relative:
-                    kept = ScanPose.from_dict(s, strict=True)       # back to where this run started
-                else:                                               # carried with the layout
-                    kept = ScanPose(yaw_deg=round(kept.yaw_deg, 4), x_m=round(kept.x_m, 5), y_m=round(kept.y_m, 5),
-                                    z_m=round(kept.z_m, 5))
+                    kept = ScanPose.from_dict(s, strict=True)  # back to where this run started
+                else:  # carried with the layout
+                    kept = ScanPose(
+                        yaw_deg=round(kept.yaw_deg, 4),
+                        x_m=round(kept.x_m, 5),
+                        y_m=round(kept.y_m, 5),
+                        z_m=round(kept.z_m, 5),
+                    )
                 # align_moved_m/deg keep reporting real distance from the ORIGINAL hand placement, so the
                 # "moved by align" readout and Revert still mean what they always have.
-                pose_updates[n] = {"yaw_deg": kept.yaw_deg, "x_m": kept.x_m, "y_m": kept.y_m, "z_m": kept.z_m,
-                                   "align_moved_m": round(pose_shift_m(app.payloads[n], human, kept), 4),
-                                   "align_moved_deg": round(yaw_gap_deg(kept.yaw_deg, s["human_yaw_deg"]), 3)}
-                row["residual_tilt_deg"] = None     # the solved pose was discarded
+                pose_updates[n] = {
+                    "yaw_deg": kept.yaw_deg,
+                    "x_m": kept.x_m,
+                    "y_m": kept.y_m,
+                    "z_m": kept.z_m,
+                    "align_moved_m": round(pose_shift_m(app.payloads[n], human, kept), 4),
+                    "align_moved_deg": round(yaw_gap_deg(kept.yaw_deg, s["human_yaw_deg"]), 3),
+                }
+                row["residual_tilt_deg"] = None  # the solved pose was discarded
                 if n in limit_outcome.capped:
                     row["kept_placement_bound_exceeded"] = True
                 if limit_outcome.layout_tripped and (n not in limit_outcome.capped or limits_relative):
                     row["layout_bound_exceeded"] = True
             for r in limit_outcome.rejected:
-                log.info("%s: %s limit refused a %.2fm/%.1fdeg correction (measured %s, fit %s)", r["scan"],
-                         r["limit"], r["correction_m"], r["correction_deg"] or 0.0, r["measured"], r["fitness"])
+                log.info(
+                    "%s: %s limit refused a %.2fm/%.1fdeg correction (measured %s, fit %s)",
+                    r["scan"],
+                    r["limit"],
+                    r["correction_m"],
+                    r["correction_deg"] or 0.0,
+                    r["measured"],
+                    r["fitness"],
+                )
         layout_bound_tripped = bool(limit_outcome and limit_outcome.layout_tripped)
         mean_shift_m = limit_outcome.mean_shift_m if limit_outcome else 0.0
 
@@ -1394,33 +1681,51 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
                     anchor_locked[s["name"]] = bool(s.get("locked", False))
                 # Not the library's 8 m default: this refines an already-seeded position, and 8 m allowed runaway moves.
                 anchor_result = align_from_anchors(
-                    align_payloads, anchor_poses, stage2_anchors, anchor_locked, None, exclusions=exclusions,
-                    scans_folder=app.scans_dir, max_shift_m=float(params.get("max_shift_m", LINKS_MAX_SHIFT_M)),
+                    align_payloads,
+                    anchor_poses,
+                    stage2_anchors,
+                    anchor_locked,
+                    None,
+                    exclusions=exclusions,
+                    scans_folder=app.scans_dir,
+                    max_shift_m=float(params.get("max_shift_m", LINKS_MAX_SHIFT_M)),
                     reference_scan=root_name,
                     progress_cb=lambda done, total: app.jobs.set_progress(
-                        job_id, "applying your links", f"{done}/{total} anchor(s)"),
-                    should_cancel=lambda: app.jobs.is_cancel_requested(job_id))
+                        job_id, "applying your links", f"{done}/{total} anchor(s)"
+                    ),
+                    should_cancel=lambda: app.jobs.is_cancel_requested(job_id),
+                )
                 if anchor_result.cancelled:
                     # The geometry stage above already finished and is kept below - only this
                     # stage's own partial work is discarded, same reasoning align_from_anchors
                     # already gives for why a partial graph.solve() answers nothing.
-                    anchor_stage = {"cancelled": True, "n_anchors": len(stage2_anchors),
-                                    "n_anchors_completed": anchor_result.n_anchors_completed}
+                    anchor_stage = {
+                        "cancelled": True,
+                        "n_anchors": len(stage2_anchors),
+                        "n_anchors_completed": anchor_result.n_anchors_completed,
+                    }
                 else:
                     for name, pose in anchor_result.poses.items():
                         update = pose_updates.setdefault(name, {})
-                        update.update({"yaw_deg": round(pose.yaw_deg, 4), "x_m": round(pose.x_m, 5),
-                                      "y_m": round(pose.y_m, 5), "z_m": round(pose.z_m, 5)})
+                        update.update(
+                            {
+                                "yaw_deg": round(pose.yaw_deg, 4),
+                                "x_m": round(pose.x_m, 5),
+                                "y_m": round(pose.y_m, 5),
+                                "z_m": round(pose.z_m, 5),
+                            }
+                        )
                         s = by_name.get(name)
                         if s is not None and name in app.payloads:
                             human = ScanPose.from_dict(s, strict=True, prefix="human_")
                             update["align_moved_m"] = round(pose_shift_m(app.payloads[name], human, pose), 4)
-                            update["align_moved_deg"] = round(
-                                yaw_gap_deg(pose.yaw_deg, s["human_yaw_deg"]), 3)
-                    anchor_stage = {"rows": [vars(r) for r in anchor_result.rows],
-                                    "skipped_anchors": anchor_result.skipped,
-                                    "n_anchors": len(stage2_anchors),
-                                    "n_anchors_completed": anchor_result.n_anchors_completed}
+                            update["align_moved_deg"] = round(yaw_gap_deg(pose.yaw_deg, s["human_yaw_deg"]), 3)
+                    anchor_stage = {
+                        "rows": [vars(r) for r in anchor_result.rows],
+                        "skipped_anchors": anchor_result.skipped,
+                        "n_anchors": len(stage2_anchors),
+                        "n_anchors_completed": anchor_result.n_anchors_completed,
+                    }
 
         # Last: settle heights on floors and ceilings that overlapping scans share, for scans this run could move;
         # skipped when the whole run was declined.
@@ -1433,40 +1738,64 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
                 u = pose_updates.get(s["name"], {})
                 settle_poses[s["name"]] = ScanPose.from_dict({**s, **u}, strict=True)
             locked_names = {s["name"] for s in data["scans"] if s.get("locked")}
-        # Floors and ceilings marked in review.
-            floor_marks = {s["name"]: [float(s[k]) for k in ("floor_h_m", "ceiling_h_m") if s.get(k) is not None]
-                           for s in data["scans"]}
+            # Floors and ceilings marked in review.
+            floor_marks = {
+                s["name"]: [float(s[k]) for k in ("floor_h_m", "ceiling_h_m") if s.get(k) is not None]
+                for s in data["scans"]
+            }
             floor_marks = {n: v for n, v in floor_marks.items() if v}
             settle_pieces = None
-            if params.get("settle_on_pieces", False):            # off by default
+            if params.get("settle_on_pieces", False):  # off by default
                 settle_pieces = find_floors_ceilings.pieces_for_scans(
-                    app.scans_dir, build_workspace.cache_dir_for(app.out_dir), app.payloads, data,
+                    app.scans_dir,
+                    build_workspace.cache_dir_for(app.out_dir),
+                    app.payloads,
+                    data,
                     [s["name"] for s in data["scans"]],
                     progress=lambda i, n, name: app.jobs.set_progress(
-                        job_id, "finding each scan's floors and ceilings", f"{i + 1}/{n}: {name}"))
-            settle_dz, settle_gaps = find_floors_ceilings.settle(align_payloads, settle_poses, locked_names,
-                                                          only=set(pose_updates) - locked_names, marks=floor_marks,
-                                                          pieces=settle_pieces,
-                                                          along_normal=bool(params.get("settle_along_normal", True)))
+                        job_id, "finding each scan's floors and ceilings", f"{i + 1}/{n}: {name}"
+                    ),
+                )
+            settle_dz, settle_gaps = find_floors_ceilings.settle(
+                align_payloads,
+                settle_poses,
+                locked_names,
+                only=set(pose_updates) - locked_names,
+                marks=floor_marks,
+                pieces=settle_pieces,
+                along_normal=bool(params.get("settle_along_normal", True)),
+            )
             for name, d in settle_dz.items():
                 pose_updates[name]["z_m"] = round(settle_poses[name].z_m + d, 5)
-            height_stage = {"n_pairs": len(settle_gaps), "dz_m": {n: round(d, 4) for n, d in settle_dz.items()},
-                            "marked": sorted(floor_marks),
-                            "on_pieces": sorted(n for n, v in (settle_pieces or {}).items() if v and n not in floor_marks)}
+            height_stage = {
+                "n_pairs": len(settle_gaps),
+                "dz_m": {n: round(d, 4) for n, d in settle_dz.items()},
+                "marked": sorted(floor_marks),
+                "on_pieces": sorted(n for n, v in (settle_pieces or {}).items() if v and n not in floor_marks),
+            }
 
         # Why each scan moved and what that did to its other links; the guard keeps back a scan whose move made a
         # good link worse.
         marks.append(("height settle", time.time()))
         app.jobs.set_progress(job_id, "explaining each move", "")
-        move_report = _explain_run_moves(placements, pose_updates, prepared, results,
-                                         bool(params.get("collateral_guard", True)))
+        move_report = _explain_run_moves(
+            placements, pose_updates, prepared, results, bool(params.get("collateral_guard", True))
+        )
         for name in move_report["kept_back"]:
             s = by_name[name]
-            pose_updates[name] = {**pose_updates[name], "yaw_deg": s["yaw_deg"], "x_m": s["x_m"],
-                                  "y_m": s["y_m"], "z_m": s["z_m"]}
+            pose_updates[name] = {
+                **pose_updates[name],
+                "yaw_deg": s["yaw_deg"],
+                "x_m": s["x_m"],
+                "y_m": s["y_m"],
+                "z_m": s["z_m"],
+            }
         # Surface thickness where each held-back scan meets the neighbours involved, for the workspace's best blend.
-        held_sigma = (_held_back_sigma(move_report, prepared, _final_placements(placements, pose_updates), cfg)
-                      if move_report["kept_back"] else {})
+        held_sigma = (
+            _held_back_sigma(move_report, prepared, _final_placements(placements, pose_updates), cfg)
+            if move_report["kept_back"]
+            else {}
+        )
 
         # What this run used, saved in last_run and returned in the result alike.
         run_settings = {
@@ -1474,8 +1803,10 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
             "n_placement_seeds": len(seeds),
             "adjacency_method": adjacency_method,
             "adjacency_padding_m": padding_m,
-            "use_gpu_pipeline": cfg.use_gpu_pipeline, "use_gpu_ladder": cfg.use_gpu_ladder,
-            "gpu_cpu_check": cfg.gpu_cpu_check, "detector_vote_enabled": cfg.detector_vote_enabled,
+            "use_gpu_pipeline": cfg.use_gpu_pipeline,
+            "use_gpu_ladder": cfg.use_gpu_ladder,
+            "gpu_cpu_check": cfg.gpu_cpu_check,
+            "detector_vote_enabled": cfg.detector_vote_enabled,
             "use_anchors": use_anchors,
             "layout_bound_tripped": layout_bound_tripped,
             "layout_mean_shift_m": round(mean_shift_m, 4),
@@ -1489,6 +1820,7 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
                 if s is None:
                     continue
                 s.update(update)
+
             # Persist each link's outcome and both sides' poses at landing time, so a reload can show them.
             def _pose_at_landing(name: str) -> list | None:
                 s = fresh_by_name.get(name)
@@ -1497,26 +1829,36 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
                 return [s.get("x_m", 0.0), s.get("y_m", 0.0), s.get("yaw_deg", 0.0)]
 
             fresh["last_align_pairs"] = [
-                {**r.as_row(),
-                 "a_pose_at_align": _pose_at_landing(r.source_name),
-                 "b_pose_at_align": _pose_at_landing(r.target_name)}
+                {
+                    **r.as_row(),
+                    "a_pose_at_align": _pose_at_landing(r.source_name),
+                    "b_pose_at_align": _pose_at_landing(r.target_name),
+                }
                 for r in results
             ]
             # "align_auto_anchors" only when the links stage actually applied something.
             stamp_kind = "align_auto_anchors" if (anchor_stage and anchor_stage.get("n_anchors")) else "align_auto"
             _stamp_align(fresh, stamp_kind)
             # Persist the filter and seed counts in last_run.
-            _stamp_last_run(fresh, stamp_kind, {
-                "n_pairs_attempted": len(pairs), "n_accepted": sum(1 for r in results if r.accepted),
-                "connected": global_result.connected, "n_unregistered": len(unregistered),
-                "elapsed_s": round(time.time() - t_align_start, 1),
-                **run_settings,
-                "n_anchors": (anchor_stage or {}).get("n_anchors", 0),
-                "bent_scans": [{"scan": f["scan"], "kind": f["kind"], "text": f["text"]} for f in bent_report["flags"]],
-                # Moves the guard kept back, so the workspace can show them A/B after a reload: where the scan stayed,
-                # where the run wanted it, and the fits (other scan, before, after) the move helped and hurt.
-                "held_back": _held_back_rows(move_report, by_name, held_sigma),
-            })
+            _stamp_last_run(
+                fresh,
+                stamp_kind,
+                {
+                    "n_pairs_attempted": len(pairs),
+                    "n_accepted": sum(1 for r in results if r.accepted),
+                    "connected": global_result.connected,
+                    "n_unregistered": len(unregistered),
+                    "elapsed_s": round(time.time() - t_align_start, 1),
+                    **run_settings,
+                    "n_anchors": (anchor_stage or {}).get("n_anchors", 0),
+                    "bent_scans": [
+                        {"scan": f["scan"], "kind": f["kind"], "text": f["text"]} for f in bent_report["flags"]
+                    ],
+                    # Moves the guard kept back, so the workspace can show them A/B after a reload: where the scan stayed,
+                    # where the run wanted it, and the fits (other scan, before, after) the move helped and hurt.
+                    "held_back": _held_back_rows(move_report, by_name, held_sigma),
+                },
+            )
 
         marks.append(("explaining moves", time.time()))
         app.jobs.set_progress(job_id, "checking for bent scans", "")
@@ -1524,7 +1866,7 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
             payloads_now = wall_checks.with_wall_edits(dict(app.payloads), wall_checks.edits_by_scan(data))
         bent_report = _bent_scan_report(scans, _final_placements(placements, pose_updates), payloads_now)
         marks.append(("bent-scan check", time.time()))
-        app.jobs.commit(job_id)                     # writing results from here; Cancel waits
+        app.jobs.commit(job_id)  # writing results from here; Cancel waits
         _write_placement_merged(app.out_dir, _apply)
 
         result = {
@@ -1545,17 +1887,17 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
             # The links stage's report, or None when use_anchors was not set. {"n_anchors": 0} means it was set but
             # nothing was saved to apply.
             "anchor_stage": anchor_stage,
-            "height_stage": height_stage,        # None when turned off or the run was declined
-            "noise_mm": noise_stage,             # each scan's flat-wall noise when noise_trust was on, else None
-            "moves": move_report["moves"],       # one plain-language account per moved scan
+            "height_stage": height_stage,  # None when turned off or the run was declined
+            "noise_mm": noise_stage,  # each scan's flat-wall noise when noise_trust was on, else None
+            "moves": move_report["moves"],  # one plain-language account per moved scan
             "move_summary": move_report["summary"],
-            "move_suggestions": move_report["suggestions"],   # solved poses the guard kept back
-            "bent_scans": bent_report,           # reports only; moves nothing
+            "move_suggestions": move_report["suggestions"],  # solved poses the guard kept back
+            "bent_scans": bent_report,  # reports only; moves nothing
             # Every correction a movement limit threw away: which limit, how big, and the best fit behind it.
             "limits_measured": "against the other scans" if limits_relative else "from where each scan started",
             "rejected_corrections": limit_outcome.rejected if limit_outcome else [],
             "layout_common_move": limit_outcome.common if limit_outcome else None,
-            "reference_scan": root_name,         # the scan this run was pinned to
+            "reference_scan": root_name,  # the scan this run was pinned to
             # Why the run used the CPU though the GPU was on, or "".
             "gpu_note": gpu_note,
         }
@@ -1582,9 +1924,11 @@ def _landmarks_for_drawings(out_dir: str) -> list[dict]:
 def _run_export(app: App, job_id: str, params: dict) -> None:
     placement_path = _placement_path(app.out_dir)
     gpu_requested = bool(params.get("gpu", False))
-    cfg = PipelineConfig(use_gpu=limits.resolve_use_gpu(gpu_requested),
-                         outlier_nb_neighbors=(20 if params.get("remove_strays") else None),
-                         outlier_std_ratio=float(params.get("stray_std_ratio") or 2.0))
+    cfg = PipelineConfig(
+        use_gpu=limits.resolve_use_gpu(gpu_requested),
+        outlier_nb_neighbors=(20 if params.get("remove_strays") else None),
+        outlier_std_ratio=float(params.get("stray_std_ratio") or 2.0),
+    )
 
     def progress_cb(phase, detail):
         app.jobs.set_progress(job_id, phase, detail)
@@ -1592,13 +1936,15 @@ def _run_export(app: App, job_id: str, params: dict) -> None:
     output_path = _export_path(app.out_dir, "merged", "pts")
     # Written under a .partial name and renamed only when complete, so a stopped export never leaves a file that
     # looks finished.
-    partial_path = output_path[:-len(".pts")] + ".partial.pts"
+    partial_path = output_path[: -len(".pts")] + ".partial.pts"
     cap = _thread_cap(params)
     try:
         with cap:
             outcome = place_merge(
-                scans_folder=app.scans_dir, placements_path=placement_path,
-                output_path=partial_path, cfg=cfg,
+                scans_folder=app.scans_dir,
+                placements_path=placement_path,
+                output_path=partial_path,
+                cfg=cfg,
                 refine=bool(params.get("refine", False)),
                 refine_max_shift_m=float(params.get("refine_max_shift_m", 0.5)),
                 progress_cb=progress_cb,
@@ -1612,22 +1958,29 @@ def _run_export(app: App, job_id: str, params: dict) -> None:
         return
 
     def _apply(fresh: dict) -> None:
-        _stamp_last_run(fresh, "export", {
-            "points": outcome.merged.n_points,
-            "n_skipped_no_placement": len(outcome.skipped_no_placement),
-        })
+        _stamp_last_run(
+            fresh,
+            "export",
+            {
+                "points": outcome.merged.n_points,
+                "n_skipped_no_placement": len(outcome.skipped_no_placement),
+            },
+        )
 
-    app.jobs.commit(job_id)                     # writing results from here; Cancel waits
+    app.jobs.commit(job_id)  # writing results from here; Cancel waits
     os.replace(partial_path, output_path)
     _write_placement_merged(app.out_dir, _apply)
     _note_latest_export(app.out_dir, merged=output_path)
 
-    app.jobs.finish(job_id, {
-        "output_path": output_path,
-        "points": outcome.merged.n_points,
-        "skipped_no_placement": outcome.skipped_no_placement,
-        "refine_log": outcome.refine_log,
-    })
+    app.jobs.finish(
+        job_id,
+        {
+            "output_path": output_path,
+            "points": outcome.merged.n_points,
+            "skipped_no_placement": outcome.skipped_no_placement,
+            "refine_log": outcome.refine_log,
+        },
+    )
 
 
 @_job("plan export failed", needs="exporting a plan view")
@@ -1643,17 +1996,28 @@ def _run_export_plan(app: App, job_id: str, params: dict) -> None:
     crop = None
     if params.get("crop"):
         c = params["crop"]
-        crop = (float(c.get("x_lo", -1e9)), float(c.get("x_hi", 1e9)), float(c.get("y_lo", -1e9)), float(c.get("y_hi", 1e9)))
+        crop = (
+            float(c.get("x_lo", -1e9)),
+            float(c.get("x_hi", 1e9)),
+            float(c.get("y_lo", -1e9)),
+            float(c.get("y_hi", 1e9)),
+        )
 
     app.jobs.set_progress(job_id, "loading scans", "full resolution")
     app.wait_for_all()
     scans = load_folder(app.scans_dir)
     try:
         with _thread_cap(params):
-            cut = plan_cut(scans, loaded.placements, for_export(loaded.exclusions, _export_keeps_excluded(app.out_dir)),
-                           z_lo, z_hi, crop,
-                           progress_cb=lambda phase, detail: app.jobs.set_progress(job_id, phase, detail),
-                           should_cancel=lambda: app.jobs.is_cancel_requested(job_id))
+            cut = plan_cut(
+                scans,
+                loaded.placements,
+                for_export(loaded.exclusions, _export_keeps_excluded(app.out_dir)),
+                z_lo,
+                z_hi,
+                crop,
+                progress_cb=lambda phase, detail: app.jobs.set_progress(job_id, phase, detail),
+                should_cancel=lambda: app.jobs.is_cancel_requested(job_id),
+            )
     except concurrent.futures.CancelledError as exc:
         _finish_cancelled(app, job_id, "plan export", exc)
         return
@@ -1661,8 +2025,8 @@ def _run_export_plan(app: App, job_id: str, params: dict) -> None:
         payloads = dict(app.payloads)
     cut.footprints = footprints_from_payloads(payloads, loaded.placements)
     cut.landmarks = world_boxes(_landmarks_for_drawings(app.out_dir), loaded.placements)
-    stem = os.path.basename(_export_path(app.out_dir, "plan_view", "dxf"))[:-len(".dxf")]
-    app.jobs.commit(job_id)                     # writing results from here; Cancel waits
+    stem = os.path.basename(_export_path(app.out_dir, "plan_view", "dxf"))[: -len(".dxf")]
+    app.jobs.commit(job_id)  # writing results from here; Cancel waits
     info = write_plan(cut, project_mod.exports_dir(app.out_dir), note="cropped" if crop else "", stem=stem)
     _note_latest_export(app.out_dir, plan_view_dxf=info["dxf_path"], plan_view_png=info["png_path"])
     app.jobs.finish(job_id, info)
@@ -1681,21 +2045,31 @@ def _run_export_3d(app: App, job_id: str, params: dict) -> None:
         payloads = wall_checks.with_wall_edits(dict(app.payloads), wall_checks.edits_by_scan(data))
     names = [n for n in loaded.placements if n in payloads]
     pieces = find_floors_ceilings.pieces_for_scans(
-        app.scans_dir, build_workspace.cache_dir_for(app.out_dir), payloads, data, names,
-        progress=lambda i, n, name: app.jobs.set_progress(job_id, "finding floors and ceilings",
-                                                          f"{i + 1}/{n}: {name}"))
+        app.scans_dir,
+        build_workspace.cache_dir_for(app.out_dir),
+        payloads,
+        data,
+        names,
+        progress=lambda i, n, name: app.jobs.set_progress(
+            job_id, "finding floors and ceilings", f"{i + 1}/{n}: {name}"
+        ),
+    )
     paths = {os.path.splitext(os.path.basename(p))[0]: p for p in build_workspace.find_scans(app.scans_dir)}
     walls = {}
-    for i, n in enumerate(names):                       # each wall cut to where the scan really has wall
+    for i, n in enumerate(names):  # each wall cut to where the scan really has wall
         app.jobs.set_progress(job_id, "finding where each wall starts and stops", f"{i + 1}/{len(names)}: {n}")
-        pts = find_floors_ceilings.levelled_scan(paths[n], payloads[n]["level_rotation"], payloads[n]["floor_z"],
-                                                  find_floors_ceilings.scan_exclusions(data, n))
+        pts = find_floors_ceilings.levelled_scan(
+            paths[n],
+            payloads[n]["level_rotation"],
+            payloads[n]["floor_z"],
+            find_floors_ceilings.scan_exclusions(data, n),
+        )
         walls[n] = find_walls.wall_runs(pts, payloads[n].get("walls", []))
     app.jobs.set_progress(job_id, "joining what several scans saw", "")
     per_scan = {n: export_3d.scan_surfaces(n, pieces.get(n, []), walls[n], loaded.placements[n]) for n in names}
     surfaces = export_3d.venue_surfaces(per_scan)
-    stem = os.path.basename(_export_path(app.out_dir, "surfaces_3d", "dxf"))[:-len(".dxf")]
-    app.jobs.commit(job_id)                     # writing results from here; Cancel waits
+    stem = os.path.basename(_export_path(app.out_dir, "surfaces_3d", "dxf"))[: -len(".dxf")]
+    app.jobs.commit(job_id)  # writing results from here; Cancel waits
     boxes = world_boxes(_landmarks_for_drawings(app.out_dir), loaded.placements)
     info = export_3d.write_3d(surfaces, project_mod.exports_dir(app.out_dir), stem=stem, landmarks=boxes)
     _note_latest_export(app.out_dir, surfaces_3d_dxf=info["dxf_path"], surfaces_3d_png=info["png_path"])
@@ -1716,25 +2090,38 @@ def _run_wall_report(app: App, job_id: str, params: dict) -> None:
         payloads = wall_checks.with_wall_edits(dict(app.payloads), hand_walls)
     try:
         with _thread_cap(params):
-            reports = measure_walls(scans, loaded.placements, payloads,
-                                    progress_cb=lambda phase, detail: app.jobs.set_progress(job_id, phase, detail),
-                                    should_cancel=lambda: app.jobs.is_cancel_requested(job_id))
+            reports = measure_walls(
+                scans,
+                loaded.placements,
+                payloads,
+                progress_cb=lambda phase, detail: app.jobs.set_progress(job_id, phase, detail),
+                should_cancel=lambda: app.jobs.is_cancel_requested(job_id),
+            )
     except concurrent.futures.CancelledError as exc:
         _finish_cancelled(app, job_id, "wall report", exc)
         return
     rows = [dataclasses.asdict(r) for r in reports]
     app.jobs.set_progress(job_id, "checking for bent scans", "")
     bent = _bent_scan_report(scans, loaded.placements, payloads)
-    app.jobs.commit(job_id)                     # writing results from here; Cancel waits
+    app.jobs.commit(job_id)  # writing results from here; Cancel waits
     path = os.path.join(project_mod.reports_dir(app.out_dir), "wall_thickness.json")
     write_json_atomic(path, {"summary": summarise_walls(reports), "walls": rows, "bent_scans": bent}, indent=1)
-    app.jobs.finish(job_id, {"summary": summarise_walls(reports), "walls": rows[:40], "total_walls": len(rows),
-                             "bent_scans": bent, "path": path})
+    app.jobs.finish(
+        job_id,
+        {
+            "summary": summarise_walls(reports),
+            "walls": rows[:40],
+            "total_walls": len(rows),
+            "bent_scans": bent,
+            "path": path,
+        },
+    )
 
 
 # ---------------------------------------------------------------------------
 # the app: holds the built page and payloads, owns the HTTP handler
 # ---------------------------------------------------------------------------
+
 
 def _build_page_html() -> bytes:
     """Build the workspace page once at startup (nothing in it is project-specific)."""
@@ -1781,8 +2168,10 @@ def _render_project_thumbnail(app: App, out_dir: str) -> bool:
         rgb = np.asarray(payload.get("rgb") or [], dtype=float)
         pose = poses.get(name)
         if pose:
-            xy = xy @ yaw_matrix2(float(pose.get("yaw_deg", 0.0))).T + [float(pose.get("x_m", 0.0)),
-                                                                         float(pose.get("y_m", 0.0))]
+            xy = xy @ yaw_matrix2(float(pose.get("yaw_deg", 0.0))).T + [
+                float(pose.get("x_m", 0.0)),
+                float(pose.get("y_m", 0.0)),
+            ]
         pts_all.append(xy)
         rgb_all.append(rgb)
     if not pts_all:
@@ -1810,6 +2199,7 @@ def _render_project_thumbnail(app: App, out_dir: str) -> bool:
 
     try:
         import open3d as o3d
+
         o3d.io.write_image(os.path.join(out_dir, THUMBNAIL_FILENAME), o3d.geometry.Image(canvas))
     except Exception:
         log.exception("could not write project thumbnail to %s", out_dir)
@@ -1820,6 +2210,7 @@ def _render_project_thumbnail(app: App, out_dir: str) -> bool:
 class _IdleStoppingPool:
     """Worker processes started when work arrives and stopped after IDLE_S idle: an idle worker holds about 400 MB
     and opening a project starts a dozen. Same submit/shutdown interface as ProcessPoolExecutor."""
+
     IDLE_S = 30.0
 
     def __init__(self, max_workers: int):
@@ -1844,7 +2235,8 @@ class _IdleStoppingPool:
                 self._timer = None
             if self._pool is None:
                 self._pool = concurrent.futures.ProcessPoolExecutor(
-                    max_workers=self._n, mp_context=multiprocessing.get_context("spawn"))
+                    max_workers=self._n, mp_context=multiprocessing.get_context("spawn")
+                )
             self._busy += 1
             fut = self._pool.submit(fn, *args, **kwargs)
         fut.add_done_callback(self._one_done)
@@ -1885,19 +2277,19 @@ class App:
         self.out_dir = out_dir
         self.jobs = JobStore(os.path.join(out_dir, "jobs"))
         self._lock = threading.Lock()
-        self.payloads: dict[str, dict] = {}       # name -> full payload, once built
-        self.wire_cache: dict[str, tuple] = {}    # name -> (that payload, its encoded reply)
-        self.build_errors: dict[str, str] = {}    # name -> error message, if a build failed
+        self.payloads: dict[str, dict] = {}  # name -> full payload, once built
+        self.wire_cache: dict[str, tuple] = {}  # name -> (that payload, its encoded reply)
+        self.build_errors: dict[str, str] = {}  # name -> error message, if a build failed
         self.build_events: dict[str, threading.Event] = {}
-        self.build_cached: dict[str, bool] = {}   # name -> True if served from cache
-        self._tilt_inputs: dict[str, dict] = {}   # name -> every point, levelled, for the tilt solve
+        self.build_cached: dict[str, bool] = {}  # name -> True if served from cache
+        self._tilt_inputs: dict[str, dict] = {}  # name -> every point, levelled, for the tilt solve
         self._tilt_lock = threading.Lock()
         # Near-instant raw bounding box per scan, shown before the real preview is ready.
         self.quick_bbox: dict[str, dict] = {}
-        self._first_pass_done: dict[str, threading.Event] = {}   # saved preview read, or rough box done
+        self._first_pass_done: dict[str, threading.Event] = {}  # saved preview read, or rough box done
 
         saved = _read_placement(out_dir) or {}
-        _apply_process_settings(saved.get("settings", {}))   # before any preview builds
+        _apply_process_settings(saved.get("settings", {}))  # before any preview builds
         paths = build_workspace.find_scans(scans_dir, pattern)
         self._cache_dir = build_workspace.cache_dir_for(out_dir)
         self._paths = {os.path.splitext(os.path.basename(p))[0]: p for p in paths}
@@ -1914,16 +2306,19 @@ class App:
             self.build_events[name] = threading.Event()
             self._first_pass_done[name] = threading.Event()
 
-        log.info("serving instantly: %d scan(s) found in %s, previews building in the background",
-                 len(paths), scans_dir)
+        log.info(
+            "serving instantly: %d scan(s) found in %s, previews building in the background", len(paths), scans_dir
+        )
 
         cache_dir = build_workspace.cache_dir_for(out_dir)
         # One worker per scan up to the CPU count; WORKSPACE_PREVIEW_BUILD_WORKERS caps it for QA.
-        env_cap = os.environ.get("WORKSPACE_PREVIEW_BUILD_WORKERS") or os.environ.get("BENCH_PREVIEW_BUILD_WORKERS")  # BENCH_*: old name
-        n_workers = (max(1, int(env_cap)) if env_cap
-                     else max(1, min(len(paths), os.cpu_count() or 4)))
+        env_cap = os.environ.get("WORKSPACE_PREVIEW_BUILD_WORKERS") or os.environ.get(
+            "BENCH_PREVIEW_BUILD_WORKERS"
+        )  # BENCH_*: old name
+        n_workers = max(1, int(env_cap)) if env_cap else max(1, min(len(paths), os.cpu_count() or 4))
         self._executor = concurrent.futures.ThreadPoolExecutor(
-            max_workers=n_workers, thread_name_prefix="workspace-build")
+            max_workers=n_workers, thread_name_prefix="workspace-build"
+        )
         # Real builds (cache misses) run in worker processes, not these threads, because Open3D calls hold the GIL
         # for seconds. spawn, so a worker never inherits a running OpenMP pool.
         self._preview_pool = _IdleStoppingPool(n_workers)
@@ -1931,12 +2326,22 @@ class App:
         # thread, and computes the rough box only on a miss.
         for p in paths:
             name = os.path.splitext(os.path.basename(p))[0]
-            self._executor.submit(self._cached_or_quick_bbox_one, p, cache_dir,
-                                  _reprocessed_exclusions(saved, name), _reprocessed_exclusions(saved, name, "stairs"))
+            self._executor.submit(
+                self._cached_or_quick_bbox_one,
+                p,
+                cache_dir,
+                _reprocessed_exclusions(saved, name),
+                _reprocessed_exclusions(saved, name, "stairs"),
+            )
         for p in paths:
             name = os.path.splitext(os.path.basename(p))[0]
-            self._executor.submit(self._build_one, p, cache_dir, _reprocessed_exclusions(saved, name),
-                                  _reprocessed_exclusions(saved, name, "stairs"))
+            self._executor.submit(
+                self._build_one,
+                p,
+                cache_dir,
+                _reprocessed_exclusions(saved, name),
+                _reprocessed_exclusions(saved, name, "stairs"),
+            )
         # The thumbnail renders once, after every build, on the same pool.
         self._executor.submit(self._render_thumbnail_when_ready)
 
@@ -1947,8 +2352,9 @@ class App:
         except Exception:  # noqa: BLE001 - a missing thumbnail is not worth failing anything over
             log.exception("project thumbnail render failed (not fatal)")
 
-    def _cached_or_quick_bbox_one(self, path: str, cache_dir: str, exclusions: list | None = None,
-                                  stairs: list | None = None) -> None:
+    def _cached_or_quick_bbox_one(
+        self, path: str, cache_dir: str, exclusions: list | None = None, stairs: list | None = None
+    ) -> None:
         name = os.path.splitext(os.path.basename(path))[0]
         t0 = time.time()
         try:
@@ -1973,8 +2379,12 @@ class App:
         log.info(
             "%s: %s in %.1fs - %s points full-res, %s preview points sent to the "
             "browser (~%.1f KB in the WebGL buffer)",
-            name, "loaded from cache" if was_cached else "built", time.time() - t0,
-            f"{payload.get('points', 0):,}", f"{n_preview:,}", n_preview * 28 / 1024,
+            name,
+            "loaded from cache" if was_cached else "built",
+            time.time() - t0,
+            f"{payload.get('points', 0):,}",
+            f"{n_preview:,}",
+            n_preview * 28 / 1024,
         )
         self.build_events[name].set()
 
@@ -1986,8 +2396,9 @@ class App:
             with self._lock:
                 self.quick_bbox[name] = payload
             # Log the full-resolution point count here too, the first thing known about a scan's size.
-            log.info("%s: quick bbox in %.2fs - %s points full-res",
-                      name, time.time() - t0, f"{payload.get('points', 0):,}")
+            log.info(
+                "%s: quick bbox in %.2fs - %s points full-res", name, time.time() - t0, f"{payload.get('points', 0):,}"
+            )
         except Exception:  # noqa: BLE001 - the real build is what actually matters
             log.exception("%s: quick bbox failed (not fatal, the real preview is still coming)", name)
 
@@ -2004,6 +2415,7 @@ class App:
             for s in fresh.get("scans", []):
                 if s.get("name") == name:
                     s["reprocessed_with"] = ids
+
         _write_placement_merged(self.out_dir, _record)
         before, payload = self._rebuild_preview(name, {**saved, "scans": [{"name": name, "reprocessed_with": ids}]})
         return {"name": name, "reprocessed_with": ids, "changes": _describe_reprocess(before, payload)}
@@ -2012,10 +2424,14 @@ class App:
         """(old payload, new payload): one scan's preview rebuilt with the exclusions and stairs `saved` re-processes
         it with, stored, and its tilt-solve points dropped since its levelling may have changed."""
         before = self.payloads.get(name) or {}
-        payload, _ = self._preview_pool.submit(build_workspace.build_scan_payload_cached, self._paths[name],
-                                               self._cache_dir, _reprocessed_exclusions(saved, name),
-                                               _reprocessed_exclusions(saved, name, "stairs"),
-                                               self.preview_options()).result()
+        payload, _ = self._preview_pool.submit(
+            build_workspace.build_scan_payload_cached,
+            self._paths[name],
+            self._cache_dir,
+            _reprocessed_exclusions(saved, name),
+            _reprocessed_exclusions(saved, name, "stairs"),
+            self.preview_options(),
+        ).result()
         with self._lock:
             self.payloads[name] = payload
         with self._tilt_lock:
@@ -2034,8 +2450,12 @@ class App:
             raise KeyError(name)
         self.build_events[name].wait()
         before, payload = self._rebuild_preview(name, _read_placement(self.out_dir) or {})
-        return {"name": name, "tilt_before": before.get("tilt"), "tilt": payload.get("tilt"),
-                "levelled_to_floor": not np.allclose(payload["level_rotation"], np.eye(3))}
+        return {
+            "name": name,
+            "tilt_before": before.get("tilt"),
+            "tilt": payload.get("tilt"),
+            "levelled_to_floor": not np.allclose(payload["level_rotation"], np.eye(3)),
+        }
 
     def floors_ceilings(self, name: str) -> list | None:
         """This scan's floor and ceiling pieces (computed in a worker process the first time, then read from the cache).
@@ -2048,22 +2468,26 @@ class App:
             return None
         saved = _read_placement(self.out_dir) or {}
         return self._preview_pool.submit(
-            find_floors_ceilings.cached_pieces, self._paths[name], self._cache_dir, payload["level_rotation"],
-            payload["floor_z"], find_floors_ceilings.scan_exclusions(saved, name)).result()
+            find_floors_ceilings.cached_pieces,
+            self._paths[name],
+            self._cache_dir,
+            payload["level_rotation"],
+            payload["floor_z"],
+            find_floors_ceilings.scan_exclusions(saved, name),
+        ).result()
 
-    def _build_one(self, path: str, cache_dir: str, exclusions: list | None = None,
-                   stairs: list | None = None) -> None:
+    def _build_one(self, path: str, cache_dir: str, exclusions: list | None = None, stairs: list | None = None) -> None:
         name = os.path.splitext(os.path.basename(path))[0]
         # Queued after every first pass, so this wait never blocks on a task that has not started.
         self._first_pass_done[name].wait()
         if self.build_events[name].is_set():
-            return                                  # the first pass already loaded its saved preview
+            return  # the first pass already loaded its saved preview
         t0 = time.time()
         try:
             # Runs in self._preview_pool, not this thread.
             payload, was_cached = self._preview_pool.submit(
-                build_workspace.build_scan_payload_cached, path, cache_dir, exclusions, stairs,
-                self.preview_options()).result()
+                build_workspace.build_scan_payload_cached, path, cache_dir, exclusions, stairs, self.preview_options()
+            ).result()
             self._record_payload(name, payload, was_cached, t0)
         except Exception as exc:  # noqa: BLE001 - one bad scan must not take the others down
             log.exception("%s: preview build failed", name)
@@ -2092,8 +2516,7 @@ class Session:
     """Holds whichever project is open (self.app) plus the project routes' roots: projects_root, import_source
     (/scans) and legacy_out_dir."""
 
-    def __init__(self, projects_root: str, import_source: str, legacy_out_dir: str,
-                pattern: str = "*.pts"):
+    def __init__(self, projects_root: str, import_source: str, legacy_out_dir: str, pattern: str = "*.pts"):
         self.projects_root = projects_root
         self.import_source = import_source
         self.legacy_out_dir = legacy_out_dir
@@ -2124,13 +2547,18 @@ class Session:
         with self._lock:
             # Re-opening the open project with the same scan files keeps what is loaded, so a page reload does not
             # reload every preview. No tidy here; the first open already did it.
-            if (self.app is not None and self.active_project == name and not self.app.build_errors
-                    and self.app.scans_fingerprint == _scans_fingerprint(raw_dir, self.pattern)):
+            if (
+                self.app is not None
+                and self.active_project == name
+                and not self.app.build_errors
+                and self.app.scans_fingerprint == _scans_fingerprint(raw_dir, self.pattern)
+            ):
                 self._stamp_opened(pdir, name)
                 return
             if self.app is not None and self.app.jobs.any_running():
-                raise RuntimeError("a job is running in the current project; "
-                                    "wait for it to finish before switching projects")
+                raise RuntimeError(
+                    "a job is running in the current project; wait for it to finish before switching projects"
+                )
             try:  # moves only, never deletes; a failure leaves the old flat layout, which still loads
                 moved = project_mod.migrate_project_layout(pdir)
                 if any(moved.values()):
@@ -2166,17 +2594,21 @@ class Session:
             saved = _read_placement(pdir)
             if dry_run:
                 removed = project_mod.take_scan_out(copy.deepcopy(saved or {}), scan)
-                return {"name": scan, "dry_run": True, "n_left": len(project_mod.scan_names(pdir)) - 1,
-                        "summary": project_mod.describe_removal(removed)}
+                return {
+                    "name": scan,
+                    "dry_run": True,
+                    "n_left": len(project_mod.scan_names(pdir)) - 1,
+                    "summary": project_mod.describe_removal(removed),
+                }
             src, dest = project_mod.move_scan_out(pdir, scan)
             removed: dict = {}
             try:
                 if saved is not None:
                     _write_placement_merged(pdir, lambda fresh: removed.update(project_mod.take_scan_out(fresh, scan)))
             except BaseException:
-                os.replace(dest, src)                  # the placement is unchanged, so the file goes back too
+                os.replace(dest, src)  # the placement is unchanged, so the file goes back too
                 raise
-            newest = _list_backups(pdir)[:1]           # the version saved just before this write
+            newest = _list_backups(pdir)[:1]  # the version saved just before this write
             saved_version = newest[0]["id"] if newest and removed else None
             project_mod.write_removal_note(dest, scan, os.path.basename(src), removed, saved_version)
             n_left = len(project_mod.scan_names(pdir))
@@ -2186,9 +2618,14 @@ class Session:
         if old_app is not None:
             old_app.shutdown()
         log.info("removed scan %s from %s into %s (saved version %s)", scan, pdir, dest, saved_version)
-        return {"name": scan, "removed_file": os.path.basename(dest), "n_left": n_left,
-                "saved_version": saved_version, "summary": project_mod.describe_removal(removed),
-                "folder": project_mod.REMOVED_SCANS_DIRNAME}
+        return {
+            "name": scan,
+            "removed_file": os.path.basename(dest),
+            "n_left": n_left,
+            "saved_version": saved_version,
+            "summary": project_mod.describe_removal(removed),
+            "folder": project_mod.REMOVED_SCANS_DIRNAME,
+        }
 
     def restore_scan(self, project: str, removed_file: str) -> dict:
         """Put a removed scan back into scans-raw/ and what its note holds back into placement.json. The project
@@ -2213,8 +2650,11 @@ class Session:
         """Merge-write an open-time stamp; a failure here must not fail the open. Only the stamp changes, so no saved
         version is made first."""
         try:
-            _write_placement_merged(pdir, lambda fresh: fresh.__setitem__(
-                "last_opened", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())), backup_first=False)
+            _write_placement_merged(
+                pdir,
+                lambda fresh: fresh.__setitem__("last_opened", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())),
+                backup_first=False,
+            )
         except Exception:  # noqa: BLE001 - see the docstring
             log.exception("%s: could not record last_opened (not fatal)", name)
 
@@ -2249,8 +2689,9 @@ def make_handler(session: Session):
             the same three lines."""
             app = session.app
             if app is None:
-                self._json(409, {"error": "no project open",
-                                 "hint": "GET /api/projects, then POST /api/projects/<name>/open"})
+                self._json(
+                    409, {"error": "no project open", "hint": "GET /api/projects, then POST /api/projects/<name>/open"}
+                )
                 return None
             return app
 
@@ -2267,12 +2708,15 @@ def make_handler(session: Session):
                     if running is not None:
                         running["project"] = session.active_project
                         running["elapsed_s"] = round(time.time() - running.get("started_at", time.time()), 1)
-                    self._json(200, {
-                        "projects": project_mod.list_projects(session.projects_root),
-                        "active": session.active_project,
-                        "legacy": session.legacy_status(),
-                        "running_job": running,
-                    })
+                    self._json(
+                        200,
+                        {
+                            "projects": project_mod.list_projects(session.projects_root),
+                            "active": session.active_project,
+                            "legacy": session.legacy_status(),
+                            "running_job": running,
+                        },
+                    )
                 elif path == "/splash.png":
                     # Start-screen brand image; a file swap replaces it, no code change.
                     splash_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "splash.png")
@@ -2284,9 +2728,8 @@ def make_handler(session: Session):
                     self._reply(200, body, "image/png")
                 elif path.startswith("/api/projects/") and path.endswith("/" + THUMBNAIL_FILENAME):
                     # Per-project preview for the Open-existing modal; 404 if none yet.
-                    name = urllib.parse.unquote(path[len("/api/projects/"):-len("/" + THUMBNAIL_FILENAME)])
-                    tpath = os.path.join(project_mod.project_dir(session.projects_root, name),
-                                         THUMBNAIL_FILENAME)
+                    name = urllib.parse.unquote(path[len("/api/projects/") : -len("/" + THUMBNAIL_FILENAME)])
+                    tpath = os.path.join(project_mod.project_dir(session.projects_root, name), THUMBNAIL_FILENAME)
                     if not os.path.isfile(tpath):
                         self._json(404, {"error": "no thumbnail yet"})
                         return
@@ -2296,13 +2739,15 @@ def make_handler(session: Session):
                 elif path == "/api/import-source":
                     self._json(200, {"scans": project_mod.list_import_source(session.import_source)})
                 elif path.startswith("/api/projects/") and path.endswith("/removed-scans"):
-                    name = urllib.parse.unquote(path[len("/api/projects/"):-len("/removed-scans")])
+                    name = urllib.parse.unquote(path[len("/api/projects/") : -len("/removed-scans")])
                     pdir = project_mod.project_dir(session.projects_root, name)
                     if not os.path.isdir(pdir):
                         self._json(404, {"error": f"no project named {name!r}"})
                         return
-                    self._json(200, {"removed": project_mod.list_removed_scans(pdir),
-                                     "folder": project_mod.REMOVED_SCANS_DIRNAME})
+                    self._json(
+                        200,
+                        {"removed": project_mod.list_removed_scans(pdir), "folder": project_mod.REMOVED_SCANS_DIRNAME},
+                    )
                 elif path == "/api/scans":
                     app = self._open_app()
                     if app is None:
@@ -2313,10 +2758,13 @@ def make_handler(session: Session):
                         rows = []
                         for meta in app.scan_meta:
                             name = meta["name"]
-                            row = {"name": name, "points": meta["points"],
-                                  "ready": name in app.payloads,
-                                  # null until that scan's fast pass lands
-                                  "quickBbox": app.quick_bbox.get(name)}
+                            row = {
+                                "name": name,
+                                "points": meta["points"],
+                                "ready": name in app.payloads,
+                                # null until that scan's fast pass lands
+                                "quickBbox": app.quick_bbox.get(name),
+                            }
                             if name in app.build_errors:
                                 row["error"] = app.build_errors[name]
                             rows.append(row)
@@ -2325,14 +2773,14 @@ def make_handler(session: Session):
                     app = self._open_app()
                     if app is None:
                         return
-                    name = urllib.parse.unquote(path[len("/api/scans/"):-len("/floors-ceilings")])
+                    name = urllib.parse.unquote(path[len("/api/scans/") : -len("/floors-ceilings")])
                     try:
                         pieces = app.floors_ceilings(name)
                     except KeyError:
                         self._json(404, {"error": f"no scan named {name!r} in this project"})
                         return
                     if pieces is None:
-                        self._json(202, {"ready": False})       # its preview is still building
+                        self._json(202, {"ready": False})  # its preview is still building
                     else:
                         self._json(200, {"name": name, "pieces": pieces})
                 elif path.startswith("/api/scans/"):
@@ -2342,15 +2790,19 @@ def make_handler(session: Session):
                     # One scan's full preview payload, fetched once the list
                     # above says it is ready. 202 means "still building, ask
                     # again"; the page's poll loop already expects that.
-                    name = urllib.parse.unquote(path[len("/api/scans/"):])
+                    name = urllib.parse.unquote(path[len("/api/scans/") :])
                     with app._lock:
                         payload = app.payloads.get(name)
                         error = app.build_errors.get(name)
                         kept = app.wire_cache.get(name)
                     if payload is not None:
-                        if kept is None or kept[0] is not payload:     # encoded once per preview
-                            kept = (payload, json.dumps(build_workspace.flatten_xy_for_wire(payload),
-                                                        allow_nan=False).encode("utf-8"))
+                        if kept is None or kept[0] is not payload:  # encoded once per preview
+                            kept = (
+                                payload,
+                                json.dumps(build_workspace.flatten_xy_for_wire(payload), allow_nan=False).encode(
+                                    "utf-8"
+                                ),
+                            )
                             with app._lock:
                                 app.wire_cache[name] = kept
                         self._json_bytes(200, kept[1])
@@ -2387,7 +2839,7 @@ def make_handler(session: Session):
                     app = self._open_app()
                     if app is None:
                         return
-                    backup_id = urllib.parse.unquote(path[len("/api/placement/backups/"):])
+                    backup_id = urllib.parse.unquote(path[len("/api/placement/backups/") :])
                     backup_path = _backup_file_path(app.out_dir, backup_id)
                     if backup_path is None:
                         self._json(404, {"error": f"no such backup {backup_id!r}"})
@@ -2446,15 +2898,14 @@ def make_handler(session: Session):
                         return
                     self._json(200, {"created": True, "name": os.path.basename(pdir)})
                 elif path.startswith("/api/projects/") and path.endswith("/import"):
-                    name = urllib.parse.unquote(path[len("/api/projects/"):-len("/import")])
+                    name = urllib.parse.unquote(path[len("/api/projects/") : -len("/import")])
                     body = self._body()
                     pdir = project_mod.project_dir(session.projects_root, name)
                     if not os.path.isdir(pdir):
                         self._json(404, {"error": f"no project named {name!r}"})
                         return
                     skipped: list = []
-                    imported = project_mod.import_scans(
-                        session.import_source, pdir, body.get("names"), skipped)
+                    imported = project_mod.import_scans(session.import_source, pdir, body.get("names"), skipped)
                     self._json(200, {"imported": imported, "n": len(imported), "skipped_already_there": skipped})
                 elif path.startswith("/api/scans/") and path.endswith("/reprocess"):
                     # Rebuild one scan's preview with its saved exclusions.
@@ -2464,7 +2915,7 @@ def make_handler(session: Session):
                     if app.jobs.any_running():
                         self._json(409, {"error": "a run is in progress; re-process this scan when it has finished"})
                         return
-                    name = urllib.parse.unquote(path[len("/api/scans/"):-len("/reprocess")])
+                    name = urllib.parse.unquote(path[len("/api/scans/") : -len("/reprocess")])
                     try:
                         self._json(200, app.reprocess(name))
                     except KeyError:
@@ -2473,7 +2924,7 @@ def make_handler(session: Session):
                     # Take a scan out of the open project; {"dry_run": true} only says what would come out with it.
                     if self._open_app() is None:
                         return
-                    name = urllib.parse.unquote(path[len("/api/scans/"):-len("/remove")])
+                    name = urllib.parse.unquote(path[len("/api/scans/") : -len("/remove")])
                     try:
                         self._json(200, session.remove_scan(name, dry_run=bool(self._body().get("dry_run"))))
                     except LookupError as exc:
@@ -2484,7 +2935,7 @@ def make_handler(session: Session):
                     except RuntimeError as exc:
                         self._json(409, {"error": str(exc)})
                 elif path.startswith("/api/projects/") and "/removed-scans/" in path and path.endswith("/restore"):
-                    name, _, removed_file = path[len("/api/projects/"):-len("/restore")].partition("/removed-scans/")
+                    name, _, removed_file = path[len("/api/projects/") : -len("/restore")].partition("/removed-scans/")
                     name, removed_file = urllib.parse.unquote(name), urllib.parse.unquote(removed_file)
                     try:
                         self._json(200, session.restore_scan(name, removed_file))
@@ -2504,16 +2955,18 @@ def make_handler(session: Session):
                     if app is None:
                         return
                     if app.jobs.any_running():
-                        self._json(409, {"error": "a run is in progress; change this scan's levelling when it has finished"})
+                        self._json(
+                            409, {"error": "a run is in progress; change this scan's levelling when it has finished"}
+                        )
                         return
-                    name = urllib.parse.unquote(path[len("/api/scans/"):-len("/rebuild")])
+                    name = urllib.parse.unquote(path[len("/api/scans/") : -len("/rebuild")])
                     try:
                         self._json(200, app.rebuild(name))
                     except KeyError:
                         self._json(404, {"error": f"no scan named {name!r} in this project"})
                 elif path.startswith("/api/projects/") and path.endswith("/upload"):
                     # One .pts per request, the raw file as the body.
-                    name = urllib.parse.unquote(path[len("/api/projects/"):-len("/upload")])
+                    name = urllib.parse.unquote(path[len("/api/projects/") : -len("/upload")])
                     pdir = project_mod.project_dir(session.projects_root, name)
                     if not os.path.isdir(pdir):
                         self._json(404, {"error": f"no project named {name!r}"})
@@ -2529,10 +2982,10 @@ def make_handler(session: Session):
                         got = {"error": str(exc), "duplicate": True, "suggested": exc.suggested}
                     except ValueError as exc:
                         got = {"error": str(exc)}
-                    body_in.drain(length)                          # a refused upload is still read, or the browser sees a reset
+                    body_in.drain(length)  # a refused upload is still read, or the browser sees a reset
                     self._json(409 if got.get("duplicate") else 400 if "error" in got else 200, got)
                 elif path.startswith("/api/projects/") and path.endswith("/open"):
-                    name = urllib.parse.unquote(path[len("/api/projects/"):-len("/open")])
+                    name = urllib.parse.unquote(path[len("/api/projects/") : -len("/open")])
                     try:
                         session.open_project(name)
                     except ProjectHasNoScans as exc:
@@ -2564,8 +3017,15 @@ def make_handler(session: Session):
                     # docstring) - carrying it forward is a straight copy,
                     # not a field-by-field migration.
                     shutil.copy2(_placement_path(session.legacy_out_dir), _placement_path(pdir))
-                    self._json(200, {"created": True, "name": os.path.basename(pdir),
-                                     "imported": imported, "n_imported": len(imported)})
+                    self._json(
+                        200,
+                        {
+                            "created": True,
+                            "name": os.path.basename(pdir),
+                            "imported": imported,
+                            "n_imported": len(imported),
+                        },
+                    )
                 elif path == "/api/placement":
                     app = self._open_app()
                     if app is None:
@@ -2582,7 +3042,7 @@ def make_handler(session: Session):
                     app = self._open_app()
                     if app is None:
                         return
-                    backup_id = urllib.parse.unquote(path[len("/api/placement/backups/"):-len("/pin")])
+                    backup_id = urllib.parse.unquote(path[len("/api/placement/backups/") : -len("/pin")])
                     if _backup_file_path(app.out_dir, backup_id) is None:
                         self._json(404, {"error": f"no such saved version {backup_id!r}"})
                         return
@@ -2602,8 +3062,7 @@ def make_handler(session: Session):
                     if app.jobs.any_running():
                         self._json(409, {"error": "a job is running; wait for it to finish before restoring a backup"})
                         return
-                    backup_id = urllib.parse.unquote(
-                        path[len("/api/placement/backups/"):-len("/restore")])
+                    backup_id = urllib.parse.unquote(path[len("/api/placement/backups/") : -len("/restore")])
                     backup_path = _backup_file_path(app.out_dir, backup_id)
                     if backup_path is None:
                         self._json(404, {"error": f"no such backup {backup_id!r}"})
@@ -2611,7 +3070,9 @@ def make_handler(session: Session):
                     with open(backup_path) as fh:
                         data = json.load(fh)
                     if not is_placement_schema(data.get("schema")):
-                        self._json(400, {"error": f"backup {backup_id!r} has an unrecognised schema, refusing to restore it"})
+                        self._json(
+                            400, {"error": f"backup {backup_id!r} has an unrecognised schema, refusing to restore it"}
+                        )
                         return
                     data["schema"] = PLACEMENT_SCHEMA
                     _write_whole_placement(app.out_dir, data)
@@ -2647,21 +3108,31 @@ def make_handler(session: Session):
                     body = self._body()
                     kind = body.get("kind")
                     if kind not in ("align", "align_auto", "export", "export_plan", "export_3d", "wall_report"):
-                        self._json(400, {"error": "kind must be 'align', 'align_auto', 'export', 'export_plan' or 'wall_report'"})
+                        self._json(
+                            400,
+                            {"error": "kind must be 'align', 'align_auto', 'export', 'export_plan' or 'wall_report'"},
+                        )
                         return
                     # One lock acquisition for the check and the create (try_start), so two starts cannot race.
                     job_id = app.jobs.try_start(kind)
                     if job_id is None:
                         self._json(409, {"error": "a job is already running; wait for it to finish"})
                         return
-                    fn = {"align": _run_align, "align_auto": _run_align_auto,
-                          "export": _run_export, "export_plan": _run_export_plan,
-                          "export_3d": _run_export_3d, "wall_report": _run_wall_report}[kind]
+                    fn = {
+                        "align": _run_align,
+                        "align_auto": _run_align_auto,
+                        "export": _run_export,
+                        "export_plan": _run_export_plan,
+                        "export_3d": _run_export_3d,
+                        "wall_report": _run_wall_report,
+                    }[kind]
                     try:
                         # The job runs in its own process so Cancel can stop it anywhere.
-                        threading.Thread(target=run_job_in_process,
-                                         args=(app, job_id, f"open_point_stitch.server:{fn.__name__}", body),
-                                         daemon=True).start()
+                        threading.Thread(
+                            target=run_job_in_process,
+                            args=(app, job_id, f"open_point_stitch.server:{fn.__name__}", body),
+                            daemon=True,
+                        ).start()
                     except Exception:
                         # Fail the job so no phantom "running" job remains.
                         app.jobs.fail(job_id, "could not start the job thread")
@@ -2672,7 +3143,7 @@ def make_handler(session: Session):
                     app = self._open_app()
                     if app is None:
                         return
-                    job_id = urllib.parse.unquote(path[len("/api/jobs/"):-len("/cancel")])
+                    job_id = urllib.parse.unquote(path[len("/api/jobs/") : -len("/cancel")])
                     if not app.jobs.request_cancel(job_id):
                         self._json(404, {"error": "no running job with that id"})
                         return
@@ -2690,17 +3161,25 @@ def make_handler(session: Session):
     return Handler
 
 
-def serve(projects_root: str, import_source: str, legacy_out_dir: str,
-         host: str = "0.0.0.0", port: int = 8080, pattern: str = "*.pts") -> None:
+def serve(
+    projects_root: str,
+    import_source: str,
+    legacy_out_dir: str,
+    host: str = "0.0.0.0",
+    port: int = 8080,
+    pattern: str = "*.pts",
+) -> None:
     info = build_info()
     log.info("open-point-stitcher %s, built %s, %s", info["version"], info["build_time"], info["mode"])
     session = Session(projects_root, import_source, legacy_out_dir, pattern)
     httpd = ThreadingHTTPServer((host, port), make_handler(session))
-    log.info("serving on http://%s:%d (open http://localhost:%d in a browser)",
-             host, port, port)
-    log.info("%d project(s) found in %s%s", len(project_mod.list_projects(projects_root)),
-             projects_root,
-             " (legacy placement.json available to import)" if session.legacy_status()["available"] else "")
+    log.info("serving on http://%s:%d (open http://localhost:%d in a browser)", host, port, port)
+    log.info(
+        "%d project(s) found in %s%s",
+        len(project_mod.list_projects(projects_root)),
+        projects_root,
+        " (legacy placement.json available to import)" if session.legacy_status()["available"] else "",
+    )
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
@@ -2711,24 +3190,29 @@ def serve(projects_root: str, import_source: str, legacy_out_dir: str,
 
 def main(argv=None) -> int:
     import argparse
+
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--scans", default="/scans",
-                    help="import SOURCE only - .pts files here are copied into a "
-                         "project's own scans-raw/ by Import, never read directly otherwise")
-    ap.add_argument("--out", default="/out",
-                    help="legacy single-folder placement.json location, kept only so an "
-                         "existing session's work can be imported into a project once "
-                         "(see /api/projects/legacy-import) - a project's real output lives "
-                         "inside its own folder under --projects, not here")
-    ap.add_argument("--projects", default="/projects",
-                    help="where project folders live")
+    ap.add_argument(
+        "--scans",
+        default="/scans",
+        help="import SOURCE only - .pts files here are copied into a "
+        "project's own scans-raw/ by Import, never read directly otherwise",
+    )
+    ap.add_argument(
+        "--out",
+        default="/out",
+        help="legacy single-folder placement.json location, kept only so an "
+        "existing session's work can be imported into a project once "
+        "(see /api/projects/legacy-import) - a project's real output lives "
+        "inside its own folder under --projects, not here",
+    )
+    ap.add_argument("--projects", default="/projects", help="where project folders live")
     ap.add_argument("--host", default="0.0.0.0")
     ap.add_argument("--port", type=int, default=8080)
     ap.add_argument("--pattern", default="*.pts")
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args(argv)
-    logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
-                        format="%(levelname)-7s %(message)s")
+    logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO, format="%(levelname)-7s %(message)s")
     serve(args.projects, args.scans, args.out, args.host, args.port, args.pattern)
     return 0
 

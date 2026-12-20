@@ -43,7 +43,7 @@ def test_result_is_never_tilted():
     rng = np.random.default_rng(2)
     for _ in range(10):
         src = rng.uniform(-5, 5, (3, 3))
-        tgt = rng.uniform(-5, 5, (3, 3))   # deliberately nonsense correspondences
+        tgt = rng.uniform(-5, 5, (3, 3))  # deliberately nonsense correspondences
         yaw, t = solve_yaw_translation(src, tgt)
         assert tilt_of(yaw_transform(yaw, t)) < 1e-9
 

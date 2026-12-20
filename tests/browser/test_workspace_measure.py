@@ -1,4 +1,5 @@
 """Browser tests: Measurements and landmarks that tie two scans together."""
+
 from __future__ import annotations
 
 import json
@@ -27,7 +28,9 @@ def test_a_landmark_named_in_two_scans_links_them_in_a_run(page, project_file):
         rect = page.locator("#cv").bounding_box()
         cx0, cy0 = rect["x"] + rect["width"] / 2, rect["y"] + rect["height"] / 2
         page.locator('#reviewBar [data-rvtool="box"]').click()
-        page.mouse.move(cx0 - 30, cy0 - 30); page.mouse.down(); page.mouse.move(cx0 + 30, cy0 + 30, steps=5)
+        page.mouse.move(cx0 - 30, cy0 - 30)
+        page.mouse.down()
+        page.mouse.move(cx0 + 30, cy0 + 30, steps=5)
         page.mouse.up()
         assert page.evaluate("() => review.sel.n") > 0, "the box selected nothing"
         page.locator("#rvLandmark").click()
@@ -65,7 +68,8 @@ def test_a_landmark_named_in_two_scans_links_them_in_a_run(page, project_file):
     _press_run(page)
     page.wait_for_function(
         "() => { const t = $('out').value; return t.includes('align done:') || t.includes('ALIGN FAILED'); }",
-        timeout=240_000)
+        timeout=240_000,
+    )
     log = page.locator("#out").input_value()
     assert "ALIGN FAILED" not in log, log[-600:]
     new = sorted(f for f in os.listdir(reports) if f.startswith("align_anchors_pairs") and f not in before)
@@ -112,7 +116,9 @@ def test_settle_to_measurements_moves_the_other_scan_until_the_tape_reads_true(p
     # One measurement and one shared wall leave a little turn free: some of the fix may come as a small turn of b
     # with the matching sideways shift that keeps the shared south wall in place.
     assert abs(got["after"] - 4.0) < 0.002 and abs(got["dy"]) < 0.005 and abs(got["yaw"]) < 0.0035, got
-    print(f"    layout read {got['before']:.3f} m, tape 4.000 m; settled to {got['after']:.4f} m by moving the other scan")
+    print(
+        f"    layout read {got['before']:.3f} m, tape 4.000 m; settled to {got['after']:.4f} m by moving the other scan"
+    )
 
 
 # Three made-up scans in one 4 m room (floor points, so each wall's face is sure). Each sees the west, south and east
@@ -133,8 +139,17 @@ _SETTLE_ROOM_JS = """
 
 
 def _settle_room(page, bad_m, body):
-    return page.evaluate("() => {" + _MADE_UP_SCAN_JS + "\n      const BAD_M = " + repr(bad_m) +
-                         ";\n      const body = () => {" + body + "};" + _SETTLE_ROOM_JS + "\n    }")
+    return page.evaluate(
+        "() => {"
+        + _MADE_UP_SCAN_JS
+        + "\n      const BAD_M = "
+        + repr(bad_m)
+        + ";\n      const body = () => {"
+        + body
+        + "};"
+        + _SETTLE_ROOM_JS
+        + "\n    }"
+    )
 
 
 def test_settle_ignores_a_wall_copy_that_disagrees_and_says_so(page):
@@ -142,17 +157,25 @@ def test_settle_ignores_a_wall_copy_that_disagrees_and_says_so(page):
     face that is not the wall). Without a robust loss that copy drags b (and c, which shares the wall) by centimetres.
     Settle re-weighs it away: no scan moves more than 5 mm, the copy is reported as ignored, and the status says so."""
     _goto(page)
-    got = _settle_room(page, 0.06, """
+    got = _settle_room(
+        page,
+        0.06,
+        """
         measurements = [{id: 'm', a: {scan: 'a', wall: [0, 0, 0, 4], at: [0, 2]}, b: {scan: 'c', wall: [4, 0, 4, 4], at: [4, 2]},
                          site_m: 4.0}];
         const joined = venueWalls().byMember.get('b#2').members.length;
         const r = settlePoses(null);
         const moved = [...r.poses].map(([s, p]) => [s.name, Math.hypot(p.x - s.x, p.y - s.y), Math.abs(p.yaw - s.yaw)]);
         settleToMeasurements();
-        return {joined, moved, dropped: r.dropped, said};""")
-    assert got["joined"] == 3, f"b's off copy should still be joined to the east wall, or there is nothing to test: {got}"
+        return {joined, moved, dropped: r.dropped, said};""",
+    )
+    assert got["joined"] == 3, (
+        f"b's off copy should still be joined to the east wall, or there is nothing to test: {got}"
+    )
     for name, d, yaw in got["moved"]:
-        assert d < 0.005 and yaw < 0.002, f"scan {name} moved {d * 1000:.1f} mm, {yaw:.4f} rad: the bad copy still pulls: {got}"
+        assert d < 0.005 and yaw < 0.002, (
+            f"scan {name} moved {d * 1000:.1f} mm, {yaw:.4f} rad: the bad copy still pulls: {got}"
+        )
     assert [(x["scan"], x["k"]) for x in got["dropped"]] == [("b", 2)] and 0.05 < got["dropped"][0]["off_m"] < 0.07, got
     assert any("ignored 1 wall copy that disagrees" in t and "B scan wall 3" in t for t in got["said"]), got["said"]
     print(f"    b's 6 cm-off copy ignored; scans moved at most {max(d for _, d, _ in got['moved']) * 1000:.1f} mm")
@@ -163,7 +186,10 @@ def test_settle_leaves_out_a_measurement_to_a_wall_seen_from_behind(page):
     other face) pulls nothing, and settle says why; one-scan entries stay out of the 'typically off' figure. The
     measurement it does use is reported with its before and after."""
     _goto(page)
-    got = _settle_room(page, 0, """
+    got = _settle_room(
+        page,
+        0,
+        """
         // a and b also see a wall 1 m beyond the east one. M2 runs from it back to b's east wall, whose face looks
         // into the room, away from M2's other end: the tape met the east wall's far face. M3 has both ends on a.
         S[0].walls.push(seg(5, 0, 5, 4)); S[1].walls.push(seg(5, 0, 5, 4)); _vwCache = null;
@@ -174,11 +200,14 @@ def test_settle_leaves_out_a_measurement_to_a_wall_seen_from_behind(page):
         const away = measureReading(measurements[1]).facesAway;
         const r = settlePoses(null);
         settleToMeasurements();
-        return {away, used: r.used, left: r.away, said};""")
+        return {away, used: r.used, left: r.away, said};""",
+    )
     assert got["away"], f"the fixture's second measurement should read a wall from behind: {got}"
     assert got["left"] == [1] and got["used"] == [0], got
     assert any("M2 left out" in t and "seen from behind" in t for t in got["said"]), got["said"]
-    assert any(t.startswith("settled to 1 measurement") and "typically 20 mm off before" in t for t in got["said"]), got["said"]
+    assert any(t.startswith("settled to 1 measurement") and "typically 20 mm off before" in t for t in got["said"]), (
+        got["said"]
+    )
     assert any(t.strip().startswith("M1 (4.020 m on site): -20 mm before") for t in got["said"]), got["said"]
     print("    the seen-from-behind measurement is left out and named; M1 reported before and after")
 
@@ -192,7 +221,10 @@ def test_a_measurements_two_ends_are_pinned_to_two_different_scans_and_tab_picks
     errors = _goto(page)
     page.locator('[data-view="plan"]').click()
     page.evaluate("() => fitAll()")
-    got = page.evaluate("""() => {""" + _MADE_UP_SCAN_JS + """
+    got = page.evaluate(
+        """() => {"""
+        + _MADE_UP_SCAN_JS
+        + """
       const keep = {S, measurements, tool, view, draw, appendStatus};
       const grid = (x0, x1, y0, y1, nx, ny) => { const p = []; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++)
         p.push([x0 + (x1 - x0) * (i + 0.5) / nx, y0 + (y1 - y0) * (j + 0.5) / ny]); return p; };
@@ -234,13 +266,20 @@ def test_a_measurements_two_ends_are_pinned_to_two_different_scans_and_tab_picks
         document.getElementById('measureTip').style.display = 'none';
         document.getElementById('measureForm').style.display = 'none';
       }
-    }""")
+    }"""
+    )
     assert got["px"] > 40, f"the 4 m room is only {got['px']:.0f} px across: too small to click its walls apart"
     assert got["first"] == "a", got
-    assert got["northVw"] and got["northMember"] is None and got["northRefused"], f"a same-scan second end was not refused: {got}"
-    assert got["southPins"] == "b" and got["southChoices"] == ["b"], f"the second end may pin to the first end's scan: {got}"
+    assert got["northVw"] and got["northMember"] is None and got["northRefused"], (
+        f"a same-scan second end was not refused: {got}"
+    )
+    assert got["southPins"] == "b" and got["southChoices"] == ["b"], (
+        f"the second end may pin to the first end's scan: {got}"
+    )
     assert got["second"] == "b" and got["form"] and "A scan" in got["between"] and "B scan" in got["between"], got
-    assert got["n"] == 2 and got["tab1"] != got["tab0"] and got["tab2"] == got["tab0"], f"Tab did not step the copy: {got}"
+    assert got["n"] == 2 and got["tab1"] != got["tab0"] and got["tab2"] == got["tab0"], (
+        f"Tab did not step the copy: {got}"
+    )
     assert got["tabPinned"] == got["tab0"], got
     assert not [e for e in errors if "favicon" not in e], errors
     # A saved same-scan measurement (from before the rule) stays, flagged, in the Measurements list.
@@ -254,7 +293,9 @@ def test_a_measurements_two_ends_are_pinned_to_two_different_scans_and_tab_picks
         _show_bottom_tab(page, "measurements")
         page.wait_for_selector("[data-measure-one-scan]", timeout=5000)
         assert "doesn't check placement" in page.locator("[data-measure-one-scan]").first.inner_text()
-    print(f"    same-scan second end refused; the shared wall pins to b; Tab stepped {got['tab0']} -> {got['tab1']} -> {got['tab2']}")
+    print(
+        f"    same-scan second end refused; the shared wall pins to b; Tab stepped {got['tab0']} -> {got['tab1']} -> {got['tab2']}"
+    )
 
 
 def test_a_site_measurement_is_clicked_on_two_walls_listed_and_saved(page, project_file):
@@ -291,16 +332,20 @@ def test_a_site_measurement_is_clicked_on_two_walls_listed_and_saved(page, proje
     page.fill("#msValue", "30' 1 1/4\"")
     page.press("#msValue", "Enter")
     assert page.evaluate("() => measurements.length") == 1, "Enter in the distance box added no measurement"
-    site, layout, diff = page.evaluate("() => { const m = measurements[0], r = measureReading(m); return [m.site_m, r.layout_m, r.diff_m]; }")
+    site, layout, diff = page.evaluate(
+        "() => { const m = measurements[0], r = measureReading(m); return [m.site_m, r.layout_m, r.diff_m]; }"
+    )
     assert abs(site - 9.17575) < 1e-4, f"30' 1 1/4\" read as {site} m"
     assert layout > 0.5 and abs(layout - site - diff) < 1e-9, (layout, site, diff)
     assert page.locator("#bottomTabs-tab-measurements").get_attribute("aria-selected") == "true"
     row = page.locator("[data-measure-row='0']").inner_text()
     assert "9.176 m" in row and f"{layout:.3f} m" in row, row
     assert page.evaluate("""() => ["361.25\\"", "30ft 1.25in", "9.17575 m", "9175.75 mm"]
-                             .every(t => Math.abs(parseSiteDistance(t, 'm') - 9.17575) < 1e-6)"""), "a distance format misread"
+                             .every(t => Math.abs(parseSiteDistance(t, 'm') - 9.17575) < 1e-6)"""), (
+        "a distance format misread"
+    )
     assert page.evaluate("() => parseSiteDistance('abc', 'm')") is None
-    page.keyboard.press("Escape")                                     # leave the tool, so Ctrl+Z reaches undo
+    page.keyboard.press("Escape")  # leave the tool, so Ctrl+Z reaches undo
     page.keyboard.press("Control+z")
     assert page.evaluate("() => measurements.length") == 0, "undo did not take the measurement back"
     page.keyboard.press("Control+Shift+z")
@@ -309,5 +354,7 @@ def test_a_site_measurement_is_clicked_on_two_walls_listed_and_saved(page, proje
     _goto(page)
     again = page.evaluate("() => measurements.length && measureReading(measurements[0]).layout_m")
     assert again and abs(again - layout) < 1e-6, f"after a reload the layout reads {again}, before {layout}"
-    assert abs(project_file.read()["measurements"][0]["site_m"] - 9.17575) < 1e-4, "the measurement is not in the project file"
+    assert abs(project_file.read()["measurements"][0]["site_m"] - 9.17575) < 1e-4, (
+        "the measurement is not in the project file"
+    )
     print(f"    on site 9.176 m, layout {layout:.3f} m ({diff * 1000:+.0f} mm), kept through undo, Save and a reload")

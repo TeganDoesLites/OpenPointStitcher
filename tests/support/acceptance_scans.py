@@ -1,4 +1,5 @@
 """The generated scans with known ground truth, and the check of a merged file read back from disk."""
+
 import glob
 import os
 

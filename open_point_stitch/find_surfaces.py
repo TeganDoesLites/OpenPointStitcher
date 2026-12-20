@@ -24,17 +24,17 @@ log = logging.getLogger(__name__)
 class Surface:
     """One planar surface, in a scan's own levelled local frame."""
 
-    normal: np.ndarray       # unit 3D normal
-    offset: float            # plane: normal . xyz = offset
-    centroid: np.ndarray     # 3D centroid of the inliers
-    support: int             # inlier point count
-    area: float              # footprint area, m^2
-    extent_u: float          # in-plane bounding size, long axis
-    extent_v: float          # in-plane bounding size, short axis
-    corners: int             # vertex count of the simplified footprint outline
-    hue: float               # circular mean hue, degrees 0-360 (nan if too grey)
-    saturation: float        # mean saturation, 0-1
-    value: float             # mean brightness, 0-1
+    normal: np.ndarray  # unit 3D normal
+    offset: float  # plane: normal . xyz = offset
+    centroid: np.ndarray  # 3D centroid of the inliers
+    support: int  # inlier point count
+    area: float  # footprint area, m^2
+    extent_u: float  # in-plane bounding size, long axis
+    extent_v: float  # in-plane bounding size, short axis
+    corners: int  # vertex count of the simplified footprint outline
+    hue: float  # circular mean hue, degrees 0-360 (nan if too grey)
+    saturation: float  # mean saturation, 0-1
+    value: float  # mean brightness, 0-1
     u_axis: np.ndarray = field(default_factory=lambda: np.array([1.0, 0.0, 0.0]))
     v_axis: np.ndarray = field(default_factory=lambda: np.array([0.0, 1.0, 0.0]))
     index: int = -1
@@ -60,18 +60,20 @@ class Surface:
     def describe(self) -> str:
         ang = self.tilt_deg
         hue_s = f"{self.hue:.0f}deg" if not np.isnan(self.hue) else "grey"
-        return (f"S{self.index}: tilt {ang:5.1f} deg off horizontal, "
-                f"{self.extent_u:4.1f} x {self.extent_v:4.1f} m ({self.corners} corners), "
-                f"hue {hue_s} sat {self.saturation:.2f}, {self.support:6,d} pts")
+        return (
+            f"S{self.index}: tilt {ang:5.1f} deg off horizontal, "
+            f"{self.extent_u:4.1f} x {self.extent_v:4.1f} m ({self.corners} corners), "
+            f"hue {hue_s} sat {self.saturation:.2f}, {self.support:6,d} pts"
+        )
 
 
 @dataclass
 class Neighbor:
-    other: int          # index of the friend surface
-    angle_deg: float     # angle between the two normals, 0-180
-    distance_m: float    # centroid-to-centroid distance
-    size_ratio: float    # this surface's area / the friend's area
-    adjacent: bool       # footprints come within touching distance in 3D
+    other: int  # index of the friend surface
+    angle_deg: float  # angle between the two normals, 0-180
+    distance_m: float  # centroid-to-centroid distance
+    size_ratio: float  # this surface's area / the friend's area
+    adjacent: bool  # footprints come within touching distance in 3D
 
 
 def _rgb_to_hsv(rgb: np.ndarray) -> tuple[float, float, float]:
@@ -124,7 +126,7 @@ def segment_surfaces(
     if level_rotation is not None:
         work_pts = work_pts @ level_rotation.T
     work_nz = None
-    if find_behind_curtains and pcd.has_normals():    # the |z| of each normal, for find_true_wall
+    if find_behind_curtains and pcd.has_normals():  # the |z| of each normal, for find_true_wall
         nrm = np.asarray(pcd.normals)
         work_nz = np.abs((nrm @ level_rotation.T)[:, 2] if level_rotation is not None else nrm[:, 2])
     has_color = pcd.has_colors()
@@ -146,7 +148,7 @@ def segment_surfaces(
         normal = plane[:3]
         offset = -plane[3]
         moved_back = False
-        if work_nz is not None and abs(normal[2]) < 0.30:    # an upright surface may be a curtain
+        if work_nz is not None and abs(normal[2]) < 0.30:  # an upright surface may be a curtain
             n2 = normal[:2] / np.linalg.norm(normal[:2])
             tw = find_true_wall(work_pts, work_nz, n2, float(pts[:, :2].mean(axis=0) @ n2), pts)
             if tw is not None:
@@ -156,10 +158,11 @@ def segment_surfaces(
 
         # In-plane axes from PCA, not an arbitrary cross product, because footprint() is not rotation-invariant.
         centroid = pts.mean(axis=0)
-        if moved_back:                                       # the surface's centre goes onto the real wall too
+        if moved_back:  # the surface's centre goes onto the real wall too
             centroid = centroid + (offset - float(normal @ centroid)) * normal
         arbitrary = np.array([1.0, 0.0, 0.0]) if abs(normal[0]) < 0.9 else np.array([0.0, 1.0, 0.0])
-        u0 = np.cross(normal, arbitrary); u0 /= np.linalg.norm(u0)
+        u0 = np.cross(normal, arbitrary)
+        u0 /= np.linalg.norm(u0)
         v0 = np.cross(normal, u0)
         flat = np.column_stack([(pts - centroid) @ u0, (pts - centroid) @ v0])
         _, _, vh = np.linalg.svd(flat - flat.mean(axis=0), full_matrices=False)
@@ -183,14 +186,24 @@ def segment_surfaces(
         u_spread = float(np.abs(uv[:, 0]).max()) if uv.size else 0.0
         v_spread = float(np.abs(uv[:, 1]).max()) if uv.size else 0.0
         u_axis, v_axis = (u, v) if u_spread >= v_spread else (v, u)
-        surfaces.append(Surface(
-            normal=normal, offset=float(offset), centroid=centroid,
-            support=int(inlier_idx.size), area=float(area),
-            extent_u=float(ext[0]), extent_v=float(ext[1]),
-            corners=len(poly), hue=hue, saturation=sat, value=val,
-            u_axis=u_axis, v_axis=v_axis,
-            index=len(surfaces),
-        ))
+        surfaces.append(
+            Surface(
+                normal=normal,
+                offset=float(offset),
+                centroid=centroid,
+                support=int(inlier_idx.size),
+                area=float(area),
+                extent_u=float(ext[0]),
+                extent_v=float(ext[1]),
+                corners=len(poly),
+                hue=hue,
+                saturation=sat,
+                value=val,
+                u_axis=u_axis,
+                v_axis=v_axis,
+                index=len(surfaces),
+            )
+        )
         remaining = np.setdiff1d(remaining, inlier_idx, assume_unique=True)
 
     surfaces.sort(key=lambda s: -s.support)
@@ -199,8 +212,7 @@ def segment_surfaces(
     return surfaces, remaining
 
 
-def build_neighbor_graph(surfaces: list[Surface], k: int = 6,
-                         adjacency_gap_m: float = 0.5) -> None:
+def build_neighbor_graph(surfaces: list[Surface], k: int = 6, adjacency_gap_m: float = 0.5) -> None:
     """For each surface, its k nearest others by centroid distance. A plane plus its neighbours (angle, distance,
     relative size, whether they touch) is close to unique."""
     n = len(surfaces)
@@ -221,19 +233,19 @@ def build_neighbor_graph(surfaces: list[Surface], k: int = 6,
             ratio = s.area / other.area if other.area > 1e-6 else 0.0
             # cheap stand-in for a true nearest-edge test
             close = float(d[j]) < (s.extent_u + other.extent_u) / 2 + adjacency_gap_m
-            s.neighbors.append(Neighbor(other=other.index, angle_deg=ang,
-                                        distance_m=float(d[j]), size_ratio=ratio,
-                                        adjacent=close))
+            s.neighbors.append(
+                Neighbor(other=other.index, angle_deg=ang, distance_m=float(d[j]), size_ratio=ratio, adjacent=close)
+            )
 
 
 @dataclass
 class SurfaceMatch:
     src: int
     tgt: int
-    score: float             # 0-1, size+shape+colour+neighbour combined
+    score: float  # 0-1, size+shape+colour+neighbour combined
     size_score: float
     shape_score: float
-    colour_score: float | None   # None when neither surface had a usable colour
+    colour_score: float | None  # None when neither surface had a usable colour
     neighbor_score: float
 
 
@@ -254,9 +266,14 @@ def _pair_score(s: Surface, t: Surface, angle_deg: float) -> tuple[float, float,
 
 
 def match_surfaces(
-    src_surfaces: list[Surface], tgt_surfaces: list[Surface],
-    seed_transform: np.ndarray, position_bound_m: float, angle_bound_deg: float = 30.0,
-    min_score: float = 0.35, min_shape_score: float = 0.25, min_neighbor_score: float = 0.25,
+    src_surfaces: list[Surface],
+    tgt_surfaces: list[Surface],
+    seed_transform: np.ndarray,
+    position_bound_m: float,
+    angle_bound_deg: float = 30.0,
+    min_score: float = 0.35,
+    min_shape_score: float = 0.25,
+    min_neighbor_score: float = 0.25,
 ) -> tuple[list[SurfaceMatch], list[int], list[int]]:
     """Shortlist and score surface correspondences in the seeded frame. position_bound_m must not be
     cfg.local_only_bound_m; the min_*_score arguments are hard gates.
@@ -291,7 +308,8 @@ def match_surfaces(
     for base, i, j, size_score, shape_score, colour_score in candidates:
         if i in used_src or j in used_tgt:
             continue
-        used_src.add(i); used_tgt.add(j)
+        used_src.add(i)
+        used_tgt.add(j)
         provisional.append((i, j, base, size_score, shape_score, colour_score))
 
     # Neighbour agreement, second pass: a matched pair's own confidence rises
@@ -304,19 +322,25 @@ def match_surfaces(
         s, tt = src_by_i[i], tgt_by_j[j]
         s_friend_matches = {n.other for n in s.neighbors}
         t_friend_set = {n.other for n in tt.neighbors}
-        agree = sum(1 for (mi, mj) in matched_pairs
-                    if mi in s_friend_matches and mj in t_friend_set)
+        agree = sum(1 for (mi, mj) in matched_pairs if mi in s_friend_matches and mj in t_friend_set)
         possible = max(1, min(len(s.neighbors), len(tt.neighbors)))
         neighbor_score = min(1.0, agree / possible)
         colour_term = 0.0 if colour_score is None else colour_score
         colour_weight = 0.0 if colour_score is None else 0.15
-        combined = ((1 - 0.20 - colour_weight) * base + 0.20 * neighbor_score
-                    + colour_weight * colour_term)
+        combined = (1 - 0.20 - colour_weight) * base + 0.20 * neighbor_score + colour_weight * colour_term
         if combined < min_score or neighbor_score < min_neighbor_score:
             continue
-        matches.append(SurfaceMatch(src=i, tgt=j, score=combined, size_score=size_score,
-                                    shape_score=shape_score, colour_score=colour_score,
-                                    neighbor_score=neighbor_score))
+        matches.append(
+            SurfaceMatch(
+                src=i,
+                tgt=j,
+                score=combined,
+                size_score=size_score,
+                shape_score=shape_score,
+                colour_score=colour_score,
+                neighbor_score=neighbor_score,
+            )
+        )
 
     matched_src = {m.src for m in matches}
     matched_tgt = {m.tgt for m in matches}
@@ -329,32 +353,44 @@ def match_surfaces(
 class ScanFeatures:
     """One scan's surfaces plus neighbour graph in its raw local frame, computed once. corners is filled in by
     find_corners.build_scan_corners; do not import that here."""
+
     surfaces: list[Surface]
     residual_idx: np.ndarray
     corners: list = field(default_factory=list)
-    edges: list = field(default_factory=list)   # find_corners.build_scan_edges
-    openings: list = field(default_factory=list)   # find_openings.build_scan_openings
-    landmarks: list = field(default_factory=list)   # find_landmarks.build_scan_landmarks
+    edges: list = field(default_factory=list)  # find_corners.build_scan_edges
+    openings: list = field(default_factory=list)  # find_openings.build_scan_openings
+    landmarks: list = field(default_factory=list)  # find_landmarks.build_scan_landmarks
 
 
 def extract_scan_features(
     pcd: o3d.geometry.PointCloud,
-    max_surfaces: int = 40, distance_threshold: float = 0.03,
-    min_support: int = 300, min_extent: float = 0.4, seed: int = 42,
+    max_surfaces: int = 40,
+    distance_threshold: float = 0.03,
+    min_support: int = 300,
+    min_extent: float = 0.4,
+    seed: int = 42,
 ) -> ScanFeatures:
     """The per-scan pre-pass: every planar surface (walls, ceiling, floor, anything else) once, in the raw local
     frame with no levelling applied."""
     surfaces, residual_idx = segment_surfaces(
-        pcd, level_rotation=None, max_surfaces=max_surfaces,
-        distance_threshold=distance_threshold, min_support=min_support,
-        min_extent=min_extent, seed=seed)
+        pcd,
+        level_rotation=None,
+        max_surfaces=max_surfaces,
+        distance_threshold=distance_threshold,
+        min_support=min_support,
+        min_extent=min_extent,
+        seed=seed,
+    )
     build_neighbor_graph(surfaces)
     return ScanFeatures(surfaces=surfaces, residual_idx=residual_idx)
 
 
 def feature_pair_score(
-    src: ScanFeatures, tgt: ScanFeatures, seed_transform: np.ndarray,
-    position_bound_m: float, angle_bound_deg: float = 30.0,
+    src: ScanFeatures,
+    tgt: ScanFeatures,
+    seed_transform: np.ndarray,
+    position_bound_m: float,
+    angle_bound_deg: float = 30.0,
 ) -> tuple[float, int, list[SurfaceMatch]]:
     """How much of what two scans see is the same static structure, by matched surfaces. Use
     cfg.adjacency_feature_position_bound_m for position_bound_m, never local_only_bound_m.
@@ -362,16 +398,18 @@ def feature_pair_score(
     if not src.surfaces or not tgt.surfaces:
         return 0.0, 0, []
     matches, _unmatched_src, _unmatched_tgt = match_surfaces(
-        src.surfaces, tgt.surfaces, seed_transform,
-        position_bound_m=position_bound_m, angle_bound_deg=angle_bound_deg)
+        src.surfaces, tgt.surfaces, seed_transform, position_bound_m=position_bound_m, angle_bound_deg=angle_bound_deg
+    )
     denom = min(len(src.surfaces), len(tgt.surfaces))
     frac = (sum(m.score for m in matches) / denom) if denom else 0.0
     return frac, len(matches), matches
 
 
 def solve_pose_from_surfaces(
-    src_surfaces: list[Surface], tgt_surfaces: list[Surface],
-    matches: list[SurfaceMatch], min_matches: int = 3,
+    src_surfaces: list[Surface],
+    tgt_surfaces: list[Surface],
+    matches: list[SurfaceMatch],
+    min_matches: int = 3,
 ) -> np.ndarray | None:
     """Solve a 4-DOF (yaw + translation) transform from matched surfaces of any orientation. None with too few
     matches or a degenerate set (e.g. floor only)."""
@@ -386,7 +424,9 @@ def solve_pose_from_surfaces(
         n_s_xy = s.normal[:2]
         # Normal sign is arbitrary; resolve it from the seed.
         n_t = t.normal if float(s.normal @ t.normal) >= 0 else -t.normal
-        us.append(n_s_xy); vs.append(n_t[:2]); ws.append(m.score)
+        us.append(n_s_xy)
+        vs.append(n_t[:2])
+        ws.append(m.score)
     us, vs, ws = np.array(us), np.array(vs), np.array(ws)
     horiz = np.linalg.norm(us, axis=1) * np.linalg.norm(vs, axis=1)
     ws = ws * horiz  # a near-horizontal surface's normal cannot pin yaw - let it vote near zero, not equally
@@ -403,7 +443,9 @@ def solve_pose_from_surfaces(
         s, t = src_by_i[m.src], tgt_by_j[m.tgt]
         n_t = t.normal if float(s.normal @ t.normal) >= 0 else -t.normal
         o_t = t.offset if float(s.normal @ t.normal) >= 0 else -t.offset
-        A.append(n_t); rhs.append(o_t - s.offset); w_rows.append(m.score)
+        A.append(n_t)
+        rhs.append(o_t - s.offset)
+        w_rows.append(m.score)
     A, rhs, w_rows = np.array(A), np.array(rhs), np.array(w_rows)
     Aw = A * w_rows[:, None]
     if np.linalg.matrix_rank(Aw) < 3:

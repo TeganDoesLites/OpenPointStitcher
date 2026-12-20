@@ -1,9 +1,10 @@
 """Browser tests: Moving and undoing by hand, and the key bindings."""
+
 from __future__ import annotations
 
 import math
 
-from helpers import (_click_empty_props_area, _goto, _pose, _select_scan_row)
+from helpers import _click_empty_props_area, _goto, _pose, _select_scan_row
 
 
 def _world_centre(page, scan_i):
@@ -77,7 +78,7 @@ def test_undo_after_nudges(page):
         "Undo is still enabled after the single coalesced entry was undone - "
         "something pushed more than one entry for this nudge session"
     )
-    print(f"    20 nudges moved x by {moved['x']-before['x']:.4f}m; undo returned to exactly {before['x']:.4f}m")
+    print(f"    20 nudges moved x by {moved['x'] - before['x']:.4f}m; undo returned to exactly {before['x']:.4f}m")
 
 
 def test_multiselect_move_same_delta(page):
@@ -114,17 +115,19 @@ def test_plain_arrows_move_xy(page):
     _press(page, "ArrowRight", 5)
     after_right = _pose(page, scan_i)
     assert abs((after_right["x"] - before["x"]) - 5 * step) < 1e-6, (
-        f"5x ArrowRight moved x by {after_right['x']-before['x']!r}, expected exactly 5*{step!r}"
+        f"5x ArrowRight moved x by {after_right['x'] - before['x']!r}, expected exactly 5*{step!r}"
     )
     assert after_right["y"] == before["y"], "ArrowRight changed y too"
 
     _press(page, "ArrowUp", 3)
     after_up = _pose(page, scan_i)
     assert abs((after_up["y"] - after_right["y"]) - 3 * step) < 1e-6, (
-        f"3x ArrowUp moved y by {after_up['y']-after_right['y']!r}, expected exactly 3*{step!r}"
+        f"3x ArrowUp moved y by {after_up['y'] - after_right['y']!r}, expected exactly 3*{step!r}"
     )
-    print(f"    step={step:.4f}m: 5xRight -> dx={after_right['x']-before['x']:.4f}m, "
-          f"3xUp -> dy={after_up['y']-after_right['y']:.4f}m")
+    print(
+        f"    step={step:.4f}m: 5xRight -> dx={after_right['x'] - before['x']:.4f}m, "
+        f"3xUp -> dy={after_up['y'] - after_right['y']:.4f}m"
+    )
 
 
 def test_ctrl_arrows_yaw_and_height(page):
@@ -137,21 +140,27 @@ def test_ctrl_arrows_yaw_and_height(page):
     _press(page, "Control+ArrowRight", 3)
     after_yaw = _pose(page, scan_i)
     got_deg = _turned_deg(before, after_yaw, "yaw")
-    assert abs(got_deg - 3 * rot_deg) < 1e-6, f"3x Ctrl+ArrowRight turned yaw by {got_deg!r} deg, expected 3*{rot_deg!r}"
+    assert abs(got_deg - 3 * rot_deg) < 1e-6, (
+        f"3x Ctrl+ArrowRight turned yaw by {got_deg!r} deg, expected 3*{rot_deg!r}"
+    )
     _assert_pivot_held(page, scan_i, centre_before, "Ctrl+ArrowRight (yaw)")
 
     _press(page, "Control+ArrowUp", 2)
     after_z = _pose(page, scan_i)
     assert abs((after_z["dz"] - after_yaw["dz"]) - 2 * step) < 1e-6, (
-        f"2x Ctrl+ArrowUp moved height by {after_z['dz']-after_yaw['dz']!r}, expected exactly 2*{step!r}"
+        f"2x Ctrl+ArrowUp moved height by {after_z['dz'] - after_yaw['dz']!r}, expected exactly 2*{step!r}"
     )
 
     _press(page, "Control+ArrowLeft", 4)
     got_deg2 = _turned_deg(after_z, _pose(page, scan_i), "yaw")
-    assert abs(got_deg2 - (-4 * rot_deg)) < 1e-6, f"4x Ctrl+ArrowLeft turned yaw by {got_deg2!r} deg, expected -4*{rot_deg!r}"
-    print(f"    turn step={rot_deg}deg, keyboard step={step:.4f}m: "
-          f"3xCtrl+Right -> {got_deg:.3f}deg, 2xCtrl+Up -> dz={after_z['dz']-after_yaw['dz']:.4f}m, "
-          f"4xCtrl+Left -> {got_deg2:.3f}deg")
+    assert abs(got_deg2 - (-4 * rot_deg)) < 1e-6, (
+        f"4x Ctrl+ArrowLeft turned yaw by {got_deg2!r} deg, expected -4*{rot_deg!r}"
+    )
+    print(
+        f"    turn step={rot_deg}deg, keyboard step={step:.4f}m: "
+        f"3xCtrl+Right -> {got_deg:.3f}deg, 2xCtrl+Up -> dz={after_z['dz'] - after_yaw['dz']:.4f}m, "
+        f"4xCtrl+Left -> {got_deg2:.3f}deg"
+    )
 
 
 def test_alt_arrows_tilt_pitch_and_roll(page):
@@ -180,8 +189,10 @@ def test_alt_arrows_tilt_pitch_and_roll(page):
     )
     assert after_roll["pitch"] == after_pitch["pitch"], "Alt+ArrowRight (roll) changed pitch too"
     _assert_pivot_held(page, scan_i, centre_before, "Alt+ArrowRight (roll)")
-    print(f"    turn step={rot_deg}deg: 4xAlt+Up -> pitch={got_pitch_deg:.3f}deg, "
-          f"2xAlt+Right -> roll={got_roll_deg:.3f}deg, pivot held at {centre_before}")
+    print(
+        f"    turn step={rot_deg}deg: 4xAlt+Up -> pitch={got_pitch_deg:.3f}deg, "
+        f"2xAlt+Right -> roll={got_roll_deg:.3f}deg, pivot held at {centre_before}"
+    )
 
 
 def test_a_and_s_cycle_scan_list_not_wasd_move(page):
@@ -194,8 +205,7 @@ def test_a_and_s_cycle_scan_list_not_wasd_move(page):
     start_i, after_s, after_a = _s_then_a(page)
     assert after_s != start_i, "'s' did not change the selection at all"
     assert after_a == start_i, (
-        f"'a' should undo the 's' move (previous in the list); started at {start_i}, "
-        f"after s+a landed at {after_a}"
+        f"'a' should undo the 's' move (previous in the list); started at {start_i}, after s+a landed at {after_a}"
     )
 
     # The old scheme: W/D moved x/y. They must do NOTHING now.
@@ -204,9 +214,7 @@ def test_a_and_s_cycle_scan_list_not_wasd_move(page):
     page.keyboard.press("w")
     page.keyboard.press("d")
     after = _pose(page, scan_i)
-    assert after == before, (
-        f"W/D moved the scan ({before} -> {after}) - they must be fully unbound"
-    )
+    assert after == before, f"W/D moved the scan ({before} -> {after}) - they must be fully unbound"
     print(f"    s: {start_i}->{after_s}, a: {after_s}->{after_a} (back to start), w/d confirmed no-ops")
 
 

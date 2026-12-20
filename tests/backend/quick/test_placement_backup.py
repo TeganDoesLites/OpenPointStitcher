@@ -7,8 +7,12 @@ import json
 import os
 import tempfile
 
-from open_point_stitch.server import (_backup_file_path, _list_backups, _placement_path,  # noqa: E402
-                                 _write_placement)
+from open_point_stitch.server import (
+    _backup_file_path,
+    _list_backups,
+    _placement_path,  # noqa: E402
+    _write_placement,
+)
 
 
 def _backups(out_dir):
@@ -46,8 +50,7 @@ def test_clear_links_style_write_is_backed_up_too():
     another Save (this time with anchors: []) - it must get exactly the
     same protection as everything else that overwrites the file."""
     with tempfile.TemporaryDirectory() as d:
-        with_anchors = {"schema": "x", "scans": [{"name": "a"}],
-                        "anchors": [{"id": "anchor-1", "members": []}]}
+        with_anchors = {"schema": "x", "scans": [{"name": "a"}], "anchors": [{"id": "anchor-1", "members": []}]}
         cleared = {"schema": "x", "scans": [{"name": "a"}], "anchors": []}
         _write_placement(d, with_anchors)
         _write_placement(d, cleared)
@@ -109,14 +112,20 @@ def test_a_backup_id_can_never_reach_outside_the_project():
     with tempfile.TemporaryDirectory() as d:
         _write_placement(d, {"schema": "x"})
         _write_placement(d, {"schema": "y"})
-        for bad in ["../placement.json", "backups/../../x.json", "placement.json",
-                    "..\\placement.backup-20260901T120000.000Z.json", "/etc/passwd"]:
+        for bad in [
+            "../placement.json",
+            "backups/../../x.json",
+            "placement.json",
+            "..\\placement.backup-20260901T120000.000Z.json",
+            "/etc/passwd",
+        ]:
             assert _backup_file_path(d, bad) is None, bad
 
 
 def test_a_save_keeps_the_projects_settings_and_last_run():
     """The page never sends settings or last_run; a Save must keep both."""
     from open_point_stitch.server import _write_whole_placement
+
     with tempfile.TemporaryDirectory() as d:
         _write_placement(d, {"schema": "x", "scans": [], "settings": {"gpu": False}, "last_run": {"kind": "align"}})
         _write_whole_placement(d, {"schema": "x", "scans": [{"name": "a"}]})
@@ -137,7 +146,7 @@ def _plant_old_versions(d, n):
 def test_a_save_tidies_old_versions_unless_the_setting_is_off():
     """The automatic tidy after a save."""
     with tempfile.TemporaryDirectory() as d:
-        _plant_old_versions(d, 4)                                   # one old day: keep 1
+        _plant_old_versions(d, 4)  # one old day: keep 1
         _write_placement(d, {"schema": "x", "settings": {"backup_auto_tidy": False}, "scans": [{"x_m": 1}]})
         _write_placement(d, {"schema": "x", "settings": {"backup_auto_tidy": False}, "scans": [{"x_m": 2}]})
         assert len(_backups(d)) == 5, "tidy ran with the setting off"
@@ -150,9 +159,17 @@ def test_region_coordinates_are_rounded_on_disk_and_scan_poses_are_not():
     """Link and exclusion coordinates are rounded, keeping the file small."""
     with tempfile.TemporaryDirectory() as d:
         pt = [1.234567891234, -2.000049999, 0.333333333333]
-        data = {"schema": "x", "scans": [{"name": "a", "x_m": 1.23456789, "level_rotation": [[0.123456789, 0, 0]]}],
-                "anchors": [{"id": "a1", "members": [{"scan": "a", "points": [pt, pt], "centroid": pt, "extent": pt, "n_points": 2}]}],
-                "exclusions": [{"id": "e1", "scan": "a", "points": [pt], "centroid": pt, "extent": pt, "n_points": 1}]}
+        data = {
+            "schema": "x",
+            "scans": [{"name": "a", "x_m": 1.23456789, "level_rotation": [[0.123456789, 0, 0]]}],
+            "anchors": [
+                {
+                    "id": "a1",
+                    "members": [{"scan": "a", "points": [pt, pt], "centroid": pt, "extent": pt, "n_points": 2}],
+                }
+            ],
+            "exclusions": [{"id": "e1", "scan": "a", "points": [pt], "centroid": pt, "extent": pt, "n_points": 1}],
+        }
         _write_placement(d, data)
         with open(_placement_path(d)) as fh:
             text = fh.read()

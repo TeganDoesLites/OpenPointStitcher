@@ -64,8 +64,9 @@ def run_pairwise(
     reset_gpu_stop()
     use_gpu_pipeline = cfg.use_gpu_pipeline and prepared_gpu is not None
     if cfg.use_gpu_pipeline and prepared_gpu is None:
-        log.warning("cfg.use_gpu_pipeline is on but no prepared_gpu was "
-                    "supplied - falling back to the CPU path for every pair")
+        log.warning(
+            "cfg.use_gpu_pipeline is on but no prepared_gpu was supplied - falling back to the CPU path for every pair"
+        )
 
     # Read by stage_cb (below) from whichever thread is currently mid-pair;
     # only ever written from the loops at the bottom of this function.
@@ -80,8 +81,10 @@ def run_pairwise(
     def make_stage_cb(desc: str):
         if progress_cb is None:
             return None
+
         def stage_cb(stage: str) -> None:
             progress_cb(done_count, len(pairs), f"{desc}: {stage}")
+
         return stage_cb
 
     budget_s = float(getattr(cfg, "pair_time_budget_s", 0) or 0)
@@ -90,10 +93,15 @@ def run_pairwise(
         t_pair = time.time()
         result = _work(pair)
         took = time.time() - t_pair
-        result.elapsed_s = round(took, 1)            # the per-pair time report reads this
+        result.elapsed_s = round(took, 1)  # the per-pair time report reads this
         if budget_s > 0 and took > budget_s:
-            log.warning("pair %s <-> %s took %.0f s, over the %.0f s budget (pair_time_budget_s)",
-                        prepared[pair[0]].name, prepared[pair[1]].name, took, budget_s)
+            log.warning(
+                "pair %s <-> %s took %.0f s, over the %.0f s budget (pair_time_budget_s)",
+                prepared[pair[0]].name,
+                prepared[pair[1]].name,
+                took,
+                budget_s,
+            )
         return result
 
     def _work(pair: tuple[int, int]) -> PairResult:
@@ -105,29 +113,58 @@ def run_pairwise(
         rev = seed_key(b.name, a.name)
         init = seeds.get(key)
         if init is None and rev in seeds:
-            init = np.linalg.inv(seeds[rev])          # seeded the other way round
+            init = np.linalg.inv(seeds[rev])  # seeded the other way round
         if init is not None:
-            return register_pair(a, b, cfg, init=init, seeded_from="manual",
-                                 src_scan=full_res_pair(a), tgt_scan=full_res_pair(b),
-                                 local_only=seeded_local_only,
-                                 src_features=feature_pair(a), tgt_features=feature_pair(b),
-                                 progress_cb=stage_cb)
+            return register_pair(
+                a,
+                b,
+                cfg,
+                init=init,
+                seeded_from="manual",
+                src_scan=full_res_pair(a),
+                tgt_scan=full_res_pair(b),
+                local_only=seeded_local_only,
+                src_features=feature_pair(a),
+                tgt_features=feature_pair(b),
+                progress_cb=stage_cb,
+            )
 
         # No seed: register the smaller cloud into the larger one.
         if use_gpu_pipeline:
             from .align_gpu import register_pair_cuda_gated
+
             if a.n_down <= b.n_down:
-                return register_pair_cuda_gated(a, b, prepared_gpu[i], prepared_gpu[j], cfg,
-                                                src_scan=full_res_pair(a), tgt_scan=full_res_pair(b))
-            return _invert(register_pair_cuda_gated(b, a, prepared_gpu[j], prepared_gpu[i], cfg,
-                                                    src_scan=full_res_pair(b), tgt_scan=full_res_pair(a)))
+                return register_pair_cuda_gated(
+                    a, b, prepared_gpu[i], prepared_gpu[j], cfg, src_scan=full_res_pair(a), tgt_scan=full_res_pair(b)
+                )
+            return _invert(
+                register_pair_cuda_gated(
+                    b, a, prepared_gpu[j], prepared_gpu[i], cfg, src_scan=full_res_pair(b), tgt_scan=full_res_pair(a)
+                )
+            )
         if a.n_down <= b.n_down:
-            return register_pair(a, b, cfg, src_scan=full_res_pair(a), tgt_scan=full_res_pair(b),
-                                 src_features=feature_pair(a), tgt_features=feature_pair(b),
-                                 progress_cb=stage_cb)
-        return _invert(register_pair(b, a, cfg, src_scan=full_res_pair(b), tgt_scan=full_res_pair(a),
-                                     src_features=feature_pair(b), tgt_features=feature_pair(a),
-                                     progress_cb=stage_cb))
+            return register_pair(
+                a,
+                b,
+                cfg,
+                src_scan=full_res_pair(a),
+                tgt_scan=full_res_pair(b),
+                src_features=feature_pair(a),
+                tgt_features=feature_pair(b),
+                progress_cb=stage_cb,
+            )
+        return _invert(
+            register_pair(
+                b,
+                a,
+                cfg,
+                src_scan=full_res_pair(b),
+                tgt_scan=full_res_pair(a),
+                src_features=feature_pair(b),
+                tgt_features=feature_pair(a),
+                progress_cb=stage_cb,
+            )
+        )
 
     results: list[PairResult] = []
     if cfg.concurrency <= 1:
@@ -157,8 +194,12 @@ def run_pairwise(
                 if should_cancel and should_cancel():
                     # cancel_futures=True so the whole pool drains
                     pool.shutdown(wait=False, cancel_futures=True)
-                    log.info("cancelled after %d/%d pair(s) finished - discarding unstarted "
-                             "pairs, waiting only on whatever is already running", done, len(pairs))
+                    log.info(
+                        "cancelled after %d/%d pair(s) finished - discarding unstarted "
+                        "pairs, waiting only on whatever is already running",
+                        done,
+                        len(pairs),
+                    )
                     break
 
     results.sort(key=lambda r: (min(r.source, r.target), max(r.source, r.target)))
@@ -178,11 +219,13 @@ def pair_time_summary(results: list[PairResult], budget_s: float) -> dict:
     """The per-pair time report: total, slowest pairs, and those over budget."""
     timed = [r for r in results if getattr(r, "elapsed_s", None) is not None]
     timed.sort(key=lambda r: r.elapsed_s, reverse=True)
-    return {"budget_s": budget_s, "n_pairs": len(timed),
-            "total_s": round(sum(r.elapsed_s for r in timed), 1),
-            "slowest": [{"pair": f"{r.source_name} <-> {r.target_name}", "elapsed_s": r.elapsed_s}
-                        for r in timed[:5]],
-            "over_budget": slow_pairs(results, budget_s)}
+    return {
+        "budget_s": budget_s,
+        "n_pairs": len(timed),
+        "total_s": round(sum(r.elapsed_s for r in timed), 1),
+        "slowest": [{"pair": f"{r.source_name} <-> {r.target_name}", "elapsed_s": r.elapsed_s} for r in timed[:5]],
+        "over_budget": slow_pairs(results, budget_s),
+    }
 
 
 def screen_candidate_pairs(
@@ -201,8 +244,9 @@ def screen_candidate_pairs(
     n_scans = len({s for p in todo for s in p})
     info = {"used": False, "k": k, "n_before": len(pairs), "n_after": len(pairs), "elapsed_s": 0.0, "pairs": []}
     if k <= 0 or not todo or max((sum(1 for p in todo if s in p) for s in range(len(prepared))), default=0) <= k:
-        return list(pairs), info                      # every scan has k or fewer partners: nothing to drop
+        return list(pairs), info  # every scan has k or fewer partners: nothing to drop
     from .align_grid import screen_points, screen_pairs
+
     t0 = time.time()
     used = sorted({s for p in todo for s in p})
     points: list = [None] * len(prepared)
@@ -211,11 +255,23 @@ def screen_candidate_pairs(
     kept, scores = screen_pairs(points, todo, k, progress_cb=progress_cb)
     kept_set = set(kept) | keep
     out = [p for p in pairs if p in kept_set]
-    info.update(used=True, n_after=len(out), elapsed_s=round(time.time() - t0, 1),
-                pairs=[{"a": prepared[i].name, "b": prepared[j].name, "score": scores[(i, j)],
-                        "kept": (i, j) in kept_set} for i, j in todo])
-    log.info("pair screen: %d of %d pair(s) kept (each scan's best %d partners, kept connected, %d scan(s)), %.1f s",
-             len(out), len(pairs), k, n_scans, info["elapsed_s"])
+    info.update(
+        used=True,
+        n_after=len(out),
+        elapsed_s=round(time.time() - t0, 1),
+        pairs=[
+            {"a": prepared[i].name, "b": prepared[j].name, "score": scores[(i, j)], "kept": (i, j) in kept_set}
+            for i, j in todo
+        ],
+    )
+    log.info(
+        "pair screen: %d of %d pair(s) kept (each scan's best %d partners, kept connected, %d scan(s)), %.1f s",
+        len(out),
+        len(pairs),
+        k,
+        n_scans,
+        info["elapsed_s"],
+    )
     return out, info
 
 
@@ -245,10 +301,13 @@ def stitch_folder(
     seeds = load_seeds(seed_file) if seed_file else {}
     if seeds:
         log.info("loaded %d manual seed(s) from %s", len(seeds), seed_file)
-    if cfg.adjacency_mode == "all":                     # sequential and bbox already chose their pairs
-        seeded = {(i, j) for i, j in pairs
-                  if seed_key(prepared[i].name, prepared[j].name) in seeds
-                  or seed_key(prepared[j].name, prepared[i].name) in seeds}
+    if cfg.adjacency_mode == "all":  # sequential and bbox already chose their pairs
+        seeded = {
+            (i, j)
+            for i, j in pairs
+            if seed_key(prepared[i].name, prepared[j].name) in seeds
+            or seed_key(prepared[j].name, prepared[i].name) in seeds
+        }
         pairs, screen_info = screen_candidate_pairs(prepared, pairs, cfg, keep=seeded)
     else:
         screen_info = {"used": False, "k": cfg.pair_screen_k, "n_before": len(pairs), "n_after": len(pairs)}
@@ -257,6 +316,7 @@ def stitch_folder(
     prepared_gpu = None
     if cfg.use_gpu_pipeline:
         from .align_gpu import prepare_all_gpu
+
         prepared_gpu = prepare_all_gpu(prepared, cfg)
         log.info("prepared %d scan(s) on the GPU for the unseeded path", len(prepared_gpu))
 
@@ -284,9 +344,7 @@ def stitch_folder(
         scan_names=[s.name for s in scans],
         scan_sizes=[s.n_points for s in scans],
         scan_density=[
-            {"point_spacing_m": round(p.spacing_m, 5),
-             "voxel_survival": round(p.survival, 4)}
-            for p in prepared
+            {"point_spacing_m": round(p.spacing_m, 5), "voxel_survival": round(p.survival, 4)} for p in prepared
         ],
         results=results,
         global_result=global_result,
@@ -302,7 +360,8 @@ def stitch_folder(
         more = len(times["over_budget"]) - 5
         report.setdefault("warnings", []).append(
             f"{len(times['over_budget'])} pair(s) took longer than {cfg.pair_time_budget_s:.0f} s: {names}"
-            + (f" and {more} more" if more > 0 else ""))
+            + (f" and {more} more" if more > 0 else "")
+        )
     if error:
         report["error"] = error
         report.setdefault("warnings", []).insert(0, f"RUN FAILED: {error}")

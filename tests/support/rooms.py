@@ -1,5 +1,6 @@
 """Small synthetic rooms the backend tests share: a floor and two walls meeting in a corner, plain or coloured, and the
 .pts files the preview builder reads. Each draws from the rng in a fixed order, so a seed always gives the same room."""
+
 from __future__ import annotations
 
 import numpy as np
@@ -20,8 +21,12 @@ def coloured_corner_room(rng, n=3000, floor_x=(-3, 3), floor_y=(-2, 2), grey=Fal
     """(points, rgb): a floor and walls at x = -3 and y = -3, 3 mm of scatter, each surface its own colour (tan floor,
     blue and red walls) unless grey. The floor is not square, so the three normals are told apart."""
     floor = np.column_stack([rng.uniform(*floor_x, n), rng.uniform(*floor_y, n), rng.normal(0, 0.003, n)])
-    wall_x = np.column_stack([np.full(n, -3.0) + rng.normal(0, 0.003, n), rng.uniform(-3, 3, n), rng.uniform(0, 2.5, n)])
-    wall_y = np.column_stack([rng.uniform(-3, 3, n), np.full(n, -3.0) + rng.normal(0, 0.003, n), rng.uniform(0, 2.5, n)])
+    wall_x = np.column_stack(
+        [np.full(n, -3.0) + rng.normal(0, 0.003, n), rng.uniform(-3, 3, n), rng.uniform(0, 2.5, n)]
+    )
+    wall_y = np.column_stack(
+        [rng.uniform(-3, 3, n), np.full(n, -3.0) + rng.normal(0, 0.003, n), rng.uniform(0, 2.5, n)]
+    )
     pts = np.vstack([floor, wall_x, wall_y])
     if grey:
         rgb = np.full((len(pts), 3), 0.4)
@@ -41,10 +46,17 @@ def cloud(pts, rgb=None):
 def box_room_parts(rng, n=6000):
     """A 6 x 4 m room: floor and four 2.6 m walls, 4 mm of scatter. A list of point arrays, to add furniture to."""
     parts = [np.column_stack([rng.uniform(0, 6, n), rng.uniform(0, 4, n), rng.normal(0, 0.004, n)])]
-    for (x0, y0, x1, y1) in ((0, 0, 6, 0), (0, 4, 6, 4), (0, 0, 0, 4), (6, 0, 6, 4)):
+    for x0, y0, x1, y1 in ((0, 0, 6, 0), (0, 4, 6, 4), (0, 0, 0, 4), (6, 0, 6, 4)):
         t = rng.uniform(0, 1, n)
-        parts.append(np.column_stack([x0 + t * (x1 - x0) + rng.normal(0, .004, n),
-                                      y0 + t * (y1 - y0) + rng.normal(0, .004, n), rng.uniform(0, 2.6, n)]))
+        parts.append(
+            np.column_stack(
+                [
+                    x0 + t * (x1 - x0) + rng.normal(0, 0.004, n),
+                    y0 + t * (y1 - y0) + rng.normal(0, 0.004, n),
+                    rng.uniform(0, 2.6, n),
+                ]
+            )
+        )
     return parts
 
 

@@ -30,17 +30,19 @@ def _pose_summary(pose: np.ndarray) -> dict:
 
 
 def transform_error_against(
-    transform: np.ndarray, source_name: str, target_name: str,
-    reference_transform: np.ndarray, reference_source_name: str, reference_target_name: str,
+    transform: np.ndarray,
+    source_name: str,
+    target_name: str,
+    reference_transform: np.ndarray,
+    reference_source_name: str,
+    reference_target_name: str,
 ) -> tuple[float, float]:
     """Translation (m) and rotation (deg) error against a reference, whichever scan is the low index. Raises
     ValueError if the two name pairs are not the same pair."""
     given = {source_name, target_name}
     ref = {reference_source_name, reference_target_name}
     if given != ref:
-        raise ValueError(
-            f"not the same pair: got {sorted(given)}, reference is {sorted(ref)}"
-        )
+        raise ValueError(f"not the same pair: got {sorted(given)}, reference is {sorted(ref)}")
     candidate = transform if source_name == reference_source_name else np.linalg.inv(transform)
     delta = np.linalg.inv(reference_transform) @ candidate
     t_err = float(np.linalg.norm(delta[:3, 3]))
@@ -79,8 +81,7 @@ def build_report(
         "config": cfg.to_dict(),
         "derived_distances_m": cfg.scaled(),
         "scans": [
-            {"index": i, "name": n, "points": s,
-             **(scan_density[i] if scan_density and i < len(scan_density) else {})}
+            {"index": i, "name": n, "points": s, **(scan_density[i] if scan_density and i < len(scan_density) else {})}
             for i, (n, s) in enumerate(zip(scan_names, scan_sizes))
         ],
         "pairs_attempted": len(results),
@@ -98,14 +99,12 @@ def build_report(
             "connected": global_result.connected,
             "components": global_result.components,
             "final_poses": [
-                {"index": i, "name": scan_names[i], **_pose_summary(p)}
-                for i, p in enumerate(global_result.poses)
+                {"index": i, "name": scan_names[i], **_pose_summary(p)} for i, p in enumerate(global_result.poses)
             ],
             # Full 4x4 matrices, so a run can be scored or re-applied later
             # without re-registering anything.
             "full_poses": [
-                {"index": i, "name": scan_names[i], "matrix": p.tolist()}
-                for i, p in enumerate(global_result.poses)
+                {"index": i, "name": scan_names[i], "matrix": p.tolist()} for i, p in enumerate(global_result.poses)
             ],
         }
 
@@ -119,8 +118,7 @@ def build_report(
         )
     if global_result is not None and not global_result.connected:
         warnings.append(
-            "The scans do not form one connected graph. Scans outside the "
-            "largest group were left out of the merge."
+            "The scans do not form one connected graph. Scans outside the largest group were left out of the merge."
         )
     if global_result is not None and global_result.n_loop_edges == 0:
         warnings.append(
@@ -135,8 +133,7 @@ def build_report(
             f"well it scores. Use manual pre-alignment for these pairs: "
             f"open-point-stitch align <folder> --source A --target B"
         )
-    suspicious = [r for r in results
-                  if r.interpenetration > 0.5 and r.fitness < 0.20]
+    suspicious = [r for r in results if r.interpenetration > 0.5 and r.fitness < 0.20]
     if suspicious:
         warnings.append(
             f"{len(suspicious)} pair(s) show heavy volume overlap ({'>'}50%) but "
@@ -149,8 +146,7 @@ def build_report(
     weak = [r for r in accepted if r.fitness < cfg.min_fitness * 2]
     if weak:
         warnings.append(
-            f"{len(weak)} accepted pair(s) are only marginally above the fitness "
-            f"threshold. Inspect these visually."
+            f"{len(weak)} accepted pair(s) are only marginally above the fitness threshold. Inspect these visually."
         )
     report["warnings"] = warnings
     return report
@@ -171,8 +167,7 @@ def print_summary(report: dict) -> None:
     print(f"Pairs rejected:   {report['pairs_rejected']}")
     if "pose_graph" in report:
         pg = report["pose_graph"]
-        print(f"Pose graph edges: {pg['odometry_edges']} odometry, "
-              f"{pg['loop_closure_edges']} loop closure")
+        print(f"Pose graph edges: {pg['odometry_edges']} odometry, {pg['loop_closure_edges']} loop closure")
         print(f"Connected:        {pg['connected']}")
     if report.get("merged_points") is not None:
         print(f"Merged points:    {report['merged_points']:,}")
@@ -187,11 +182,13 @@ def print_summary(report: dict) -> None:
         label = f"{row['source_name'][:11]}->{row['target_name'][:11]}"
         status = "OK" if row["accepted"] else f"REJECT: {row['reason']}"
         fit = "-" if row["fitness"] is None else f"{row['fitness']:.3f}"
-        rmse = "-" if row["rmse_m"] is None else f"{row['rmse_m']:.4f}"   # None: nothing near enough to measure
-        print(f"{label:<26} {row['seeded_from']:<8} {fit:>7} "
-              f"{rmse:>9} {row['correspondences']:>7} "
-              f"{row.get('tilt_deg', 0.0):>6.2f} "
-              f"{row.get('interpenetration', 0.0):>6.2f}  {status}")
+        rmse = "-" if row["rmse_m"] is None else f"{row['rmse_m']:.4f}"  # None: nothing near enough to measure
+        print(
+            f"{label:<26} {row['seeded_from']:<8} {fit:>7} "
+            f"{rmse:>9} {row['correspondences']:>7} "
+            f"{row.get('tilt_deg', 0.0):>6.2f} "
+            f"{row.get('interpenetration', 0.0):>6.2f}  {status}"
+        )
 
     if report.get("warnings"):
         print()

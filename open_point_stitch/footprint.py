@@ -1,5 +1,6 @@
 """Footprint outline from an occupancy grid, optionally snapped to the room's dominant wall directions (off by
 default)."""
+
 import numpy as np
 import cv2
 
@@ -7,7 +8,7 @@ import cv2
 def _dominant_directions(edges, tol_deg=12.0, max_dirs=4):
     """Angles (radians, mod pi) that the room's edges actually run along."""
     angs, wts = [], []
-    for (a, b) in edges:
+    for a, b in edges:
         v = b - a
         L = float(np.hypot(*v))
         if L < 0.25:
@@ -16,7 +17,8 @@ def _dominant_directions(edges, tol_deg=12.0, max_dirs=4):
         wts.append(L)
     if not angs:
         return []
-    angs = np.array(angs); wts = np.array(wts)
+    angs = np.array(angs)
+    wts = np.array(wts)
     dirs = []
     remaining = np.ones(len(angs), bool)
     for _ in range(max_dirs):
@@ -34,8 +36,7 @@ def _dominant_directions(edges, tol_deg=12.0, max_dirs=4):
         if not grp.any():
             break
         # circular-safe mean of the group
-        m = np.arctan2((np.sin(2 * angs[grp]) * wts[grp]).sum(),
-                       (np.cos(2 * angs[grp]) * wts[grp]).sum()) / 2 % np.pi
+        m = np.arctan2((np.sin(2 * angs[grp]) * wts[grp]).sum(), (np.cos(2 * angs[grp]) * wts[grp]).sum()) / 2 % np.pi
         dirs.append((m, float(wts[grp].sum())))
         remaining &= ~grp
     total = sum(w for _, w in dirs)
@@ -53,17 +54,20 @@ def _snap_polygon(poly, dirs, tol_deg=18.0, keep=None):
         v = b - a
         L = float(np.hypot(*v))
         if L < 1e-9:
-            lines.append(None); continue
+            lines.append(None)
+            continue
         # never straighten an edge that is part of a genuine curve
         if keep is not None and (keep[i] or keep[(i + 1) % n]):
-            lines.append(None); continue
+            lines.append(None)
+            continue
         if L < 0.8:
-            lines.append(None); continue
+            lines.append(None)
+            continue
         ang = np.arctan2(v[1], v[0]) % np.pi
         diffs = [abs((ang - d + np.pi / 2) % np.pi - np.pi / 2) for d in dirs]
         k = int(np.argmin(diffs))
         if np.degrees(diffs[k]) > tol_deg:
-            lines.append(None)            # genuinely angled, leave it alone
+            lines.append(None)  # genuinely angled, leave it alone
             continue
         u = np.array([np.cos(dirs[k]), np.sin(dirs[k])])
         mid = (a + b) / 2
@@ -73,11 +77,13 @@ def _snap_polygon(poly, dirs, tol_deg=18.0, keep=None):
     for i in range(n):
         p, q = lines[i - 1], lines[i]
         if p is None or q is None:
-            out.append(poly[i]); continue
+            out.append(poly[i])
+            continue
         (u1, c1), (u2, c2) = p, q
         A = np.array([[u1[0], -u2[0]], [u1[1], -u2[1]]])
         if abs(np.linalg.det(A)) < 1e-6:
-            out.append(poly[i]); continue
+            out.append(poly[i])
+            continue
         t = np.linalg.solve(A, c2 - c1)
         pt = c1 + u1 * t[0]
         # refuse silly extrapolations
@@ -107,10 +113,12 @@ def _resample_smooth(c, res, step_m=0.10, smooth_m=0.45):
 
 def _turn_angles(p):
     """Signed turn at each vertex, radians."""
-    a = np.roll(p, 1, axis=0); b = p; c = np.roll(p, -1, axis=0)
-    v1 = b - a; v2 = c - b
-    return np.arctan2(v1[:, 0] * v2[:, 1] - v1[:, 1] * v2[:, 0],
-                      v1[:, 0] * v2[:, 0] + v1[:, 1] * v2[:, 1])
+    a = np.roll(p, 1, axis=0)
+    b = p
+    c = np.roll(p, -1, axis=0)
+    v1 = b - a
+    v2 = c - b
+    return np.arctan2(v1[:, 0] * v2[:, 1] - v1[:, 1] * v2[:, 0], v1[:, 0] * v2[:, 0] + v1[:, 1] * v2[:, 1])
 
 
 def _curved_mask(simple, dense, window_m=1.2, total_turn_deg=22.0):
@@ -137,8 +145,7 @@ def _curved_mask(simple, dense, window_m=1.2, total_turn_deg=22.0):
     return out
 
 
-def footprint(xy, res=0.06, close_m=0.30, simplify_m=0.14,
-              min_area_frac=0.04, snap=False, max_corners=None):
+def footprint(xy, res=0.06, close_m=0.30, simplify_m=0.14, min_area_frac=0.04, snap=False, max_corners=None):
     """Return (list of polygons in metres, total area in m2). snap squares edges to dominant wall directions; keep it
     off for anything that will be drawn from, since it straightens real curved walls."""
     lo = xy.min(axis=0) - res * 6
@@ -148,8 +155,7 @@ def footprint(xy, res=0.06, close_m=0.30, simplify_m=0.14,
     g[ij[:, 1], ij[:, 0]] = 255
 
     k = max(3, int(round(close_m / res)) | 1)
-    g = cv2.morphologyEx(g, cv2.MORPH_CLOSE,
-                         cv2.getStructuringElement(cv2.MORPH_RECT, (k, k)))
+    g = cv2.morphologyEx(g, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (k, k)))
     cnts, _ = cv2.findContours(g, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     if not cnts:
         return [], 0.0
@@ -159,19 +165,20 @@ def footprint(xy, res=0.06, close_m=0.30, simplify_m=0.14,
         if cv2.contourArea(c) < total * min_area_frac:
             continue
         sm = _resample_smooth(c, res)
-        a = cv2.approxPolyDP(sm.astype(np.float32).reshape(-1, 1, 2),
-                             simplify_m / res, True).reshape(-1, 2).astype(float)
+        a = (
+            cv2.approxPolyDP(sm.astype(np.float32).reshape(-1, 1, 2), simplify_m / res, True)
+            .reshape(-1, 2)
+            .astype(float)
+        )
         if max_corners:
             eps = simplify_m / res
             while len(a) > max_corners and eps < 40:
                 eps *= 1.3
-                a = cv2.approxPolyDP(sm.astype(np.float32).reshape(-1, 1, 2),
-                                     eps, True).reshape(-1, 2).astype(float)
+                a = cv2.approxPolyDP(sm.astype(np.float32).reshape(-1, 1, 2), eps, True).reshape(-1, 2).astype(float)
         p = a * res + lo
         if snap and len(p) >= 5:
             dense = sm * res + lo
             edges = [(p[i], p[(i + 1) % len(p)]) for i in range(len(p))]
-            p = _snap_polygon(p, _dominant_directions(edges),
-                              keep=_curved_mask(p, dense))
+            p = _snap_polygon(p, _dominant_directions(edges), keep=_curved_mask(p, dense))
         polys.append(p)
     return polys, float(total * res * res)

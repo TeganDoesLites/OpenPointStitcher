@@ -18,6 +18,7 @@ read like a CT scan. New detectors beside the existing ones, so their answers ca
 
 All in the levelled frame, floor at 0, metres. Heuristics, not a trained model: the thresholds are listed at the
 top of each section and are the knobs to tune."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -28,34 +29,34 @@ from scipy import ndimage
 from .slice_stack import SliceStack, close_gaps, runs
 
 # --- ceilings -------------------------------------------------------------------------------------------------
-DROP_MIN_M = 0.15            # a ceiling this far below the main ceiling is a drop
+DROP_MIN_M = 0.15  # a ceiling this far below the main ceiling is a drop
 DROP_MIN_AREA_M2 = 0.25
-RUN_ASPECT = 3.0             # a drop this many times longer than wide ...
-RUN_MAX_WIDTH_M = 1.5        # ... and at most this wide is a soffit or duct run
-HANG_GAP_M = 0.10            # air between a hanging thing and the ceiling above it
+RUN_ASPECT = 3.0  # a drop this many times longer than wide ...
+RUN_MAX_WIDTH_M = 1.5  # ... and at most this wide is a soffit or duct run
+HANG_GAP_M = 0.10  # air between a hanging thing and the ceiling above it
 HANG_MIN_AREA_M2 = 0.10
-HANG_MIN_LENGTH_M = 0.8     # shorter hanging things (a light, a speaker, scan noise) are left out
+HANG_MIN_LENGTH_M = 0.8  # shorter hanging things (a light, a speaker, scan noise) are left out
 SLOPE_MIN_DEG = 3.0
 SLOPE_MIN_AREA_M2 = 1.0
-SLOPE_MAX_RMS_M = 0.05       # a slope fits its plane this closely (a step in the ceiling does not)
-SLOPE_MIN_WIDTH_M = 1.0      # and is at least this wide both ways (a step's gradient is a thin strip)
-VAULT_OPPOSED_DOT = -0.6     # two slopes facing each other this much make a pitched vault
-VAULT_NEAR_M = 0.6           # ... when they come this close
-CURVED_GAIN = 0.5            # a curved fit whose rms is below this share of the plane's is a curved vault
+SLOPE_MAX_RMS_M = 0.05  # a slope fits its plane this closely (a step in the ceiling does not)
+SLOPE_MIN_WIDTH_M = 1.0  # and is at least this wide both ways (a step's gradient is a thin strip)
+VAULT_OPPOSED_DOT = -0.6  # two slopes facing each other this much make a pitched vault
+VAULT_NEAR_M = 0.6  # ... when they come this close
+CURVED_GAIN = 0.5  # a curved fit whose rms is below this share of the plane's is a curved vault
 
 
 @dataclass
 class CeilingFeature:
     kind: str
-    centre: np.ndarray           # plan xy
-    height_m: float              # median underside height
-    below_main_m: float          # how far below the main ceiling (0 for slopes and vaults)
+    centre: np.ndarray  # plan xy
+    height_m: float  # median underside height
+    below_main_m: float  # how far below the main ceiling (0 for slopes and vaults)
     area_m2: float
     length_m: float
     width_m: float
     slope_deg: float = 0.0
-    axis_deg: float = 0.0        # plan direction of the long side, or of the slope's rise
-    cells: np.ndarray | None = field(default=None, repr=False)   # (k, 2) plan cell indices
+    axis_deg: float = 0.0  # plan direction of the long side, or of the slope's rise
+    cells: np.ndarray | None = field(default=None, repr=False)  # (k, 2) plan cell indices
 
 
 def _main_level(cm: np.ndarray, bin_m: float = 0.05) -> float:
@@ -78,7 +79,12 @@ def _shape(stack: SliceStack, cells: np.ndarray) -> tuple[np.ndarray, float, flo
     u = vec[:, 1]
     t = (xy - c) @ u
     w = (xy - c) @ vec[:, 0]
-    return c, float(np.ptp(t) + stack.cell), float(np.ptp(w) + stack.cell), float(np.degrees(np.arctan2(u[1], u[0])) % 180)
+    return (
+        c,
+        float(np.ptp(t) + stack.cell),
+        float(np.ptp(w) + stack.cell),
+        float(np.degrees(np.arctan2(u[1], u[0])) % 180),
+    )
 
 
 def _smooth(cm: np.ndarray) -> np.ndarray:
@@ -104,7 +110,7 @@ def _quad_fit_rms(xy: np.ndarray, h: np.ndarray) -> float:
 
 def ceiling_features(stack: SliceStack) -> tuple[float, list[CeilingFeature]]:
     """(main ceiling height, features). See the module notes."""
-    cell_area = stack.cell ** 2
+    cell_area = stack.cell**2
     cm = _smooth(stack.ceiling_map())
     main = _main_level(cm)
     out: list[CeilingFeature] = []
@@ -136,8 +142,18 @@ def ceiling_features(stack: SliceStack) -> tuple[float, list[CeilingFeature]]:
             steep[lab == k] = False
             continue
         rise = float(np.degrees(np.arctan2(coef[1], coef[0])) % 360)
-        f = CeilingFeature("sloped", c, float(np.nanmedian(h)), 0.0, len(cells) * cell_area, length, width,
-                           float(np.degrees(np.arctan(g))), rise, cells)
+        f = CeilingFeature(
+            "sloped",
+            c,
+            float(np.nanmedian(h)),
+            0.0,
+            len(cells) * cell_area,
+            length,
+            width,
+            float(np.degrees(np.arctan(g))),
+            rise,
+            cells,
+        )
         q = _quad_fit_rms(xy, h)
         if rms > 0.03 and q < CURVED_GAIN * rms:
             f.kind = "vault (curved)"
@@ -151,7 +167,9 @@ def ceiling_features(stack: SliceStack) -> tuple[float, list[CeilingFeature]]:
             # rising towards each other: the high side of each faces the other
             if float((fj.centre - fi.centre) @ di) <= 0:
                 continue
-            gap = np.min(np.linalg.norm(xi[::max(1, len(xi) // 400), None] - xj[None, ::max(1, len(xj) // 400)], axis=2))
+            gap = np.min(
+                np.linalg.norm(xi[:: max(1, len(xi) // 400), None] - xj[None, :: max(1, len(xj) // 400)], axis=2)
+            )
             if gap <= VAULT_NEAR_M:
                 fi.kind = fj.kind = "vault (pitched)"
 
@@ -165,8 +183,7 @@ def ceiling_features(stack: SliceStack) -> tuple[float, list[CeilingFeature]]:
             continue
         h = float(np.median(cm[lab == k]))
         c, length, width, axis = _shape(stack, cells)
-        kind = ("soffit or duct run" if length >= RUN_ASPECT * width and width <= RUN_MAX_WIDTH_M
-                else "dropped ceiling")
+        kind = "soffit or duct run" if length >= RUN_ASPECT * width and width <= RUN_MAX_WIDTH_M else "dropped ceiling"
         out.append(CeilingFeature(kind, c, h, main - h, len(cells) * cell_area, length, width, 0.0, axis, cells))
 
     # Hanging: a column with the ceiling at its top and, below an air gap, something that does not reach the floor.
@@ -194,25 +211,28 @@ def ceiling_features(stack: SliceStack) -> tuple[float, list[CeilingFeature]]:
         c, length, width, axis = _shape(stack, cells)
         if length < HANG_MIN_LENGTH_M:
             continue
-        out.append(CeilingFeature("hanging (duct, pipe or beam)", c, h, main - h, len(cells) * cell_area, length,
-                                  width, 0.0, axis, cells))
+        out.append(
+            CeilingFeature(
+                "hanging (duct, pipe or beam)", c, h, main - h, len(cells) * cell_area, length, width, 0.0, axis, cells
+            )
+        )
     return main, out
 
 
 # --- curved walls ---------------------------------------------------------------------------------------------
-WALL_FILL = 0.5              # a cell is wall when its upright points fill this share of the wall bands
+WALL_FILL = 0.5  # a cell is wall when its upright points fill this share of the wall bands
 CURVE_MIN_CELLS = 15
-CURVE_MAX_RMS_M = 0.06       # the arc must fit the wall this closely ...
-CURVE_GAIN = 0.5             # ... and its rms be below this share of the best line's
+CURVE_MAX_RMS_M = 0.06  # the arc must fit the wall this closely ...
+CURVE_GAIN = 0.5  # ... and its rms be below this share of the best line's
 CURVE_RADIUS_M = (0.8, 60.0)
 CURVE_MIN_ARC_DEG = 20.0
 
 
 @dataclass
 class CurvedWall:
-    centre: np.ndarray           # plan xy of the arc's centre
+    centre: np.ndarray  # plan xy of the arc's centre
     radius_m: float
-    start_deg: float             # arc from start to end, counter-clockwise, degrees in plan
+    start_deg: float  # arc from start to end, counter-clockwise, degrees in plan
     end_deg: float
     length_m: float
     rms_m: float
@@ -272,43 +292,43 @@ def curved_walls(stack: SliceStack, ceiling: float | None = None) -> list[Curved
         span = (end - start) % (2 * np.pi)
         if np.degrees(span) < CURVE_MIN_ARC_DEG:
             continue
-        out.append(CurvedWall(c, rad, float(np.degrees(start) % 360), float(np.degrees(end) % 360),
-                              float(rad * span), rms))
+        out.append(
+            CurvedWall(c, rad, float(np.degrees(start) % 360), float(np.degrees(end) % 360), float(rad * span), rms)
+        )
     return out
 
 
 # --- openings -------------------------------------------------------------------------------------------------
-STEP_M = 0.05                # along-wall step
-SLAB_M = 0.08                # points this close to the wall line are the wall
-LEAF_MIN_STEP_M, LEAF_MAX_STEP_M = 0.02, 0.20   # a closed leaf set in or proud of the wall by this much
-OPEN_LOW_M, OPEN_HIGH_M = 0.30, 1.80            # an opening is empty over this height range
-WALL_SHARE = 0.5             # wall beside it filled in at least this share
+STEP_M = 0.05  # along-wall step
+SLAB_M = 0.08  # points this close to the wall line are the wall
+LEAF_MIN_STEP_M, LEAF_MAX_STEP_M = 0.02, 0.20  # a closed leaf set in or proud of the wall by this much
+OPEN_LOW_M, OPEN_HIGH_M = 0.30, 1.80  # an opening is empty over this height range
+WALL_SHARE = 0.5  # wall beside it filled in at least this share
 OPENING_WIDTH_M = (0.5, 4.0)
-SILL_MIN_M = 0.30            # a gap starting this high is a window
-BEYOND_M = 3.0               # look this far past the opening
-CLOSET_MAX_DEPTH_M = 1.2     # a wall this close behind the opening, and nothing past it: a closet
-OUTSIDE_SHARE = 0.6          # this share of the points seen beyond with no ceiling over them: outside
-DOOR_HEAD_M = (1.9, 2.6)     # a door or doorway has a head (header or wall above) in this range
-LEAF_MIN_SHARE = 0.8         # a closed leaf fills at least this share of the levels from 0.3 m to its head
-BACK_WALL_MIN_PTS = 60       # a closet's back wall: at least this many points at one depth ...
-BACK_WALL_MIN_TALL_M = 1.2   # ... standing at least this tall
+SILL_MIN_M = 0.30  # a gap starting this high is a window
+BEYOND_M = 3.0  # look this far past the opening
+CLOSET_MAX_DEPTH_M = 1.2  # a wall this close behind the opening, and nothing past it: a closet
+OUTSIDE_SHARE = 0.6  # this share of the points seen beyond with no ceiling over them: outside
+DOOR_HEAD_M = (1.9, 2.6)  # a door or doorway has a head (header or wall above) in this range
+LEAF_MIN_SHARE = 0.8  # a closed leaf fills at least this share of the levels from 0.3 m to its head
+BACK_WALL_MIN_PTS = 60  # a closet's back wall: at least this many points at one depth ...
+BACK_WALL_MIN_TALL_M = 1.2  # ... standing at least this tall
 
 
 @dataclass
 class OpeningB:
-    kind: str                    # "door" | "doorway" | "window"
-    door: str                    # "closed" | "open" | "none" | "n/a" (windows)
-    leads_to: str                # "closet" | "patio or deck" | "room" | "unknown" | "n/a" (windows)
-    centre: np.ndarray           # plan xy
+    kind: str  # "door" | "doorway" | "window"
+    door: str  # "closed" | "open" | "none" | "n/a" (windows)
+    leads_to: str  # "closet" | "patio or deck" | "room" | "unknown" | "n/a" (windows)
+    centre: np.ndarray  # plan xy
     width_m: float
     sill_m: float
     head_m: float
-    wall: int                    # index of the wall line it is in
+    wall: int  # index of the wall line it is in
     summary: str = ""
 
 
-def _wall_profile(pts: np.ndarray, a: np.ndarray, u: np.ndarray, n: np.ndarray, length: float, band: float,
-                  top: float):
+def _wall_profile(pts: np.ndarray, a: np.ndarray, u: np.ndarray, n: np.ndarray, length: float, band: float, top: float):
     """Along-wall steps x height levels: points in the wall slab, and median offset of near-slab points per step."""
     rel = pts[:, :2] - a
     t = rel @ u
@@ -345,8 +365,13 @@ def _beyond(pts, t, off, t0, t1, side, cm_fn) -> tuple[str, float]:
     return "room", d
 
 
-def openings(levelled: np.ndarray, walls: list[dict], stack: SliceStack | None = None,
-             ceiling: float | None = None, viewpoint=(0.0, 0.0)) -> list[OpeningB]:
+def openings(
+    levelled: np.ndarray,
+    walls: list[dict],
+    stack: SliceStack | None = None,
+    ceiling: float | None = None,
+    viewpoint=(0.0, 0.0),
+) -> list[OpeningB]:
     """Doors, doorways and windows in the given wall lines ({x1, y1, x2, y2}, e.g. find_walls.walls_from_above).
     viewpoint: where the scanner stood, in plan (the levelled raw origin); "beyond" is the side away from it."""
     from .slice_stack import build
@@ -378,7 +403,7 @@ def openings(levelled: np.ndarray, walls: list[dict], stack: SliceStack | None =
         filled = grid >= 1
         nzb = filled.shape[1]
         min_gap = int(round(0.6 / band))
-        mid = int(1.3 / band)                      # an opening is open at 1.3 m, the height people and windows share
+        mid = int(1.3 / band)  # an opening is open at 1.3 m, the height people and windows share
         body_hi = min(nzb, int(min(2.0, top - 0.1) / band))
         # Per step: the empty run through 1.3 m (scan holes of one level closed first), as (sill, head) levels.
         sill_k = np.full(len(filled), -1)
@@ -390,8 +415,13 @@ def openings(levelled: np.ndarray, walls: list[dict], stack: SliceStack | None =
                     sill_k[st_i], head_k[st_i] = r0, r1
         wall_here = filled[:, :body_hi].mean(axis=1) >= WALL_SHARE
         # closed leaves: the low part filled, but by points set in or proud of the wall line
-        near = (t >= 0) & (t < length) & (np.abs(off) <= LEAF_MAX_STEP_M + 0.02) & (pts[:, 2] > OPEN_LOW_M) \
+        near = (
+            (t >= 0)
+            & (t < length)
+            & (np.abs(off) <= LEAF_MAX_STEP_M + 0.02)
+            & (pts[:, 2] > OPEN_LOW_M)
             & (pts[:, 2] < OPEN_HIGH_M)
+        )
         step_i = np.floor(t[near] / STEP_M).astype(int)
         med = np.full(len(filled), np.nan)
         for s_ in np.unique(step_i):
@@ -406,15 +436,19 @@ def openings(levelled: np.ndarray, walls: list[dict], stack: SliceStack | None =
                 width = (e0 - s0) * STEP_M
                 if not (OPENING_WIDTH_M[0] <= width <= OPENING_WIDTH_M[1]):
                     continue
-                if not (wall_here[max(0, s0 - 6):s0].any() and wall_here[e0:e0 + 6].any()):
+                if not (wall_here[max(0, s0 - 6) : s0].any() and wall_here[e0 : e0 + 6].any()):
                     continue
                 centre = a + u * ((s0 + e0) / 2 * STEP_M)
                 if closed:
                     sill = 0.0
                     # the leaf's top: where the stepped points stop; the head is the wall line above it
-                    lf = (np.abs(t - (s0 + e0) / 2 * STEP_M) < width / 2) & (np.abs(np.abs(off - body) - np.nanmedian(stepped[s0:e0])) < 0.02)
+                    lf = (np.abs(t - (s0 + e0) / 2 * STEP_M) < width / 2) & (
+                        np.abs(np.abs(off - body) - np.nanmedian(stepped[s0:e0])) < 0.02
+                    )
                     head = float(np.percentile(pts[lf, 2], 98)) if lf.sum() > 20 else top
-                    leaf_levels = filled[s0:e0, int(OPEN_LOW_M / band):max(int(OPEN_LOW_M / band) + 1, int(head / band))]
+                    leaf_levels = filled[
+                        s0:e0, int(OPEN_LOW_M / band) : max(int(OPEN_LOW_M / band) + 1, int(head / band))
+                    ]
                     if leaf_levels.size == 0 or leaf_levels.mean() < LEAF_MIN_SHARE:
                         continue
                 else:
@@ -425,11 +459,22 @@ def openings(levelled: np.ndarray, walls: list[dict], stack: SliceStack | None =
                     if sill < 2 * band:
                         sill = 0.0
                 if not closed and sill >= SILL_MIN_M:
-                    out.append(OpeningB("window", "n/a", "n/a", centre, width, sill, head, wi,
-                                        f"window {width:.2f} m wide, sill {sill:.2f} m, head {head:.2f} m"))
+                    out.append(
+                        OpeningB(
+                            "window",
+                            "n/a",
+                            "n/a",
+                            centre,
+                            width,
+                            sill,
+                            head,
+                            wi,
+                            f"window {width:.2f} m wide, sill {sill:.2f} m, head {head:.2f} m",
+                        )
+                    )
                     continue
                 if not (DOOR_HEAD_M[0] <= head <= DOOR_HEAD_M[1]):
-                    continue                     # no header at door height: a gap in the scan, not a doorway
+                    continue  # no header at door height: a gap in the scan, not a doorway
                 t0, t1 = s0 * STEP_M, e0 * STEP_M
                 leads, depth = _beyond(pts, t, off, t0, t1, side, cm_at)
                 state = "closed" if closed else "none"
@@ -438,17 +483,37 @@ def openings(levelled: np.ndarray, walls: list[dict], stack: SliceStack | None =
                     # the gap's width, about door height, and not running on into a wall behind (a closet's side)
                     for end in (t0, t1):
                         for sgn in (1.0, -1.0):
-                            sel = (np.abs(t - end) < 0.12) & (sgn * off > 0.15) & (sgn * off < width + 0.1) \
-                                & (pts[:, 2] > 0.3) & (pts[:, 2] < head)
+                            sel = (
+                                (np.abs(t - end) < 0.12)
+                                & (sgn * off > 0.15)
+                                & (sgn * off < width + 0.1)
+                                & (pts[:, 2] > 0.3)
+                                & (pts[:, 2] < head)
+                            )
                             if sel.sum() < 40 or np.ptp(pts[sel, 2]) < 1.2 or np.ptp(off[sel]) < 0.4:
                                 continue
                             if sgn == side and np.isfinite(depth) and (sgn * off[sel]).max() >= depth - 0.1:
                                 continue
                             state = "open"
                 kind = "doorway" if state == "none" else "door"
-                what = {"closet": "a closet", "patio or deck": "outside (patio or deck)", "room": "another space",
-                        "unknown": "somewhere not seen"}[leads]
+                what = {
+                    "closet": "a closet",
+                    "patio or deck": "outside (patio or deck)",
+                    "room": "another space",
+                    "unknown": "somewhere not seen",
+                }[leads]
                 leaf_txt = {"none": "no door in it", "open": "door standing open", "closed": "door closed"}[state]
-                out.append(OpeningB(kind, state, leads, centre, width, 0.0, head, wi,
-                                    f"{kind} {width:.2f} m wide, head {head:.2f} m, {leaf_txt}, leads to {what}"))
+                out.append(
+                    OpeningB(
+                        kind,
+                        state,
+                        leads,
+                        centre,
+                        width,
+                        0.0,
+                        head,
+                        wi,
+                        f"{kind} {width:.2f} m wide, head {head:.2f} m, {leaf_txt}, leads to {what}",
+                    )
+                )
     return out

@@ -2,6 +2,7 @@
 the trained trust map. Weights only: no point is dropped, and the export never sees any of this. Every array is per
 point of Prepared.down, cached per scan. Also each scan's sensor noise from its own flat surfaces, and the link
 weight the noise_trust option gives it."""
+
 from __future__ import annotations
 
 import os
@@ -14,8 +15,8 @@ from .config import PipelineConfig
 from .lib.files import TrainedModel
 from .prepare import Prepared
 
-_THICKNESS: dict = {}       # (scan name, point count) -> per-point surface thickness of its prepared cloud
-THICK_FLOOR_M = 0.01        # surfaces this tight or tighter get full trust
+_THICKNESS: dict = {}  # (scan name, point count) -> per-point surface thickness of its prepared cloud
+THICK_FLOOR_M = 0.01  # surfaces this tight or tighter get full trust
 
 
 def surface_thickness(p: Prepared, cfg: PipelineConfig) -> np.ndarray:
@@ -36,11 +37,11 @@ def ladder_tukey_base(tgt: Prepared, cfg: PipelineConfig) -> float | None:
     return 2.0 * max(float(np.median(surface_thickness(tgt, cfg))), THICK_FLOOR_M / 2)
 
 
-_COUNTS: dict = {}          # (scan name, point count) -> neighbours of each point within MIDAIR_RADIUS_VOXELS
-_MIDAIR: dict = {}          # (scan name, point count) -> per-point mid-air weight of its prepared cloud
+_COUNTS: dict = {}  # (scan name, point count) -> neighbours of each point within MIDAIR_RADIUS_VOXELS
+_MIDAIR: dict = {}  # (scan name, point count) -> per-point mid-air weight of its prepared cloud
 MIDAIR_RADIUS_VOXELS = 3.0  # neighbours counted within this many voxels
-MIDAIR_FULL_N = 8           # this many neighbours or more: full weight
-MIDAIR_MIN_W = 0.1          # a lone point still counts this much: weights only, never zero
+MIDAIR_FULL_N = 8  # this many neighbours or more: full weight
+MIDAIR_MIN_W = 0.1  # a lone point still counts this much: weights only, never zero
 
 
 def neighbour_count(p: Prepared, cfg: PipelineConfig) -> np.ndarray:
@@ -48,8 +49,9 @@ def neighbour_count(p: Prepared, cfg: PipelineConfig) -> np.ndarray:
     if key not in _COUNTS:
         tree = o3d.geometry.KDTreeFlann(p.down)
         r = cfg.voxel_size * MIDAIR_RADIUS_VOXELS
-        _COUNTS[key] = np.array([tree.search_radius_vector_3d(q, r)[0] - 1 for q in np.asarray(p.down.points)],
-                                dtype=float)
+        _COUNTS[key] = np.array(
+            [tree.search_radius_vector_3d(q, r)[0] - 1 for q in np.asarray(p.down.points)], dtype=float
+        )
     return _COUNTS[key]
 
 
@@ -62,9 +64,13 @@ def midair_weight(p: Prepared, cfg: PipelineConfig) -> np.ndarray:
 
 
 POINT_FEATURES = ("log_thickness", "log_distance", "view_cos", "log_neighbours", "upright")
-FEATURES = POINT_FEATURES + ("log_points", "log_patch_thickness", "flatness")   # per patch: medians, then the patch's own shape
-PATCH_M = 0.5               # trust is learned per patch
-PATCH_MIN = 3               # patches with fewer prepared points than this get MIDAIR_MIN_W
+FEATURES = POINT_FEATURES + (
+    "log_points",
+    "log_patch_thickness",
+    "flatness",
+)  # per patch: medians, then the patch's own shape
+PATCH_M = 0.5  # trust is learned per patch
+PATCH_MIN = 3  # patches with fewer prepared points than this get MIDAIR_MIN_W
 MODEL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "trust_model.json")
 _MODEL = TrainedModel(MODEL_PATH, FEATURES, "the trust model")
 _LEARNED: dict = {}
@@ -77,13 +83,15 @@ def point_features(p: Prepared, cfg: PipelineConfig) -> np.ndarray:
     nrm = np.asarray(p.down.normals)
     dist = np.linalg.norm(pts, axis=1)
     ray = pts / np.maximum(dist, 1e-6)[:, None]
-    return np.column_stack([
-        np.log(np.maximum(surface_thickness(p, cfg), 1e-4)),
-        np.log(np.maximum(dist, 0.1)),
-        np.abs(np.einsum("ij,ij->i", ray, nrm)),
-        np.log1p(neighbour_count(p, cfg)),
-        np.abs(nrm[:, 2]),
-    ])
+    return np.column_stack(
+        [
+            np.log(np.maximum(surface_thickness(p, cfg), 1e-4)),
+            np.log(np.maximum(dist, 0.1)),
+            np.abs(np.einsum("ij,ij->i", ray, nrm)),
+            np.log1p(neighbour_count(p, cfg)),
+            np.abs(nrm[:, 2]),
+        ]
+    )
 
 
 def patch_table(feats: np.ndarray, raw: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -99,12 +107,18 @@ def patch_table(feats: np.ndarray, raw: np.ndarray) -> tuple[np.ndarray, np.ndar
     for g in range(cnt.size):
         if cnt[g] < PATCH_MIN:
             continue
-        sel = order[starts[g]:starts[g] + cnt[g]]
+        sel = order[starts[g] : starts[g] + cnt[g]]
         p = raw[sel] - raw[sel].mean(axis=0)
         ev = np.linalg.eigvalsh(np.cov(p.T))
         pid[sel] = len(rows)
-        rows.append(np.r_[np.median(feats[sel], axis=0), np.log(cnt[g]),
-                          np.log(np.sqrt(max(ev[0], 1e-10))), ev[0] / max(ev[1], 1e-10)])
+        rows.append(
+            np.r_[
+                np.median(feats[sel], axis=0),
+                np.log(cnt[g]),
+                np.log(np.sqrt(max(ev[0], 1e-10))),
+                ev[0] / max(ev[1], 1e-10),
+            ]
+        )
     return pid, (np.array(rows) if rows else np.zeros((0, len(FEATURES))))
 
 
@@ -148,13 +162,13 @@ def point_weight(p: Prepared, cfg: PipelineConfig) -> np.ndarray | None:
 # -------------------------------------------------------------------------------------------------------------------
 
 NOISE_CELL_M = 0.5
-GATHER_M = 0.08         # points this far either side of a patch's plane are its own when re-collected
+GATHER_M = 0.08  # points this far either side of a patch's plane are its own when re-collected
 NOISE_MIN_POINTS = 60
-PLANAR = 0.2            # a patch is surface when its thinnest spread is under this share of the next
-SHEET_DEG = 3.0         # patches whose planes agree this well in angle ...
-SHEET_M = 0.03          # ... and offset belong to one sheet
-SHEET_MIN = 6           # a sheet needs this many patches (1.5 m2) to count as a flat surface
-SLOPED = (0.3, 0.9)     # |normal z| in this band is neither wall nor floor: left out (raked seating, ramps)
+PLANAR = 0.2  # a patch is surface when its thinnest spread is under this share of the next
+SHEET_DEG = 3.0  # patches whose planes agree this well in angle ...
+SHEET_M = 0.03  # ... and offset belong to one sheet
+SHEET_MIN = 6  # a sheet needs this many patches (1.5 m2) to count as a flat surface
+SLOPED = (0.3, 0.9)  # |normal z| in this band is neither wall nor floor: left out (raked seating, ramps)
 
 
 def scan_patches(raw: np.ndarray, level: np.ndarray) -> list[dict]:
@@ -173,7 +187,7 @@ def scan_patches(raw: np.ndarray, level: np.ndarray) -> list[dict]:
         p = pts_s[s:e]
         c = p.mean(axis=0)
         vals, vecs = np.linalg.eigh(np.cov((p - c).T))
-        if vals[0] > (PLANAR ** 2) * vals[1]:
+        if vals[0] > (PLANAR**2) * vals[1]:
             continue
         n = vecs[:, 0]
         nz = abs(float(n[2]))
@@ -183,15 +197,27 @@ def scan_patches(raw: np.ndarray, level: np.ndarray) -> list[dict]:
         q = pts_s[tree.query_ball_point(c, NOISE_CELL_M)]
         rel = q - c
         across = rel @ n
-        inside = (np.abs(rel @ vecs[:, 1]) < NOISE_CELL_M / 2) & (np.abs(rel @ vecs[:, 2]) < NOISE_CELL_M / 2) & (np.abs(across) < GATHER_M)
+        inside = (
+            (np.abs(rel @ vecs[:, 1]) < NOISE_CELL_M / 2)
+            & (np.abs(rel @ vecs[:, 2]) < NOISE_CELL_M / 2)
+            & (np.abs(across) < GATHER_M)
+        )
         p = q[inside]
         c = p.mean(axis=0)
         n = np.linalg.eigh(np.cov((p - c).T))[1][:, 0]
         r = (p - c) @ n
         dist = float(np.linalg.norm(c))
-        out.append({"c": c, "n": n if n @ c <= 0 else -n, "nz": nz,
-                    "sigma": float(1.4826 * np.median(np.abs(r - np.median(r)))), "dist": dist,
-                    "cos": abs(float(n @ (c / max(dist, 1e-6)))), "count": int(e - s)})
+        out.append(
+            {
+                "c": c,
+                "n": n if n @ c <= 0 else -n,
+                "nz": nz,
+                "sigma": float(1.4826 * np.median(np.abs(r - np.median(r)))),
+                "dist": dist,
+                "cos": abs(float(n @ (c / max(dist, 1e-6)))),
+                "count": int(e - s),
+            }
+        )
     return out
 
 
@@ -207,14 +233,16 @@ def keep_sheets(patches: list[dict]) -> list[dict]:
     for i in range(len(patches)):
         if label[i] >= 0:
             continue
-        members = (label < 0) & (normals @ normals[i] > cos_tol) & (np.abs((centres - centres[i]) @ normals[i]) < SHEET_M)
+        members = (
+            (label < 0) & (normals @ normals[i] > cos_tol) & (np.abs((centres - centres[i]) @ normals[i]) < SHEET_M)
+        )
         label[members] = i
         if members.sum() >= SHEET_MIN:
             keep.extend(np.flatnonzero(members).tolist())
     return [patches[i] for i in sorted(keep)]
 
 
-_NOISE: dict = {}       # (scan name, point count) -> median flat-sheet scatter (m)
+_NOISE: dict = {}  # (scan name, point count) -> median flat-sheet scatter (m)
 
 
 def scan_noise(name: str, raw: np.ndarray, level: np.ndarray) -> float | None:
@@ -226,7 +254,7 @@ def scan_noise(name: str, raw: np.ndarray, level: np.ndarray) -> float | None:
     return _NOISE[key]
 
 
-NOISE_REF_M = 0.01      # a pair of scans this noisy each keeps its trust unchanged
+NOISE_REF_M = 0.01  # a pair of scans this noisy each keeps its trust unchanged
 WEIGHT_RANGE = (0.25, 4.0)
 
 
@@ -238,11 +266,12 @@ def pair_weight(noise_a: float | None, noise_b: float | None) -> float:
     return float(np.clip((NOISE_REF_M / sigma) ** 2, *WEIGHT_RANGE))
 
 
-OVERLAP_REACH_M = 0.10      # a point counts as overlap when the other scan has a point this close
+OVERLAP_REACH_M = 0.10  # a point counts as overlap when the other scan has a point this close
 
 
-def overlap_thickness(a_pts: np.ndarray, a_thick: np.ndarray, b_pts: np.ndarray, b_thick: np.ndarray,
-                      reach: float = OVERLAP_REACH_M) -> dict | None:
+def overlap_thickness(
+    a_pts: np.ndarray, a_thick: np.ndarray, b_pts: np.ndarray, b_thick: np.ndarray, reach: float = OVERLAP_REACH_M
+) -> dict | None:
     """Typical surface thickness (m) where two scans overlap, both given in one frame with per-point thickness from
     surface_thickness: the median over a's overlapping points (scan_m), over b's (other_m), and the two combined as
     sqrt((scan_m^2 + other_m^2) / 2) (sigma_m). Not a pooled median: that would just pick whichever side has more
@@ -250,8 +279,13 @@ def overlap_thickness(a_pts: np.ndarray, a_thick: np.ndarray, b_pts: np.ndarray,
     if not len(a_pts) or not len(b_pts):
         return None
     from .overlap import nearest_distances
+
     ta, tb = a_thick[nearest_distances(a_pts, b_pts) <= reach], b_thick[nearest_distances(b_pts, a_pts) <= reach]
     if not len(ta) or not len(tb):
         return None
     sa, sb = float(np.median(ta)), float(np.median(tb))
-    return {"sigma_m": round(float(np.hypot(sa, sb) / np.sqrt(2.0)), 5), "scan_m": round(sa, 5), "other_m": round(sb, 5)}
+    return {
+        "sigma_m": round(float(np.hypot(sa, sb) / np.sqrt(2.0)), 5),
+        "scan_m": round(sa, 5),
+        "other_m": round(sb, 5),
+    }

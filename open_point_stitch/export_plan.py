@@ -1,5 +1,6 @@
 """The plan-view drawing: a horizontal cut through the placed scans at full resolution, traced into outlines and
 written as a DXF to draw over. Units are metres."""
+
 from __future__ import annotations
 
 import logging
@@ -18,28 +19,28 @@ from .pts_file import Scan
 
 log = logging.getLogger(__name__)
 
-CELL_M = 0.02              # raster cell: the finest detail the outlines can show
-MIN_POINTS_PER_CELL = 2    # a cell needs this many points in the cut before it counts as something there
-CLOSE_CELLS = 2            # gaps this small (cells) are bridged so a wall is one shape
-SIMPLIFY_M = 0.02          # outlines are straightened to within this
-MIN_SHAPE_M = 0.30         # shapes smaller than this in both directions are specks, not architecture
-MAX_CELLS = 60_000_000     # past this the cell grows rather than the raster
+CELL_M = 0.02  # raster cell: the finest detail the outlines can show
+MIN_POINTS_PER_CELL = 2  # a cell needs this many points in the cut before it counts as something there
+CLOSE_CELLS = 2  # gaps this small (cells) are bridged so a wall is one shape
+SIMPLIFY_M = 0.02  # outlines are straightened to within this
+MIN_SHAPE_M = 0.30  # shapes smaller than this in both directions are specks, not architecture
+MAX_CELLS = 60_000_000  # past this the cell grows rather than the raster
 DEFAULT_ABOVE_FLOOR_M = (1.0, 1.6)
 
 
 @dataclass
 class PlanCut:
-    polylines: list[np.ndarray] = field(default_factory=list)   # closed outlines, (n, 2) world metres
+    polylines: list[np.ndarray] = field(default_factory=list)  # closed outlines, (n, 2) world metres
     footprints: list[np.ndarray] = field(default_factory=list)  # each scan's rough floor outline, world metres
     labels: list[tuple[str, float, float]] = field(default_factory=list)
-    preview: np.ndarray | None = None                         # uint8 image of the cut
+    preview: np.ndarray | None = None  # uint8 image of the cut
     z_lo: float = 0.0
     z_hi: float = 0.0
     cell_m: float = CELL_M
     bounds: tuple = (0.0, 0.0, 0.0, 0.0)
     points_in_cut: int = 0
     scans_used: int = 0
-    landmarks: list = field(default_factory=list)                # placement.LandmarkBox, named in review
+    landmarks: list = field(default_factory=list)  # placement.LandmarkBox, named in review
 
 
 def default_band(placements: dict[str, Placement]) -> tuple[float, float]:
@@ -49,8 +50,7 @@ def default_band(placements: dict[str, Placement]) -> tuple[float, float]:
     return base + DEFAULT_ABOVE_FLOOR_M[0], base + DEFAULT_ABOVE_FLOOR_M[1]
 
 
-def cut_points(scan: Scan, placement: Placement, z_lo: float, z_hi: float,
-               crop: tuple | None = None) -> np.ndarray:
+def cut_points(scan: Scan, placement: Placement, z_lo: float, z_hi: float, crop: tuple | None = None) -> np.ndarray:
     """The scan's points inside the band, as world x, y. Every point is considered, none are thinned."""
     m = placement.matrix()
     world = scan.points @ m[:3, :3].T + m[:3, 3]
@@ -61,9 +61,14 @@ def cut_points(scan: Scan, placement: Placement, z_lo: float, z_hi: float,
     return world[keep, :2].astype(np.float32)
 
 
-def trace_outlines(xy: np.ndarray, cell_m: float = CELL_M, min_points: int = MIN_POINTS_PER_CELL,
-                   close_cells: int = CLOSE_CELLS, simplify_m: float = SIMPLIFY_M,
-                   min_shape_m: float = MIN_SHAPE_M):
+def trace_outlines(
+    xy: np.ndarray,
+    cell_m: float = CELL_M,
+    min_points: int = MIN_POINTS_PER_CELL,
+    close_cells: int = CLOSE_CELLS,
+    simplify_m: float = SIMPLIFY_M,
+    min_shape_m: float = MIN_SHAPE_M,
+):
     """Raster the cut points, bridge tiny gaps, trace every shape's outline and straighten it.
     Returns (outlines in world metres, preview image, bounds, the cell size actually used)."""
     if len(xy) == 0:
@@ -91,9 +96,16 @@ def trace_outlines(xy: np.ndarray, cell_m: float = CELL_M, min_points: int = MIN
     return outlines, occupied * 255, (float(lo[0]), float(lo[1]), float(hi[0]), float(hi[1])), cell_m
 
 
-def plan_cut(scans: list[Scan], placements: dict[str, Placement], exclusions: list[Exclusion],
-             z_lo: float, z_hi: float, crop: tuple | None = None, progress_cb=None,
-             should_cancel: Callable[[], bool] | None = None) -> PlanCut:
+def plan_cut(
+    scans: list[Scan],
+    placements: dict[str, Placement],
+    exclusions: list[Exclusion],
+    z_lo: float,
+    z_hi: float,
+    crop: tuple | None = None,
+    progress_cb=None,
+    should_cancel: Callable[[], bool] | None = None,
+) -> PlanCut:
     """The whole cut: every placed scan, at full resolution, through the placement the workspace draws.
     `should_cancel`, if given, is checked once per scan - the loop below reads every one at full
     resolution, which is where a large plan export actually spends its time."""
@@ -152,13 +164,19 @@ def dxf_text(cut: PlanCut, note: str = "") -> str:
         polyline(poly, "SCAN_FOOTPRINTS", True)
     for name, x, y in cut.labels:
         text(x, y, 0.35, name, "SCAN_NAMES")
-    for box in cut.landmarks:                            # each named landmark's box from above
+    for box in cut.landmarks:  # each named landmark's box from above
         polyline(cv2.convexHull(box.corners[:, :2].astype(np.float32))[:, 0, :], "LANDMARKS", True)
     for label, c in label_points(cut.landmarks):
         text(float(c[0]), float(c[1]), 0.2, label, "LANDMARKS")
     x0, y0, _, _ = cut.bounds
-    text(x0, y0 - 1.0, 0.4, f"Plan cut {cut.z_lo:.2f} to {cut.z_hi:.2f} m, units metres, {cut.scans_used} scans"
-         + (f", {note}" if note else ""), "INFO")
+    text(
+        x0,
+        y0 - 1.0,
+        0.4,
+        f"Plan cut {cut.z_lo:.2f} to {cut.z_hi:.2f} m, units metres, {cut.scans_used} scans"
+        + (f", {note}" if note else ""),
+        "INFO",
+    )
     return dxf.text()
 
 
@@ -176,8 +194,16 @@ def preview_png(cut: PlanCut, max_side: int = 2400) -> bytes:
         px = np.column_stack([(poly[:, 0] - x0) / cut.cell_m, h - 1 - (poly[:, 1] - y0) / cut.cell_m])
         cv2.polylines(canvas, [np.round(px).astype(np.int32).reshape(-1, 1, 2)], True, (255, 255, 255), 1)
     for name, x, y in cut.labels:
-        cv2.putText(canvas, name.replace("Point Cloud ", "").replace("2026-", "", 1)[:28], (int((x - x0) / cut.cell_m), int(h - 1 - (y - y0) / cut.cell_m)),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.6, (80, 200, 120), 1, cv2.LINE_AA)
+        cv2.putText(
+            canvas,
+            name.replace("Point Cloud ", "").replace("2026-", "", 1)[:28],
+            (int((x - x0) / cut.cell_m), int(h - 1 - (y - y0) / cut.cell_m)),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.6,
+            (80, 200, 120),
+            1,
+            cv2.LINE_AA,
+        )
     if scale < 1.0:
         canvas = cv2.resize(canvas, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
     ok, png = cv2.imencode(".png", canvas)
@@ -187,6 +213,14 @@ def preview_png(cut: PlanCut, max_side: int = 2400) -> bytes:
 def write_plan(cut: PlanCut, folder: str, note: str = "", stem: str = "plan_view") -> dict:
     """Write <stem>.dxf and <stem>.png into `folder`; returns what was written."""
     dxf_path, png_path = write_drawing(folder, stem, dxf_text(cut, note), preview_png(cut))
-    return {"dxf_path": dxf_path, "png_path": png_path, "outlines": len(cut.polylines),
-            "footprints": len(cut.footprints), "points_in_cut": cut.points_in_cut, "scans_used": cut.scans_used,
-            "z_lo": round(cut.z_lo, 3), "z_hi": round(cut.z_hi, 3), "cell_m": round(cut.cell_m, 4)}
+    return {
+        "dxf_path": dxf_path,
+        "png_path": png_path,
+        "outlines": len(cut.polylines),
+        "footprints": len(cut.footprints),
+        "points_in_cut": cut.points_in_cut,
+        "scans_used": cut.scans_used,
+        "z_lo": round(cut.z_lo, 3),
+        "z_hi": round(cut.z_hi, 3),
+        "cell_m": round(cut.cell_m, 4),
+    }

@@ -1,4 +1,5 @@
 """Tests for report.transform_error_against, independent of pair direction."""
+
 from __future__ import annotations
 
 
@@ -20,10 +21,10 @@ def test_opposite_direction_is_resolved_correctly_not_flagged_as_error():
     (source_name='b', target_name='a') must be recognised as the SAME
     real-world alignment as a confirmed a->b transform, not a huge error."""
     T_ab = yaw_transform(12.0, [1.0, -0.5, 0.0])  # a -> b
-    T_ba = np.linalg.inv(T_ab)                      # b -> a, same real alignment
+    T_ba = np.linalg.inv(T_ab)  # b -> a, same real alignment
 
     t_err, r_err = transform_error_against(T_ba, "b", "a", T_ab, "a", "b")
-    assert t_err < 1e-9, f"expected ~0 error once direction is resolved, got {t_err*100:.2f}cm"
+    assert t_err < 1e-9, f"expected ~0 error once direction is resolved, got {t_err * 100:.2f}cm"
     assert r_err < 1e-9, f"expected ~0 error once direction is resolved, got {r_err:.2f}deg"
 
 

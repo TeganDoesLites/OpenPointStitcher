@@ -1,4 +1,5 @@
 """project.py: which saved versions a tidy keeps, the tidy's pins, and the hand-move log."""
+
 from __future__ import annotations
 
 import datetime
@@ -51,8 +52,7 @@ def test_hourly_bucket_keeps_one_and_drops_the_rest():
     backups = [BackupInfo(id="newest", at=_at(0), size=100)]
     backups += [BackupInfo(id=f"h{i}", at=_at(2.05 + i * 0.05), size=100) for i in range(5)]
     removed = backups_to_remove(backups, NOW)
-    kept_from_bucket = [b.id for b in backups if b.id.startswith("h")
-                        and b.id not in {r.id for r in removed}]
+    kept_from_bucket = [b.id for b in backups if b.id.startswith("h") and b.id not in {r.id for r in removed}]
     assert len(kept_from_bucket) == 1, kept_from_bucket
     assert len(removed) == 4
 
@@ -62,8 +62,7 @@ def test_daily_bucket_keeps_one_per_day_past_the_hourly_window():
     # Three backups on the same calendar day, all past the 1-day hourly window.
     backups += [BackupInfo(id=f"d{i}", at=_at(30 + i), size=100) for i in range(3)]
     removed = backups_to_remove(backups, NOW)
-    kept = [b.id for b in backups if b.id.startswith("d")
-           and b.id not in {r.id for r in removed}]
+    kept = [b.id for b in backups if b.id.startswith("d") and b.id not in {r.id for r in removed}]
     assert len(kept) == 1, kept
     assert len(removed) == 2
 
@@ -83,8 +82,7 @@ def test_dry_run_summary_reports_bytes_freed_and_counts():
 
 def test_empty_list_is_a_noop():
     assert backups_to_remove([], NOW) == []
-    assert dry_run_summary([], NOW) == {
-        "n_total": 0, "n_remove": 0, "n_keep": 0, "bytes_freed": 0, "remove_ids": []}
+    assert dry_run_summary([], NOW) == {"n_total": 0, "n_remove": 0, "n_keep": 0, "bytes_freed": 0, "remove_ids": []}
 
 
 # --- the tidy: pins and what other files name ----------------------------------------------------------------------
@@ -111,7 +109,7 @@ def _resolve(pdir):
 
 def test_tidy_removes_the_extra_old_versions_and_keeps_the_rest():
     with tempfile.TemporaryDirectory() as pdir, tempfile.TemporaryDirectory() as golden:
-        rows = _make(pdir, [0.1, 0.5, 5.1, 5.2, 5.4, 50.0, 50.5, 51.0])   # 3 in one hour, 3 on one old day
+        rows = _make(pdir, [0.1, 0.5, 5.1, 5.2, 5.4, 50.0, 50.5, 51.0])  # 3 in one hour, 3 on one old day
         got = pj.tidy_backups(pdir, rows, _resolve(pdir), NOW, 1.0, 1.0, golden_dir=golden)
         assert got["n_removed"] == 4 and got["bytes_removed"] == 400, got
         left = sorted(os.listdir(os.path.join(pdir, "backups")))
@@ -129,7 +127,7 @@ def test_pinned_and_named_versions_are_never_removed():
         with open(os.path.join(golden, old[2]), "w") as fh:
             fh.write("{}")
         plan = pj.plan_tidy(pdir, rows, NOW, 1.0, 1.0, golden_dir=golden)
-        assert plan["remove_ids"] == [old[4]], plan   # old[3] stays as that day's one kept version
+        assert plan["remove_ids"] == [old[4]], plan  # old[3] stays as that day's one kept version
         assert plan["n_pinned"] == 1 and plan["n_named_elsewhere"] == 2, plan
 
 
@@ -142,8 +140,11 @@ def test_pins_survive_a_reread_and_can_be_undone():
 
 
 def test_a_path_outside_the_project_is_never_removed():
-    with tempfile.TemporaryDirectory() as pdir, tempfile.TemporaryDirectory() as elsewhere, \
-            tempfile.TemporaryDirectory() as golden:
+    with (
+        tempfile.TemporaryDirectory() as pdir,
+        tempfile.TemporaryDirectory() as elsewhere,
+        tempfile.TemporaryDirectory() as golden,
+    ):
         rows = _make(pdir, [0.1, 50.0, 50.2])
         outside = os.path.join(elsewhere, rows[-1]["id"])
         with open(outside, "w") as fh:
@@ -174,8 +175,15 @@ def pose(x=0.0, yaw=0.0):
 
 
 def move(scan="kitchen", x=0.5, kind="nudge", source="hand"):
-    return {"scan": scan, "kind": kind, "how": "drag", "view": "plan", "before": pose(0.0), "after": pose(x, 2.0),
-            "before_source": {"kind": source, "run": "align_auto at 2026-10-02T20:02:38Z" if source != "hand" else ""}}
+    return {
+        "scan": scan,
+        "kind": kind,
+        "how": "drag",
+        "view": "plan",
+        "before": pose(0.0),
+        "after": pose(x, 2.0),
+        "before_source": {"kind": source, "run": "align_auto at 2026-10-02T20:02:38Z" if source != "hand" else ""},
+    }
 
 
 def test_valid_moves_are_appended_one_line_each_and_bad_ones_dropped():
@@ -183,7 +191,7 @@ def test_valid_moves_are_appended_one_line_each_and_bad_ones_dropped():
     try:
         still = {**move(), "after": pose(0.0)}
         n = pj.append_hand_moves(d, [move(), still, {"scan": "x"}, "nonsense", move(source="automatic run")])
-        assert n == 2, n                                        # unchanged pose, missing poses and junk are dropped
+        assert n == 2, n  # unchanged pose, missing poses and junk are dropped
         lines = [json.loads(l) for l in open(os.path.join(d, pj.HAND_MOVES_FILE))]
         assert [l["before_source"]["kind"] for l in lines] == ["hand", "automatic run"]
         assert set(lines[0]) == {"at", "scan", "kind", "how", "view", "before", "after", "before_source"}
@@ -197,14 +205,14 @@ def test_a_full_log_rolls_over_instead_of_growing():
     saved = pj.HAND_MOVES_MAX_BYTES
     try:
         line = len(json.dumps(pj.clean_hand_move(move()))) + 1
-        pj.HAND_MOVES_MAX_BYTES = 2 * line                         # two lines fill it
+        pj.HAND_MOVES_MAX_BYTES = 2 * line  # two lines fill it
         for _ in range(3):
             pj.append_hand_moves(d, [move()])
         assert os.path.exists(os.path.join(d, pj.HAND_MOVES_OLD_FILE))
-        assert len(pj.read_hand_moves(d)) == 3                     # nothing lost at the first roll-over
+        assert len(pj.read_hand_moves(d)) == 3  # nothing lost at the first roll-over
         for _ in range(5):
             pj.append_hand_moves(d, [move()])
-        assert os.path.getsize(os.path.join(d, pj.HAND_MOVES_FILE)) <= 2 * line   # never grows past the cap
+        assert os.path.getsize(os.path.join(d, pj.HAND_MOVES_FILE)) <= 2 * line  # never grows past the cap
     finally:
         pj.HAND_MOVES_MAX_BYTES = saved
         shutil.rmtree(d)
@@ -230,19 +238,23 @@ def test_tidying_saved_versions_never_touches_the_log():
         now = datetime.datetime(2026, 10, 2, 22, 0, tzinfo=datetime.UTC)
         old = "placement.backup-20260101T000000.000Z.json"
         open(os.path.join(d, old), "w").write("{}")
-        listing = [{"id": pj.HAND_MOVES_FILE, "at": "2026-01-01T00:00:00.000Z", "size": 10},
-                   {"id": pj.HAND_MOVES_OLD_FILE, "at": "2026-01-01T00:00:01.000Z", "size": 10},
-                   {"id": old, "at": "2026-01-01T00:00:02.000Z", "size": 2},
-                   {"id": "placement.backup-20260101T000003.000Z.json", "at": "2026-01-01T00:00:03.000Z", "size": 2},
-                   {"id": "placement.backup-20261002T215959.000Z.json", "at": "2026-10-02T21:59:59.000Z", "size": 2}]
+        listing = [
+            {"id": pj.HAND_MOVES_FILE, "at": "2026-01-01T00:00:00.000Z", "size": 10},
+            {"id": pj.HAND_MOVES_OLD_FILE, "at": "2026-01-01T00:00:01.000Z", "size": 10},
+            {"id": old, "at": "2026-01-01T00:00:02.000Z", "size": 2},
+            {"id": "placement.backup-20260101T000003.000Z.json", "at": "2026-01-01T00:00:03.000Z", "size": 2},
+            {"id": "placement.backup-20261002T215959.000Z.json", "at": "2026-10-02T21:59:59.000Z", "size": 2},
+        ]
         for b in listing[3:]:
             open(os.path.join(d, b["id"]), "w").write("{}")
         planned = pj.plan_tidy(d, listing, now, 1.0, 1.0)["remove_ids"]
-        assert pj.HAND_MOVES_FILE in planned        # the retention rules alone WOULD pick it; the guard is what saves it
+        assert pj.HAND_MOVES_FILE in planned  # the retention rules alone WOULD pick it; the guard is what saves it
         result = pj.tidy_backups(d, listing, lambda i: os.path.join(d, i), now, 1.0, 1.0)
-        assert os.path.exists(os.path.join(d, pj.HAND_MOVES_FILE)) and os.path.exists(os.path.join(d, pj.HAND_MOVES_OLD_FILE))
+        assert os.path.exists(os.path.join(d, pj.HAND_MOVES_FILE)) and os.path.exists(
+            os.path.join(d, pj.HAND_MOVES_OLD_FILE)
+        )
         assert pj.HAND_MOVES_FILE not in result["removed_ids"] and pj.HAND_MOVES_OLD_FILE not in result["removed_ids"]
-        assert old in result["removed_ids"], result["removed_ids"]   # the tidy still does its own job
+        assert old in result["removed_ids"], result["removed_ids"]  # the tidy still does its own job
     finally:
         shutil.rmtree(d)
     print("    the tidy-up of saved versions leaves hand-moves.jsonl and its .old file alone, even if handed them")

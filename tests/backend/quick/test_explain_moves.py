@@ -1,4 +1,5 @@
 """explain_moves: link fits before and after, move accounts, the collateral count and the guard."""
+
 from __future__ import annotations
 
 
@@ -54,8 +55,8 @@ def test_move_names_who_pulled_and_what_got_better():
 
 def test_collateral_is_counted_and_the_guard_keeps_the_scan_back():
     pts, start = three_scans()
-    start = {**start, "C": at()}                     # all three start lined up: every link is good
-    final = {**start, "B": at(0.3)}                  # B is moved off the wall it shares with A and C
+    start = {**start, "C": at()}  # all three start lined up: every link is good
+    final = {**start, "B": at(0.3)}  # B is moved off the wall it shares with A and C
     out = [outcome("A", "B"), outcome("A", "C", "kept_placement"), outcome("B", "C", "kept_placement")]
     links = em.measure_links(pts, start, final, out)
     moves = em.explain(pts, start, final, links, locked=set())

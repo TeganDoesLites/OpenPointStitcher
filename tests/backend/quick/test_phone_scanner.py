@@ -1,6 +1,7 @@
 """The phone scanner model (tests/support/phone_scanner.py) against what real scans showed: run it on many generated sessions
 of the flat and compare the statistics with the ones measured on a carefully aligned real 11-scan flat. Fast: it
 moves sample points, it does not generate scans. Run directly to print the comparison."""
+
 from __future__ import annotations
 
 import math
@@ -61,8 +62,9 @@ def measure(noise: phone_scanner.PhoneNoise | None = None, sessions: int = SESSI
     noise = noise or phone_scanner.PhoneNoise()
     p, walks, u = _shared_samples()
     names = list(walks)
-    pairs = [(a, b) for i, a in enumerate(names) for b in names[i + 1:]
-             if (~np.isnan(u[a]) & ~np.isnan(u[b])).sum() >= 150]
+    pairs = [
+        (a, b) for i, a in enumerate(names) for b in names[i + 1 :] if (~np.isnan(u[a]) & ~np.isnan(u[b])).sum() >= 150
+    ]
     tilts, turns, shifts, shift_dirs, scale_gaps, gps_err, distinct = [], [], [], [], [], [], []
     for seed in range(sessions):
         rng = np.random.default_rng(1000 + seed)
@@ -80,9 +82,9 @@ def measure(noise: phone_scanner.PhoneNoise | None = None, sessions: int = SESSI
             turns.append(math.degrees(turn))
             shifts.append(float(np.linalg.norm(move)) * 100)
             shift_dirs.append(move[:2])
-        origins = np.array([walks[n].path[0][:2] for n in names] * 2)[:11]      # an 11-scan session, as measured
+        origins = np.array([walks[n].path[0][:2] for n in names] * 2)[:11]  # an 11-scan session, as measured
         _, err = phone_scanner.gps_fixes(origins, noise, rng)
-        fixes = origins + err          # measured as on the real scans: after the best 2-D rigid fit onto the truth
+        fixes = origins + err  # measured as on the real scans: after the best 2-D rigid fit onto the truth
         r, t, _ = _kabsch(np.column_stack([fixes, np.zeros(11)]), np.column_stack([origins, np.zeros(11)]))
         gps_err += np.linalg.norm(fixes @ r[:2, :2].T + t[:2] - origins, axis=1).tolist()
         distinct.append(len({tuple(np.round(e + o, 6)) for e, o in zip(err, origins)}))
@@ -114,10 +116,20 @@ def test_phone_noise_matches_real_scans():
 def test_without_phone_scans_are_unchanged():
     """A walk without a PhoneNoise scans exactly as before the model existed: the QA scans do not change."""
     from synthetic_venue import _Walk, _scan, _rect
+
     surf = [_rect((0, 0, 0), (4, 0, 0), (0, 0, 2.5), (0.6, 0.6, 0.6))]
-    walk = _Walk(path=np.array([[1.0, 2.0, 1.4], [3.0, 2.0, 1.4]]), door_open=True, drift_yaw_deg=0.3,
-                 drift_tilt_deg=0.3, drift_m=(0.01, 0, 0), exposure=1.0, stage_light=False, stray_share=0.0,
-                 range_m=6.0, blocked=lambda eye, p: np.zeros(len(p), bool))
+    walk = _Walk(
+        path=np.array([[1.0, 2.0, 1.4], [3.0, 2.0, 1.4]]),
+        door_open=True,
+        drift_yaw_deg=0.3,
+        drift_tilt_deg=0.3,
+        drift_m=(0.01, 0, 0),
+        exposure=1.0,
+        stage_light=False,
+        stray_share=0.0,
+        range_m=6.0,
+        blocked=lambda eye, p: np.zeros(len(p), bool),
+    )
     pts, _ = _scan(surf, walk, np.eye(4), 5000, np.random.default_rng(3))
     # Pinned from the scanner as it was at 0.60.0.
     assert len(pts) == PINNED_COUNT and abs(float(pts.sum()) - PINNED_SUM) < 1e-6

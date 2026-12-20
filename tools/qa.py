@@ -3,6 +3,7 @@
   --medium  the browser suite, split across two workspacees on two copies of the QA project
   --slow    the real scans: regression, acceptance and (when present) the venue canaries
 Ends with one plain verdict: safe to update the workspace, or not and why."""
+
 from __future__ import annotations
 
 import argparse
@@ -54,8 +55,9 @@ def _start_coverage(out: str) -> str:
 
 def _run(cmd: list[str], env: dict | None = None, stream: bool = True, prefix: str = "") -> tuple[int, str]:
     """Run a subprocess, streaming its combined output live (each line after prefix), or only collecting it."""
-    proc = subprocess.Popen(cmd, cwd=HERE, env=env, stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT, text=True, bufsize=1)
+    proc = subprocess.Popen(
+        cmd, cwd=HERE, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1
+    )
     lines: list[str] = []
     for line in proc.stdout:
         if stream:
@@ -105,12 +107,12 @@ def run_python_test_file(path: str, layer: str, tests: list[dict], stream: bool 
     cmd = qa_layers.PYTEST + [path, "-m", layer, "-q", "-s", "--tb=short"]
 
     def one_process(extra: list[str], live: bool) -> tuple[int, str]:
-        with _lanes:                            # however many files and parts are waiting, MAX_LANES run
+        with _lanes:  # however many files and parts are waiting, MAX_LANES run
             return _run(cmd + extra, stream=live)
 
     if parts == 1:
         rc, out = one_process([], stream)
-    else:                                       # every n-th test per process; the count below adds the parts up
+    else:  # every n-th test per process; the count below adds the parts up
         with ThreadPoolExecutor(max_workers=parts) as pool:
             got = list(pool.map(lambda k: one_process(["--part", f"{k}/{parts}"], False), range(parts)))
         rc, out = max(r for r, _ in got), "".join(o for _, o in got)
@@ -125,8 +127,10 @@ def run_python_test_file(path: str, layer: str, tests: list[dict], stream: bool 
     reported = len({result_name(ln) for ln in lines} & {t["name"] for t in tests})
     if reported < declared:
         c.ok = False
-        c.detail = (f"{reported} of {declared} declared test(s) actually ran - "
-                    f"{declared - reported} never executed\n" + c.detail)
+        c.detail = (
+            f"{reported} of {declared} declared test(s) actually ran - "
+            f"{declared - reported} never executed\n" + c.detail
+        )
     if not c.ok:
         c.detail += "\n" + out[-2000:]  # enough to see WHY, not the whole log
     footer = f"--- {path} done in {c.seconds:.1f}s ({reported}/{declared} tests ran) ---"
@@ -142,8 +146,11 @@ def run_files_side_by_side(files: dict[str, list[dict]], layer: str, lanes: int)
     after another on a lane of their own, so two of them never share the graphics card."""
     own = [f for f in files if "gpu" in files[f][0]["marks"]]
     shared = [f for f in files if f not in own]
-    print(f"{len(shared)} file(s) side by side on {lanes} lanes; {len(own)} on a lane of their own "
-          f"({', '.join(f'{f}: the graphics card' for f in own) or 'none'})", flush=True)
+    print(
+        f"{len(shared)} file(s) side by side on {lanes} lanes; {len(own)} on a lane of their own "
+        f"({', '.join(f'{f}: the graphics card' for f in own) or 'none'})",
+        flush=True,
+    )
     longest_first = sorted(shared, key=lambda f: -_last_seconds().get(f, 0.0))
     with ThreadPoolExecutor(max_workers=max(1, lanes) + 1) as pool:
         own_f = pool.submit(lambda: [run_python_test_file(f, layer, files[f], stream=False) for f in own])
@@ -206,6 +213,7 @@ def _apartment():
     if os.path.join(HERE, "tests", "support") not in sys.path:
         sys.path[:0] = [HERE, os.path.join(HERE, "tests", "support")]
     import synthetic_apartment
+
     return synthetic_apartment
 
 
@@ -213,19 +221,26 @@ def place_where_they_belong(placement: dict) -> None:
     """Every generated scan's pose set to where it really is in the venue, as a placed project's would be. Solved
     from the scan's known frame through the workspace's own levelling, so the flat's floor lands at height 0."""
     import numpy as np
-    walks = _apartment().QA_WALKS   # first: it puts the app on the path
+
+    walks = _apartment().QA_WALKS  # first: it puts the app on the path
     from open_point_stitch.lib.poses import levelled_points, solve_yaw_translation
 
     g = np.linspace(0.0, 10.0, 6)
     venue = np.array([[x, y, z] for x in g for y in g for z in (0.0, 1.5, 3.0)])
     for s in placement["scans"]:
-        frame = walks[s["name"]][1]                                  # venue -> the scan's raw frame
+        frame = walks[s["name"]][1]  # venue -> the scan's raw frame
         raw = venue @ frame[:3, :3].T + frame[:3, 3]
         local = levelled_points(raw, s["level_rotation"], s.get("floor_z_local_m"))
         yaw, t = solve_yaw_translation(local, venue)
-        for prefix in ("", "human_"):   # rounded as the page saves them, or its first save would move every scan
-            s.update({prefix + "yaw_deg": round(yaw, 3), prefix + "x_m": round(float(t[0]), 4),
-                      prefix + "y_m": round(float(t[1]), 4), prefix + "z_m": round(float(t[2]), 4)})
+        for prefix in ("", "human_"):  # rounded as the page saves them, or its first save would move every scan
+            s.update(
+                {
+                    prefix + "yaw_deg": round(yaw, 3),
+                    prefix + "x_m": round(float(t[0]), 4),
+                    prefix + "y_m": round(float(t[1]), 4),
+                    prefix + "z_m": round(float(t[2]), 4),
+                }
+            )
 
 
 def browser_scans(args) -> str:
@@ -240,8 +255,10 @@ def browser_scans(args) -> str:
         apartment.write_qa_set(tmp)
         shutil.rmtree(folder, ignore_errors=True)
         os.replace(tmp, folder)
-        print(f"generated the browser QA scans in {time.time() - t0:.1f}s: {', '.join(sorted(os.listdir(folder)))}",
-              flush=True)
+        print(
+            f"generated the browser QA scans in {time.time() - t0:.1f}s: {', '.join(sorted(os.listdir(folder)))}",
+            flush=True,
+        )
     return folder
 
 
@@ -272,9 +289,26 @@ def start_workspace(args, root: str, port: int, log_path: str):
     workspace_env = dict(os.environ, WORKSPACE_PREVIEW_BUILD_WORKERS="4")
     # Server output goes to a file, never an unread pipe, which would fill and hang the server.
     log_fh = open(log_path, "w", encoding="utf-8")
-    workspace = subprocess.Popen([sys.executable, "-m", "open_point_stitch.server", "--scans", browser_scans(args),
-                              "--out", args.out, "--projects", root, "--port", str(port)],
-                             cwd=HERE, stdout=log_fh, stderr=subprocess.STDOUT, text=True, env=workspace_env)
+    workspace = subprocess.Popen(
+        [
+            sys.executable,
+            "-m",
+            "open_point_stitch.server",
+            "--scans",
+            browser_scans(args),
+            "--out",
+            args.out,
+            "--projects",
+            root,
+            "--port",
+            str(port),
+        ],
+        cwd=HERE,
+        stdout=log_fh,
+        stderr=subprocess.STDOUT,
+        text=True,
+        env=workspace_env,
+    )
     return workspace, log_fh
 
 
@@ -293,7 +327,7 @@ def save_start_layout(args, start: str) -> None:
     belongs, so every test starts from a placed project, as a real one is. Kept at start, reused after."""
     from playwright.sync_api import sync_playwright
 
-    root = os.path.join(args.out, BROWSER_SET, "layout")   # a fresh project: nothing an earlier run left can reach it
+    root = os.path.join(args.out, BROWSER_SET, "layout")  # a fresh project: nothing an earlier run left can reach it
     shutil.rmtree(root, ignore_errors=True)
     os.makedirs(root)
     base_url = f"http://127.0.0.1:{args.port}"
@@ -306,8 +340,7 @@ def save_start_layout(args, start: str) -> None:
             browser = pw.chromium.launch(headless=True)
             page = browser.new_page()
             page.goto(f"{base_url}/?project={QA_PROJECT_NAME}", wait_until="domcontentloaded")
-            page.wait_for_function("() => Array.isArray(S) && S.length && S.every(s => s.ready)",
-                                   timeout=120_000)
+            page.wait_for_function("() => Array.isArray(S) && S.length && S.every(s => s.ready)", timeout=120_000)
             page.evaluate("() => savePlacement()")
             browser.close()
     finally:
@@ -338,7 +371,10 @@ def run_browser_shard(args, files: list[str], k: int, n: int, port: int, results
                 seed_shard_project(args, root)
             ensure_qa_project(base_url, project)
             timing["scan previews"], n_scans = wait_for_all_scans_ready(base_url, args.scan_build_timeout)
-            print(f"[shard {k + 1}] workspace on {root}/{project} ready after {time.time() - t0:.1f}s ({n_scans} scans)", flush=True)
+            print(
+                f"[shard {k + 1}] workspace on {root}/{project} ready after {time.time() - t0:.1f}s ({n_scans} scans)",
+                flush=True,
+            )
         except (TimeoutError, RuntimeError) as exc:
             c = Check(f"workspace server readiness (shard {k + 1})", "medium")
             c.detail = str(exc)
@@ -349,25 +385,34 @@ def run_browser_shard(args, files: list[str], k: int, n: int, port: int, results
             results[k] = ([c], "", 1, timing)
             return
         t0 = time.time()
-        env = {**os.environ, "WORKSPACE_URL": base_url, "ONLY_TESTS": args.only, "SKIP_TESTS": args.skip,
-               "WORKSPACE_PROJECT": project, "PROJECT_DIR": os.path.join(root, project)}
+        env = {
+            **os.environ,
+            "WORKSPACE_URL": base_url,
+            "ONLY_TESTS": args.only,
+            "SKIP_TESTS": args.skip,
+            "WORKSPACE_PROJECT": project,
+            "PROJECT_DIR": os.path.join(root, project),
+        }
         if n > 1:
             env["BROWSER_SHARD"] = f"{k}/{n}"
-        rc, out = _run(qa_layers.PYTEST + files + ["-m", "medium", "-q", "-s", "--tb=short"], env=env,
-                       prefix=f"[shard {k + 1}] " if n > 1 else "")
-        if rc == 5 and args.only:           # --only left this shard nothing to run
+        rc, out = _run(
+            qa_layers.PYTEST + files + ["-m", "medium", "-q", "-s", "--tb=short"],
+            env=env,
+            prefix=f"[shard {k + 1}] " if n > 1 else "",
+        )
+        if rc == 5 and args.only:  # --only left this shard nothing to run
             rc = 0
         timing["browser tests"] = time.time() - t0
         checks = []
         for line in result_lines(out):
-                c = Check(result_name(line), "medium")
-                c.ok = line.startswith("PASS ")
-                c.detail = line
-                try:
-                    c.seconds = float(line.rsplit(" ", 1)[1].rstrip("s"))
-                except ValueError:
-                    pass
-                checks.append(c)
+            c = Check(result_name(line), "medium")
+            c.ok = line.startswith("PASS ")
+            c.detail = line
+            try:
+                c.seconds = float(line.rsplit(" ", 1)[1].rstrip("s"))
+            except ValueError:
+                pass
+            checks.append(c)
         results[k] = (checks, out, rc, timing)
     finally:
         _stop(workspace, log_fh)
@@ -377,7 +422,7 @@ def run_browser_layer(args, files: dict[str, list[dict]]) -> tuple[list[Check], 
     """Every selected browser test must report exactly once across the shards, and each shard must exit cleanly."""
     n = max(1, args.browser_shards)
     # Every workspace starts from the same saved layout, so whatever one run leaves behind cannot reach the next.
-    browser_scans(args)   # before the shards start, so two of them never write it at once
+    browser_scans(args)  # before the shards start, so two of them never write it at once
     start = os.path.join(args.out, BROWSER_SET, "start-placement.json")
     if not os.path.exists(start):
         save_start_layout(args, start)
@@ -386,8 +431,10 @@ def run_browser_layer(args, files: dict[str, list[dict]]) -> tuple[list[Check], 
         os.makedirs(pdir, exist_ok=True)
         shutil.copyfile(start, os.path.join(pdir, "placement.json"))
     results: dict = {}
-    threads = [threading.Thread(target=run_browser_shard, args=(args, list(files), k, n, args.port + k, results))
-               for k in range(n)]
+    threads = [
+        threading.Thread(target=run_browser_shard, args=(args, list(files), k, n, args.port + k, results))
+        for k in range(n)
+    ]
     for t in threads:
         t.start()
     for t in threads:
@@ -401,7 +448,8 @@ def run_browser_layer(args, files: dict[str, list[dict]]) -> tuple[list[Check], 
         if rc != 0 and all(c.ok for c in ch):
             c = Check(f"browser shard {k + 1} of {n}", "medium")
             c.detail = f"exited {rc} with no failing test line: it crashed or stopped early\n" + "\n".join(
-                l for l in out.strip().splitlines()[-15:])
+                l for l in out.strip().splitlines()[-15:]
+            )
             checks.append(c)
     expected = declared_browser_tests(files, args.only, args.skip)
     seen = [c.name for c in checks if c.name.startswith("test_")]
@@ -409,9 +457,11 @@ def run_browser_layer(args, files: dict[str, list[dict]]) -> tuple[list[Check], 
     twice = sorted({s for s in seen if seen.count(s) > 1})
     c = Check("every browser test reported once", "medium")
     c.ok = not missing and not twice
-    c.detail = (f"{len(set(seen))} of {len(expected)} browser tests reported" +
-                (f"; never reported: {', '.join(missing)}" if missing else "") +
-                (f"; reported twice: {', '.join(twice)}" if twice else ""))
+    c.detail = (
+        f"{len(set(seen))} of {len(expected)} browser tests reported"
+        + (f"; never reported: {', '.join(missing)}" if missing else "")
+        + (f"; reported twice: {', '.join(twice)}" if twice else "")
+    )
     checks.append(c)
     return checks, timings
 
@@ -428,7 +478,9 @@ def run_canaries(args) -> list[Check]:
         c.detail = f"no venue projects mounted at {args.venues}; the canaries did not run"
         return [c]
     t0 = time.time()
-    rc, out = _run([sys.executable, script, "--venues", args.venues, "--golden", args.golden, "--work", args.canary_work])
+    rc, out = _run(
+        [sys.executable, script, "--venues", args.venues, "--golden", args.golden, "--work", args.canary_work]
+    )
     c.seconds = time.time() - t0
     checks = []
     for line in out.splitlines():
@@ -459,21 +511,27 @@ def verdict(checks: list[Check], ran: dict, partial_reasons: list[str], elapsed:
             lines.append(f"  {names[layer]}: NOT RUN")
         else:
             bad = [c for c in mine if not c.ok]
-            lines.append(f"  {names[layer]}: {len(mine) - len(bad)} of {len(mine)} passed, "
-                         f"{sum(c.seconds for c in mine if c.seconds):.0f}s of work")
+            lines.append(
+                f"  {names[layer]}: {len(mine) - len(bad)} of {len(mine)} passed, "
+                f"{sum(c.seconds for c in mine if c.seconds):.0f}s of work"
+            )
     lines.append(f"  wall clock {elapsed:.0f}s")
     lines.append("")
     if failed:
         first = failed[0]
-        lines.append(f"NOT SAFE to update the workspace: the {names.get(first.layer, first.layer)} layer failed "
-                     f"({len(failed)} check(s)).")
+        lines.append(
+            f"NOT SAFE to update the workspace: the {names.get(first.layer, first.layer)} layer failed "
+            f"({len(failed)} check(s))."
+        )
         lines.append(f"First thing to look at: {first.name}: {first.detail.splitlines()[0] if first.detail else ''}")
         lines.append("QA FAILED")
         code = 1
     elif partial_reasons or not all(ran.get(k) for k in ("quick", "medium", "slow")):
-        lines.append("NOT A FULL CHECK: everything that ran passed, but " +
-                     "; ".join(partial_reasons or ["not every layer ran"]) +
-                     ". Run `.\\stitch.ps1 qa all` before updating the workspace.")
+        lines.append(
+            "NOT A FULL CHECK: everything that ran passed, but "
+            + "; ".join(partial_reasons or ["not every layer ran"])
+            + ". Run `.\\stitch.ps1 qa all` before updating the workspace."
+        )
         lines.append("QA PARTIAL")
         code = 0
     else:
@@ -499,7 +557,9 @@ def main() -> int:
     ap.add_argument("--slow", action="store_true", help="the real scans: regression, acceptance, canaries")
     ap.add_argument("--lanes", type=int, default=MAX_LANES, help="quick-layer files run side by side (at most 5)")
     ap.add_argument("--browser-shards", type=int, default=2, help="workspacees the browser suite is split across")
-    ap.add_argument("--touched", default="", help="comma-separated changed files: quick runs only what they reach (PARTIAL)")
+    ap.add_argument(
+        "--touched", default="", help="comma-separated changed files: quick runs only what they reach (PARTIAL)"
+    )
     ap.add_argument("--no-canaries", action="store_true", help="slow layer without the venue canaries (PARTIAL)")
     ap.add_argument("--fast", action="store_true", help="skip the real-venue regression test (PARTIAL)")
     ap.add_argument("--browser-only", action="store_true", help="same as --medium (PARTIAL)")
@@ -539,7 +599,7 @@ def main() -> int:
         partial.append("the venue canaries were skipped (--no-canaries)")
 
     cov_folder = _start_coverage(args.out) if args.coverage or quick_coverage else None
-    memory_log = os.path.join(args.out, "qa_memory.tsv")   # every pytest process appends to it (tests/conftest.py)
+    memory_log = os.path.join(args.out, "qa_memory.tsv")  # every pytest process appends to it (tests/conftest.py)
     with open(memory_log, "w"):
         pass
     os.environ["QA_MEMORY_LOG"] = memory_log
@@ -565,7 +625,7 @@ def main() -> int:
                 print(f"--touched: {len(files)} of {len(quick)} quick files reach the change", flush=True)
         t0 = time.time()
         out = run_files_side_by_side(files, "quick", args.lanes)
-        if not args.coverage:                   # the suite asked for the quick layer's coverage only
+        if not args.coverage:  # the suite asked for the quick layer's coverage only
             os.environ.pop("COVERAGE_PROCESS_START", None)
         print(f"quick layer: {time.time() - t0:.1f}s wall clock", flush=True)
         return out
@@ -584,16 +644,21 @@ def main() -> int:
         return out
 
     def medium_layer() -> list[Check]:
-        print("=" * 70 + f"\nQA MEDIUM: browser tests on {args.browser_shards} workspace(es), each on its own project "
-              "copy\n" + "=" * 70, flush=True)
+        print(
+            "=" * 70 + f"\nQA MEDIUM: browser tests on {args.browser_shards} workspace(es), each on its own project "
+            "copy\n" + "=" * 70,
+            flush=True,
+        )
         t0 = time.time()
         out, timings = run_browser_layer(args, qa_layers.layer_files(rows, "medium"))
-        print(f"medium layer: {time.time() - t0:.1f}s wall clock; "
-              f"{json.dumps(timings, default=lambda x: round(x, 1))}", flush=True)
+        print(
+            f"medium layer: {time.time() - t0:.1f}s wall clock; {json.dumps(timings, default=lambda x: round(x, 1))}",
+            flush=True,
+        )
         return out
 
     layers = {"quick": quick_layer, "medium": medium_layer, "slow": slow_layer}
-    if steps:                               # a suite: one step at a time, in its order, stopping at a failure
+    if steps:  # a suite: one step at a time, in its order, stopping at a failure
         run = dict.fromkeys(qa_layers.LAYERS, False)
         for step in steps:
             if not args.keep_going and any(not c.ok for c in checks):
@@ -634,7 +699,9 @@ def main() -> int:
         print(f"  {mb:7d}  {name}")
     big = quality.size_report()[0]
     if big:
-        print(f"\nWARNING: {len(big)} source file(s) over {quality.SOURCE_WARN_LINES} lines, split them when you next touch them:")
+        print(
+            f"\nWARNING: {len(big)} source file(s) over {quality.SOURCE_WARN_LINES} lines, split them when you next touch them:"
+        )
         print("  " + "\n  ".join(big))
     if n_fail:
         print("\nFAILURES, in full:")
@@ -644,14 +711,28 @@ def main() -> int:
     if cov_folder and os.path.exists(os.path.join(HERE, "tools", "measurements", "test_coverage.py")):
         os.environ.pop("COVERAGE_PROCESS_START", None)
         print("\n" + "=" * 70 + "\nCOVERAGE: what no test reaches\n" + "=" * 70, flush=True)
-        _run([sys.executable, os.path.join(HERE, "tools", "measurements", "test_coverage.py"),
-              "--py-data", os.path.join(cov_folder, "data"), "--rc", os.path.join(cov_folder, "coveragerc"),
-              "--js", os.path.join(cov_folder, "js"), "--html", os.path.join(HERE, "workspace.html"),
-              "--out", os.path.join(cov_folder, "report.json")])
+        _run(
+            [
+                sys.executable,
+                os.path.join(HERE, "tools", "measurements", "test_coverage.py"),
+                "--py-data",
+                os.path.join(cov_folder, "data"),
+                "--rc",
+                os.path.join(cov_folder, "coveragerc"),
+                "--js",
+                os.path.join(cov_folder, "js"),
+                "--html",
+                os.path.join(HERE, "workspace.html"),
+                "--out",
+                os.path.join(cov_folder, "report.json"),
+            ]
+        )
     elif cov_folder:
         os.environ.pop("COVERAGE_PROCESS_START", None)
         rc = os.path.join(cov_folder, "coveragerc")
-        print("\n" + "=" * 70 + "\nCOVERAGE: lines run by the tests, open_point_stitch and tools\n" + "=" * 70, flush=True)
+        print(
+            "\n" + "=" * 70 + "\nCOVERAGE: lines run by the tests, open_point_stitch and tools\n" + "=" * 70, flush=True
+        )
         _run([sys.executable, "-m", "coverage", "combine", "--rcfile", rc, "--quiet"])
         _run([sys.executable, "-m", "coverage", "report", "--rcfile", rc, "--skip-covered", "--sort=cover"])
     text, code = verdict(checks, run, partial, elapsed)

@@ -1,5 +1,5 @@
-"""Tests for score.py's colour opinion: hue families, local colour composition, and the tolerant agreement scores.
-"""
+"""Tests for score.py's colour opinion: hue families, local colour composition, and the tolerant agreement scores."""
+
 from __future__ import annotations
 
 
@@ -7,7 +7,10 @@ import numpy as np
 
 from open_point_stitch.config import PipelineConfig  # noqa: E402
 from open_point_stitch.score import (  # noqa: E402
-    hue_family, composition, composition_similarity, hue_agreement,
+    hue_family,
+    composition,
+    composition_similarity,
+    hue_agreement,
 )
 
 

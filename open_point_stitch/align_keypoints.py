@@ -25,6 +25,7 @@ placement or the gates.
 
 No learned descriptor (D3Feat, MDGAT and the like) is used: none is trained on phone scans, and the rest of the
 pipeline already computes FPFH. A trained descriptor could replace step 3 through open_point_stitch/ml/."""
+
 from __future__ import annotations
 
 import logging
@@ -39,19 +40,19 @@ from .ml.clutter import geometric_structure
 
 log = logging.getLogger(__name__)
 
-KEYPOINT_MATCH_K = 2        # descriptor neighbours each source keypoint is matched to
-MAX_MATCHES = 1500          # cap on correspondences going into the clique search
-CLIQUE_SEEDS = 6            # highest-degree matches each grown into a clique
-MIN_INLIERS = 5             # fewer consistent matches than this is not an answer
+KEYPOINT_MATCH_K = 2  # descriptor neighbours each source keypoint is matched to
+MAX_MATCHES = 1500  # cap on correspondences going into the clique search
+CLIQUE_SEEDS = 6  # highest-degree matches each grown into a clique
+MIN_INLIERS = 5  # fewer consistent matches than this is not an answer
 YAW_BIN_DEG = 0.5
 
 
 @dataclass
 class Solve4:
-    yaw: float                 # radians, turn about +z taking a onto b
-    t: np.ndarray              # (3,) shift after the turn
-    inliers: np.ndarray        # indices of the matches in the consistent set
-    yaw_votes: int             # pairs that voted inside the winning yaw window
+    yaw: float  # radians, turn about +z taking a onto b
+    t: np.ndarray  # (3,) shift after the turn
+    inliers: np.ndarray  # indices of the matches in the consistent set
+    yaw_votes: int  # pairs that voted inside the winning yaw window
 
 
 def _yaw(rad: float) -> np.ndarray:
@@ -94,12 +95,13 @@ def _densest(values: np.ndarray, width: float) -> tuple[float, int]:
         return 0.0, 0
     hi = np.searchsorted(v, v + width, side="right")
     i = int(np.argmax(hi - np.arange(len(v))))
-    window = v[i:hi[i]]
+    window = v[i : hi[i]]
     return float(window.mean()), len(window)
 
 
-def solve_4dof(a: np.ndarray, b: np.ndarray, noise: float, clique: np.ndarray | None = None,
-               min_inliers: int = MIN_INLIERS) -> Solve4 | None:
+def solve_4dof(
+    a: np.ndarray, b: np.ndarray, noise: float, clique: np.ndarray | None = None, min_inliers: int = MIN_INLIERS
+) -> Solve4 | None:
     """Turn about z and shift taking a onto b, robust to most matches being wrong. a, b: (m, 3) matched points
     (levelled frames). noise: how far a right match may be off, in metres."""
     a = np.asarray(a, float)
@@ -147,8 +149,9 @@ def _match(fa: np.ndarray, fb: np.ndarray, k: int = KEYPOINT_MATCH_K) -> tuple[n
     return np.repeat(np.arange(len(fa)), k), idx.ravel()
 
 
-def _keypoints(levelled: np.ndarray, floor_z: float, max_points: int, structure_only: bool,
-               rng: np.random.Generator) -> np.ndarray:
+def _keypoints(
+    levelled: np.ndarray, floor_z: float, max_points: int, structure_only: bool, rng: np.random.Generator
+) -> np.ndarray:
     feats = edge_features(levelled)
     kp = edge_keypoints(levelled, max_points * 3, rng, feats)
     if structure_only and len(kp):
@@ -159,7 +162,7 @@ def _keypoints(levelled: np.ndarray, floor_z: float, max_points: int, structure_
     return kp[:max_points]
 
 
-JUNCTION_ANGLE_TOL_DEG = 8.0   # a corner matches only a corner whose walls meet at about the same angle
+JUNCTION_ANGLE_TOL_DEG = 8.0  # a corner matches only a corner whose walls meet at about the same angle
 MIN_JUNCTIONS = 3
 
 
@@ -183,6 +186,7 @@ def _levelled(down, level) -> tuple[np.ndarray, np.ndarray]:
     nrm = np.asarray(down.normals) @ level.rotation.T if down.has_normals() else None
     if nrm is None:
         from .find_edges import normals_and_spread
+
         nrm, _ = normals_and_spread(pts)
     return pts, nrm
 
@@ -195,9 +199,17 @@ def _junction_matches(ja, jb) -> tuple[np.ndarray, np.ndarray]:
     return ia, ib
 
 
-def keypoint_candidates(src_down, tgt_down, src_fpfh: np.ndarray, tgt_fpfh: np.ndarray, noise: float,
-                        max_keypoints: int = 800, structure_only: bool = True, top_k: int = 3,
-                        seed: int = 0) -> list[np.ndarray]:
+def keypoint_candidates(
+    src_down,
+    tgt_down,
+    src_fpfh: np.ndarray,
+    tgt_fpfh: np.ndarray,
+    noise: float,
+    max_keypoints: int = 800,
+    structure_only: bool = True,
+    top_k: int = 3,
+    seed: int = 0,
+) -> list[np.ndarray]:
     """Up to top_k 4x4 transforms taking the source's raw frame into the target's, best first.
 
     Keypoints are wall corners (find_edges.wall_junctions) when both scans have at least MIN_JUNCTIONS of them:
@@ -218,7 +230,7 @@ def keypoint_candidates(src_down, tgt_down, src_fpfh: np.ndarray, tgt_fpfh: np.n
         ia, ib = _junction_matches(ja, jb)
         a = np.array([[ja[i].xy[0], ja[i].xy[1], 0.0] for i in ia]).reshape(-1, 3)
         b = np.array([[jb[i].xy[0], jb[i].xy[1], 0.0] for i in ib]).reshape(-1, 3)
-        corner_noise = max(noise, 0.10)          # a corner is fitted to 5 cm plan squares: allow 10 cm
+        corner_noise = max(noise, 0.10)  # a corner is fitted to 5 cm plan squares: allow 10 cm
         need = MIN_JUNCTIONS
         how = f"{len(ja)} and {len(jb)} wall corners"
     else:
@@ -249,13 +261,20 @@ def keypoint_candidates(src_down, tgt_down, src_fpfh: np.ndarray, tgt_fpfh: np.n
         sol = solve_4dof(a, b, corner_noise, clique, need)
         if sol is None:
             continue
-        if any(abs((sol.yaw - y + np.pi) % (2 * np.pi) - np.pi) < np.radians(2) and np.linalg.norm(sol.t - t) < 0.2
-               for y, t in seen):
+        if any(
+            abs((sol.yaw - y + np.pi) % (2 * np.pi) - np.pi) < np.radians(2) and np.linalg.norm(sol.t - t) < 0.2
+            for y, t in seen
+        ):
             continue
         seen.append((sol.yaw, sol.t))
         out.append(_compose(sl, tl, sol.yaw, sol.t))
-        log.info("keypoints (%s): yaw %.1f deg, %d consistent matches of %d", how, np.degrees(sol.yaw),
-                 len(sol.inliers), len(a))
+        log.info(
+            "keypoints (%s): yaw %.1f deg, %d consistent matches of %d",
+            how,
+            np.degrees(sol.yaw),
+            len(sol.inliers),
+            len(a),
+        )
         if len(out) >= top_k:
             break
     return out

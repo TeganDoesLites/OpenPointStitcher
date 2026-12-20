@@ -13,26 +13,27 @@ from it. They are new detectors that sit beside the existing ones (find_walls, f
 find_panels), not replacements, so the two can be compared on the same scans.
 
 Points are levelled with the floor at 0 (lib.poses.levelled_points). Metres throughout."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
 
 import numpy as np
 
-CELL_M = 0.10             # plan cell (10 cm: a 40 m theatre house is 400 x 400 cells, ~30 MB a stack)
-BAND_M = 0.05             # height band
-MIN_POINTS = 1            # points a cell needs in a band for the band to count as filled there
-MAX_HEIGHT_M = 15.0       # bands stop here (theatre fly towers can be tall; nothing indoors is taller)
-CEILING_MIN_M = 1.8       # the top of a column counts as ceiling only above this
+CELL_M = 0.10  # plan cell (10 cm: a 40 m theatre house is 400 x 400 cells, ~30 MB a stack)
+BAND_M = 0.05  # height band
+MIN_POINTS = 1  # points a cell needs in a band for the band to count as filled there
+MAX_HEIGHT_M = 15.0  # bands stop here (theatre fly towers can be tall; nothing indoors is taller)
+CEILING_MIN_M = 1.8  # the top of a column counts as ceiling only above this
 
 
 @dataclass
 class SliceStack:
-    origin: np.ndarray        # (2,) plan position of cell (0, 0)'s corner
+    origin: np.ndarray  # (2,) plan position of cell (0, 0)'s corner
     cell: float
     band: float
-    counts: np.ndarray        # (nx, ny, nz) uint8 points per cell and band, capped at 255
-    upright: np.ndarray       # (nx, ny, nz) uint8 of those whose surface faces sideways (wall-like), if normals given
+    counts: np.ndarray  # (nx, ny, nz) uint8 points per cell and band, capped at 255
+    upright: np.ndarray  # (nx, ny, nz) uint8 of those whose surface faces sideways (wall-like), if normals given
 
     @property
     def shape(self) -> tuple[int, int, int]:
@@ -52,8 +53,7 @@ class SliceStack:
     def centres(self) -> tuple[np.ndarray, np.ndarray]:
         """Plan x and y of the cell centres, (nx,) and (ny,)."""
         nx, ny, _ = self.shape
-        return (self.origin[0] + (np.arange(nx) + 0.5) * self.cell,
-                self.origin[1] + (np.arange(ny) + 0.5) * self.cell)
+        return (self.origin[0] + (np.arange(nx) + 0.5) * self.cell, self.origin[1] + (np.arange(ny) + 0.5) * self.cell)
 
     def cell_of(self, xy: np.ndarray) -> np.ndarray:
         return np.floor((np.asarray(xy, float) - self.origin) / self.cell).astype(np.int64)
@@ -101,8 +101,14 @@ class SliceStack:
         return self.filled[i, j]
 
 
-def build(levelled: np.ndarray, normals: np.ndarray | None = None, cell: float = CELL_M, band: float = BAND_M,
-          max_height: float = MAX_HEIGHT_M, upright_nz: float = 0.35) -> SliceStack:
+def build(
+    levelled: np.ndarray,
+    normals: np.ndarray | None = None,
+    cell: float = CELL_M,
+    band: float = BAND_M,
+    max_height: float = MAX_HEIGHT_M,
+    upright_nz: float = 0.35,
+) -> SliceStack:
     """The stack for a levelled scan (floor at 0). Points below the floor or above max_height are left out. With
     normals, the upright counts hold only points whose surface faces sideways (|normal z| < upright_nz)."""
     pts = np.asarray(levelled, dtype=float)
@@ -130,6 +136,7 @@ def build(levelled: np.ndarray, normals: np.ndarray | None = None, cell: float =
     else:
         up = np.zeros_like(counts)
     return SliceStack(origin, cell, band, counts, up)
+
 
 def runs(mask: np.ndarray) -> list[tuple[int, int]]:
     """[start, end) of each run of True in a 1-D mask."""

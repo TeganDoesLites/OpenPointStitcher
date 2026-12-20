@@ -1,5 +1,6 @@
 """open_point_stitch/ml: the model backend falls back cleanly, the clutter filter keeps structure, and self-training
 only keeps a model that does at least as well on hand labels."""
+
 from __future__ import annotations
 
 import os
@@ -38,18 +39,23 @@ def test_no_models_means_classical_fallback():
 
 
 def test_json_model_loads_without_tflite():
-    model = {"features": ["a", "b"], "classes": ["wall", "furniture"], "mean": [0, 0], "scale": [1, 1],
-             "layers": [[[[1.0, -1.0], [0.0, 0.0]], [0.0, 0.0]]]}
+    model = {
+        "features": ["a", "b"],
+        "classes": ["wall", "furniture"],
+        "mean": [0, 0],
+        "scale": [1, 1],
+        "layers": [[[[1.0, -1.0], [0.0, 0.0]], [0.0, 0.0]]],
+    }
     with _models_dir() as d:
         with open(os.path.join(d, "point_labels.json"), "w") as fh:
             json.dump(model, fh)
         with open(os.path.join(d, "point_labels.tflite"), "wb") as fh:
-            fh.write(b"not a real model")                            # ignored or refused, never fatal
+            fh.write(b"not a real model")  # ignored or refused, never fatal
         p = backend.load("point_labels", ["a", "b"])
         assert p is not None and p.source == "json"
         prob = p.predict(np.array([[2.0, 0.0], [-2.0, 0.0]]))
         assert prob.argmax(axis=1).tolist() == [0, 1]
-        assert backend.load("point_labels", ["other"]) is None         # wrong features: refused
+        assert backend.load("point_labels", ["other"]) is None  # wrong features: refused
 
 
 def test_shipped_classifier_is_found():

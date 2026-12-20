@@ -1,5 +1,6 @@
 """Tests for align_tilt.py: suggested height, pitch and roll from floor and ceiling agreement, on scenes with a
 known answer."""
+
 from __future__ import annotations
 
 
@@ -42,9 +43,11 @@ def _scene(rake=0.0, step_region=None):
         "B": ScanPose(yaw_deg=35.0, x_m=9.0, y_m=1.0, z_m=0.02, pitch_deg=0.4, roll_deg=-0.3),
         "C": ScanPose(yaw_deg=-20.0, x_m=4.0, y_m=-1.0, z_m=-0.03),
     }
-    worlds = {"A": _room(0, 10, 0, 10, rake, seed=1),
-              "B": _room(6, 16, 0, 10, rake, step_region, seed=2),
-              "C": _room(3, 13, 0, 10, rake, seed=3)}
+    worlds = {
+        "A": _room(0, 10, 0, 10, rake, seed=1),
+        "B": _room(6, 16, 0, 10, rake, step_region, seed=2),
+        "C": _room(3, 13, 0, 10, rake, seed=3),
+    }
     payloads = {n: _payload(worlds[n], truth[n]) for n in truth}
     return truth, payloads
 
@@ -72,7 +75,11 @@ def test_recovers_a_tilt_and_height_error_against_a_locked_reference():
         s = got.suggestions[n]
         pts = np.array(payloads[n]["xy"]), np.array(payloads[n]["h"])
         local = np.column_stack([pts[0], pts[1]])
-        want = local @ tilt_matrix3(truth[n].pitch_deg, truth[n].roll_deg, truth[n].yaw_deg).T + [truth[n].x_m, truth[n].y_m, truth[n].z_m]
+        want = local @ tilt_matrix3(truth[n].pitch_deg, truth[n].roll_deg, truth[n].yaw_deg).T + [
+            truth[n].x_m,
+            truth[n].y_m,
+            truth[n].z_m,
+        ]
         have = local @ tilt_matrix3(s.pitch_deg, s.roll_deg, truth[n].yaw_deg).T + [s.x_m, s.y_m, s.z_m]
         world_mid_err[n] = float(np.abs(want[:, 2] - have[:, 2]).mean())
     assert max(world_mid_err.values()) < 0.01, world_mid_err

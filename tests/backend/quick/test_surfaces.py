@@ -1,6 +1,7 @@
 """Tests for find_surfaces.py: planar-surface detection at any orientation, the neighbour graph, cross-scan
 matching and the pose solve. Synthetic geometry only.
 """
+
 from __future__ import annotations
 
 
@@ -9,8 +10,13 @@ from rooms import cloud as _pcd
 from rooms import coloured_corner_room as _room_points
 
 from open_point_stitch.find_surfaces import (  # noqa: E402
-    segment_surfaces, build_neighbor_graph, match_surfaces, solve_pose_from_surfaces,
-    extract_scan_features, feature_pair_score, ScanFeatures,
+    segment_surfaces,
+    build_neighbor_graph,
+    match_surfaces,
+    solve_pose_from_surfaces,
+    extract_scan_features,
+    feature_pair_score,
+    ScanFeatures,
 )
 
 
@@ -101,12 +107,9 @@ def test_match_surfaces_and_solve_pose_recover_a_known_transform():
     seed[:3, :3] = np.array([[cs, -ss, 0.0], [ss, cs, 0.0], [0.0, 0.0, 1.0]])
     seed[:3, 3] = true_t + np.array([0.15, -0.1, 0.05])
 
-    matches, unmatched_src, unmatched_tgt = match_surfaces(
-        src_surfaces, tgt_surfaces, seed, position_bound_m=0.5)
+    matches, unmatched_src, unmatched_tgt = match_surfaces(src_surfaces, tgt_surfaces, seed, position_bound_m=0.5)
     assert len(matches) >= 3, f"expected floor + 2 walls to match, got {len(matches)}"
-    assert not unmatched_src and not unmatched_tgt, (
-        f"unmatched: src={unmatched_src} tgt={unmatched_tgt}"
-    )
+    assert not unmatched_src and not unmatched_tgt, f"unmatched: src={unmatched_src} tgt={unmatched_tgt}"
     # Each surface should match itself across scans (same axis), not a
     # different one - the actual correctness check, not just "3 matches".
     src_by_i = {s.index: s for s in src_surfaces}
@@ -121,12 +124,8 @@ def test_match_surfaces_and_solve_pose_recover_a_known_transform():
     assert solved is not None, "pose solve returned None on a well-determined synthetic case"
 
     solved_yaw = np.degrees(np.arctan2(solved[1, 0], solved[0, 0]))
-    assert abs(solved_yaw - true_yaw_deg) < 0.5, (
-        f"solved yaw {solved_yaw:.3f}deg, expected {true_yaw_deg}deg"
-    )
-    assert np.linalg.norm(solved[:3, 3] - true_t) < 0.05, (
-        f"solved translation {solved[:3,3]}, expected {true_t}"
-    )
+    assert abs(solved_yaw - true_yaw_deg) < 0.5, f"solved yaw {solved_yaw:.3f}deg, expected {true_yaw_deg}deg"
+    assert np.linalg.norm(solved[:3, 3] - true_t) < 0.05, f"solved translation {solved[:3, 3]}, expected {true_t}"
 
 
 def test_solve_pose_needs_at_least_min_matches():
@@ -146,8 +145,9 @@ def test_residual_is_the_non_planar_landmark_set():
     # min_support as a spurious "surface" of its own, by construction - it
     # MUST end up in the residual, not absorbed into a real plane.
     n_blob = 150
-    blob = np.column_stack([rng.normal(0.0, 0.05, n_blob), rng.normal(0.0, 0.05, n_blob),
-                            rng.normal(1.2, 0.05, n_blob)])  # floats in mid-air, on no plane
+    blob = np.column_stack(
+        [rng.normal(0.0, 0.05, n_blob), rng.normal(0.0, 0.05, n_blob), rng.normal(1.2, 0.05, n_blob)]
+    )  # floats in mid-air, on no plane
     pts_with_blob = np.vstack([pts, blob])
     rgb_with_blob = np.vstack([rgb, np.tile([0.9, 0.9, 0.1], (n_blob, 1))])
     surfaces, residual = segment_surfaces(_pcd(pts_with_blob, rgb_with_blob), min_support=200)

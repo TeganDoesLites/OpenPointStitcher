@@ -20,14 +20,14 @@ log = logging.getLogger(__name__)
 
 @dataclass
 class ManualAlignment:
-    transform: np.ndarray          # 4x4 in the ORIGINAL frames, source -> target
+    transform: np.ndarray  # 4x4 in the ORIGINAL frames, source -> target
     yaw_deg: float
-    residuals: np.ndarray          # per correspondence distance after solving, metres
+    residuals: np.ndarray  # per correspondence distance after solving, metres
     n_points: int
 
     @property
     def rms_residual(self) -> float:
-        return float(np.sqrt(np.mean(self.residuals ** 2))) if self.residuals.size else 0.0
+        return float(np.sqrt(np.mean(self.residuals**2))) if self.residuals.size else 0.0
 
 
 def solve_from_correspondences(
@@ -51,8 +51,10 @@ def solve_from_correspondences(
     moved = (yt[:3, :3] @ sp.T).T + yt[:3, 3]
     residuals = np.linalg.norm(moved - tp, axis=1)
 
-    rs = np.eye(4); rs[:3, :3] = src_level.rotation
-    rt_inv = np.eye(4); rt_inv[:3, :3] = tgt_level.rotation.T
+    rs = np.eye(4)
+    rs[:3, :3] = src_level.rotation
+    rt_inv = np.eye(4)
+    rt_inv[:3, :3] = tgt_level.rotation.T
     transform = rt_inv @ yt @ rs
 
     return ManualAlignment(
@@ -111,6 +113,7 @@ def interactive_align(
 
 # --- seed file handling -------------------------------------------------
 
+
 def seed_key(src_name: str, tgt_name: str) -> str:
     return f"{src_name}|{tgt_name}"
 
@@ -123,8 +126,7 @@ def load_seeds(path: str) -> dict[str, np.ndarray]:
     return {k: np.array(v["transform"], dtype=float) for k, v in raw.items()}
 
 
-def save_seed(path: str, src_name: str, tgt_name: str,
-              alignment: ManualAlignment) -> None:
+def save_seed(path: str, src_name: str, tgt_name: str, alignment: ManualAlignment) -> None:
     raw: dict = {}
     if os.path.exists(path):
         with open(path) as fh:

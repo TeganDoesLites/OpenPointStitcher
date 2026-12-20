@@ -1,5 +1,6 @@
 """Tests for align_graph.py's 4 DOF solve: what the solve does with constraints that pin down some directions and not
 others."""
+
 from __future__ import annotations
 
 
@@ -24,8 +25,9 @@ def _plane_pairs(normal, n=1500, seed=0):
 
 def _constraint(normal, target, b="b", a="a"):
     pts_b, pts_a, nrm, w = _plane_pairs(normal)
-    return Constraint(b=b, a=a, target_b=np.asarray(target, dtype=float),
-                      info=edge_information(pts_b, pts_a, nrm, w, ORIGIN, ORIGIN))
+    return Constraint(
+        b=b, a=a, target_b=np.asarray(target, dtype=float), info=edge_information(pts_b, pts_a, nrm, w, ORIGIN, ORIGIN)
+    )
 
 
 def test_a_wall_pins_down_across_it_and_leaves_sliding_alone():
@@ -33,11 +35,16 @@ def test_a_wall_pins_down_across_it_and_leaves_sliding_alone():
     sliding error in the target must not leak into the answer."""
     got = solve_4dof([_constraint([1, 0, 0], [0.0, 0.3, 0.7, 0.2])], free=["b"])["b"]
     assert abs(got[1] - 0.3) < 0.01, got
-    assert abs(got[2]) < 0.01 and abs(got[3]) < 0.01, f"sliding along the wall (y {got[2]:.3f}, z {got[3]:.3f}) leaked in"
+    assert abs(got[2]) < 0.01 and abs(got[3]) < 0.01, (
+        f"sliding along the wall (y {got[2]:.3f}, z {got[3]:.3f}) leaked in"
+    )
 
 
 def test_two_walls_from_two_references_pin_down_both_directions():
-    cons = [_constraint([1, 0, 0], [0.0, 0.3, 0.7, 0.0], a="a1"), _constraint([0, 1, 0], [0.0, -0.4, -0.2, 0.0], a="a2")]
+    cons = [
+        _constraint([1, 0, 0], [0.0, 0.3, 0.7, 0.0], a="a1"),
+        _constraint([0, 1, 0], [0.0, -0.4, -0.2, 0.0], a="a2"),
+    ]
     got = solve_4dof(cons, free=["b"])["b"]
     assert abs(got[1] - 0.3) < 0.01 and abs(got[2] + 0.2) < 0.01, got
 
@@ -56,7 +63,9 @@ def test_a_relative_constraint_between_two_free_scans_is_shared_out_evenly():
 
 def test_yaw_is_solved_too():
     pts_b, pts_a, nrm, w = _plane_pairs([1, 0, 0])
-    c = Constraint("b", "a", np.array([np.radians(2.0), 0.0, 0.0, 0.0]), edge_information(pts_b, pts_a, nrm, w, ORIGIN, ORIGIN))
+    c = Constraint(
+        "b", "a", np.array([np.radians(2.0), 0.0, 0.0, 0.0]), edge_information(pts_b, pts_a, nrm, w, ORIGIN, ORIGIN)
+    )
     got = solve_4dof([c], free=["b"])["b"]
     assert abs(np.degrees(got[0]) - 2.0) < 0.05, np.degrees(got[0])
 

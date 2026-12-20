@@ -11,7 +11,7 @@ import numpy as np
 import open3d as o3d
 
 
-PER_POINT_KEYS = ("xy", "h", "rgb", "agreement")   # a preview payload's lists with one entry per point
+PER_POINT_KEYS = ("xy", "h", "rgb", "agreement")  # a preview payload's lists with one entry per point
 
 
 def payload_subset(payload: dict, keep: np.ndarray) -> dict:
@@ -30,8 +30,9 @@ def payload_subset(payload: dict, keep: np.ndarray) -> dict:
     return out
 
 
-def as_cloud(points: np.ndarray, colors: np.ndarray | None = None,
-             normals: np.ndarray | None = None) -> o3d.geometry.PointCloud:
+def as_cloud(
+    points: np.ndarray, colors: np.ndarray | None = None, normals: np.ndarray | None = None
+) -> o3d.geometry.PointCloud:
     """An Open3D cloud holding copies of the given N x 3 arrays; colours in 0..1."""
     pcd = o3d.geometry.PointCloud(o3d.utility.Vector3dVector(points))
     if normals is not None:
@@ -52,6 +53,7 @@ def memo_by_cloud(maxsize: int = 64, copy_result: bool = True):
     by every pair (levelling, walls) runs once per scan. Hashing a 200k-point cloud takes a few milliseconds. Each
     caller gets its own deep copy (copy_result), so nothing a caller changes leaks into the next; turn that off
     only for results every caller just reads."""
+
     def wrap(fn):
         store: dict[bytes, object] = {}
         lock = threading.Lock()
@@ -75,17 +77,19 @@ def memo_by_cloud(maxsize: int = 64, copy_result: bool = True):
                         store.pop(next(iter(store)))
                     store[key] = hit
             return copy.deepcopy(hit) if copy_result else hit
+
         inner.cache_clear = store.clear
         return inner
+
     return wrap
 
 
-def peel_planes(work: o3d.geometry.PointCloud, distance_threshold: float, seed: int, min_support: int,
-                rounds: int):
+def peel_planes(work: o3d.geometry.PointCloud, distance_threshold: float, seed: int, min_support: int, rounds: int):
     """Yield (model, inliers, cloud before removal) for up to `rounds` RANSAC planes, each taken out of the cloud
     before the next is searched. Stops when fewer than min_support points are left or found. Runs single-threaded
     with the seed set inside the lock: RANSAC's guesses race across threads. Breaking out of the loop ends it."""
     from ..limits import single_threaded
+
     with single_threaded():
         try:
             o3d.utility.random.seed(int(seed))
@@ -95,8 +99,9 @@ def peel_planes(work: o3d.geometry.PointCloud, distance_threshold: float, seed: 
             if len(work.points) < min_support:
                 return
             try:
-                model, inliers = work.segment_plane(distance_threshold=distance_threshold, ransac_n=3,
-                                                    num_iterations=2000)
+                model, inliers = work.segment_plane(
+                    distance_threshold=distance_threshold, ransac_n=3, num_iterations=2000
+                )
             except RuntimeError:
                 return
             if len(inliers) < min_support:

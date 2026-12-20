@@ -1,5 +1,6 @@
 """What each QA layer runs, asked of pytest rather than listed by hand: a test is in a layer because of its
 `pytestmark`. Also which quick test files a change can reach (--touched)."""
+
 from __future__ import annotations
 
 import ast
@@ -19,8 +20,9 @@ def collect() -> tuple[list[dict], str]:
     """Every test pytest finds (file, name, marks, split), and what it printed while finding them."""
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "tests.json")
-        proc = subprocess.run(PYTEST + ["--collect-only", "-q", "--qa-manifest", path], cwd=ROOT,
-                              capture_output=True, text=True)
+        proc = subprocess.run(
+            PYTEST + ["--collect-only", "-q", "--qa-manifest", path], cwd=ROOT, capture_output=True, text=True
+        )
         try:
             with open(path, encoding="utf-8") as fh:
                 rows = json.load(fh)
@@ -41,7 +43,9 @@ def layer_files(rows: list[dict], layer: str) -> dict[str, list[dict]]:
     folder = folders()[layer] + "/"
     files: dict[str, list[dict]] = {}
     for row in rows:
-        if (row["file"].startswith(folder) or row["file"].count("/") == 1) and layer in row["marks"]:  # tests/x.py: see conftest
+        if (row["file"].startswith(folder) or row["file"].count("/") == 1) and layer in row[
+            "marks"
+        ]:  # tests/x.py: see conftest
             files.setdefault(row["file"], []).append(row)
     return files
 
@@ -56,7 +60,11 @@ def unlisted(rows: list[dict], error: str) -> list[str]:
             path = os.path.relpath(os.path.join(base, name), ROOT).replace(os.sep, "/")
             if name.startswith("test_") and name.endswith(".py") and path not in found:
                 bad.append(f"{path} (no tests collected)")
-    bad += [f"{f} (not in a suite folder: {', '.join(folders().values())})" for f in sorted(found) if not f.startswith(homes) and f.count("/") > 1]
+    bad += [
+        f"{f} (not in a suite folder: {', '.join(folders().values())})"
+        for f in sorted(found)
+        if not f.startswith(homes) and f.count("/") > 1
+    ]
     if error:
         bad.append("pytest could not collect:\n" + error[-3000:])
     return bad
@@ -104,7 +112,13 @@ def touched_tests(changed: list[str], quick: list[str]) -> list[str] | None:
         elif c.endswith(".py") and (c.startswith("open_point_stitch/") or c.startswith("tools/")):
             out.update(t for t in quick if c in closure(t))
         elif c.startswith(("notes/", "runs/", "golden/")) or c.endswith(".md"):
-            continue                                        # records, not code; check_docs still runs
+            continue  # records, not code; check_docs still runs
         else:
             return None
-    return sorted(out | ({f"tests/{d}test_{n}.py" for d in ("", "backend/quick/") for n in ("check_docs", "bug_library")} & set(quick)))
+    return sorted(
+        out
+        | (
+            {f"tests/{d}test_{n}.py" for d in ("", "backend/quick/") for n in ("check_docs", "bug_library")}
+            & set(quick)
+        )
+    )

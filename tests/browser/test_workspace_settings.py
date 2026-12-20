@@ -1,8 +1,9 @@
 """Browser tests: The settings panel: help, explanations and what saves."""
+
 from __future__ import annotations
 
 
-from helpers import (_open_settings, _reload, WORKSPACE_URL, _goto, _saved_settings, call)
+from helpers import _open_settings, _reload, WORKSPACE_URL, _goto, _saved_settings, call
 
 
 def test_note_toggles_hide_explanations_by_default_and_remember_state(page):
@@ -15,20 +16,14 @@ def test_note_toggles_hide_explanations_by_default_and_remember_state(page):
     assert hidden_by_default, "at least one explanatory note is visible by default"
 
     page.locator('.noteToggle[data-notegroup="floorHeight"]').click()
-    floor_hidden = page.evaluate(
-        '() => document.querySelector(\'.note[data-notegroup="floorHeight"]\').hidden'
-    )
+    floor_hidden = page.evaluate("() => document.querySelector('.note[data-notegroup=\"floorHeight\"]').hidden")
     assert not floor_hidden, "clicking the Floor height '?' did not reveal its explanation"
-    excl_hidden = page.evaluate(
-        '() => document.querySelector(\'.note[data-notegroup="moveStep"]\').hidden'
-    )
+    excl_hidden = page.evaluate("() => document.querySelector('.note[data-notegroup=\"moveStep\"]').hidden")
     assert excl_hidden, "revealing one section's note must not reveal another's"
 
     # Wait for scans to finish loading, as _goto does: the static .note element exists before initNoteToggles runs.
     _reload(page)
-    still_open = page.evaluate(
-        '() => !document.querySelector(\'.note[data-notegroup="floorHeight"]\').hidden'
-    )
+    still_open = page.evaluate("() => !document.querySelector('.note[data-notegroup=\"floorHeight\"]').hidden")
     assert still_open, "the open/closed choice did not survive a reload"
     print("    notes hidden by default; Floor height's '?' reveals only its own note; state survives reload")
 
@@ -51,7 +46,7 @@ def test_settings_explanations_moved_to_hover_and_the_help_menu(page):
         f"Search voxel's explanation did not move to a hover title: {voxel_title!r}"
     )
     vote_title = page.locator("#cbDetectorVote").locator("xpath=ancestor::*[@title][1]").get_attribute("title")
-    assert vote_title and 'Run from my alignment' in vote_title, (
+    assert vote_title and "Run from my alignment" in vote_title, (
         f"Detector voting's explanation did not move to a hover title: {vote_title!r}"
     )
     # Settings is a modal with a full-page overlay: close it first or the overlay takes the click below.
@@ -73,11 +68,21 @@ def test_settings_explanations_moved_to_hover_and_the_help_menu(page):
     assert "Detector voting" in help_text and "Run from my alignment" in help_text
     assert "Interface text size" in help_text
     # One entry per real Settings-modal control, independently anchored.
-    for anchor in ("resources", "levelTilt", "rangeLimit", "searchVoxel",
-                   "cbDetectorVote", "strayRemoval", "themeSelect", "textSize"):
+    for anchor in (
+        "resources",
+        "levelTilt",
+        "rangeLimit",
+        "searchVoxel",
+        "cbDetectorVote",
+        "strayRemoval",
+        "themeSelect",
+        "textSize",
+    ):
         assert page.locator(f"#help-{anchor}").count() == 1, f"Help has no entry for {anchor!r}"
-    print("    Settings modal no longer shows permanent explanation paragraphs; the same text is on "
-          "each control's hover title and Help's 'Settings, explained' tab has one entry per setting")
+    print(
+        "    Settings modal no longer shows permanent explanation paragraphs; the same text is on "
+        "each control's hover title and Help's 'Settings, explained' tab has one entry per setting"
+    )
 
 
 def test_settings_help_link_opens_help_at_that_settings_own_entry(page):
@@ -85,7 +90,9 @@ def test_settings_help_link_opens_help_at_that_settings_own_entry(page):
     Detector voting, which is on a different Settings tab from the default."""
     _goto(page)
     _open_settings(page, "Aligning")
-    assert not page.locator('[data-menu-modal="menuHelp"]').is_visible(), "Help is already open before the '?' is clicked"
+    assert not page.locator('[data-menu-modal="menuHelp"]').is_visible(), (
+        "Help is already open before the '?' is clicked"
+    )
 
     page.locator('[data-setting="cbDetectorVote"] .mc-help-link').click()
 
@@ -116,7 +123,9 @@ def test_exclusions_and_removals_list_apart_and_the_export_setting_saves_with_it
         renderAll();
     }""")
     page.wait_for_function("() => document.querySelectorAll('#removalsList .projectRow').length === 1")
-    assert page.locator("#exclusionsList .projectRow").count() == 1, "the exclusions list did not hold exactly the region"
+    assert page.locator("#exclusionsList .projectRow").count() == 1, (
+        "the exclusions list did not hold exactly the region"
+    )
 
     settings_url = f"{WORKSPACE_URL}/api/settings"
     _open_settings(page, "Exporting")
@@ -128,13 +137,16 @@ def test_exclusions_and_removals_list_apart_and_the_export_setting_saves_with_it
         with page.expect_response(lambda r: r.url == settings_url and r.request.method == "POST"):
             box.click()
         assert call(settings_url, "GET", timeout=10).get("export_keeps_excluded") is False, (
-            "unticking did not reach the project")
+            "unticking did not reach the project"
+        )
         _goto(page)
         _open_settings(page, "Exporting")
         assert not page.locator("#cbExportKeepsExcluded").is_checked(), "the setting did not survive a reload"
         page.locator('[data-setting="cbExportKeepsExcluded"] .mc-help-link').click()
         entry = page.locator("#help-cbExportKeepsExcluded")
-        assert entry.is_visible() and "thick band" in entry.inner_text(), "the '?' did not open this setting's Help entry"
+        assert entry.is_visible() and "thick band" in entry.inner_text(), (
+            "the '?' did not open this setting's Help entry"
+        )
     finally:
         project_file.put_back(page)
         _goto(page)
@@ -157,6 +169,7 @@ def test_settings_by_stage_save_reload_and_reach_the_server(page):
     text = page.locator('[data-menu-modal="menuSettings"]').text_content().lower()
     for heading in ("preparing scans", "aligning", "exporting"):
         assert heading in text, f"the Settings modal has no {heading!r} tab"
+
     def saved_settings(**want) -> dict:
         return _saved_settings(page, **want)
 
@@ -164,18 +177,25 @@ def test_settings_by_stage_save_reload_and_reach_the_server(page):
     # Never leave the levelling limit changed across a project reopen: that rebuilds every preview.
     try:
         page.select_option("#levelTilt", "3")
-        assert saved_settings(level_tilt_deg=3).get("level_tilt_deg") == 3, "the levelling limit did not reach the server"
-        assert page.evaluate("async () => { await loadSettingsAndWireSave(); return $('levelTilt').value; }") == "3", \
+        assert saved_settings(level_tilt_deg=3).get("level_tilt_deg") == 3, (
+            "the levelling limit did not reach the server"
+        )
+        assert page.evaluate("async () => { await loadSettingsAndWireSave(); return $('levelTilt').value; }") == "3", (
             "the saved levelling limit was not read back into the menu"
+        )
     finally:
         page.select_option("#levelTilt", "15")
         assert saved_settings(level_tilt_deg=15).get("level_tilt_deg") == 15, "the levelling limit was not put back"
     # Wall search: the same rule.
     try:
         page.select_option("#wallSearch", "thorough")
-        assert saved_settings(wall_search="thorough").get("wall_search") == "thorough", "Wall search did not reach the server"
-        assert page.evaluate("async () => { await loadSettingsAndWireSave(); return $('wallSearch').value; }") == \
-            "thorough", "the saved Wall search was not read back into the menu"
+        assert saved_settings(wall_search="thorough").get("wall_search") == "thorough", (
+            "Wall search did not reach the server"
+        )
+        assert (
+            page.evaluate("async () => { await loadSettingsAndWireSave(); return $('wallSearch').value; }")
+            == "thorough"
+        ), "the saved Wall search was not read back into the menu"
     finally:
         page.select_option("#wallSearch", "standard")
         assert saved_settings(wall_search="standard").get("wall_search") == "standard", "Wall search was not put back"
@@ -194,8 +214,10 @@ def test_settings_by_stage_save_reload_and_reach_the_server(page):
         page.locator('button[role="tab"]:has-text("Exporting")').click()
         assert page.locator("#strayRemoval").input_value() == "2.0", "the settings did not come back after a reload"
     finally:
-        page.select_option("#strayRemoval", "")   # already on the Exporting tab
+        page.select_option("#strayRemoval", "")  # already on the Exporting tab
         page.locator('button[role="tab"]:has-text("Preparing scans")').click()
         page.select_option("#rangeLimit", "")
         saved_settings(range_limit_m="", stray_std_ratio="")
-    print("    three settings saved and reached the server, two survived a reload, the levelling limit was read back, defaults restored")
+    print(
+        "    three settings saved and reached the server, two survived a reload, the levelling limit was read back, defaults restored"
+    )

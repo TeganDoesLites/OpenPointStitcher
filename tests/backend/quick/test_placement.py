@@ -9,7 +9,10 @@ import tempfile
 import numpy as np
 
 from open_point_stitch.placement import (  # noqa: E402
-    Placement, SCHEMA, save_placements, load_placements,
+    Placement,
+    SCHEMA,
+    save_placements,
+    load_placements,
 )
 from open_point_stitch.lib.poses import pitch_matrix3, roll_matrix3, yaw_matrix3  # noqa: E402
 
@@ -44,8 +47,7 @@ def test_pitch_roll_changes_the_matrix_when_nonzero():
 
 def test_save_and_load_round_trips_pitch_and_roll():
     placements = {
-        "a": Placement(name="a", yaw_deg=10.0, tx=1.0, ty=2.0, tz=0.1,
-                       pitch_deg=1.74, roll_deg=-0.9),
+        "a": Placement(name="a", yaw_deg=10.0, tx=1.0, ty=2.0, tz=0.1, pitch_deg=1.74, roll_deg=-0.9),
         "b": Placement(name="b"),  # left at defaults, including zero tilt
     }
     with tempfile.TemporaryDirectory() as d:
@@ -63,14 +65,18 @@ def test_old_placement_file_without_pitch_roll_still_loads():
     """A file without pitch_deg/roll_deg keys loads at zero tilt instead of raising KeyError."""
     old_style = {
         "schema": SCHEMA,
-        "scans": [{
-            "name": "old",
-            "yaw_deg": 12.5,
-            "x_m": 3.0, "y_m": 4.0, "z_m": 0.0,
-            "floor_z_local_m": 0.0,
-            "level_rotation": np.eye(3).tolist(),
-            "locked": False,
-        }],
+        "scans": [
+            {
+                "name": "old",
+                "yaw_deg": 12.5,
+                "x_m": 3.0,
+                "y_m": 4.0,
+                "z_m": 0.0,
+                "floor_z_local_m": 0.0,
+                "level_rotation": np.eye(3).tolist(),
+                "locked": False,
+            }
+        ],
     }
     with tempfile.TemporaryDirectory() as d:
         path = os.path.join(d, "old_placement.json")
@@ -114,9 +120,13 @@ def test_an_unknown_schema_is_refused():
 
 def test_saved_links_load_the_same_for_the_file_reader_and_the_server():
     from open_point_stitch.server import _anchors_from_placement
+
     member = {"scan": "a", "points": [[1, 2, 3]], "centroid": [1, 2, 3]}
-    data = {"schema": SCHEMA, "scans": [{"name": "a"}, {"name": "b"}],
-            "anchors": [{"members": [member, {**member, "scan": "b"}]}]}       # no id: an older or hand-made file
+    data = {
+        "schema": SCHEMA,
+        "scans": [{"name": "a"}, {"name": "b"}],
+        "anchors": [{"members": [member, {**member, "scan": "b"}]}],
+    }  # no id: an older or hand-made file
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "placement.json")
         with open(path, "w") as fh:
@@ -129,5 +139,5 @@ def test_saved_links_load_the_same_for_the_file_reader_and_the_server():
 def test_a_placement_places_points_as_the_workspace_draws_them():
     p = Placement(name="x", yaw_deg=30.0, pitch_deg=2.0, roll_deg=-1.0, tx=4.0, ty=-1.0, tz=0.5)
     local = np.array([[1.0, 2.0, 0.3], [0.0, 0.0, 0.0]])
-    level_identity = p.matrix()                     # floor_z 0 and no levelling: the same move as pose.place
+    level_identity = p.matrix()  # floor_z 0 and no levelling: the same move as pose.place
     assert np.allclose(p.pose.place(local), local @ level_identity[:3, :3].T + level_identity[:3, 3])

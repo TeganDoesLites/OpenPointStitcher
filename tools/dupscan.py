@@ -7,6 +7,7 @@ blanked out. The percentage is per area (package, page, ui-src, tests, tools), a
   python tools/dupscan.py --check             fail if any area is above its baseline (the QA guard)
   python tools/dupscan.py --update-baseline   lower the baseline; refuses if any area went up
 """
+
 from __future__ import annotations
 
 import argparse
@@ -35,8 +36,11 @@ def source_files(root: str = ROOT) -> list[str]:
     for folder in SOURCE_FOLDERS:
         for base, dirs, names in os.walk(os.path.join(root, folder)):
             dirs[:] = [d for d in dirs if d not in SKIP_FOLDERS]
-            found += [os.path.relpath(os.path.join(base, n), root).replace(os.sep, "/") for n in names
-                      if n.endswith(EXTENSIONS)]
+            found += [
+                os.path.relpath(os.path.join(base, n), root).replace(os.sep, "/")
+                for n in names
+                if n.endswith(EXTENSIONS)
+            ]
     return sorted(found)
 
 
@@ -64,7 +68,7 @@ def scan(root: str = ROOT) -> tuple[dict[str, float], dict[str, int], dict[str, 
             lines = [(n, normalise(text)) for n, text in enumerate(fh.read().splitlines(), 1) if len(text) <= 2000]
         code[path] = [(n, t) for n, t in lines if t]
         for k in range(len(code[path]) - WINDOW + 1):
-            window = "\n".join(t for _, t in code[path][k:k + WINDOW])
+            window = "\n".join(t for _, t in code[path][k : k + WINDOW])
             seen[hashlib.md5(window.encode()).hexdigest()].append((path, k))
     copied: dict[str, set[int]] = collections.defaultdict(set)
     for places in seen.values():
@@ -89,8 +93,11 @@ def load_baseline() -> dict[str, float]:
 
 def raised(percent: dict[str, float], baseline: dict[str, float]) -> list[str]:
     """Areas above their baseline; an area the scan could not see (ui-src outside the repo checkout) is not judged."""
-    return [f"{a}: {percent[a]}% is above the baseline {baseline[a]}%" for a in baseline if a in percent
-            and percent[a] > baseline[a]]
+    return [
+        f"{a}: {percent[a]}% is above the baseline {baseline[a]}%"
+        for a in baseline
+        if a in percent and percent[a] > baseline[a]
+    ]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -107,7 +114,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  {area:8} {total.get(area, 0):6} code lines {'':>22}{now}   {baseline.get(area, '-')}")
     if args.top and not args.check:
         print("files with most near-copy lines:")
-        for path, lines in sorted(copied.items(), key=lambda kv: -len(kv[1]))[:args.top]:
+        for path, lines in sorted(copied.items(), key=lambda kv: -len(kv[1]))[: args.top]:
             print(f"  {len(lines):5}  {path}")
     worse = raised(percent, baseline)
     if args.update_baseline:
@@ -121,8 +128,10 @@ def main(argv: list[str] | None = None) -> int:
         print("baseline written")
         return 0
     if worse:
-        print("DUPLICATION WENT UP: share the code instead of copying it, or delete what the change made dead.\n  "
-              + "\n  ".join(worse))
+        print(
+            "DUPLICATION WENT UP: share the code instead of copying it, or delete what the change made dead.\n  "
+            + "\n  ".join(worse)
+        )
         return 1
     if any(percent.get(a, 1e9) < baseline[a] for a in baseline):
         print("Lower than the baseline: run `python tools/dupscan.py --update-baseline` to keep the gain.")

@@ -1,8 +1,9 @@
 """Browser tests: Held-back moves: the A-B slider and the best blend."""
+
 from __future__ import annotations
 
 
-from helpers import (_MADE_UP_SCAN_JS, _goto)
+from helpers import _MADE_UP_SCAN_JS, _goto
 
 
 def test_a_held_back_move_slides_between_a_and_b_and_accepting_a_blend_is_one_undo(page):
@@ -43,11 +44,15 @@ def test_a_held_back_move_slides_between_a_and_b_and_accepting_a_blend_is_one_un
     assert abs(got["half"]["yaw"] - 180) < 1e-6, f"50/50 turned the long way round (through 0): {got}"
     assert got["savedSame"], "the autosave would save the preview pose, not the real one"
     assert got["undoSteps"] == 1, f"Accept this took {got['undoSteps']} undo steps"
-    assert abs(got["accepted"]["x"] - 0.05) < 1e-6 and not got["accepted"]["panel"] and got["accepted"]["left"] == 0, got
+    assert abs(got["accepted"]["x"] - 0.05) < 1e-6 and not got["accepted"]["panel"] and got["accepted"]["left"] == 0, (
+        got
+    )
     assert max(abs(v) for v in got["back"].values()) < 1e-9, f"one undo did not put the scan back: {got}"
     assert not [e for e in errors if "favicon" not in e], errors
-    print(f"    1/4 -> {got['quarter']['x'] * 100:.1f} cm; 50/50 -> {got['half']['x'] * 100:.1f} cm, yaw "
-          f"{got['half']['yaw']:.1f} deg (short way); Accept this = {got['undoSteps']} undo step, undo put it back")
+    print(
+        f"    1/4 -> {got['quarter']['x'] * 100:.1f} cm; 50/50 -> {got['half']['x'] * 100:.1f} cm, yaw "
+        f"{got['half']['yaw']:.1f} deg (short way); Accept this = {got['undoSteps']} undo step, undo put it back"
+    )
 
 
 def test_best_blend_leans_to_the_crisp_neighbour_and_two_crisp_ones_that_disagree_get_a_warning(page):
@@ -56,7 +61,10 @@ def test_best_blend_leans_to_the_crisp_neighbour_and_two_crisp_ones_that_disagre
     A; with both equally fuzzy, near halfway. With both crisp (5 mm) the 10 cm disagreement is far over 3 sigma, so
     the panel shows the bent-scan warning and Best blend leaves the scan where it is."""
     errors = _goto(page)
-    got = page.evaluate("""() => {""" + _MADE_UP_SCAN_JS + """
+    got = page.evaluate(
+        """() => {"""
+        + _MADE_UP_SCAN_JS
+        + """
       const keep = {S, draw, renderProps, appendStatus, sel, selection, heldBack, heldBackAt, cam: {...cam}};
       const ys = [], hs = []; for (let i = 0; i < 40; i++) for (let j = 0; j < 40; j++) { ys.push(i * 0.05); hs.push(j * 0.05); }
       const scan = (name, i, x0) => ({...madeUpScan(name, ys.map(y => [x0, y]), hs, []), i});
@@ -84,7 +92,8 @@ def test_best_blend_leans_to_the_crisp_neighbour_and_two_crisp_ones_that_disagre
         ({S, draw, renderProps, appendStatus, sel, selection, heldBack, heldBackAt} = keep); Object.assign(cam, keep.cam);
         requestDraw();
       }
-    }""")
+    }"""
+    )
     cf, ev, cc = got["crispFuzzy"], got["even"], got["crispCrisp"]
     assert cf["t"] < 0.15 and not cf["advice"], f"Best blend did not lean to the crisp neighbour (q, at A): {cf}"
     assert abs(ev["t"] - 0.5) < 0.1 and not ev["advice"], f"equally fuzzy neighbours should meet near halfway: {ev}"

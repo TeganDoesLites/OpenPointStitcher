@@ -1,4 +1,5 @@
 """find_floors_ceilings.py: floor and ceiling pieces on a made-up room, and the height settle on them."""
+
 from __future__ import annotations
 
 import json
@@ -12,7 +13,7 @@ from open_point_stitch.lib.poses import ScanPose  # noqa: E402
 # --- floor and ceiling pieces --------------------------------------------------------------------------------------
 
 
-DENSITY = 2500          # points per square metre on each surface
+DENSITY = 2500  # points per square metre on each surface
 NOISE_M = 0.005
 
 
@@ -28,9 +29,11 @@ def _room(seed=1):
     Ceiling 3.0 for x < 3, a duct at 2.7 for x 3-4, a slope from 3.0 at x 4 to 4.0 at x 6, then flat 4.0."""
     rng = np.random.default_rng(seed)
     parts = [
-        _patch(rng, 0, 5, 2, 6, lambda x: np.zeros_like(x)), _patch(rng, 2, 5, 0, 2, lambda x: np.zeros_like(x)),
+        _patch(rng, 0, 5, 2, 6, lambda x: np.zeros_like(x)),
+        _patch(rng, 2, 5, 0, 2, lambda x: np.zeros_like(x)),
         _patch(rng, 0, 1, 0, 2, lambda x: np.zeros_like(x)),
-        _patch(rng, 1, 2, 1, 2, lambda x: np.full_like(x, 0.9)), _patch(rng, 1, 2, 0, 1, lambda x: np.zeros_like(x)),
+        _patch(rng, 1, 2, 1, 2, lambda x: np.full_like(x, 0.9)),
+        _patch(rng, 1, 2, 0, 1, lambda x: np.zeros_like(x)),
         _patch(rng, 5, 8, 0, 6, lambda x: np.full_like(x, 0.6)),
         _patch(rng, 0, 3, 0, 6, lambda x: np.full_like(x, 3.0)),
         _patch(rng, 3, 4, 0, 6, lambda x: np.full_like(x, 2.7)),
@@ -114,8 +117,11 @@ def _payload(world_pts, pose):
 def test_known_height_errors_are_closed_and_the_locked_scan_stays():
     rng = np.random.default_rng(1)
     true = {"A": ScanPose(), "B": ScanPose(), "C": ScanPose()}
-    payloads = {"A": _payload(_settle_room(rng, 0.0), true["A"]), "B": _payload(_settle_room(rng, 3.0), true["B"]),
-                "C": _payload(_settle_room(rng, 6.0), true["C"])}
+    payloads = {
+        "A": _payload(_settle_room(rng, 0.0), true["A"]),
+        "B": _payload(_settle_room(rng, 3.0), true["B"]),
+        "C": _payload(_settle_room(rng, 6.0), true["C"]),
+    }
     placed = {"A": ScanPose(), "B": ScanPose(z_m=0.10), "C": ScanPose(z_m=-0.05)}
     for along in (False, True):
         dz, gaps = settle(payloads, placed, fixed={"A"}, along_normal=along)
@@ -135,6 +141,7 @@ def test_a_step_beside_the_floor_does_not_count_as_floor_height():
     """B sits 5 cm high. Most of the flat points near A's floor are on B's 40 cm step: the old pairing reads the step
     as floor height; along the surfaces the step is too far from the floor to pair, and the 5 cm comes out."""
     from open_point_stitch.align_anchors import flat_height_gap
+
     rng = np.random.default_rng(6)
     floor = lambda n, z: np.column_stack([rng.uniform(0, 6, n), rng.uniform(0, 6, n), np.full(n, z)])
     a = floor(6000, 0.0)
@@ -148,8 +155,14 @@ def test_a_step_beside_the_floor_does_not_count_as_floor_height():
 
 def test_one_pair_that_disagrees_with_the_rest_counts_for_less():
     """Four scans in a ring agree; one pair's gap reads 40 cm off (raked seating seen sideways)."""
-    gaps = {("A", "B"): (1000, 0.0), ("B", "C"): (1000, 0.0), ("C", "D"): (1000, 0.0),
-            ("A", "D"): (1000, 0.0), ("A", "C"): (1000, 0.40), ("B", "D"): (1000, 0.0)}
+    gaps = {
+        ("A", "B"): (1000, 0.0),
+        ("B", "C"): (1000, 0.0),
+        ("C", "D"): (1000, 0.0),
+        ("A", "D"): (1000, 0.0),
+        ("A", "C"): (1000, 0.40),
+        ("B", "D"): (1000, 0.0),
+    }
     dz = solve_heights(gaps, ["A", "B", "C", "D"], fixed={"A"})
     assert max(abs(v) for v in dz.values()) < 0.05, dz
 
@@ -168,9 +181,9 @@ def test_a_scan_with_a_marked_floor_settles_on_that_floor_only():
     payloads = {"A": _payload(a_pts, ScanPose()), "B": _payload(b_pts, ScanPose())}
     placed = {"A": ScanPose(), "B": ScanPose(z_m=0.05)}
     dz, gaps = settle(payloads, placed, fixed={"A"})
-    assert abs(dz["B"] + 0.05) < 0.01 and gaps, (dz, gaps)            # unmarked: the table counts as a floor
+    assert abs(dz["B"] + 0.05) < 0.01 and gaps, (dz, gaps)  # unmarked: the table counts as a floor
     dz, gaps = settle(payloads, placed, fixed={"A"}, marks={"B": [0.0]})
-    assert dz == {"B": 0.0} and not gaps, (dz, gaps)                  # marked: only B's floor counts, unshared
+    assert dz == {"B": 0.0} and not gaps, (dz, gaps)  # marked: only B's floor counts, unshared
 
 
 def test_with_found_pieces_a_table_is_not_a_floor_but_a_second_floor_level_is():
@@ -186,8 +199,8 @@ def test_with_found_pieces_a_table_is_not_a_floor_but_a_second_floor_level_is():
     floor = {"kind": "floor", "normal": [0, 0, 1], "offset": 0.0, "outlines": square(7, 9)}
     level2 = {"kind": "floor", "normal": [0, 0, 1], "offset": 0.8, "outlines": square(3, 6)}
     dz, gaps = settle(payloads, placed, fixed={"A"}, pieces={"B": [floor, level2]})
-    assert abs(dz["B"] + 0.05) < 0.01 and gaps, (dz, gaps)            # a found second floor level counts
+    assert abs(dz["B"] + 0.05) < 0.01 and gaps, (dz, gaps)  # a found second floor level counts
     dz, gaps = settle(payloads, placed, fixed={"A"}, pieces={"B": [floor, {**level2, "kind": "surface"}]})
-    assert dz == {"B": 0.0} and not gaps, (dz, gaps)                  # a found table does not
+    assert dz == {"B": 0.0} and not gaps, (dz, gaps)  # a found table does not
     dz, _ = settle(payloads, placed, fixed={"A"}, marks={"B": [0.0]}, pieces={"B": [floor, level2]})
-    assert dz == {"B": 0.0}, dz                                       # hand marks come before found pieces
+    assert dz == {"B": 0.0}, dz  # hand marks come before found pieces
