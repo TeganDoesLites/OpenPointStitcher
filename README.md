@@ -203,6 +203,7 @@ It reads the project only, and writes a report plus a plan picture of each scan.
 .\stitch.ps1 qa all -FreshImage   # everything, on a freshly built image
 ```
 
+The launcher also works with its output piped or captured, for example `.\stitch.ps1 qa fast 2>&1 | Select-Object -Last 25`.
 On Linux and Mac use `./stitch.sh qa <suite>`. The suites are defined in `tests/suites.toml`:
 
 | suite | what it runs, in order | rough time |

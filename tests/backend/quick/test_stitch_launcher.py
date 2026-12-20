@@ -1,0 +1,46 @@
+"""stitch.ps1: every Docker call goes through Invoke-Docker, so a redirected stderr cannot end the script early."""
+
+from __future__ import annotations
+
+import os
+import re
+
+import dupscan
+
+
+def bare_docker_calls(text: str) -> list[str]:
+    """Lines that run `docker` directly: not in a comment, a quoted string, the header block or the helper itself."""
+    found, in_block = [], False
+    for n, line in enumerate(text.splitlines(), 1):
+        if line.strip().startswith("<#"):
+            in_block = True
+        if in_block:
+            in_block = "#>" not in line
+            continue
+        code = re.sub(r"\"[^\"]*\"|'[^']*'", "''", line)
+        code = re.sub(r"(^|\s)#.*", "", code)
+        if re.search(r"(?<![\w-])docker\s+\S", code) and "docker @args" not in code:
+            found.append(f"stitch.ps1:{n}: {line.strip()}")
+    return found
+
+
+def test_every_docker_call_in_the_windows_launcher_goes_through_the_helper():
+    with open(os.path.join(dupscan.ROOT, "stitch.ps1"), encoding="utf-8") as fh:
+        bare = bare_docker_calls(fh.read())
+    assert not bare, "call Invoke-Docker, not docker (a redirected stderr would end the script):\n" + "\n".join(bare)
+
+
+def test_the_docker_call_check_sees_a_bare_call_and_ignores_the_rest():
+    script = "\n".join(
+        [
+            "<#",
+            "  Saves remembering the docker flags.",
+            "#>",
+            "function Invoke-Docker { try { docker @args } finally { } }",
+            "# `docker images -q` prints nothing",
+            "Write-Host 'run docker build now'",
+            "Invoke-Docker build -t $image $root",
+            "$id = docker ps -a -q",
+        ]
+    )
+    assert bare_docker_calls(script) == ["stitch.ps1:8: $id = docker ps -a -q"]

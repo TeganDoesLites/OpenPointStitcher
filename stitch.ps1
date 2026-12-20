@@ -47,10 +47,18 @@ $workspaceName = 'open-point-workspace'
 # BUILD_TIME is a build ARG so it changes on every build (a RUN in the Dockerfile would be cached).
 function New-BuildTime { [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ') }
 
+# Every docker call goes through here. Windows PowerShell 5.1 turns the first stderr line of a native command
+# (Docker's build progress) into a terminating error under 'Stop' when output is redirected. Callers check $LASTEXITCODE.
+function Invoke-Docker {
+  $saved = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  try { docker @args } finally { $ErrorActionPreference = $saved }
+}
+
 function Invoke-Build {
   $buildTime = New-BuildTime
   Write-Host "Building $image (build time $buildTime)..."
-  docker build -t $image --build-arg "BUILD_TIME=$buildTime" $root
+  Invoke-Docker build -t $image --build-arg "BUILD_TIME=$buildTime" $root
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
   Write-Host "Built $image"
 }
@@ -111,7 +119,7 @@ function Get-WorkspaceArgs([bool]$dev) {
 # The container's names before 0.70.0 (bench) and before 0.50.0 (nomad-bench); removed so they do not fight over port 8080.
 function Remove-LegacyWorkspaceContainers([string]$name) {
   foreach ($old in 'open-point-bench', 'nomad-bench') {
-    docker rm -f ($name -replace '^open-point-workspace', $old) 2>$null | Out-Null
+    Invoke-Docker rm -f ($name -replace '^open-point-workspace', $old) 2>$null | Out-Null
   }
 }
 
@@ -132,13 +140,13 @@ if ($Command -eq 'workspace') {
   $b = Get-WorkspaceArgs $isDev
   $workspaceContainerName = $b.Name
   $workspaceExtraMounts = $b.ExtraMounts
-  $existing = docker ps -a -q -f "name=^$workspaceContainerName`$"
+  $existing = Invoke-Docker ps -a -q -f "name=^$workspaceContainerName`$"
   if ($existing) {
     Write-Error "A container named $workspaceContainerName already exists. Use '.\stitch.ps1 workspace-update' to replace it, or '.\stitch.ps1 workspace-stop' to remove it first."
   }
   Write-Host "OpenPointStitcher ($stitchVersion$(if($isDev){', dev mode'})): http://localhost:8080"
   # Published on 127.0.0.1 only, so nothing else on the network can reach it. Detached and named.
-  docker run -d @gpuArgs --name $workspaceContainerName -v "${scans}:/scans:ro" -v "${out}:/out" -v "${projects}:/projects" `
+  Invoke-Docker run -d @gpuArgs --name $workspaceContainerName -v "${scans}:/scans:ro" -v "${out}:/out" -v "${projects}:/projects" `
     -p 127.0.0.1:8080:8080 @goldenMounts @workspaceExtraMounts $image workspace
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
   Write-Host "running as '$workspaceContainerName'. '.\stitch.ps1 workspace-logs' to watch it, '.\stitch.ps1 workspace-stop' to stop it."
@@ -147,7 +155,7 @@ if ($Command -eq 'workspace') {
 
 if ($Command -eq 'workspace-stop') {
   $workspaceContainerName = (Get-WorkspaceArgs $isDev).Name
-  docker rm -f $workspaceContainerName 2>$null | Out-Null
+  Invoke-Docker rm -f $workspaceContainerName 2>$null | Out-Null
   Remove-LegacyWorkspaceContainers $workspaceContainerName
   Write-Host "stopped and removed '$workspaceContainerName' (if it existed)."
   exit 0
@@ -155,7 +163,7 @@ if ($Command -eq 'workspace-stop') {
 
 if ($Command -eq 'workspace-logs') {
   $workspaceContainerName = (Get-WorkspaceArgs $isDev).Name
-  docker logs -f $workspaceContainerName
+  Invoke-Docker logs -f $workspaceContainerName
   exit $LASTEXITCODE
 }
 
@@ -165,9 +173,9 @@ if ($Command -eq 'workspace-update') {
   $b = Get-WorkspaceArgs $isDev
   $workspaceContainerName = $b.Name
   $workspaceExtraMounts = $b.ExtraMounts
-  docker rm -f $workspaceContainerName 2>$null | Out-Null
+  Invoke-Docker rm -f $workspaceContainerName 2>$null | Out-Null
   Remove-LegacyWorkspaceContainers $workspaceContainerName
-  docker run -d @gpuArgs --name $workspaceContainerName -v "${scans}:/scans:ro" -v "${out}:/out" -v "${projects}:/projects" `
+  Invoke-Docker run -d @gpuArgs --name $workspaceContainerName -v "${scans}:/scans:ro" -v "${out}:/out" -v "${projects}:/projects" `
     -p 127.0.0.1:8080:8080 @goldenMounts @workspaceExtraMounts $image workspace
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
   Write-Host "replaced '$workspaceContainerName': now running $stitchVersion. Reload the browser tab to pick it up."
@@ -240,11 +248,11 @@ if ($Command -in @('qa-quick', 'qa-medium', 'qa-slow') -or ($suite -and -not $fr
   $tag = "inputs-$(Get-ImageInputsHash)"
   $qaImage = "open-point-stitcher-qa:$tag"
   # `docker images -q` prints nothing for a missing image; `inspect` writes to stderr, fatal under 'Stop' in 5.1
-  if (-not (docker images -q $qaImage)) {
+  if (-not (Invoke-Docker images -q $qaImage)) {
     Write-Host "Image inputs changed (or first run): building $qaImage once..."
-    docker build -t "open-point-stitcher:$tag" --build-arg "BUILD_TIME=$(New-BuildTime)" $root
+    Invoke-Docker build -t "open-point-stitcher:$tag" --build-arg "BUILD_TIME=$(New-BuildTime)" $root
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    docker build -t $qaImage --build-arg "STITCH_VERSION=$tag" -f (Join-Path $root 'Dockerfile.qa') $root
+    Invoke-Docker build -t $qaImage --build-arg "STITCH_VERSION=$tag" -f (Join-Path $root 'Dockerfile.qa') $root
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
   }
   # The working tree, read only, over the image's copy: no rebuild for a code change.
@@ -260,7 +268,7 @@ if ($Command -in @('qa-quick', 'qa-medium', 'qa-slow') -or ($suite -and -not $fr
   }
   Write-Host "QA $speed on the working tree ($qaImage)..."
   $qaMounts = Get-QaMounts $withVenues
-  docker run --rm @gpuArgs --shm-size=1g @qaMounts @src $qaImage python tools/qa.py @qaArgs
+  Invoke-Docker run --rm @gpuArgs --shm-size=1g @qaMounts @src $qaImage python tools/qa.py @qaArgs
   exit $LASTEXITCODE
 }
 
@@ -282,17 +290,17 @@ if ($suite) {
   Invoke-Build
   $qaImage = "open-point-stitcher-qa:$stitchVersion"
   Write-Host "Building $qaImage on top of $image..."
-  docker build -t $qaImage --build-arg "STITCH_VERSION=$stitchVersion" -f (Join-Path $root 'Dockerfile.qa') $root
+  Invoke-Docker build -t $qaImage --build-arg "STITCH_VERSION=$stitchVersion" -f (Join-Path $root 'Dockerfile.qa') $root
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   $qaMounts = Get-QaMounts $true
   Write-Host "Running qa $suite on the image just built (scans and venues read only)..."
   # --shm-size=1g: headless Chromium crashes on Docker's default 64 MB /dev/shm.
-  docker run --rm @gpuArgs --shm-size=1g @qaMounts $qaImage qa --suite $suite @extra
+  Invoke-Docker run --rm @gpuArgs --shm-size=1g @qaMounts $qaImage qa --suite $suite @extra
   $qaExit = $LASTEXITCODE
 
-  $toolSize = docker image inspect $image --format '{{.Size}}'
-  $qaSize = docker image inspect $qaImage --format '{{.Size}}'
+  $toolSize = Invoke-Docker image inspect $image --format '{{.Size}}'
+  $qaSize = Invoke-Docker image inspect $qaImage --format '{{.Size}}'
   $toGb = { param($bytes) [math]::Round([double]$bytes / 1GB, 2) }
   Write-Host ""
   Write-Host "image sizes: $image = $(& $toGb $toolSize) GB, $qaImage = $(& $toGb $qaSize) GB"
@@ -300,5 +308,5 @@ if ($suite) {
 }
 
 # Same --gpus all as workspace, so gpu-info and stitch --gpu can reach the card.
-docker run --rm @gpuArgs @mounts $image $Command @Rest
+Invoke-Docker run --rm @gpuArgs @mounts $image $Command @Rest
 exit $LASTEXITCODE
