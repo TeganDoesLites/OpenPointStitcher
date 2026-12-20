@@ -28,8 +28,8 @@ from . import score as _verify
 from .overlap import direct_overlap
 from . import explain as _why
 from .point_trust import (
-    _MIDAIR,
-    MIDAIR_MIN_W,
+    _MIDAIR,  # noqa: F401
+    MIDAIR_MIN_W,  # noqa: F401
     THICK_FLOOR_M,
     ladder_tukey_base,
     midair_weight,  # noqa: F401

@@ -26,6 +26,18 @@ def test_ruff_finds_nothing_to_fix():
     )
 
 
+def test_ruff_format_is_applied():
+    run = subprocess.run(
+        [sys.executable, "-m", "ruff", "format", "--check", "--no-cache", "."],
+        cwd=dupscan.ROOT,
+        capture_output=True,
+        text=True,
+    )
+    assert run.returncode == 0, (
+        "run `python -m ruff format .` (settings in pyproject.toml):\n" + run.stdout + run.stderr
+    )
+
+
 def test_near_copy_code_is_not_above_the_baseline():
     baseline = dupscan.load_baseline()
     assert baseline, "tools/quality_baseline.json is missing: python tools/dupscan.py --update-baseline"

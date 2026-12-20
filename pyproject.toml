@@ -33,4 +33,4 @@ ignore = [
     "B008",  # a call in an argument default
 ]
 
-# `ruff format` is configured by line-length above but not enforced: it would rewrite 151 of the 161 files.
+# `ruff format` uses the line length above; the fast suite fails on unformatted code (`python -m ruff format .`).
