@@ -6,6 +6,7 @@ import os
 import re
 
 import dupscan
+import pytest
 
 
 def bare_docker_calls(text: str) -> list[str]:
@@ -25,7 +26,10 @@ def bare_docker_calls(text: str) -> list[str]:
 
 
 def test_every_docker_call_in_the_windows_launcher_goes_through_the_helper():
-    with open(os.path.join(dupscan.ROOT, "stitch.ps1"), encoding="utf-8") as fh:
+    path = os.path.join(dupscan.ROOT, "stitch.ps1")
+    if not os.path.exists(path):
+        pytest.skip("stitch.ps1 is not in this image (working-tree QA mounts it)")
+    with open(path, encoding="utf-8") as fh:
         bare = bare_docker_calls(fh.read())
     assert not bare, "call Invoke-Docker, not docker (a redirected stderr would end the script):\n" + "\n".join(bare)
 
