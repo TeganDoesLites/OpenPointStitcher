@@ -47,6 +47,14 @@ def test_near_copy_code_is_not_above_the_baseline():
     )
 
 
+def test_the_duplication_scan_ignores_how_a_statement_is_wrapped():
+    one_line = "x = f(a, b)\nif y: z = 1; w = 2\n"
+    wrapped = "x = f(\n    a,\n    b,\n)\nif y:\n    z = 1\n    w = 2\n"
+    expected = ["x = f(a, b)", "if y:", "z = 1", "w = 2"]
+    assert [t for _, t in dupscan.statements(one_line)] == expected
+    assert [t for _, t in dupscan.statements(wrapped)] == expected
+
+
 def test_no_test_file_is_over_the_size_budget():
     warnings, failures = quality.size_report()
     assert not failures, "\n".join(failures)

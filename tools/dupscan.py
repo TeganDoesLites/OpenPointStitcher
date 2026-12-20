@@ -1,7 +1,8 @@
 """How much of each area is near-copy code, and a ratchet so it can only go down. Stdlib only, offline.
 
 A "near-copy" line sits in a run of WINDOW code lines that appears more than once once names and numbers are
-blanked out. The percentage is per area (package, page, ui-src, tests, tools), against tools/quality_baseline.json.
+blanked out. A Python statement counts as one line however it is wrapped, so the formatter cannot move the numbers.
+The percentage is per area (package, page, ui-src, tests, tools), against tools/quality_baseline.json.
 
   python tools/dupscan.py                     print the numbers and the files with most near-copies
   python tools/dupscan.py --check             fail if any area is above its baseline (the QA guard)
@@ -13,10 +14,12 @@ from __future__ import annotations
 import argparse
 import collections
 import hashlib
+import io
 import json
 import os
 import re
 import sys
+import tokenize
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 BASELINE = os.path.join(ROOT, "tools", "quality_baseline.json")
@@ -59,13 +62,63 @@ def normalise(line: str) -> str | None:
     return re.sub(r"\s+", " ", line)
 
 
+_SKIP_TOKENS = {tokenize.COMMENT, tokenize.NL, tokenize.INDENT, tokenize.DEDENT, tokenize.ENCODING, tokenize.ENDMARKER}
+_COMPOUND = {"if", "elif", "else", "for", "while", "try", "except", "finally", "with", "def", "class", "async"}
+
+
+def statements(text: str) -> list[tuple[int, str]]:
+    """(first line, text) per Python statement, wrapped lines joined and trailing commas dropped, so that where a
+    formatter breaks a call does not change the count."""
+    out, parts, start, end, depth, head = [], [], 0, None, 0, ""
+
+    def flush() -> None:
+        nonlocal parts, start, end, head
+        if parts:
+            joined = re.sub(r"([(\[{])\s+", r"\1", "".join(parts))
+            out.append((start, re.sub(r",?\s*([)\]}])", r"\1", joined)))
+        parts, start, end, head = [], 0, None, ""
+
+    for tok in tokenize.generate_tokens(io.StringIO(text).readline):
+        if tok.type in _SKIP_TOKENS:
+            continue
+        if tok.type == tokenize.NEWLINE:
+            flush()
+            continue
+        if not parts:
+            start, head = tok.start[0], tok.string
+        elif tok.start != end:
+            parts.append(" ")
+        if tok.string in ("(", "[", "{"):
+            depth += 1
+        elif tok.string in (")", "]", "}"):
+            depth -= 1
+        parts.append(tok.string)
+        end = tok.end
+        # `a; b` and `if x: y` are split by a formatter, so they are split here too
+        if depth == 0 and (tok.string == ";" or (tok.string == ":" and head in _COMPOUND)):
+            if tok.string == ";":
+                parts.pop()
+            flush()
+    return out
+
+
+def code_lines(path: str, text: str) -> list[tuple[int, str]]:
+    """The lines to compare: statements for Python, physical lines for the rest (and for Python that will not parse)."""
+    if path.endswith(".py"):
+        try:
+            return [(n, t) for n, t in statements(text) if len(t) <= 2000]
+        except (tokenize.TokenError, SyntaxError):
+            pass
+    return [(n, t) for n, t in enumerate(text.splitlines(), 1) if len(t) <= 2000]
+
+
 def scan(root: str = ROOT) -> tuple[dict[str, float], dict[str, int], dict[str, set[int]]]:
     """(percent near-copy per area present, code lines per area, near-copy line numbers per file)."""
     code: dict[str, list[str]] = {}
     seen = collections.defaultdict(list)
     for path in source_files(root):
         with open(os.path.join(root, path), encoding="utf-8", errors="ignore") as fh:
-            lines = [(n, normalise(text)) for n, text in enumerate(fh.read().splitlines(), 1) if len(text) <= 2000]
+            lines = [(n, normalise(text)) for n, text in code_lines(path, fh.read())]
         code[path] = [(n, t) for n, t in lines if t]
         for k in range(len(code[path]) - WINDOW + 1):
             window = "\n".join(t for _, t in code[path][k : k + WINDOW])
