@@ -23,6 +23,7 @@ It was built for lighting designers who survey venues, but works for any room-sc
 - Automatic alignment from your placement, using walls, floors, ceilings, corners and shared surfaces
 - Links: mark regions two scans share and align from them
 - Wall finder and review tools: correct, label and measure walls; tag doorways and fixtures
+  Furniture the point classifier recognises (a TV, a cabinet) is left out of the walls; a setting turns this off
 - Tape-measure check: enter distances measured on site and compare them with the model. Each scan's copy of a wall
   is put on the side whose floor that scan saw, and Measure mode shows that side with a small arrow.
   A measurement's two ends must be walls of two different scans, since it checks how the scans were put together;
