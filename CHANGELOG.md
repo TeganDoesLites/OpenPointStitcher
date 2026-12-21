@@ -3,6 +3,11 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## 0.70.1 (2026-12-21)
+
+- The launcher (`stitch.ps1`) no longer stops on Docker's ordinary progress messages when its output is piped or
+  redirected, and a Docker failure during `workspace-update` now stops it before the running workspace is replaced.
+
 ## 0.70.0 (2026-12-17)
 
 The main screen is now called the workspace, and alignment is faster and measures walls more carefully.
