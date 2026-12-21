@@ -3,6 +3,14 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## 0.70.3 (2026-12-21)
+
+- Furniture is no longer drawn as a wall. A wall whose points the point classifier calls 90% furniture or more (a TV,
+  a speaker cabinet, a hutch) is left out of the walls and listed as rejected with the reason. A real wall partly
+  hidden behind furniture, and any wall standing floor to ceiling, always stays. The points themselves are never
+  touched. Setting: "Leave furniture out of the walls" (Preparing scans), on by default; it takes effect when previews
+  are rebuilt.
+
 ## 0.70.2 (2026-12-21)
 
 - Settle to measurements keeps each wall's copies grouped as they were when it started, so moving scans can no longer

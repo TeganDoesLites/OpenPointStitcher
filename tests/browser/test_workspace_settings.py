@@ -200,6 +200,22 @@ def test_settings_by_stage_save_reload_and_reach_the_server(page):
         page.select_option("#wallSearch", "standard")
         assert saved_settings(wall_search="standard").get("wall_search") == "standard", "Wall search was not put back"
 
+    # Furniture out of the walls: on by default; the choice is saved, read back, and put back.
+    assert page.locator("#cbDropFurniture").is_checked(), "leaving furniture out of the walls should be on by default"
+    try:
+        page.locator("#cbDropFurniture").uncheck()
+        assert saved_settings(drop_furniture_walls=False).get("drop_furniture_walls") is False, (
+            "the furniture choice did not reach the server"
+        )
+        assert not page.evaluate(
+            "async () => { await loadSettingsAndWireSave(); return $('cbDropFurniture').checked; }"
+        ), "the saved furniture choice was not read back into the checkbox"
+    finally:
+        page.locator("#cbDropFurniture").check()
+        assert saved_settings(drop_furniture_walls=True).get("drop_furniture_walls") is True, (
+            "furniture choice not put back"
+        )
+
     page.select_option("#rangeLimit", "6")
     page.locator('button[role="tab"]:has-text("Exporting")').click()
     page.select_option("#strayRemoval", "2.0")

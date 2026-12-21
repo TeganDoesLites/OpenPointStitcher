@@ -26,7 +26,7 @@ from open_point_stitch.exclusions import excluded_mask, filter_scan
 from open_point_stitch import align_gravity
 from open_point_stitch.align_gravity import estimate_level
 from open_point_stitch.footprint import footprint
-from open_point_stitch.find_walls import drawn_walls, plane_rows, segment_row
+from open_point_stitch.find_walls import drawn_walls, plane_rows, reject_furniture_walls, segment_row
 from open_point_stitch.find_walls import wall_runs
 from open_point_stitch.prepare import density_preserving_thin, thin_rng
 
@@ -89,7 +89,7 @@ def quick_bbox_payload(path: str) -> dict:
 TEMPLATE = os.path.join(ROOT, "workspace.html")
 
 # Bump whenever build_scan_payload's OUTPUT SHAPE changes, so old caches are not reused.
-BUILDER_VERSION = 12  # bump whenever the wall finder's or the bands' output changes, so cached previews rebuild
+BUILDER_VERSION = 13  # bump whenever the wall finder's or the bands' output changes, so cached previews rebuild
 WALL_FINDER_SINCE = 11  # previews older than this had another wall finder: hand wall edits on them are frozen first.
 # Raise it with BUILDER_VERSION whenever the walls change (test_wall_finder_fingerprint)
 CACHE_DIRNAME = ".workspace_cache"
@@ -120,6 +120,7 @@ def preview_options(settings: dict | None = None, keep_level_scans: list | None 
         "level_tilt_deg": tilt,
         "max_walls": THOROUGH_MAX_WALLS if settings.get("wall_search") == "thorough" else PREVIEW_MAX_WALLS,
         "keep_level_scans": sorted(keep_level_scans or []),
+        "drop_furniture_walls": settings.get("drop_furniture_walls", True) is not False,
     }
 
 
@@ -144,6 +145,8 @@ def _cache_key(path: str, options: dict | None = None) -> dict:
         key["max_walls"] = options["max_walls"]
     if _keeps_scanner_level(path, options):  # likewise
         key["keep_scanner_level"] = True
+    if not options.get("drop_furniture_walls", True):  # likewise
+        key["keep_furniture_walls"] = True
     return key
 
 
@@ -268,6 +271,9 @@ def build_scan_payload(
 
     planes = plane_rows(structure, options["max_walls"])  # already rotated above. #drawn-walls
     wall_rows = drawn_walls(structure, level.floor_z, options["max_walls"], planes)
+    rejected_walls: list[dict] = []
+    if options.get("drop_furniture_walls", True):
+        wall_rows, rejected_walls = reject_furniture_walls(wall_rows, structure, level.floor_z)
     if options["max_walls"] != PREVIEW_MAX_WALLS:  # thorough: the reports measure only planes with a solid run
         lifted = np.asarray(structure.points).copy()
         lifted[:, 2] -= level.floor_z
@@ -327,6 +333,7 @@ def build_scan_payload(
         # Local-flatness score, same length and order as xy/h/rgb; align.py weights ICP by it.
         "agreement": [round(float(v), 4) for v in agreement],
         "walls": wall_rows,
+        "rejected_walls": rejected_walls,
         "planes": planes,  # what the wall reports measure with (find_walls.plane_rows)
         "bands": bands,
         "outline": outline,

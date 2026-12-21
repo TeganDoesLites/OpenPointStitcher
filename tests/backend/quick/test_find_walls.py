@@ -15,6 +15,7 @@ from open_point_stitch.find_walls import (  # noqa: E402
     drop_doubles,
     extract_walls,
     find_true_wall,
+    reject_furniture_walls,
     share_on,
     walls_from_above,
 )
@@ -324,3 +325,88 @@ def test_a_second_line_just_in_front_of_a_wall_is_dropped_and_the_better_support
     assert len(drop_doubles([wall, apart], xy)) == 2
     behind = {**_line((0, 0.2), (6, 0.2)), "behind_m": 0.2}  # behind a curtain: never dropped
     assert behind in drop_doubles([wall, behind], xy)
+
+
+# --- furniture the classifier is sure of is not a wall ---------------------------------------------------------------
+
+
+def _calls_furniture(monkeypatch, wall, share=1.0, names=("wall", "furniture"), everywhere=False):
+    """Make the point classifier call `share` of the points under `wall` (or of every point) furniture."""
+    from open_point_stitch import point_labels
+
+    rng = np.random.default_rng(11)
+
+    def fake(raw, colors, level_rotation, floor_z, model=None):
+        a, b = np.array([wall["x1"], wall["y1"]]), np.array([wall["x2"], wall["y2"]])
+        d = (b - a) / np.linalg.norm(b - a)
+        t, off = (raw[:, :2] - a) @ d, (raw[:, :2] - a) @ np.array([-d[1], d[0]])
+        z = raw[:, 2] - floor_z
+        under = (abs(off) < 0.2) & (t > 0) & (t < np.linalg.norm(b - a)) & (z > wall["z_lo"]) & (z < wall["z_hi"])
+        cls = np.zeros(len(raw), int)
+        cls[(under | everywhere) & (rng.random(len(raw)) < share)] = 1
+        return list(names), cls, np.ones(len(raw))
+
+    monkeypatch.setattr(point_labels, "classify", fake)
+
+
+def _room_walls():
+    """The made-up room's cloud and its walls, with the longest one cut down to sofa height (0.4 to 1.2 m up)."""
+    pts, nrm = _room()
+    cloud = _cloud(pts, nrm)
+    walls = drawn_walls(cloud, FLOOR_Z, max_planes=4)
+    longest = max(walls, key=lambda w: w["len"])
+    low = {**longest, "z_lo": 0.4, "z_hi": 1.2}
+    return cloud, [low if w is longest else w for w in walls], low
+
+
+def test_a_wall_made_of_furniture_is_rejected_with_its_reason_and_the_rest_are_renumbered(monkeypatch):
+    cloud, walls, target = _room_walls()
+    _calls_furniture(monkeypatch, target)
+    kept, rejected = reject_furniture_walls(walls, cloud, FLOOR_Z)
+    assert len(rejected) == 1 and len(kept) == len(walls) - 1, (len(walls), len(kept), rejected)
+    assert rejected[0]["rejected"].startswith("furniture 100%"), rejected[0]
+    assert (rejected[0]["x1"], rejected[0]["y1"], rejected[0]["x2"], rejected[0]["y2"]) == (
+        target["x1"], target["y1"], target["x2"], target["y2"],
+    )  # fmt: skip
+    assert [w["i"] for w in kept] == list(range(len(kept)))  # "i" is still the row's place in the list
+    assert all(w["len"] != target["len"] or w["x1"] != target["x1"] for w in kept)
+
+
+def test_a_wall_standing_floor_to_ceiling_is_never_asked(monkeypatch):
+    cloud, walls, target = _room_walls()
+    tall = {**target, "z_lo": 0.0, "z_hi": 2.6}
+    _calls_furniture(monkeypatch, tall)
+    kept, rejected = reject_furniture_walls([tall], cloud, FLOOR_Z)
+    assert len(kept) == 1 and not rejected
+
+
+def test_a_wall_that_is_only_mostly_furniture_stays_a_wall(monkeypatch):
+    # A real wall with a shelf or a washer in front of it is mostly wall: only a clear majority is dropped.
+    cloud, walls, target = _room_walls()
+    _calls_furniture(monkeypatch, target, share=0.8)
+    kept, rejected = reject_furniture_walls(walls, cloud, FLOOR_Z)
+    assert not rejected and len(kept) == len(walls)
+
+
+def test_a_wall_behind_a_curtain_is_never_rejected(monkeypatch):
+    cloud, walls, target = _room_walls()
+    curtain = {**target, "kind": "behind curtain", "z_lo": None, "z_hi": None}
+    _calls_furniture(monkeypatch, target, everywhere=True)
+    kept, rejected = reject_furniture_walls([curtain], cloud, FLOOR_Z)
+    assert kept == [{**curtain, "i": 0}] and not rejected
+
+
+def test_a_wall_with_too_few_points_under_it_is_kept_unasked(monkeypatch):
+    cloud, walls, target = _room_walls()
+    far = {**target, "x1": 40.0, "y1": 40.0, "x2": 41.0, "y2": 40.0}  # nothing scanned there
+    _calls_furniture(monkeypatch, far, everywhere=True)
+    kept, rejected = reject_furniture_walls([far], cloud, FLOOR_Z)
+    assert len(kept) == 1 and not rejected
+
+
+def test_a_model_with_no_furniture_class_changes_nothing(monkeypatch):
+    # The shipped classifier knows apartment furniture, not a theatre: where it has no such class it must not guess.
+    cloud, walls, target = _room_walls()
+    _calls_furniture(monkeypatch, target, names=("wall", "door"))
+    kept, rejected = reject_furniture_walls(walls, cloud, FLOOR_Z)
+    assert kept == walls and not rejected

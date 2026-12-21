@@ -1021,3 +1021,64 @@ def drawn_walls(
             }
         )
     return out
+
+
+FURNITURE_SHARE = 0.9  # a wall whose points are at least this share furniture is not a wall
+FURNITURE_MIN_PTS = 30  # fewer points under a wall than this and the classifier is not asked
+FURNITURE_BAND_M = 0.20  # points this close to the wall's line are the wall's
+FURNITURE_CONTEXT_M = 0.4  # the classifier sees this much around each wall: it reads a point's neighbourhood
+FURNITURE_FOOT_M = 0.2  # a wall starting this close to the floor and reaching within FURNITURE_HEAD_M of the ceiling
+FURNITURE_HEAD_M = 0.3  # ... stands floor to ceiling: it is not asked, a wall that tall is not furniture
+
+
+def _beside_wall(xy: np.ndarray, w: dict, band: float, along: float = 0.0) -> np.ndarray:
+    """Mask of the points within `band` of wall w's line, and `along` past its ends."""
+    a, b = np.array([w["x1"], w["y1"]], float), np.array([w["x2"], w["y2"]], float)
+    length = float(np.linalg.norm(b - a))
+    d = (b - a) / max(length, 1e-9)
+    t, off = (xy - a) @ d, (xy - a) @ np.array([-d[1], d[0]])
+    return (np.abs(off) < band) & (t > -along) & (t < length + along)
+
+
+def reject_furniture_walls(
+    walls: list[dict], structure: o3d.geometry.PointCloud, floor_z: float, share: float = FURNITURE_SHARE
+) -> tuple[list[dict], list[dict]]:
+    """(kept, rejected): drawn_walls' rows split by what the point classifier says its points are. A wall whose points
+    are `share` or more furniture is rejected, with "rejected" naming why; kept rows are renumbered so "i" stays their
+    place in the list. `structure` is the levelled cloud drawn_walls was given, with colours. Behind-curtain walls
+    (no z range) and walls standing floor to ceiling are always kept; only the points around the rest are classified."""
+    from .point_labels import classify
+
+    pts = np.asarray(structure.points)
+    if not len(pts) or not walls:
+        return walls, []
+    xy, z = pts[:, :2], pts[:, 2] - floor_z
+    ceiling = float(np.percentile(z, 99.5))
+    under = {}  # wall index -> mask of the points that are the wall's
+    for k, w in enumerate(walls):
+        if w.get("z_lo") is None or w.get("z_hi") is None:
+            continue
+        if w["z_lo"] < FURNITURE_FOOT_M and w["z_hi"] > ceiling - FURNITURE_HEAD_M:
+            continue
+        mask = _beside_wall(xy, w, FURNITURE_BAND_M) & (z > w["z_lo"]) & (z < w["z_hi"])
+        if mask.sum() >= FURNITURE_MIN_PTS:
+            under[k] = mask
+    if not under:
+        return walls, []
+    context = np.zeros(len(pts), bool)
+    for k in under:
+        context |= _beside_wall(xy, walls[k], FURNITURE_CONTEXT_M, along=FURNITURE_CONTEXT_M)
+    colors = np.asarray(structure.colors)[context] if structure.has_colors() else None
+    names, cls, _ = classify(pts[context], colors, np.eye(3), floor_z)  # structure is levelled already
+    if "furniture" not in names:
+        return walls, []
+    furniture = np.zeros(len(pts), bool)
+    furniture[context] = cls == names.index("furniture")
+    kept, rejected = [], []
+    for k, w in enumerate(walls):
+        got = furniture[under[k]].mean() if k in under else 0.0
+        if got >= share:
+            rejected.append({**w, "rejected": f"furniture {got:.0%} of {int(under[k].sum())} points"})
+        else:
+            kept.append(w)
+    return [{**w, "i": k} for k, w in enumerate(kept)], rejected

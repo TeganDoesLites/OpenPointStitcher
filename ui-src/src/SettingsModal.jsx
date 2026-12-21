@@ -47,6 +47,9 @@ export default function SettingsModal({ opened, onClose, onHelp }) {
             <Choice id="wallSearch" mt={10} label="Wall search" onHelp={onHelp} defaultValue="standard"
               title={"Standard looks for up to 8 walls in each scan and can miss one in a busy room. Thorough looks for up to 24 and keeps only those with solid wall behind them, including half walls and walls hanging from the ceiling; it finds walls Standard misses, and can also take tall cabinets or stacked boxes for walls. Takes effect the next time previews are built (File > Rebuild previews)."}
               options={[["standard", "Standard (up to 8 walls a scan)"], ["thorough", "Thorough (up to 24, may pick up cabinets)"]]} />
+            <Tg id="cbDropFurniture" mt={10} defaultChecked label="Leave furniture out of the walls"
+              helpAnchor="cbDropFurniture" onHelp={onHelp}
+              title="On: a wall the tool is sure is furniture (a TV, a speaker cabinet, a hutch) is not drawn as a wall. Nothing is deleted from the scan or the export, and a wall that only stands partly behind furniture stays. Takes effect the next time previews are built (File > Rebuild previews)." />
             <Choice id="rangeLimit" mt={10} label="Ignore far points when aligning" onHelp={onHelp} defaultValue=""
               title={"Alignment only, never the export: leave out points farther than this from where each scan started, measured across the floor. A phone's depth sensor is less exact far away. But a scan captured while walking has good points far from where it started, so this is off by default."}
               options={[["", "Off (use every point)"], ["4", "4 m"], ["6", "6 m"], ["8", "8 m"], ["10", "10 m"], ["15", "15 m"]]} />
