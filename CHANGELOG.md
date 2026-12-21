@@ -3,6 +3,14 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## 0.70.2 (2026-12-21)
+
+- Settle to measurements keeps each wall's copies grouped as they were when it started, so moving scans can no longer
+  change which copies pull on each other part-way through.
+- A measurement now reads the same in the Measurements tab and in the settle: on the two wall copies you clicked. The
+  tab used to read the joined walls while the settle read the clicked copies, so one measurement could show two
+  different numbers. A row says when the copies of a joined wall disagree by more than 5 cm.
+
 ## 0.70.1 (2026-12-21)
 
 - The launcher (`stitch.ps1`) no longer stops on Docker's ordinary progress messages when its output is piped or
