@@ -26,10 +26,11 @@ It was built for lighting designers who survey venues, but works for any room-sc
 - Tape-measure check: enter distances measured on site and compare them with the model. Each scan's copy of a wall
   is put on the side whose floor that scan saw, and Measure mode shows that side with a small arrow.
   A measurement's two ends must be walls of two different scans, since it checks how the scans were put together;
-  the pinned scan shows beside the mouse and Tab steps to another scan's copy
+  the pinned scan shows beside the mouse and Tab steps to another scan's copy. The reading is taken on the two copies
+  that were clicked, and the row says so when the copies of a joined wall disagree by more than 5 cm
 - Settle to measurements: nudge scans (turn and x, y) until the tape measurements read true, keeping each wall's
-  copies together. A copy that disagrees with the other scans' copies by more than 5 cm is ignored and named, and each
-  measurement is listed before and after. One undo step
+  copies together. Which copies belong to which wall is fixed when it starts. A copy that disagrees with the other
+  scans' copies by more than 5 cm is ignored and named, and each measurement is listed before and after. One undo step
 - Exports
   - merged point cloud (`.pts`, lossless; `.ply`, `.pcd`, `.xyz` also supported)
   - plan view as DXF, in metres, ready to draw a plot over

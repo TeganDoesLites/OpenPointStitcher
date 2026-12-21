@@ -164,7 +164,10 @@ export function MeasurementsList() {
                       title="Both ends are on walls of one scan, so this checks only that scan, not how the scans were put together. Settle leaves it out. Measure it again between walls of two scans">
                       one scan: doesn't check placement</span> : `${shownScan(m.a.scan)} and ${shownScan(m.b.scan)}`}
                     {r.facesAway && <span title="A clicked wall was seen from the room behind it: a tape across the room meets its other face, a wall's thickness away"
-                      data-faces-away="1">, a wall seen from behind</span>}</Table.Td>
+                      data-faces-away="1">, a wall seen from behind</span>}
+                    {r.copiesDisagree && <span data-copies-disagree="1" style={{ color: "var(--warn)" }}
+                      title={`Read on the two copies you clicked. The scans' copies of a joined wall sit ${(r.spread_m * 1000).toFixed(0)} mm apart, so read on the joined walls this would be ${r.joined_m.toFixed(3)} m`}>
+                      , copies disagree by {(r.spread_m * 1000).toFixed(0)} mm</span>}</Table.Td>
                 </>
               )}
               <Table.Td style={{ fontFamily: "var(--sans)" }}>{m.note}</Table.Td>

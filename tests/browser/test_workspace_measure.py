@@ -134,17 +134,17 @@ _SETTLE_ROOM_JS = """
       drawOrder = [0, 1, 2];
       const said = []; appendStatus = t => said.push(t); draw = () => {}; renderAll = () => {}; pushUndo = () => {};
       _vwCache = null;
-      try { return body(); }
+      try { return await body(); }
       finally { ({S, measurements, drawOrder, appendStatus, draw, renderAll, pushUndo} = keep); _vwCache = null; }"""
 
 
 def _settle_room(page, bad_m, body):
     return page.evaluate(
-        "() => {"
+        "async () => {"
         + _MADE_UP_SCAN_JS
         + "\n      const BAD_M = "
         + repr(bad_m)
-        + ";\n      const body = () => {"
+        + ";\n      const body = async () => {"
         + body
         + "};"
         + _SETTLE_ROOM_JS
@@ -210,6 +210,95 @@ def test_settle_leaves_out_a_measurement_to_a_wall_seen_from_behind(page):
     )
     assert any(t.strip().startswith("M1 (4.020 m on site): -20 mm before") for t in got["said"]), got["said"]
     print("    the seen-from-behind measurement is left out and named; M1 reported before and after")
+
+
+def test_settle_keeps_the_same_walls_joined_from_its_first_round_to_its_last(page):
+    """Settle moves scans, and moving them can carry a copy out of the wall it was joined to (copies join within 7 cm).
+    The grouping is taken once at the start poses: every wall lookup during the settle sees the same copies joined, and
+    once the poses are applied a fresh grouping would not (so the scene really would have regrouped)."""
+    _goto(page)
+    got = _settle_room(
+        page,
+        0.06,
+        """
+        // a and b's east copies sit 6 cm apart (joined); c's tape says the room is 7 cm short, so c is pulled west and
+        // its east copy ends up more than 7 cm from b's.
+        measurements = [{id: 'm', a: {scan: 'a', wall: [0, 0, 0, 4], at: [0, 2]}, b: {scan: 'c', wall: [4, 0, 4, 4], at: [4, 2]},
+                         site_m: 3.93}];
+        const names = () => JSON.stringify(wallGrouping());
+        const start = names(), seen = [], real = venueWalls;
+        venueWalls = f => { const r = real(f); seen.push(JSON.stringify(r.walls.map(w => w.members.map(m => m.scan + '#' + m.k)))); return r; };
+        let r;
+        try { r = settlePoses(null); } finally { venueWalls = real; }
+        r.poses.forEach((p, s) => { s.x = p.x; s.y = p.y; s.yaw = p.yaw; }); _vwCache = null;
+        return {start, calls: seen.length, changed: seen.filter(g => g !== start).length, regrouped: names() !== start,
+                moved: [...r.poses].map(([s, p]) => [s.name, p.x - s.x])};""",
+    )
+    assert got["calls"] > 3 and got["changed"] == 0, f"the grouping changed during the settle: {got}"
+    assert got["regrouped"], f"the scene never regroups, so this test proves nothing: {got}"
+
+
+def test_the_panel_and_the_settle_read_a_measurement_on_the_copies_that_were_clicked(page):
+    """A measurement's tape ran between the two walls that were clicked. b's copy of the east wall is 6 cm off the other
+    scans' copies, so the joined wall (the middle copy) reads 4.000 m and b's own copy 4.060 m. The panel reads 4.060 m
+    (+30 mm against a tape of 4.030 m) and so does the settle; the joined-wall figure and the disagreement are reported
+    beside it, not instead of it."""
+    _goto(page)
+    got = _settle_room(
+        page,
+        0.06,
+        """
+        measurements = [{id: 'm', a: {scan: 'a', wall: [0, 0, 0, 4], at: [0, 2]}, b: {scan: 'b', wall: [4.06, 0, 4.06, 4], at: [4.06, 2]},
+                         site_m: 4.03}];
+        const r = measureReading(measurements[0]);
+        settleToMeasurements();
+        return {layout: r.layout_m, diff: r.diff_m, joined: r.joined_m, spread: r.spread_m, disagree: r.copiesDisagree, said};""",
+    )
+    assert abs(got["layout"] - 4.06) < 1e-6 and abs(got["diff"] - 0.03) < 1e-6, got
+    assert abs(got["joined"] - 4.0) < 1e-6 and abs(got["spread"] - 0.06) < 1e-6 and got["disagree"], got
+    assert any(t.strip().startswith("M1 (4.030 m on site): +30 mm before") for t in got["said"]), got["said"]
+
+
+def test_the_measurements_row_says_when_the_copies_of_a_joined_wall_disagree(page):
+    """The Measurements tab marks a row whose joined wall's copies sit more than 5 cm apart, and says by how much.
+    On the project's own scans: a measurement between two joined walls whose copies agree carries no mark; after one
+    scan is slid 6 cm along the wall (so its copy sits 6 cm from the others) the same row does. Everything is put back."""
+    _goto(page)
+    _show_bottom_tab(page, "measurements")
+    got = page.evaluate("""async () => {
+      const keepM = measurements, moved = [];
+      const len = w => Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
+      const rows = async () => {
+        _vwCache = null; notifyUI();
+        await new Promise(res => requestAnimationFrame(() => setTimeout(res, 150)));
+        // textContent: the row is in a tab that may not be on show.
+        return [...document.querySelectorAll('[data-measure-row]')].map(r => {
+          const mark = r.querySelector('[data-copies-disagree]'); return mark && mark.textContent; });
+      };
+      try {
+        const walls = venueWalls().walls.filter(w => w.scans.size >= 2 && w.spread < 0.02).sort((p, q) => len(q) - len(p));
+        const W1 = walls[0], a = W1 && W1.members[0];
+        const W2 = a && walls.find(w => w !== W1 && w.members.some(m => m.scan !== a.scan));
+        if (!W2) return {error: 'the project has no two joined walls seen by two scans', walls: walls.length};
+        const b = W2.members.find(m => m.scan !== a.scan);
+        const end = m => { const w = effectiveWalls(S.find(s => s.name === m.scan))[m.k];
+                           return {scan: m.scan, wall: [w.x1, w.y1, w.x2, w.y2], at: [(w.x1 + w.x2) / 2, (w.y1 + w.y2) / 2]}; };
+        measurements = [{id: 'm', a: end(a), b: end(b), site_m: 3.0}];
+        const before = await rows(), spreadBefore = measureReading(measurements[0]).spread_m;
+        // Slide another scan's copy of the first wall so it lies 6 cm beyond the middle copy.
+        const x = W1.members.find(m => m.scan !== a.scan), sx = S.find(s => s.name === x.scan);
+        const off = (x.a[0] + x.b[0]) / 2 * W1.n[0] + (x.a[1] + x.b[1]) / 2 * W1.n[1], d = 0.06 - (off - W1.off);
+        moved.push([sx, sx.x, sx.y]); sx.x += W1.n[0] * d; sx.y += W1.n[1] * d;
+        const after = await rows(), r = measureReading(measurements[0]);
+        return {before, after, spreadBefore, spreadAfter: r.spread_m, disagree: r.copiesDisagree};
+      } finally {
+        measurements = keepM; for (const [s, x, y] of moved) { s.x = x; s.y = y; } _vwCache = null; notifyUI();
+      }
+    }""")
+    assert "error" not in got, got
+    assert got["before"] == [None] and got["spreadBefore"] < 0.02, f"copies that agree must carry no mark: {got}"
+    assert got["disagree"] and 0.05 < got["spreadAfter"] < 0.07, got
+    assert len(got["after"]) == 1 and got["after"][0] and "copies disagree by" in got["after"][0], got
 
 
 def test_a_measurements_two_ends_are_pinned_to_two_different_scans_and_tab_picks_the_copy(page, project_file):

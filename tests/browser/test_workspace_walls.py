@@ -288,13 +288,14 @@ def test_joined_walls_keep_a_walls_two_faces_apart_and_sit_at_the_middle_copy(pa
       } finally { S = keep; _vwCache = null; }
       return {apart: r.apart, westMembers: r.westMembers, westOff: r.westOff, eastFacesEast: r.eastFacesEast,
               westFacesWest: r.westFacesWest, frontAway: r.front.facesAway, frontM: r.front.layout_m,
-              backAway: r.back.facesAway, backM: r.back.layout_m};
+              frontJoinedM: r.front.joined_m, backAway: r.back.facesAway, backM: r.back.layout_m};
     }""")
     assert got["apart"] and got["eastFacesEast"] and got["westFacesWest"], got
     assert got["westMembers"] == 3 and abs(got["westOff"] - 0.01) < 1e-6, (
         f"west face not joined at its middle copy: {got}"
     )
-    assert not got["frontAway"] and abs(got["frontM"] - 3.01) < 1e-6, got
+    # The reading is on the copy that was clicked (at 0 cm); the joined wall, at its middle copy, would read 3.01 m.
+    assert not got["frontAway"] and abs(got["frontM"] - 3.0) < 1e-6 and abs(got["frontJoinedM"] - 3.01) < 1e-6, got
     assert got["backAway"] and abs(got["backM"] - 3.12) < 1e-6, got
     print(
         "    a wall's two faces stay apart; one face joined at its middle copy; a wall clicked from behind is flagged"
