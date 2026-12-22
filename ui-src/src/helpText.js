@@ -20,6 +20,10 @@ export const HELP = {
  "Settle to measurements": {
   "attrs": "",
   "html": "The <b>settle to measurements</b> button in the Measurements tab nudges scans so the measurements read as taped. It only turns and slides scans in plan (x, y); height, tilt, the reference scan and locked scans stay as they are, and each scan is held near where it is now. It also keeps each wall's copies from different scans together. Which copies belong to which wall is decided once, from where the scans are when you press the button, and stays fixed while it works, so moving scans cannot change which copies pull on each other. A copy that is more than 5 cm from every other scan's copy of its wall pulls nothing: it is listed as ignored, so you can check it in review (clutter in front of the wall, or the other side of it). It leaves out a measurement with both ends on one scan, and one that reaches a wall seen from the room behind it, since the tape met that wall's other face. Afterwards each measurement it used is listed with its difference before and after; one marked <i>WORSE</i> is fighting the others, so check its two ends. One <b>Undo</b> puts every scan back; nothing is saved until Save."
+ },
+ "Check accuracy": {
+  "attrs": "",
+  "html": "The <b>check accuracy</b> button in the Measurements tab says how close the layout is to your tape measurements, without letting the settle mark its own work. For every measurement between walls of two different scans it gives two readings: <i>as placed</i>, the layout against the tape right now, and <i>left out of the settle</i>, which settles the scans to every other measurement and then reads this one. The second is the honest figure: it shows how well the layout predicts a distance it was never told. It reports the median, the 90th percentile, and how many are within a quarter inch (6.35 mm). It needs at least two measurements between scans to leave one out. It moves nothing, and the result is as of the moment you pressed it, so press it again after moving scans."
  }
 };
 

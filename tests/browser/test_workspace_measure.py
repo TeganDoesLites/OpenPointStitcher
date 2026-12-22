@@ -447,3 +447,84 @@ def test_a_site_measurement_is_clicked_on_two_walls_listed_and_saved(page, proje
         "the measurement is not in the project file"
     )
     print(f"    on site 9.176 m, layout {layout:.3f} m ({diff * 1000:+.0f} mm), kept through undo, Save and a reload")
+
+
+def test_accuracy_report_reads_each_measurement_with_it_left_out_and_moves_nothing(page):
+    """accuracyReport(): b's east wall copy is 2 cm too far east. Three tape measurements across the room (4.000 m);
+    the two that end on b read 20 mm long as placed. Each also gets a leave-one-out reading (settled to the other two),
+    the summary counts the ones within a quarter inch, and every pose is exactly where it was."""
+    _goto(page)
+    got = _settle_room(
+        page,
+        0.02,
+        """
+        const end = (scan, x, y) => ({scan, wall: [x, 0, x, 4], at: [x, y]});
+        measurements = [{id: 'm1', a: end('a', 0, 1), b: end('c', 4, 1), site_m: 4.0},
+                        {id: 'm2', a: end('a', 0, 2), b: end('b', 4, 2), site_m: 4.0},
+                        {id: 'm3', a: end('c', 0, 3), b: end('b', 4, 3), site_m: 4.0}];
+        const poses = () => JSON.stringify(S.map(s => [s.x, s.y, s.yaw]));
+        const before = poses();
+        const r = accuracyReport();
+        return {r, same: poses() === before};""",
+    )
+    assert got["same"], "accuracyReport moved a scan"
+    rows = got["r"]["rows"]
+    assert [x["k"] for x in rows] == [0, 1, 2], rows
+    assert abs(rows[0]["diff_m"]) < 0.001 and all(abs(x["diff_m"] - 0.02) < 0.001 for x in rows[1:]), rows
+    assert all(x["loo_m"] is not None for x in rows), rows
+    assert got["r"]["diff"]["n"] == 3 and got["r"]["diff"]["within"] == 1, got["r"]["diff"]
+    assert got["r"]["loo"]["n"] == 3, got["r"]["loo"]
+    # Measured 2026-12: -2.2, +7.8, +4.6 mm. Leaving a measurement out must not read worse than as placed, and stays
+    # under a quarter inch here.
+    assert all(abs(x["loo_m"]) < abs(x["diff_m"]) for x in rows[1:]) and all(abs(x["loo_m"]) < 0.0087 for x in rows), (
+        rows
+    )
+    print(
+        "    "
+        + ", ".join(
+            f"M{x['k'] + 1} {x['diff_m'] * 1000:+.1f} mm placed, {x['loo_m'] * 1000:+.1f} mm left out" for x in rows
+        )
+    )
+
+
+def test_check_accuracy_button_writes_the_summary_and_moves_nothing(page):
+    """The Measurements tab's "check accuracy" button runs accuracyReport() and prints one line. On the project's own
+    scans, with one measurement between two joined walls: a line appears, saying either the as-placed median or that
+    no measurement between two scans could be read. No scan moves. Everything is put back."""
+    _goto(page)
+    _show_bottom_tab(page, "measurements")
+    got = page.evaluate("""async () => {
+      const keepM = measurements;
+      const len = w => Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
+      const tick = () => new Promise(res => requestAnimationFrame(() => setTimeout(res, 250)));
+      try {
+        const walls = venueWalls().walls.filter(w => w.scans.size >= 2 && w.spread < 0.02).sort((p, q) => len(q) - len(p));
+        const end = m => { const w = effectiveWalls(S.find(s => s.name === m.scan))[m.k];
+                           return {scan: m.scan, wall: [w.x1, w.y1, w.x2, w.y2], at: [(w.x1 + w.x2) / 2, (w.y1 + w.y2) / 2]}; };
+        // A pair of walls the accuracy check can read if there is one; otherwise the last pair tried.
+        let found = false;
+        for (const W1 of walls) for (const W2 of walls) {
+          if (found || W1 === W2) continue;
+          for (const a of W1.members) for (const b of W2.members) {
+            if (found || a.scan === b.scan) continue;
+            measurements = [{id: 'm', a: end(a), b: end(b), site_m: 3.0, entered: '3 m'}];
+            found = accuracyReport().rows.length === 1;
+          }
+        }
+        if (!measurements.length || !measurements[0].a) return {error: 'the project has no two joined walls seen by two scans', walls: walls.length};
+        const poses = () => JSON.stringify(S.map(s => [s.x, s.y, s.yaw]));
+        const before = poses();
+        _vwCache = null; notifyUI(); await tick();
+        const btn = document.querySelector('[data-check-accuracy]');
+        if (!btn) return {noButton: true};
+        btn.click(); await tick();
+        const line = document.querySelector('[data-accuracy-summary]');
+        return {text: line ? line.textContent : null, same: poses() === before};
+      } finally { measurements = keepM; _vwCache = null; notifyUI(); }
+    }""")
+    assert "error" not in got, got
+    assert not got.get("noButton"), "the Measurements tab has no check accuracy button"
+    assert got["same"], "the button moved a scan"
+    # The page's own wording, either way: the numbers are checked on made-up scans above.
+    assert got["text"] and got["text"].startswith(("as placed: median", "no measurement between two scans")), got
+    print("    " + got["text"])

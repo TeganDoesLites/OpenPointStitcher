@@ -3,6 +3,12 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## 0.70.5 (2026-12-22)
+
+- Measurements tab: "check accuracy" reads every measurement between two scans as placed and again with that
+  measurement left out of the settle, and reports the median, the 90th percentile and how many are within a quarter
+  inch. It moves nothing.
+
 ## 0.70.4 (2026-12-22)
 
 - A project left open and idle no longer slowly eats memory. The zoom, scale, clip and settings controls were asking

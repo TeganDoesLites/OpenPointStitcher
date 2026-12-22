@@ -32,6 +32,9 @@ It was built for lighting designers who survey venues, but works for any room-sc
 - Settle to measurements: nudge scans (turn and x, y) until the tape measurements read true, keeping each wall's
   copies together. Which copies belong to which wall is fixed when it starts. A copy that disagrees with the other
   scans' copies by more than 5 cm is ignored and named, and each measurement is listed before and after. One undo step
+- Check accuracy (Measurements tab): how close the layout is to your tape measurements, judged fairly. Each
+  measurement between two scans is read as placed, and again after settling to all the others, so a measurement the
+  settle fitted cannot mark its own work. Shows the median, how many are within a quarter inch, and moves nothing
 - Exports
   - merged point cloud (`.pts`, lossless; `.ply`, `.pcd`, `.xyz` also supported)
   - plan view as DXF, in metres, ready to draw a plot over

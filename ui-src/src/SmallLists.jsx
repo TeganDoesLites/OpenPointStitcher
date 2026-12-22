@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Button, Group, Stack, Table, Text, UnstyledButton } from "@mantine/core";
 import { useWorkspaceChanges, workspaceReady } from "./bridge.js";
 
@@ -110,8 +111,18 @@ function typical(rows) {
   const v = rows.map((r) => Math.abs(r.diff_m)).sort((a, b) => a - b);
   return v.length ? v[Math.floor((v.length - 1) / 2)] : null;
 }
+// "check accuracy": the layout against the tape as it stands, and with each measurement left out of the settle in turn.
+const median = (s) => (s ? `${(s.median_m * 1000).toFixed(1)} mm` : "n/a");
+function accuracyLine(a) {
+  if (!a.diff) return "no measurement between two scans to check";
+  const within = (s) => `${s.within} of ${s.n} within ¼ in`;
+  const loo = a.loo ? `left out of the settle: median ${median(a.loo)}, 90% within ${(a.loo.p90_m * 1000).toFixed(1)} mm, ${within(a.loo)}`
+    : "needs at least two measurements between scans to leave one out";
+  return `as placed: median ${median(a.diff)}, ${within(a.diff)};  ${loo}`;
+}
 export function MeasurementsList() {
   useWorkspaceChanges();
+  const [accuracy, setAccuracy] = useState(null);
   if (!workspaceReady()) return null;
   if (!measurements.length) return <Text size="xs" c="dimmed" py={4}>none yet</Text>;
   // Both ends pinned to one scan: saved before the two-scan rule. Kept, but it checks only that scan, not how the
@@ -125,6 +136,13 @@ export function MeasurementsList() {
         <Button size="compact-xs" variant="default" data-settle-measurements onClick={() => settleToMeasurements()}
           title="Move scans (turn and x, y) so these measurements read as taped, keeping each wall's copies from different scans together. The reference scan and locked scans stay still. Undo puts them back; nothing is saved until Save">
           settle to measurements</Button>
+      </Group>
+      <Group gap={8} wrap="nowrap">
+        <Button size="compact-xs" variant="default" data-check-accuracy onClick={() => setAccuracy(accuracyReport())}
+          title="How close the layout is to your tape measurements, judged fairly: each measurement is also read after settling to all the others, so one the settle fitted cannot mark its own work. Moves nothing.">
+          check accuracy
+        </Button>
+        {accuracy && <Text size="xs" c="dimmed" data-accuracy-summary>{accuracyLine(accuracy)}</Text>}
       </Group>
       <Text size="xs" c="dimmed" data-measure-summary>
         {groups.filter(([, g]) => g.length).map(([name, g]) =>
