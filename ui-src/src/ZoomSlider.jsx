@@ -1,14 +1,14 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { Slider } from "@mantine/core";
-import { useEveryFrame } from "./bridge.js";
+import { useEveryFrame, useQuietState } from "./bridge.js";
 
 // On-screen zoom, docked on the stage. Polls the page's CAM_S_MIN/MAX: that script runs after this bundle, and
 // reading them once would fall back to 2-160 for good.
 const FALLBACK_MIN_S = 2, FALLBACK_MAX_S = 160;
 
 export default function ZoomSlider() {
-  const [value, setValue] = useState(() => (typeof cam !== "undefined" ? cam.s : 14));
-  const [range, setRange] = useState([FALLBACK_MIN_S, FALLBACK_MAX_S]);
+  const [value, setValue] = useQuietState(() => (typeof cam !== "undefined" ? cam.s : 14));
+  const [range, setRange] = useQuietState([FALLBACK_MIN_S, FALLBACK_MAX_S]);
   // While a drag is in progress the poll below must not overwrite it. Reset on onChangeEnd, so it covers a drag of
   // any length.
   const draggingRef = useRef(false);
@@ -18,7 +18,7 @@ export default function ZoomSlider() {
       setValue(cam.s);
     }
     if (typeof CAM_S_MIN !== "undefined" && typeof CAM_S_MAX !== "undefined") {
-      setRange((p) => (p[0] === CAM_S_MIN && p[1] === CAM_S_MAX ? p : [CAM_S_MIN, CAM_S_MAX]));
+      setRange([CAM_S_MIN, CAM_S_MAX]);
     }
   });
   const [MIN_S, MAX_S] = range;

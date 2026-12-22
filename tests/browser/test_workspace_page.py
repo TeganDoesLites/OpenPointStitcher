@@ -528,3 +528,23 @@ def test_a_theme_can_be_chosen_stays_readable_persists_and_dark_comes_back(page)
     print(
         f"    three themes readable (lowest contrast {worst[0]:.1f}:1 at {worst[1]}), remembered across a reload, dark restored"
     )
+
+
+def test_an_idle_page_does_not_grow_its_memory(page):
+    """Left alone, the page's live JavaScript memory stays level: the on-screen controls that follow page state each
+    frame must not queue a React update per frame when nothing changed."""
+    _goto(page)
+    cdp = page.context.new_cdp_session(page)
+    cdp.send("Performance.enable")
+
+    def live_mb():
+        cdp.send("HeapProfiler.collectGarbage")
+        metrics = {m["name"]: m["value"] for m in cdp.send("Performance.getMetrics")["metrics"]}
+        return metrics["JSHeapUsedSize"] / 1e6
+
+    page.wait_for_timeout(3000)
+    start = live_mb()
+    page.wait_for_timeout(20000)
+    grew = live_mb() - start
+    assert grew < 0.8, f"the idle page's live memory grew {grew:.2f} MB in 20 s"
+    print(f"    idle for 20 s: live memory changed {grew:+.2f} MB")

@@ -3,6 +3,13 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## 0.70.4 (2026-12-22)
+
+- A project left open and idle no longer slowly eats memory. The zoom, scale, clip and settings controls were asking
+  the browser to redraw themselves every frame even when nothing had changed; they now do nothing until something
+  changes. Idle memory growth in the test browser went from about 7.6 MB a minute to none, and idle script work
+  fell by about three quarters.
+
 ## 0.70.3 (2026-12-21)
 
 - Furniture is no longer drawn as a wall. A wall whose points the point classifier calls 90% furniture or more (a TV,

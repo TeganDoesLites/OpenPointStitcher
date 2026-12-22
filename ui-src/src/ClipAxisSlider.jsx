@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Checkbox, Text } from "@mantine/core";
 import ClipRangeTrack from "./ClipRangeTrack.jsx";
-import { useEveryFrame } from "./bridge.js";
+import { useEveryFrame, useQuietState } from "./bridge.js";
 
 // About two thirds of the view's edge, less room for the box and the readout.
 const EDGE_SHARE = 0.66, CHROME_PX = 90, MIN_LENGTH = 120;
@@ -25,13 +25,13 @@ function useEdgeLength(vertical) {
 // One clip axis (slider pair) per instance, mounted on a viewport edge; a view onto the shared clip global.
 export default function ClipAxisSlider({ axis, orientation, style = {} }) {
   const length = useEdgeLength(orientation === "vertical");
-  const [on, setOn] = useState(() => (typeof clip !== "undefined" ? clip[axis].on : false));
-  const [range, setRange] = useState(() => {
+  const [on, setOn] = useQuietState(() => (typeof clip !== "undefined" ? clip[axis].on : false));
+  const [range, setRange] = useQuietState(() => {
     if (typeof clip === "undefined") return [0, 100];
     const c = clip[axis];
     return [c.lo ?? 0, c.hi ?? 100];
   });
-  const [bounds, setBounds] = useState(() => {
+  const [bounds, setBounds] = useQuietState(() => {
     if (typeof clip === "undefined") return [0, 100];
     const c = clip[axis];
     return [c.rangeMin ?? 0, c.rangeMax ?? 100];
@@ -44,10 +44,8 @@ export default function ClipAxisSlider({ axis, orientation, style = {} }) {
     if (!draggingRef.current && typeof clip !== "undefined") {
       const c = clip[axis];
       setOn(c.on);
-      // Only a CHANGED value may replace the state: a fresh [lo, hi] array
-      // every frame is a new reference, i.e. a re-render 60 times a second.
-      if (c.lo != null && c.hi != null) setRange((p) => (p[0] === c.lo && p[1] === c.hi ? p : [c.lo, c.hi]));
-      if (c.rangeMin != null && c.rangeMax != null) setBounds((p) => (p[0] === c.rangeMin && p[1] === c.rangeMax ? p : [c.rangeMin, c.rangeMax]));
+      if (c.lo != null && c.hi != null) setRange([c.lo, c.hi]);
+      if (c.rangeMin != null && c.rangeMax != null) setBounds([c.rangeMin, c.rangeMax]);
     }
   }, [axis]);
 

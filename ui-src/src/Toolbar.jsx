@@ -1,6 +1,5 @@
-import { useState } from "react";
 import { Button, Group, Divider } from "@mantine/core";
-import { workspaceReady, useEveryFrame } from "./bridge.js";
+import { workspaceReady, useEveryFrame, useQuietState } from "./bridge.js";
 
 // View/tool/clip toolbar. Keep the ids, data-view/data-tool attributes and the on class: hotkeys, menus and tests use
 // them. State is read from the page globals; clicks call the page's functions.
@@ -40,13 +39,10 @@ function ToolButton({ on, className = "", children, ...rest }) {
 }
 
 export default function Toolbar() {
-  const [s, setS] = useState(readState);
+  const [s, setS] = useQuietState(readState);
 
   useEveryFrame(() => {
-    const next = readState();
-    setS((prev) =>
-      prev.view === next.view && prev.tool === next.tool && prev.clip === next.clip ? prev : next,
-    );
+    setS(readState());
   });
 
   return (
