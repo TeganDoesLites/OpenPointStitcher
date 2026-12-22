@@ -18,7 +18,7 @@ export default function ZoomSlider() {
       setValue(cam.s);
     }
     if (typeof CAM_S_MIN !== "undefined" && typeof CAM_S_MAX !== "undefined") {
-      setRange(([lo, hi]) => (lo === CAM_S_MIN && hi === CAM_S_MAX ? [lo, hi] : [CAM_S_MIN, CAM_S_MAX]));
+      setRange((p) => (p[0] === CAM_S_MIN && p[1] === CAM_S_MAX ? p : [CAM_S_MIN, CAM_S_MAX]));
     }
   });
   const [MIN_S, MAX_S] = range;
