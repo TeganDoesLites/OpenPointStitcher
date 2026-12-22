@@ -8,16 +8,13 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from types import SimpleNamespace
 
 import numpy as np
 
 from .wall_checks import FACE_FLOOR_M, FACE_MIN_POINTS, FACE_NEAR_M, FACE_FAR_M, FACE_RATIO, apply_wall_edits, find_wall
 
 ACCURACY_TARGET_M = 0.00635  # a quarter inch
-VW_TILT_DEG, VW_OFFSET_M, VW_GAP_M, VW_THICK_M = 3.0, 0.07, 0.30, 0.14
-FACE_CENTRE_M = 0.5
-SETTLE_FACE_M, SETTLE_MEASURE_M, SETTLE_PRIOR_M, SETTLE_PRIOR_DEG, SETTLE_ROUNDS = 0.01, 0.007, 0.05, 0.5, 6
-SETTLE_ROBUST_M, SETTLE_DROP_M = 0.02, 0.05
 MIN_WALL_M = 0.05
 
 
@@ -91,42 +88,27 @@ def layout_from_project(placement: dict, payloads: dict[str, dict]) -> Layout:
     return Layout(scans, list(placement.get("measurements") or []), reference if reference in scans else None)
 
 
+FACE_CENTRE_M = 0.5  # a scan's centre this far from a wall says which face it saw, when its floor points do not
+
+
 def _face(scan: Scan, k: int) -> tuple[int, bool]:
     """(side, sure): the floor's answer when it gives one, else the side the scan's centre is on when that is far enough
     from the wall, else unsure."""
     if scan.faces[k]:
         return scan.faces[k], True
     w = scan.walls[k]
-    dx, dy = w["x2"] - w["x1"], w["y2"] - w["y1"]
-    length = math.hypot(dx, dy) or 1e-9
-    c = (w["x1"] * dy - w["y1"] * dx) / length
+    c = (w["x1"] * (w["y2"] - w["y1"]) - w["y1"] * (w["x2"] - w["x1"])) / (
+        math.hypot(w["x2"] - w["x1"], w["y2"] - w["y1"]) or 1e-9
+    )
     if abs(c) > FACE_CENTRE_M:
         return (1 if c > 0 else -1), True
     return (-1 if c < 0 else 1), False
 
 
-@dataclass
-class _Copy:
-    scan: Scan
-    k: int
-    a: tuple
-    b: tuple
-    n: tuple
-    off: float
-    kind: str
-    sure: bool
-    alone: bool = False
-
-
-@dataclass
-class VenueWall:
-    n: tuple
-    off: float
-    a: tuple
-    b: tuple
-    members: list  # (scan name, wall index, a, b, face sure)
-    scans: set
-    spread: float
+# Plain records for the grouping: a copy is (scan, k, a, b, n, off, kind, sure, alone) and a venue wall is (n, off, a, b,
+# members as (scan name, wall index, a, b, face sure), scans, spread), read by name.
+_Copy = SimpleNamespace
+VenueWall = SimpleNamespace
 
 
 def _mid(c) -> tuple[float, float]:
@@ -143,6 +125,9 @@ def _median(v: list[float]) -> float:
     return v[len(v) >> 1] if len(v) % 2 else (v[len(v) // 2 - 1] + v[len(v) // 2]) / 2
 
 
+VW_TILT_DEG, VW_OFFSET_M, VW_GAP_M, VW_THICK_M = 3.0, 0.07, 0.30, 0.14  # the walls' grouping limits (deg, m)
+
+
 def venue_walls(layout: Layout, frozen: list[list[str]] | None = None) -> tuple[list[VenueWall], dict]:
     """The walls of the venue: each scan's copies of a wall, facing the same way and close, joined into one. frozen is an
     earlier grouping (lists of "scan#k"): those walls keep their members and only follow the poses."""
@@ -156,7 +141,9 @@ def venue_walls(layout: Layout, frozen: list[list[str]] | None = None) -> tuple[
             f, sure = _face(s, k)
             n = (-f * (b[1] - a[1]) / length, f * (b[0] - a[0]) / length)
             off = n[0] * (a[0] + b[0]) / 2 + n[1] * (a[1] + b[1]) / 2
-            items.append(_Copy(s, k, a, b, n, off, w.get("kind") or "full", sure))
+            items.append(
+                _Copy(scan=s, k=k, a=a, b=b, n=n, off=off, kind=w.get("kind") or "full", sure=sure, alone=False)
+            )
     cos_tilt = math.cos(math.radians(VW_TILT_DEG))
 
     def t_on(it, p):
@@ -195,13 +182,13 @@ def venue_walls(layout: Layout, frozen: list[list[str]] | None = None) -> tuple[
             return (base[0] + al[0] * (t - bt), base[1] + al[1] * (t - bt))
 
         vw = VenueWall(
-            n,
-            off,
-            end(lo),
-            end(hi),
-            [(g.scan.name, g.k, g.a, g.b, g.sure) for g in group],
-            {g.scan.name for g in group},
-            offs[-1] - offs[0],
+            n=n,
+            off=off,
+            a=end(lo),
+            b=end(hi),
+            members=[(g.scan.name, g.k, g.a, g.b, g.sure) for g in group],
+            scans={g.scan.name for g in group},
+            spread=offs[-1] - offs[0],
         )
         walls.append(vw)
         for g in group:
@@ -310,6 +297,11 @@ def _usable(layout: Layout, m: dict) -> bool:
 def _faces_away(layout: Layout, m: dict) -> bool:
     r = reading(layout, m)
     return not r["gone"] and r["faces_away"]
+
+
+SETTLE_FACE_M, SETTLE_MEASURE_M, SETTLE_ROUNDS = 0.01, 0.007, 6  # how tightly copies of a wall and a tape pull
+SETTLE_PRIOR_M, SETTLE_PRIOR_DEG = 0.05, 0.5  # how far a scan may be pulled from where it is
+SETTLE_ROBUST_M, SETTLE_DROP_M = 0.02, 0.05  # a copy this far from the others pulls less, then not at all
 
 
 def settle(layout: Layout, use: list[int] | None = None) -> dict[str, tuple[float, float, float]]:
