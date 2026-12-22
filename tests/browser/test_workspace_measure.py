@@ -474,8 +474,7 @@ def test_accuracy_report_reads_each_measurement_with_it_left_out_and_moves_nothi
     assert all(x["loo_m"] is not None for x in rows), rows
     assert got["r"]["diff"]["n"] == 3 and got["r"]["diff"]["within"] == 1, got["r"]["diff"]
     assert got["r"]["loo"]["n"] == 3, got["r"]["loo"]
-    # Measured 2026-12: -2.2, +7.8, +4.6 mm. Leaving a measurement out must not read worse than as placed, and stays
-    # under a quarter inch here.
+    # Leaving a measurement out must read better than as placed for the two that are off, and stay under 8.7 mm.
     assert all(abs(x["loo_m"]) < abs(x["diff_m"]) for x in rows[1:]) and all(abs(x["loo_m"]) < 0.0087 for x in rows), (
         rows
     )
