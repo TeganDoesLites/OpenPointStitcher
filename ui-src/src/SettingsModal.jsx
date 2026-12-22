@@ -63,6 +63,9 @@ export default function SettingsModal({ opened, onClose, onHelp }) {
               title={"Coarser copy of the clouds used only to find starting positions; fine alignment still works at full detail. Large scans search far faster at 0.15 m, the default here."}
               options={[["", "Off - full resolution search (slow, thorough)"], ["0.15", "0.15m - fast"],
                 ["0.10", "0.10m - a little faster, less tested"], ["0.20", "0.20m - fastest, riskier"]]} />
+            <SliderRow label="Pairs per scan to try" labId="ppLab" labInitial="4" id="pairsPerScan" min={0} max={12} defaultValue={4}
+              helpAnchor="pairsPerScan" onHelp={onHelp}
+              title={"How many neighbouring scans each scan is matched against when you press Align. A quick scoring pass first picks the most likely neighbours, and the slow matching then runs only on those, so every scan stays connected. Lower is faster; higher is more thorough. 0 matches every pair. Default 4."} />
             <Tg id="cbDetectorVote" mt={10} defaultChecked label="Detector voting" helpAnchor="cbDetectorVote" onHelp={onHelp}
               title={"Only applies to \"Run from my alignment\". Instead of ranking candidates by raw point closeness alone, checks whether matched walls/floors/ceilings - and corners, where three of them meet - actually agree, and, only as a second opinion, whether their colour does too. A candidate whose surfaces or corners disagree geometrically is rejected outright, never on colour alone. Corners are the stronger check: a symmetric room can line up the wrong wall with the wrong wall, but rarely the wrong corner. On by default. Untick it to compare."} />
             <Tg id="cbKeypoints" mt={10} label="Wall-corner keypoints (experimental)"

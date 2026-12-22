@@ -54,6 +54,41 @@ def test_run_from_alignment_using_links_too_starts_with_the_right_params(page):
 
 @pytest.mark.timeout(180)
 @pytest.mark.run_late(2)
+def test_pairs_per_scan_slider_defaults_to_four_moves_by_key_saves_and_reaches_the_run(page):
+    """Settings > Aligning > Pairs per scan to try: 4 by default, moved with the keyboard, its label follows ("all" at
+    0), it is saved as pair_screen_k and sent with a run (cancelled at once), then put back."""
+    _goto(page)
+    _open_settings(page, "Aligning")
+    thumb = page.locator('[data-setting="pairsPerScan"] [role="slider"]')
+    assert page.evaluate("() => $('pairsPerScan').value") == "4", "the default is not 4"
+    assert page.locator("#ppLab").inner_text() == "4"
+    hover = page.locator('[data-setting="pairsPerScan"] [title]').first.get_attribute("title")
+    assert "0 matches every pair" in hover, f"no hover text: {hover!r}"
+    thumb.focus()
+    for _ in range(3):
+        page.keyboard.press("ArrowRight")
+    assert page.evaluate("() => $('pairsPerScan').value") == "7", "ArrowRight x3 did not reach 7"
+    assert page.locator("#ppLab").inner_text() == "7"
+    try:
+        assert str(_saved_settings(page, pair_screen_k=7).get("pair_screen_k")) == "7", "the slider was not saved"
+        page.keyboard.press("Home")
+        assert page.locator("#ppLab").inner_text() == "all", "0 should read as all"
+        for _ in range(7):
+            page.keyboard.press("ArrowRight")
+        assert page.locator("#ppLab").inner_text() == "7"
+        page.keyboard.press("Escape")
+        body = _run_then_cancel(page)
+        assert body.get("pair_screen_k") == 7, f"the run was not told the setting: {body}"
+    finally:
+        _open_settings(page, "Aligning")
+        page.locator('[data-setting="pairsPerScan"] [role="slider"]').focus()
+        for _ in range(3):
+            page.keyboard.press("ArrowLeft")
+        assert str(_saved_settings(page, pair_screen_k=4).get("pair_screen_k")) == "4", "the setting was not put back"
+        page.keyboard.press("Escape")
+    print("    default 4, keys moved it to 7, 0 reads all, saved as pair_screen_k and sent with the run, put back")
+
+
 def test_height_settle_setting_is_on_by_default_and_reaches_the_run(page):
     """Settings > Aligning > Settle heights: on by default, saved, and sent with a run. Cancelled at once, like the test
     above."""

@@ -3,6 +3,11 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## 0.70.6 (2026-12-22)
+
+- Settings > Aligning: a "Pairs per scan to try" slider. Align first scores every pair quickly and matches only each
+  scan's best few partners (4 by default, 0 for every pair), so big projects run faster. It is saved with the project.
+
 ## 0.70.5 (2026-12-22)
 
 - Measurements tab: "check accuracy" reads every measurement between two scans as placed and again with that

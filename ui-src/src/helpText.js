@@ -51,6 +51,11 @@ export const SETTINGS_HELP = [
   html: "Alignment only, never the export: leave out points farther than the chosen distance from where each scan started, measured across the floor. A phone's depth sensor is measurably less exact far away, so a distant point pulls an alignment's answer around more than its accuracy deserves. Off by default because a scan captured while walking has plenty of GOOD points far from where it started - this is a blunt tool, worth trying only if a specific scan's far reach is visibly hurting its own alignment."
  },
  {
+  anchor: "pairsPerScan",
+  heading: "Pairs per scan to try",
+  html: "When you press Align, every pair of scans that could overlap would normally be matched, and matching a pair is slow. This setting limits that. A quick scoring pass first ranks the neighbours of each scan, and only the best few per scan (4 by default) go on to the slow matching. The pairs kept always connect every scan, and pairs you seeded from your own placement are never dropped. Lower is faster; higher is more thorough; 0 matches every pair. With only a handful of scans nothing is dropped either way.",
+ },
+ {
   anchor: "searchVoxel",
   heading: "Search voxel (automatic align)",
   html: "A coarser copy of the point clouds used only for candidate GENERATION (RANSAC, wall, and gravity search) - fine alignment afterward still works at full detail regardless of this setting, so this never limits the final answer's precision, only how the tool searches for a starting point. The command-line pipeline leaves it off; Automatic align defaults to 0.15 m, which makes large scans far faster to search."

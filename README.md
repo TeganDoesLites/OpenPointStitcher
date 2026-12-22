@@ -170,7 +170,8 @@ surface), `--grid-align` (also compare point-density boxes of the two scans band
 boxes where they agree), `--landmarks`. Both experimental aligners are also checkboxes in the workspace's Settings.
 `--pairs-per-scan K` (default 4): before the slow pair-by-pair matching, every pair gets a quick density-box score,
 and only each scan's K best partners are matched, plus any pair needed to keep every scan joined up. `0` matches
-every pair, as before.
+every pair, as before. In the workspace this is the Settings slider "Pairs per scan to try" (Aligning), saved with the
+project.
 FAILURE_MODES.md has a tuning table and Docker troubleshooting.
 
 ## Learned models (optional, offline)
