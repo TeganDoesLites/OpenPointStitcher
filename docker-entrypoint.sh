@@ -42,6 +42,7 @@ OpenPointStitcher
   stitch       run the full pipeline over /scans, write to /out
   inspect      load every scan and print its stats, change nothing
   gpu-info     report what this build of Open3D can actually do
+  accuracy     check a project's layout against its site tape measurements: accuracy <project name>
   ml-status    which trained models would be used (TFLite, JSON, or the classical
                fallback); never downloads anything
   test         run the quick and real-scan test layers
@@ -68,6 +69,7 @@ TXT
   stitch)   shift; exec python -m open_point_stitch.cli stitch /scans -o /out/merged.pts --report /out/report.json "$@" ;;
   inspect)  shift; exec python -m open_point_stitch.cli inspect /scans "$@" ;;
   gpu-info) shift; exec python -m open_point_stitch.cli gpu-info "$@" ;;
+  accuracy) shift; name="${1:?usage: accuracy <project name>}"; shift; exec python -m open_point_stitch.cli accuracy "/projects/$name" "$@" ;;
   ml-status) shift; exec python -m open_point_stitch.cli ml-status "$@" ;;
   # quick + slow layers from the one list in tools/qa_layers.py; no browser in this image
   test)     shift; exec python tools/qa.py --quick --slow --no-canaries --out /out "$@" ;;

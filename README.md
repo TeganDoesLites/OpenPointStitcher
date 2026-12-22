@@ -34,7 +34,9 @@ It was built for lighting designers who survey venues, but works for any room-sc
   scans' copies by more than 5 cm is ignored and named, and each measurement is listed before and after. One undo step
 - Check accuracy (Measurements tab): how close the layout is to your tape measurements, judged fairly. Each
   measurement between two scans is read as placed, and again after settling to all the others, so a measurement the
-  settle fitted cannot mark its own work. Shows the median, how many are within a quarter inch, and moves nothing
+  settle fitted cannot mark its own work. Shows the median, how many are within a quarter inch, and moves nothing.
+  The same check runs from the command line (`.\stitch.ps1 accuracy "My Project"`) and is added to each alignment
+  run's saved report
 - Exports
   - merged point cloud (`.pts`, lossless; `.ply`, `.pcd`, `.xyz` also supported)
   - plan view as DXF, in metres, ready to draw a plot over

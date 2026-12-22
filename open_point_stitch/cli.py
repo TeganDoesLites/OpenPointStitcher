@@ -36,6 +36,13 @@ def build_parser() -> argparse.ArgumentParser:
     gpu = sub.add_parser("gpu-info", help="Report what the installed Open3D can do")
     gpu.add_argument("-v", "--verbose", action="store_true")
 
+    acc = sub.add_parser(
+        "accuracy",
+        help="Check a project's layout against its site tape measurements, as placed and with each one left out of the settle",
+    )
+    acc.add_argument("project", help="The project folder (holds placement.json and scans-raw/)")
+    acc.add_argument("--json", action="store_true", help="Print the result as JSON")
+
     sub.add_parser(
         "ml-status",
         help="Which trained models this machine would use (TFLite, JSON or the classical "
@@ -201,6 +208,37 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _run_accuracy(project: str, as_json: bool) -> int:
+    from .measurement_accuracy import ACCURACY_TARGET_M, accuracy_report
+    from .server import project_layout
+
+    layout, missing = project_layout(project)
+    if missing:
+        print(
+            f"No saved preview for {len(missing)} scan(s); open the project in the workspace once: {', '.join(missing)}"
+        )
+        return 1
+    got = accuracy_report(layout)
+    if as_json:
+        print(json.dumps({**got, "target_m": ACCURACY_TARGET_M}, indent=2))
+        return 0
+    if not got["rows"]:
+        print("No measurement between two scans to check.")
+        return 0
+    mm = lambda v: "   n/a" if v is None else f"{v * 1000:+7.1f}"  # noqa: E731
+    print("tape (m)   as placed (mm)   left out of the settle (mm)")
+    for r in got["rows"]:
+        print(f"{r['site_m']:8.4f}   {mm(r['diff_m'])}          {mm(r['loo_m'])}")
+    for key, label in (("as_placed", "as placed"), ("left_out", "left out of the settle")):
+        st = got[key]
+        if st:
+            print(
+                f"{label}: median {st['median_m'] * 1000:.1f} mm, 90% within {st['p90_m'] * 1000:.1f} mm, "
+                f"{st['within']} of {st['n']} within {ACCURACY_TARGET_M * 1000:.2f} mm"
+            )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
 
@@ -224,6 +262,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "gpu-info":
         print(json.dumps(gpu_status(), indent=2))
         return 0
+
+    if args.command == "accuracy":
+        return _run_accuracy(args.project, args.json)
 
     if args.command == "ml-status":
         from .ml.backend import status

@@ -19,6 +19,7 @@
     .\stitch.ps1 workspace-stop
     .\stitch.ps1 workspace-logs
     .\stitch.ps1 gpu-info
+    .\stitch.ps1 accuracy "My Project"   check a project's layout against its tape measurements
     .\stitch.ps1 ml-status       which trained models would be used; never downloads anything
 
   Reads .\scans and writes .\out unless you set $env:SCANS / $env:OUT.
@@ -309,5 +310,7 @@ if ($suite) {
 }
 
 # Same --gpus all as workspace, so gpu-info and stitch --gpu can reach the card.
+# accuracy reads a project's saved layout and previews: the projects folder, read only.
+if ($Command -eq 'accuracy') { $mounts += @('-v', "${projects}:/projects:ro") }
 Invoke-Docker run --rm @gpuArgs @mounts $image $Command @Rest
 exit $LASTEXITCODE

@@ -87,6 +87,7 @@ from open_point_stitch import find_floors_ceilings
 from open_point_stitch import export_3d, find_walls
 from open_point_stitch import explain
 from open_point_stitch import wall_checks
+from open_point_stitch import measurement_accuracy
 from open_point_stitch import point_trust
 import build_workspace  # tools/build_workspace.py: the one place a preview payload is built
 
@@ -270,7 +271,7 @@ def _note_latest_export(out_dir: str, **paths: str) -> None:
 
 
 def _write_align_auto_report(out_dir: str, result: dict) -> str:
-    return _write_timestamped_report(out_dir, "align_auto_pairs", result)
+    return _write_timestamped_report(out_dir, "align_auto_pairs", {**result, **_measurement_accuracy_entry(out_dir)})
 
 
 def _write_align_anchors_report(out_dir: str, result: dict) -> str:
@@ -946,6 +947,45 @@ def _preview_options_for(saved: dict) -> dict:
     return build_workspace.preview_options(
         saved.get("settings", {}), [s["name"] for s in saved.get("scans", []) if s.get("keep_scanner_level")]
     )
+
+
+def project_layout(out_dir: str) -> tuple[measurement_accuracy.Layout, list[str]]:
+    """The project's saved placement with each scan's saved preview, and the names of scans with no saved preview (the
+    workspace builds one when the project is opened)."""
+    saved = _read_placement(out_dir) or {}
+    cache_dir, options = build_workspace.cache_dir_for(out_dir), _preview_options_for(saved)
+    paths = build_workspace.find_scans(os.path.join(out_dir, project_mod.SCANS_RAW_DIRNAME))
+    payloads, missing = {}, []
+    for path in paths:
+        name = os.path.splitext(os.path.basename(path))[0]
+        payload = build_workspace.load_cached_payload(
+            path,
+            cache_dir,
+            _reprocessed_exclusions(saved, name),
+            _reprocessed_exclusions(saved, name, "stairs"),
+            options,
+        )
+        if payload is None:
+            missing.append(name)
+        else:
+            payloads[name] = payload
+    return measurement_accuracy.layout_from_project(saved, payloads), missing
+
+
+def _measurement_accuracy_entry(out_dir: str) -> dict:
+    """{"measurement_accuracy": ...} for a run report when the project has site measurements; {} when it has none or
+    they cannot be read (a report is never held up by this)."""
+    try:
+        layout, _ = project_layout(out_dir)
+        if not layout.measurements:
+            return {}
+        got = measurement_accuracy.accuracy_report(layout)
+        return (
+            {"measurement_accuracy": {**got, "target_m": measurement_accuracy.ACCURACY_TARGET_M}} if got["rows"] else {}
+        )
+    except Exception:  # noqa: BLE001
+        log.exception("measurement accuracy for the run report failed (the report is written without it)")
+        return {}
 
 
 def _freeze_wall_edits(out_dir: str, saved: dict, paths: dict, cache_dir: str) -> dict:

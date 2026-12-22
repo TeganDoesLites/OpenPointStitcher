@@ -7,7 +7,8 @@ patch for fixes. One line per change.
 
 - Measurements tab: "check accuracy" reads every measurement between two scans as placed and again with that
   measurement left out of the settle, and reports the median, the 90th percentile and how many are within a quarter
-  inch. It moves nothing.
+  inch. It moves nothing. The same check is a command (`accuracy <project name>`) and is added to each alignment
+  run's saved report.
 
 ## 0.70.4 (2026-12-22)
 
