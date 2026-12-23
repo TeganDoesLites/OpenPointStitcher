@@ -22,6 +22,8 @@ It was built for lighting designers who survey venues, but works for any room-sc
 - Browser-based workspace with plan, side and isometric views: drag, spin and lift scans into place
 - Automatic alignment from your placement, using walls, floors, ceilings, corners and shared surfaces
 - Links: mark regions two scans share and align from them
+- Resizable panels: drag the edge of the scan list, the right panel or the links table, or click it and use the arrow keys
+  (Shift for bigger steps). Double-click an edge for the usual size. Each project keeps its own sizes and which panels are shut
 - Wall finder and review tools: correct, label and measure walls; tag doorways and fixtures
   Furniture the point classifier recognises (a TV, a cabinet) is left out of the walls; a setting turns this off
 - Tape-measure check: enter distances measured on site and compare them with the model. Each scan's copy of a wall

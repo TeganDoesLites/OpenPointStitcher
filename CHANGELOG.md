@@ -3,6 +3,12 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## 0.70.7 (2026-12-23)
+
+- The scan list, the right panel and the links table all resize the same way: drag, arrow keys (Shift for bigger steps) or
+  double-click for the usual size. A side panel can be up to 40% of the window wide. Each project remembers its panel
+  sizes and which panels were shut, and a smaller window pulls them back inside.
+
 ## 0.70.6 (2026-12-22)
 
 - Settings > Aligning: a "Pairs per scan to try" slider. Align first scores every pair quickly and matches only each

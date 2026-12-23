@@ -30,12 +30,12 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font
        overflow-y:auto;overflow-x:hidden;position:relative}
 #bottom{grid-column:2;grid-row:3;background:var(--panel);border-top:1px solid var(--line);overflow-y:auto}
 canvas{display:block;cursor:default}
-/* Resize handles on each sidebar's inner edge, and a collapse tab that stays clickable at zero width: it is a sibling
-   of the sidebar, not inside it. */
-.resize-handle{position:absolute;top:0;bottom:0;width:6px;cursor:col-resize;z-index:15}
-#left .resize-handle{right:-3px}
-#right .resize-handle{left:-3px}
-.resize-handle:hover,.resize-handle.active{background:var(--accent);opacity:.5}
+/* Resize handles on each sidebar's inner edge, and a collapse tab that stays clickable at zero width: both are siblings
+   of the sidebar, not inside it, so its scrollbar and clipping never cover them. */
+.resize-handle{position:relative;grid-row:2/4;width:6px;cursor:col-resize;z-index:15}
+#leftResize{grid-column:1;justify-self:end;margin-right:-3px}
+#rightResize{grid-column:3;justify-self:start;margin-left:-3px}
+.resize-handle:hover,.resize-handle.active,.resize-handle:focus-visible{background:var(--accent);opacity:.5;outline:none}
 /* The divider above the links table, at the bottom edge of the view. */
 #bottomResize{position:absolute;left:0;right:0;bottom:0;height:6px;cursor:row-resize;z-index:15}
 #bottomResize:hover,#bottomResize.active,#bottomResize:focus-visible{background:var(--accent);opacity:.5;outline:none}
@@ -475,8 +475,9 @@ textarea{display:none}
     <h2>Scans</h2>
     <div id="selbar"></div>
     <div id="scanlist"></div>
-    <div class="resize-handle" id="leftResize"></div>
   </div>
+  <div class="resize-handle" id="leftResize" role="separator" aria-orientation="vertical" tabindex="0"
+       title="Drag to make the scan list wider or narrower, or focus and use the left and right arrows. Double-click for the usual width."></div>
 
   <div id="stage">
     <canvas id="cvgl"></canvas>
@@ -485,7 +486,7 @@ textarea{display:none}
     <button class="collapse-tab" id="rightCollapseTab" title="Hide the right panel">&#8250;</button>
     <button class="collapse-tab" id="bottomCollapseTab" title="Hide the links table">&#9662;</button>
     <div id="bottomResize" role="separator" aria-orientation="horizontal" tabindex="0"
-         title="Drag to make the links table taller or shorter (or focus and use the up and down arrows)"></div>
+         title="Drag to make the links table taller or shorter, or focus and use the up and down arrows. Double-click for the usual height."></div>
     <!-- Everything along the top of the view, in one flow layout. Add readouts here, never as free-floating absolute
          elements. -->
     <div id="stageTop">
@@ -612,9 +613,10 @@ textarea{display:none}
   </div>
 
   <div id="right">
-    <div class="resize-handle" id="rightResize"></div>
     <div id="rc-right-root"></div>
   </div>
+  <div class="resize-handle" id="rightResize" role="separator" aria-orientation="vertical" tabindex="0"
+       title="Drag to make this panel wider or narrower, or focus and use the left and right arrows. Double-click for the usual width."></div>
 
   <div id="bottom"></div>
 </div>
@@ -1800,16 +1802,28 @@ addEventListener('resize',resize);
 // the dragged width.
 const appEl=$('app');
 let leftW=210, rightW=250, leftCollapsed=false, rightCollapsed=false, bottomCollapsed=false;
-const MIN_SIDE=120, MAX_SIDE=520;
-// The links table's height, remembered per project in this browser.
-let bottomH=150;
+const MIN_SIDE=120, SIDE_SHARE=0.4;  // a side panel may take up to this share of the window
+const maxSide=()=>Math.max(MIN_SIDE, Math.floor(innerWidth*SIDE_SHARE));
+const DEFAULT_PANEL={left_width:210, right_width:250, links_height:150};
+let bottomH=DEFAULT_PANEL.links_height;
 const MIN_BOTTOM=40;
 const maxBottom=()=>Math.max(MIN_BOTTOM, innerHeight-200);
-const bottomKey=()=>'openpoint_links_height:'+(new URLSearchParams(location.search).get('project')||'');
-try{ const h=+localStorage.getItem(bottomKey()); if(h>0)bottomH=h; }catch(e){}
+// Panel sizes and shut/open state are remembered per project in this browser, one key per panel.
+const panelKey=name=>'openpoint_'+name+':'+(new URLSearchParams(location.search).get('project')||'');
+function loadPanel(name){ try{ return localStorage.getItem(panelKey(name)); }catch(e){ return null; } }
+function savePanel(name,value){ try{ localStorage.setItem(panelKey(name), String(value)); }catch(e){} }
+for(const [name,set] of [['left_width',v=>{leftW=v;}],['right_width',v=>{rightW=v;}],['links_height',v=>{bottomH=v;}]]){
+  const v=+loadPanel(name); if(v>0) set(v);
+}
+leftCollapsed=loadPanel('left_shut')==='1'; rightCollapsed=loadPanel('right_shut')==='1'; bottomCollapsed=loadPanel('bottom_shut')==='1';
 function applySidebarWidths(){
+  leftW=Math.round(Math.max(MIN_SIDE, Math.min(maxSide(), leftW)));
+  rightW=Math.round(Math.max(MIN_SIDE, Math.min(maxSide(), rightW)));
   const lw=leftCollapsed?0:leftW, rw=rightCollapsed?0:rightW;
   appEl.style.gridTemplateColumns=`${lw}px 1fr ${rw}px`;
+  for(const [id,w] of [['leftResize',leftW],['rightResize',rightW]]){
+    const h=$(id); h.style.display=(id==='leftResize'?leftCollapsed:rightCollapsed)?'none':''; h.setAttribute('aria-valuenow',w); h.setAttribute('aria-valuemin',MIN_SIDE); h.setAttribute('aria-valuemax',maxSide());
+  }
   bottomH=Math.round(Math.max(MIN_BOTTOM, Math.min(maxBottom(), bottomH)));
   appEl.style.gridTemplateRows=`minmax(42px,auto) 1fr ${bottomCollapsed?0:bottomH}px`;
   const br=$('bottomResize');
@@ -1823,9 +1837,9 @@ function applySidebarWidths(){
   }
   resize();
 }
-$('leftCollapseTab').onclick=()=>{leftCollapsed=!leftCollapsed;applySidebarWidths();};
-$('rightCollapseTab').onclick=()=>{rightCollapsed=!rightCollapsed;applySidebarWidths();};
-$('bottomCollapseTab').onclick=()=>{bottomCollapsed=!bottomCollapsed;applySidebarWidths();};
+$('leftCollapseTab').onclick=()=>{leftCollapsed=!leftCollapsed;savePanel('left_shut',+leftCollapsed);applySidebarWidths();};
+$('rightCollapseTab').onclick=()=>{rightCollapsed=!rightCollapsed;savePanel('right_shut',+rightCollapsed);applySidebarWidths();};
+$('bottomCollapseTab').onclick=()=>{bottomCollapsed=!bottomCollapsed;savePanel('bottom_shut',+bottomCollapsed);applySidebarWidths();};
 // A draggable divider: on mousedown, start(e) returns the mousemove handler; the divider shows active until mouseup.
 function wireDivider(handle,start,stopPropagation){
   handle.addEventListener('mousedown',e=>{
@@ -1841,38 +1855,35 @@ function wireDivider(handle,start,stopPropagation){
     addEventListener('mouseup',onUp);
   });
 }
-function wireResizeHandle(handleId,side){
-  wireDivider($(handleId),e=>{
-    const startX=e.clientX, startLeftW=leftW, startRightW=rightW;
-    return ev=>{
-      const dx=ev.clientX-startX;
-      if(side==='left'){ leftCollapsed=false; leftW=Math.max(MIN_SIDE,Math.min(MAX_SIDE,startLeftW+dx)); }
-      else { rightCollapsed=false; rightW=Math.max(MIN_SIDE,Math.min(MAX_SIDE,startRightW-dx)); }
-      applySidebarWidths();
-    };
-  });
+function setSideWidth(side,w){
+  if(side==='left'){ leftCollapsed=false; leftW=w; savePanel('left_shut',0); savePanel('left_width',Math.round(leftW)); }
+  else { rightCollapsed=false; rightW=w; savePanel('right_shut',0); savePanel('right_width',Math.round(rightW)); }
+  applySidebarWidths();
 }
-wireResizeHandle('leftResize','left');
-wireResizeHandle('rightResize','right');
-function setBottomHeight(h){
-  bottomH=h; bottomCollapsed=false; applySidebarWidths();
-  try{ localStorage.setItem(bottomKey(), String(bottomH)); }catch(e){}
-}
-(function wireBottomResize(){
-  const handle=$('bottomResize');
+// One handle per panel: drag, arrow keys (Shift for bigger steps) and double-click for the usual size. grow is the
+// arrow key that makes the panel bigger; vertical handles use Up and Down.
+function wirePanelHandle(handle,{name,get,set,grow,shrink,sign,start}){
   wireDivider(handle,e=>{
-    const startY=e.clientY, startH=bottomH;
-    return ev=>setBottomHeight(startH-(ev.clientY-startY));
-  },true);
-  // Up makes the table taller (the divider moves up); Shift takes bigger steps.
+    const from=start(e), size=get();
+    return ev=>set(size+sign*(start(ev)-from));
+  },name==='links_height');
   handle.addEventListener('keydown',e=>{
     const step=e.shiftKey?60:20;
-    if(e.key==='ArrowUp'){ setBottomHeight(bottomH+step); }
-    else if(e.key==='ArrowDown'){ setBottomHeight(bottomH-step); }
-    else return;
+    if(e.key===grow) set(get()+step); else if(e.key===shrink) set(get()-step); else return;
     e.preventDefault(); e.stopPropagation();
   });
-})();
+  handle.addEventListener('dblclick',()=>set(DEFAULT_PANEL[name]));
+}
+wirePanelHandle($('leftResize'),{name:'left_width',get:()=>leftW,set:w=>setSideWidth('left',w),grow:'ArrowRight',shrink:'ArrowLeft',sign:1,start:e=>e.clientX});
+wirePanelHandle($('rightResize'),{name:'right_width',get:()=>rightW,set:w=>setSideWidth('right',w),grow:'ArrowLeft',shrink:'ArrowRight',sign:-1,start:e=>e.clientX});
+function setBottomHeight(h){
+  bottomH=h; bottomCollapsed=false; savePanel('bottom_shut',0); applySidebarWidths();
+  savePanel('links_height',Math.round(bottomH));
+}
+wirePanelHandle($('bottomResize'),{name:'links_height',get:()=>bottomH,set:setBottomHeight,grow:'ArrowUp',shrink:'ArrowDown',sign:-1,start:e=>e.clientY});
+// A smaller window pulls the panels back inside their limits; not before the first layout (see below).
+let sidebarsReady=false;
+addEventListener('resize',()=>{ if(sidebarsReady) applySidebarWidths(); });
 // NOT called here: applySidebarWidths() calls draw(), which reads LINKS -
 // declared further down this same script, still in its temporal dead zone
 // at this point. Called once, safely, at the bottom alongside bootScans().
@@ -6640,13 +6651,13 @@ async function loadSettingsAndWireSave(){
 function enterOpenedProject(name){
   $('topbarTitle').textContent='OpenPointStitcher · '+name;
   $('app').classList.add('open');
-  applySidebarWidths(); bootScans();
+  applySidebarWidths(); sidebarsReady=true; bootScans();
   loadSettingsAndWireSave();
 }
 async function boot(){
   if(window.SCANDATA){
     $('app').classList.add('open');
-    applySidebarWidths(); bootScans();
+    applySidebarWidths(); sidebarsReady=true; bootScans();
     return;
   }
   const wanted=new URLSearchParams(location.search).get('project');

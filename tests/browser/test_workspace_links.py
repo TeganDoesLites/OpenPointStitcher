@@ -78,7 +78,7 @@ def test_bent_scan_flags_show_in_the_links_panel_and_log_after_reload(page, proj
 def test_links_table_divider_drags_and_keys_and_is_remembered(page):
     """The divider above the links table resizes it by mouse and keyboard, and the height comes back after a reload."""
     _goto(page)
-    page.evaluate("() => { try { localStorage.removeItem(bottomKey()); } catch (e) {} }")
+    page.evaluate("() => { try { localStorage.removeItem(panelKey('links_height')); } catch (e) {} }")
     bottom = page.locator("#bottom")
     start = bottom.bounding_box()["height"]
     box = page.locator("#bottomResize").bounding_box()
@@ -100,7 +100,7 @@ def test_links_table_divider_drags_and_keys_and_is_remembered(page):
     _goto(page)
     again = page.locator("#bottom").bounding_box()["height"]
     assert abs(again - keyed) <= 4, f"after reload the table is {again} px, was {keyed}"
-    page.evaluate("() => { try { localStorage.removeItem(bottomKey()); } catch (e) {} }")
+    page.evaluate("() => { try { localStorage.removeItem(panelKey('links_height')); } catch (e) {} }")
     print(f"    links table {start:.0f} px, dragged to {dragged:.0f}, arrow down {keyed:.0f}, after reload {again:.0f}")
 
 
