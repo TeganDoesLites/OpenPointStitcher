@@ -106,6 +106,15 @@ def test_sparse_points_are_spread_wider_but_a_real_gap_stays_clear():
     assert (right == 0).all(), "a metre with no points stays clear"
 
 
+def test_a_picture_bigger_than_one_tile_is_drawn_whole():
+    g = SplatGrid((0.0, 0.0), (25.0, 12.0), 100.0)  # 2500 x 1200 pixels: several tiles each way
+    xs, ys = np.meshgrid(np.arange(0.0, 25.0, 0.01), np.arange(0.0, 12.0, 0.01))
+    pts = np.column_stack([xs.ravel(), ys.ravel()])
+    g.add(pts, np.tile(BLUE, (len(pts), 1)))
+    img = g.image(0.02)
+    assert img.shape[:2] == (g.h, g.w) and (img[:, :, 3] == 255).mean() > 0.99
+
+
 def test_plan_picture_puts_the_column_where_the_plan_drawing_does():
     scan = _room()
     settings = UnderlaySettings(blur_m=0.005)
@@ -138,6 +147,14 @@ def test_plan_picture_floor_band_leaves_out_the_ceiling_and_is_blurred_at_defaul
     for key in ("floor", "all"):  # the ceiling (yellow) is above both the floor band and the 2 m clip
         pic = plan[key].image(settings.blur_m)
         assert not ((pic[:, :, 0] > 150) & (pic[:, :, 1] > 150) & (pic[:, :, 2] < 100)).any(), key
+
+
+def test_no_height_limit_keeps_the_ceiling_on_top():
+    settings = UnderlaySettings(clip_m=99.0)
+    plan, _ = underlays([_room()], {"room": _placement()}, [], [], settings)
+    pic = plan["all"].image(settings.blur_m)
+    yellow = (pic[:, :, 0] > 150) & (pic[:, :, 1] > 150) & (pic[:, :, 2] < 100)
+    assert yellow.mean() > 0.6, "with no limit the ceiling, highest, shows from above"
 
 
 @pytest.mark.parametrize("stood_south", [False, True])

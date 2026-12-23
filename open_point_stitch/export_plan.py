@@ -328,7 +328,8 @@ def underlays(
         band = (height >= UNDERLAY_FLOOR_BAND_M[0]) & (height <= UNDERLAY_FLOOR_BAND_M[1])
         plan["floor"].add(world[band, :2], rgb[band])
         below = (height >= UNDERLAY_FLOOR_BAND_M[0]) & (height <= settings.clip_m)
-        weight = np.exp((height[below] - settings.clip_m) / UNDERLAY_SOFT_TOP_M)
+        top = float(height[below].max()) if below.any() else 0.0  # weights relative to this, so none underflow
+        weight = np.exp((height[below] - top) / UNDERLAY_SOFT_TOP_M)
         plan["all"].add(world[below, :2], rgb[below], weight)
         stood = m[:2, 3]  # where the scan's own origin lands: where it stood
         for k, face in enumerate(faces):
@@ -393,7 +394,7 @@ def write_underlays(
     frame = None
     names = []
     for key, grid in plan.items():
-        if not grid.count.any():
+        if grid.empty:
             continue
         name = f"{stem}_underlay_{key}.png"
         write_bytes_atomic(os.path.join(folder, name), png_rgba(grid.image(settings.blur_m, settings.transparent)))

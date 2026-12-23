@@ -27,9 +27,11 @@ class SplatGrid:
         self.v0 = math.floor(lo[1] / px) * px
         self.w = max(1, math.ceil((hi[0] - self.u0) / px))
         self.h = max(1, math.ceil((hi[1] - self.v0) / px))
-        self.colour = np.zeros((self.h * self.w, 3), np.float32)
-        self.weight = np.zeros(self.h * self.w, np.float32)
-        self.count = np.zeros(self.h * self.w, np.float32)
+        self.colour = self.weight = self.hit = None  # made on the first point, so an unseen wall costs nothing
+
+    @property
+    def empty(self) -> bool:
+        return self.hit is None or not self.hit.any()
 
     @property
     def extent(self) -> tuple[float, float, float, float]:
@@ -43,9 +45,17 @@ class SplatGrid:
         row = self.h - 1 - np.floor((uv[:, 1] - self.v0) / self.px).astype(np.int64)
         keep = (col >= 0) & (col < self.w) & (row >= 0) & (row < self.h)
         idx = row[keep] * self.w + col[keep]
+        if not len(idx):
+            return 0
         n = self.h * self.w
+        if self.hit is None:
+            self.colour, self.weight, self.hit = (
+                np.zeros((n, 3), np.float32),
+                np.zeros(n, np.float32),
+                np.zeros(n, bool),
+            )
         wt = np.ones(len(idx)) if weight is None else weight[keep]
-        self.count += np.bincount(idx, minlength=n).astype(np.float32)
+        self.hit[idx] = True
         self.weight += np.bincount(idx, wt, minlength=n).astype(np.float32)
         for c in range(3):
             self.colour[:, c] += np.bincount(idx, wt * rgb[keep, c], minlength=n).astype(np.float32)
@@ -61,14 +71,16 @@ class SplatGrid:
         out = np.zeros((self.h, self.w, 4), np.uint8)
         if not transparent:
             out[:] = 255
-        count = self.count.reshape(self.h, self.w)
+        if self.empty:
+            return out
+        hit = self.hit.reshape(self.h, self.w)
         weight = self.weight.reshape(self.h, self.w)
         colour = self.colour.reshape(self.h, self.w, 3)
         for r0 in range(0, self.h, TILE_PX):
             for c0 in range(0, self.w, TILE_PX):
                 ra, rb = max(r0 - margin, 0), min(r0 + TILE_PX + margin, self.h)
                 ca, cb = max(c0 - margin, 0), min(c0 + TILE_PX + margin, self.w)
-                occ = (count[ra:rb, ca:cb] > 0).astype(np.float32)
+                occ = hit[ra:rb, ca:cb].astype(np.float32)
                 if not occ.any():
                     continue
                 gap = cv2.distanceTransform((occ == 0).astype(np.uint8), cv2.DIST_L2, 5)
@@ -90,15 +102,17 @@ class SplatGrid:
                 rows = slice(r0 - ra, r0 - ra + min(TILE_PX, self.h - r0))
                 cols = slice(c0 - ca, c0 - ca + min(TILE_PX, self.w - c0))
                 tile = out[r0 : r0 + TILE_PX, c0 : c0 + TILE_PX]
-                hit = drawn[rows, cols]
-                tile[hit, :3] = np.clip(rgb[rows, cols][hit] * 255 + 0.5, 0, 255).astype(np.uint8)
-                tile[hit, 3] = 255
+                show = drawn[rows, cols]
+                tile[show, :3] = np.clip(rgb[rows, cols][show] * 255 + 0.5, 0, 255).astype(np.uint8)
+                tile[show, 3] = 255
         return out
 
     def mirror(self) -> None:
         """Flip left to right in place, as if u ran the other way (u becomes -u)."""
-        for name in ("colour", "weight", "count"):
+        for name in ("colour", "weight", "hit"):
             a = getattr(self, name)
+            if a is None:
+                continue
             setattr(self, name, a.reshape(self.h, self.w, -1)[:, ::-1].reshape(a.shape).copy())
         self.u0 = -(self.u0 + self.w * self.px)
 
