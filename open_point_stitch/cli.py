@@ -81,6 +81,12 @@ def build_parser() -> argparse.ArgumentParser:
         "are unchanged",
     )
     reg.add_argument(
+        "--structure-first",
+        action="store_true",
+        help="Find starting poses from each scan's floor, ceiling and walls only, so furniture that moved "
+        "between scans cannot vote. Fine matching still uses every point. Off by default",
+    )
+    reg.add_argument(
         "--pairs-per-scan",
         type=int,
         default=4,
@@ -390,6 +396,7 @@ def main(argv: list[str] | None = None) -> int:
             use_keypoint_solver=args.keypoints,
             use_grid_aligner=args.grid_align,
             pair_screen_k=max(0, args.pairs_per_scan),
+            structure_first=args.structure_first,
             icp_method=args.icp_method,
             use_colored_icp=args.colored_icp,
             min_fitness=args.min_fitness,

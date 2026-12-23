@@ -19,8 +19,9 @@ import open3d as o3d
 
 from .lib.clouds import memo_by_cloud
 from .config import PipelineConfig
-from .align_gravity import coarse_candidates
-from .lib.poses import small_motion, tilt_of, yaw_of, yaw_transform
+from .align_gravity import coarse_candidates, estimate_level
+from .ml.clutter import geometric_structure
+from .lib.poses import levelled_points, small_motion, tilt_of, yaw_of, yaw_transform
 from .find_walls import wall_candidates
 from .find_landmarks import landmark_candidates
 from .prepare import Prepared, aabb, density_preserving_thin, surface_sample, thin_rng
@@ -731,11 +732,23 @@ def pair_search_voxel(src: Prepared, tgt: Prepared, cfg: PipelineConfig) -> floa
     return max(wanted, configured or 0.0) if wanted > cfg.voxel_size else configured
 
 
-def _search_prepared(base: Prepared, cfg: PipelineConfig) -> Prepared:
+@memo_by_cloud(maxsize=64, copy_result=False)  # read only by every caller
+def _structure_cloud(down, min_share):
+    """down cut to its floor, ceiling and wall points; the whole cloud when too little of it is structure."""
+    level = estimate_level(down)
+    pts = levelled_points(np.asarray(down.points), level.rotation, level.floor_z)
+    keep = geometric_structure(pts, np.asarray(down.normals) @ level.rotation.T)
+    if keep.mean() < min_share or keep.sum() < 2000:
+        return down
+    return down.select_by_index(np.flatnonzero(keep).tolist())
+
+
+def _search_prepared(base: Prepared, cfg: PipelineConfig, structure: bool = False) -> Prepared:
     """A coarser copy of a prepared scan, used only to find starting poses. Thinned with density_preserving_thin
-    (real points, never voxel averages); fine ICP always uses base.down. Built once per scan and size, not per pair."""
+    (real points, never voxel averages); fine ICP always uses base.down. Built once per scan and size, not per pair.
+    structure keeps only the building's floor, ceiling and walls."""
     down, fpfh = _search_cloud(
-        base.down,
+        _structure_cloud(base.down, cfg.structure_min_share) if structure else base.down,
         base.name,
         cfg.search_voxel_size,
         cfg.search_thin_floor_n,
@@ -836,7 +849,14 @@ def register_pair(
                 # coarser copy (built once per scan). ICP below still refines at full detail.
                 r_cfg = _dc_replace(cfg, search_voxel_size=r_voxel)
                 coarse = coarse_register(
-                    _search_prepared(src, r_cfg), _search_prepared(tgt, r_cfg), _dc_replace(cfg, voxel_size=r_voxel)
+                    _search_prepared(src, r_cfg, cfg.structure_first),
+                    _search_prepared(tgt, r_cfg, cfg.structure_first),
+                    _dc_replace(cfg, voxel_size=r_voxel),
+                )
+            elif cfg.structure_first:
+                s_cfg = _dc_replace(cfg, search_voxel_size=search_cfg.voxel_size)
+                coarse = coarse_register(
+                    _search_prepared(src, s_cfg, True), _search_prepared(tgt, s_cfg, True), search_cfg
                 )
             else:
                 coarse = coarse_register(search_src, search_tgt, search_cfg)

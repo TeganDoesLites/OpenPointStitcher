@@ -43,6 +43,9 @@ class PipelineConfig:
     # Feature matching, not the tries, is what costs: on TEST at 5 cm a pair spent 1-9 min in it whatever the try
     # cap, at 15 cm seconds, and the start it finds is as close or closer. None matches at the search size.
     ransac_voxel_size: float | None = 0.15
+    # Match features on floor, ceiling and wall points only, so moved furniture cannot vote. Fine ICP keeps every point.
+    structure_first: bool = False
+    structure_min_share: float = 0.2  # a scan with a smaller share of structure points is matched whole
 
     # --- Fine registration (ICP) ---------------------------------------
     icp_distance_mult: float = 0.4  # tighter than RANSAC, by design

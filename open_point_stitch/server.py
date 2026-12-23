@@ -1278,6 +1278,7 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
         cfg_kwargs["use_landmarks"] = bool(params.get("use_landmarks", PipelineConfig.use_landmarks))
         cfg_kwargs["use_keypoint_solver"] = bool(params.get("use_keypoint_solver", PipelineConfig.use_keypoint_solver))
         cfg_kwargs["use_grid_aligner"] = bool(params.get("use_grid_aligner", PipelineConfig.use_grid_aligner))
+        cfg_kwargs["structure_first"] = bool(params.get("structure_first", PipelineConfig.structure_first))
         # Pairs per scan to try (OPS-09): the request's value, else the project's saved setting, else the default.
         screen_k = params.get("pair_screen_k", (data.get("settings") or {}).get("pair_screen_k"))
         if screen_k is not None:
