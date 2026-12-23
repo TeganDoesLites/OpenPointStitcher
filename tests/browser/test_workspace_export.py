@@ -32,7 +32,7 @@ def test_plan_view_export_from_the_file_menu_writes_a_dxf(page):
         assert latest["plan_view_dxf"].startswith("plan_view-"), latest
         with open(dxf, encoding="ascii") as fh:
             body = fh.read()
-        assert "AC1009" in body and "PLAN_CUT" in body and body.rstrip().endswith("EOF"), (
+        assert "AC1009" in body and "WALLS" in body and "PLAN_CUT" not in body and body.rstrip().endswith("EOF"), (
             "the DXF is not a whole R12 file"
         )
         assert body.count("POLYLINE") >= 4, f"only {body.count('POLYLINE')} outline markers in the DXF"

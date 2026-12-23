@@ -111,6 +111,7 @@ def test_plan_clutter_layers_setting_is_on_by_default_saves_and_has_help(page):
     try:
         assert _saved_settings(page, plan_clutter_layers=False).get("plan_clutter_layers") is False
     finally:
+        page.keyboard.press("Escape")
         _open_settings(page, "Exporting")
         page.locator("#cbPlanClutterLayers").set_checked(True)
         assert _saved_settings(page, plan_clutter_layers=True).get("plan_clutter_layers") is True
