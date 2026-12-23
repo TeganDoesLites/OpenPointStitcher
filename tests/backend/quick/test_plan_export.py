@@ -227,3 +227,14 @@ def test_the_plan_has_a_scale_bar_scan_notes_and_the_tape_lines():
     assert "MEASUREMENTS" not in {
         e["layer"] for e in _read_dxf(dxf_text(plan_cut([_room_scan()], {"room": _placement()}, [], 1.3, 1.9)))
     }
+
+
+def test_floor_and_ceiling_pieces_go_on_their_own_layers_with_their_heights():
+    cut = plan_cut([_room_scan()], {"room": _placement()}, [], 1.3, 1.9)
+    square = np.array([[0.0, 0.0], [3.0, 0.0], [3.0, 2.0], [0.0, 2.0]])
+    cut.flats = [("FLOORS", square, "floor 1.00 m"), ("CEILINGS", square + 5, "ceiling 3.50 m")]
+    layers = {e["layer"] for e in _read_dxf(dxf_text(cut))}
+    assert {"FLOORS", "CEILINGS"} <= layers, layers
+    assert write_plan(cut, tempfile.mkdtemp())["floors"] == 1
+    plain = {e["layer"] for e in _read_dxf(dxf_text(plan_cut([_room_scan()], {"room": _placement()}, [], 1.3, 1.9)))}
+    assert not plain & {"FLOORS", "CEILINGS"}, "no pieces found means no empty layers"

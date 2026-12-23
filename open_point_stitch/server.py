@@ -1993,6 +1993,36 @@ def _clutter_layers_in_plan(out_dir: str) -> bool:
     return bool((_read_placement(out_dir) or {}).get("settings", {}).get("plan_clutter_layers", True))
 
 
+def _flats_for_drawing(app: App, loaded, payloads: dict, job_id: str) -> list:
+    """Each floor and ceiling piece the scans agree on, as (layer, plan outline, label with its height). Empty when
+    they cannot be found: a plan is never held up by this."""
+    try:
+        with open(_placement_path(app.out_dir)) as fh:
+            data = json.load(fh)
+        names = [n for n in loaded.placements if n in payloads]
+        pieces = find_floors_ceilings.pieces_for_scans(
+            app.scans_dir,
+            build_workspace.cache_dir_for(app.out_dir),
+            payloads,
+            data,
+            names,
+            progress=lambda i, n, name: app.jobs.set_progress(
+                job_id, "finding floors and ceilings", f"{i + 1}/{n}: {name}"
+            ),
+        )
+        per_scan = {n: export_3d.scan_surfaces(n, pieces.get(n, []), [], loaded.placements[n]) for n in names}
+        layers = {"floor": "FLOORS", "ceiling": "CEILINGS"}
+        return [
+            (layers[s.kind], o[:, :2], s.label)
+            for s in export_3d.venue_surfaces(per_scan)
+            if s.kind in layers
+            for o in s.outlines
+        ]
+    except Exception:  # noqa: BLE001
+        log.exception("floors and ceilings left out of the plan")
+        return []
+
+
 def _tape_lines_for_drawing(out_dir: str) -> list:
     """The project's site measurements as drawable lines; empty when there are none or they cannot be read."""
     try:
@@ -2116,6 +2146,8 @@ def _run_export_plan(app: App, job_id: str, params: dict) -> None:
     cut.footprints = footprints_from_payloads(payloads, loaded.placements)
     cut.landmarks = world_boxes(_landmarks_for_drawings(app.out_dir), loaded.placements)
     cut.tapes = _tape_lines_for_drawing(app.out_dir)
+    app.jobs.set_progress(job_id, "finding floors and ceilings", "")
+    cut.flats = _flats_for_drawing(app, loaded, payloads, job_id)
     stem = os.path.basename(_export_path(app.out_dir, "plan_view", "dxf"))[: -len(".dxf")]
     app.jobs.commit(job_id)  # writing results from here; Cancel waits
     info = write_plan(cut, project_mod.exports_dir(app.out_dir), note="cropped" if crop else "", stem=stem)

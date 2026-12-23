@@ -46,7 +46,7 @@ It was built for lighting designers who survey venues, but works for any room-sc
   - merged point cloud (`.pts`, lossless; `.ply`, `.pcd`, `.xyz` also supported)
   - plan view as DXF, in metres, ready to draw a plot over; floors, ceilings and walls on a WALLS layer, furniture and
     clutter on CLUTTER_LOW, CLUTTER_MID and CLUTTER_HIGH layers you can switch off (Settings > Exporting); your site
-    measurements as MEASUREMENTS lines, and a 1 m scale bar with a list of the scans on NOTES
+    measurements as MEASUREMENTS lines, the floor and ceiling pieces (each labelled with its height) on FLOORS and CEILINGS, and a 1 m scale bar with a list of the scans on NOTES
   - 3D surfaces as DXF: floors, ceilings (flat, dropped and sloped) and walls as real planes
   - a full report of every alignment, with quality numbers for each pair of scans
 - Optional NVIDIA GPU acceleration, with the CPU always confirming the final answer

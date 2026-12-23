@@ -54,6 +54,7 @@ class PlanCut:
     split: bool = False  # polylines are structure only, and the rest is in clutter
     clutter: dict[str, list[np.ndarray]] = field(default_factory=dict)  # layer name -> closed outlines
     tapes: list[tuple[float, float, float, float, str]] = field(default_factory=list)  # x1, y1, x2, y2, label
+    flats: list[tuple[str, np.ndarray, str]] = field(default_factory=list)  # FLOORS or CEILINGS, outline (n, 2), label
 
 
 def default_band(placements: dict[str, Placement]) -> tuple[float, float]:
@@ -237,6 +238,8 @@ def footprints_from_payloads(payloads: dict[str, dict], placements: dict[str, Pl
 LAYERS = (
     ("PLAN_CUT", 7),
     ("WALLS", 7),
+    ("FLOORS", 5),
+    ("CEILINGS", 30),
     ("CLUTTER_LOW", 30),
     ("CLUTTER_MID", 40),
     ("CLUTTER_HIGH", 50),
@@ -255,6 +258,7 @@ def dxf_text(cut: PlanCut, note: str = "") -> str:
     used |= {name for name, outlines in cut.clutter.items() if outlines} | {"NOTES"}
     if cut.tapes:
         used.add("MEASUREMENTS")
+    used |= {layer for layer, _, _ in cut.flats}
     dxf = DxfWriter([layer for layer in LAYERS if layer[0] in used])
     polyline = dxf.polyline
 
@@ -274,6 +278,9 @@ def dxf_text(cut: PlanCut, note: str = "") -> str:
         polyline(cv2.convexHull(box.corners[:, :2].astype(np.float32))[:, 0, :], "LANDMARKS", True)
     for label, c in label_points(cut.landmarks):
         text(float(c[0]), float(c[1]), 0.2, label, "LANDMARKS")
+    for layer, outline, label in cut.flats:  # each floor and ceiling piece, with its height in the label
+        polyline(outline, layer, True)
+        text(float(outline[:, 0].mean()), float(outline[:, 1].mean()), 0.15, label, layer)
     for x1, y1, x2, y2, label in cut.tapes:  # each site measurement, drawn between the two walls it was taken across
         polyline(np.array([[x1, y1], [x2, y2]]), "MEASUREMENTS", False)
         text((x1 + x2) / 2, (y1 + y2) / 2, 0.15, label, "MEASUREMENTS")
@@ -338,6 +345,8 @@ def write_plan(cut: PlanCut, folder: str, note: str = "", stem: str = "plan_view
         "outlines": len(cut.polylines),
         "clutter_outlines": {name: len(o) for name, o in cut.clutter.items()},
         "measurements": len(cut.tapes),
+        "floors": sum(1 for layer, _, _ in cut.flats if layer == "FLOORS"),
+        "ceilings": sum(1 for layer, _, _ in cut.flats if layer == "CEILINGS"),
         "footprints": len(cut.footprints),
         "points_in_cut": cut.points_in_cut,
         "scans_used": cut.scans_used,

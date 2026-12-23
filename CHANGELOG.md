@@ -3,6 +3,11 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## 0.70.11 (2026-12-23)
+
+- Plan view (DXF): the floor and ceiling pieces the scans agree on are drawn on FLOORS and CEILINGS layers, each labelled with
+  its height (sloped ceilings give their range). A piece that cannot be found is left out; the drawing is never held up.
+
 ## 0.70.10 (2026-12-23)
 
 - Plan view (DXF): the project's site measurements are drawn as lines on a MEASUREMENTS layer (each labelled with the tape
