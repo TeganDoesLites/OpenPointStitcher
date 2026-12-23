@@ -53,6 +53,7 @@ class PlanCut:
     landmarks: list = field(default_factory=list)  # placement.LandmarkBox, named in review
     split: bool = False  # polylines are structure only, and the rest is in clutter
     clutter: dict[str, list[np.ndarray]] = field(default_factory=dict)  # layer name -> closed outlines
+    tapes: list[tuple[float, float, float, float, str]] = field(default_factory=list)  # x1, y1, x2, y2, label
 
 
 def default_band(placements: dict[str, Placement]) -> tuple[float, float]:
@@ -239,9 +240,11 @@ LAYERS = (
     ("CLUTTER_LOW", 30),
     ("CLUTTER_MID", 40),
     ("CLUTTER_HIGH", 50),
+    ("MEASUREMENTS", 5),
     ("SCAN_FOOTPRINTS", 8),
     ("SCAN_NAMES", 3),
     ("LANDMARKS", 3),
+    ("NOTES", 2),
     ("INFO", 2),
 )
 
@@ -249,7 +252,9 @@ LAYERS = (
 def dxf_text(cut: PlanCut, note: str = "") -> str:
     """The DXF as text. Layers: PLAN_CUT (the traced outlines), SCAN_FOOTPRINTS, SCAN_NAMES, INFO."""
     used = {"WALLS" if cut.split else "PLAN_CUT", "SCAN_FOOTPRINTS", "SCAN_NAMES", "LANDMARKS", "INFO"}
-    used |= {name for name, outlines in cut.clutter.items() if outlines}
+    used |= {name for name, outlines in cut.clutter.items() if outlines} | {"NOTES"}
+    if cut.tapes:
+        used.add("MEASUREMENTS")
     dxf = DxfWriter([layer for layer in LAYERS if layer[0] in used])
     polyline = dxf.polyline
 
@@ -269,7 +274,20 @@ def dxf_text(cut: PlanCut, note: str = "") -> str:
         polyline(cv2.convexHull(box.corners[:, :2].astype(np.float32))[:, 0, :], "LANDMARKS", True)
     for label, c in label_points(cut.landmarks):
         text(float(c[0]), float(c[1]), 0.2, label, "LANDMARKS")
+    for x1, y1, x2, y2, label in cut.tapes:  # each site measurement, drawn between the two walls it was taken across
+        polyline(np.array([[x1, y1], [x2, y2]]), "MEASUREMENTS", False)
+        text((x1 + x2) / 2, (y1 + y2) / 2, 0.15, label, "MEASUREMENTS")
     x0, y0, _, _ = cut.bounds
+    bar_y = y0 - 1.6  # a 1 m scale bar with end ticks, so the drawing's scale can be checked after import
+    polyline(np.array([[x0, bar_y], [x0 + 1.0, bar_y]]), "NOTES", False)
+    for tick_x in (x0, x0 + 1.0):
+        polyline(np.array([[tick_x, bar_y - 0.05], [tick_x, bar_y + 0.05]]), "NOTES", False)
+    text(x0 + 1.1, bar_y - 0.07, 0.15, "1 m", "NOTES")
+    names = ", ".join(name for name, _, _ in cut.labels)
+    text(x0, y0 - 2.0, 0.15, f"Scans: {names}", "NOTES")
+    text(
+        x0, y0 - 2.3, 0.15, "A gap in a wall line means that face was not scanned, not that there is no wall.", "NOTES"
+    )
     text(
         x0,
         y0 - 1.0,
@@ -319,6 +337,7 @@ def write_plan(cut: PlanCut, folder: str, note: str = "", stem: str = "plan_view
         "png_path": png_path,
         "outlines": len(cut.polylines),
         "clutter_outlines": {name: len(o) for name, o in cut.clutter.items()},
+        "measurements": len(cut.tapes),
         "footprints": len(cut.footprints),
         "points_in_cut": cut.points_in_cut,
         "scans_used": cut.scans_used,

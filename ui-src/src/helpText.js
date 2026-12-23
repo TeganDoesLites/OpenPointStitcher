@@ -72,7 +72,7 @@ export const SETTINGS_HELP = [
  {
   anchor: "cbPlanClutterLayers",
   heading: "Furniture and clutter on their own layers in the plan",
-  html: "The plan view (DXF) sorts what the scans saw into layers you can switch on and off in Vectorworks or AutoCAD. <b>WALLS</b> holds the floor, the ceiling and walls that run floor to ceiling. Everything else goes on <b>CLUTTER_LOW</b> (under 1 m), <b>CLUTTER_MID</b> (1 to 2 m) and <b>CLUTTER_HIGH</b> (over 2 m), so turning the clutter layers off leaves a plan to trace. The tool cannot name objects, so the split is a guess from shape and height: a full-height wardrobe counts as wall, and a patch of wall seen from only one scan may land on a clutter layer. Untick it to get one PLAN_CUT layer with everything in the cut. Nothing is taken out of the scans or the point export.",
+  html: "The plan view (DXF) sorts what the scans saw into layers you can switch on and off in Vectorworks or AutoCAD. <b>WALLS</b> holds the floor, the ceiling and walls that run floor to ceiling. Everything else goes on <b>CLUTTER_LOW</b> (under 1 m), <b>CLUTTER_MID</b> (1 to 2 m) and <b>CLUTTER_HIGH</b> (over 2 m), so turning the clutter layers off leaves a plan to trace. The tool cannot name objects, so the split is a guess from shape and height: a full-height wardrobe counts as wall, and a patch of wall seen from only one scan may land on a clutter layer. Your site measurements are drawn on a <b>MEASUREMENTS</b> layer, and <b>NOTES</b> carries a 1 m scale bar and the list of scans, whichever way this is set. Untick it to get one PLAN_CUT layer with everything in the cut. Nothing is taken out of the scans or the point export.",
  },
  {
   anchor: "cbHoldMeasurements",

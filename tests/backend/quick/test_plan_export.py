@@ -213,3 +213,17 @@ def test_the_split_dxf_has_the_wall_and_clutter_layers_and_leaves_out_empty_ones
     plain = {e["layer"] for e in _read_dxf(dxf_text(plan_cut([_room_scan()], {"room": _placement()}, [], 1.3, 1.9)))}
     assert "PLAN_CUT" in plain and "WALLS" not in plain and not any(x.startswith("CLUTTER") for x in plain), plain
     print(f"    split layers: {sorted(layers)}")
+
+
+def test_the_plan_has_a_scale_bar_scan_notes_and_the_tape_lines():
+    cut = plan_cut([_room_scan()], {"room": _placement()}, [], 1.3, 1.9)
+    cut.tapes = [(0.0, 0.0, 4.0, 0.0, "tape 4000 mm, layout 4001 mm")]
+    ents = _read_dxf(dxf_text(cut))
+    layers = {e["layer"] for e in ents}
+    assert {"NOTES", "MEASUREMENTS"} <= layers, layers
+    bar = [e for e in ents if e["layer"] == "NOTES" and e["type"] == "VERTEX" and len(e["xy"]) == 1]
+    xs = sorted({round(e["xy"][0][0], 3) for e in bar})
+    assert round(xs[-1] - xs[0], 3) == 1.0, f"the scale bar is 1 m long: {xs}"
+    assert "MEASUREMENTS" not in {
+        e["layer"] for e in _read_dxf(dxf_text(plan_cut([_room_scan()], {"room": _placement()}, [], 1.3, 1.9)))
+    }

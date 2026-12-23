@@ -1993,6 +1993,15 @@ def _clutter_layers_in_plan(out_dir: str) -> bool:
     return bool((_read_placement(out_dir) or {}).get("settings", {}).get("plan_clutter_layers", True))
 
 
+def _tape_lines_for_drawing(out_dir: str) -> list:
+    """The project's site measurements as drawable lines; empty when there are none or they cannot be read."""
+    try:
+        return measurement_accuracy.tape_lines(project_layout(out_dir)[0])
+    except Exception:  # noqa: BLE001 - a drawing is never held up by its measurement lines
+        log.exception("measurement lines left out of the plan")
+        return []
+
+
 def _landmarks_for_drawings(out_dir: str) -> list[dict]:
     """The named landmarks the drawings show: all of them, unless the project's "Named landmarks in the drawings"
     setting is off."""
@@ -2106,6 +2115,7 @@ def _run_export_plan(app: App, job_id: str, params: dict) -> None:
         payloads = dict(app.payloads)
     cut.footprints = footprints_from_payloads(payloads, loaded.placements)
     cut.landmarks = world_boxes(_landmarks_for_drawings(app.out_dir), loaded.placements)
+    cut.tapes = _tape_lines_for_drawing(app.out_dir)
     stem = os.path.basename(_export_path(app.out_dir, "plan_view", "dxf"))[: -len(".dxf")]
     app.jobs.commit(job_id)  # writing results from here; Cancel waits
     info = write_plan(cut, project_mod.exports_dir(app.out_dir), note="cropped" if crop else "", stem=stem)

@@ -134,3 +134,11 @@ def test_holding_does_nothing_with_no_measurements_when_already_true_and_when_th
     assert not already["applied"] and already["poses"] == {}, "a layout that already reads true is left alone"
     far = ma.hold(_room(0.6))
     assert not far["applied"] and far["poses"] == {} and "more than" in far["why"], far["why"]
+
+
+def test_tape_lines_run_between_the_two_walls_and_say_tape_and_layout():
+    lines = ma.tape_lines(_room(0.02))
+    assert len(lines) == 3
+    x1, y1, x2, y2, label = lines[0]
+    assert abs(np.hypot(x2 - x1, y2 - y1) - (ROOM + 0.02)) < 1e-6, "the line is as long as the layout reads"
+    assert label == "tape 4000 mm, layout 4020 mm", label

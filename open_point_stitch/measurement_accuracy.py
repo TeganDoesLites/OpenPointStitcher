@@ -289,6 +289,29 @@ def reading(layout: Layout, m: dict, by_member: dict | None = None) -> dict:
     return {"gone": False, "layout_m": d, "diff_m": d - m["site_m"], "faces_away": away, "same_wall": va is vb, "c": c}
 
 
+def tape_lines(layout: Layout) -> list[tuple[float, float, float, float, str]]:
+    """One line per measurement the layout can read, across the two walls it was taken between, with a label that
+    gives the tape and the layout's distance in millimetres."""
+    by_member = venue_walls(layout)[1]
+    out = []
+    for m in layout.measurements:
+        r = reading(layout, m, by_member)
+        if r["gone"]:
+            continue
+        c = r["c"]
+        a, nb, d = c["pA"], c["nb"], c["d"]
+        out.append(
+            (
+                a[0],
+                a[1],
+                a[0] - nb[0] * d,
+                a[1] - nb[1] * d,
+                f"tape {m['site_m'] * 1000:.0f} mm, layout {abs(d) * 1000:.0f} mm",
+            )
+        )
+    return out
+
+
 def _usable(layout: Layout, m: dict) -> bool:
     r = reading(layout, m)
     return not r["gone"] and not r["same_wall"] and not r["faces_away"] and r["c"]["sa"] is not r["c"]["sb"]

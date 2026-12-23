@@ -3,6 +3,12 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## 0.70.10 (2026-12-23)
+
+- Plan view (DXF): the project's site measurements are drawn as lines on a MEASUREMENTS layer (each labelled with the tape
+  and the layout's distance), and a NOTES layer carries a 1 m scale bar, the list of scans used, and a reminder that a gap in
+  a wall line means that face was not scanned.
+
 ## 0.70.9 (2026-12-23)
 
 - Plan view (DXF): floors, ceilings and full-height walls are on a WALLS layer, and furniture and other clutter are on
