@@ -174,3 +174,42 @@ def test_specks_are_dropped_and_a_huge_area_coarsens_the_cell_instead_of_running
     )
     outlines, _, _, cell = trace_outlines(xy)
     assert cell > 0.02 and len(outlines) == 0
+
+
+def _room_with_a_table(seed: int = 3) -> Scan:
+    """The room plus a 1 m square table top 0.75 m up on four thin legs, in the middle."""
+    room = _room_scan(seed)
+    rng = np.random.default_rng(seed)
+    n = 20000
+    top = np.column_stack([rng.uniform(-0.5, 0.5, n), rng.uniform(-0.5, 0.5, n), np.full(n, FLOOR_Z + 0.75)])
+    legs = [
+        np.column_stack([np.full(2000, x), np.full(2000, y), rng.uniform(FLOOR_Z, FLOOR_Z + 0.75, 2000)])
+        for x in (-0.45, 0.45)
+        for y in (-0.45, 0.45)
+    ]
+    return Scan(name="room", path="room.pts", points=np.vstack([room.points, top, *legs]))
+
+
+def test_the_split_puts_the_walls_on_one_layer_and_the_table_on_a_clutter_layer():
+    cut = plan_cut([_room_with_a_table()], {"room": _placement()}, [], 1.3, 1.9, split_clutter=True)
+    assert cut.split
+    assert any(len(o) for o in cut.clutter.values()), "the table should be found as clutter"
+    low = cut.clutter["CLUTTER_LOW"]
+    assert low and not cut.clutter["CLUTTER_HIGH"], {k: len(v) for k, v in cut.clutter.items()}
+    centre = np.array([12.0, -5.0])
+    nearest = min(np.abs(o.mean(axis=0) - centre).max() for o in low)
+    assert nearest < 0.3, "the clutter outline is where the table is"
+    corners = _expected_outer_corners()
+    outer = max(cut.polylines, key=lambda p: np.ptp(p[:, 0]) * np.ptp(p[:, 1]))
+    assert all(np.abs(outer - c).sum(axis=1).min() < 0.1 for c in corners), "the room's walls are still traced"
+    inner = [o for o in cut.polylines if max(np.ptp(o[:, 0]), np.ptp(o[:, 1])) < 2.0]  # not the room or its inside edge
+    assert not any(np.abs(o.mean(axis=0) - centre).max() < 0.3 for o in inner), "no table in the walls"
+
+
+def test_the_split_dxf_has_the_wall_and_clutter_layers_and_leaves_out_empty_ones():
+    cut = plan_cut([_room_with_a_table()], {"room": _placement()}, [], 1.3, 1.9, split_clutter=True)
+    layers = {e["layer"] for e in _read_dxf(dxf_text(cut))}
+    assert {"WALLS", "CLUTTER_LOW"} <= layers and "PLAN_CUT" not in layers and "CLUTTER_HIGH" not in layers, layers
+    plain = {e["layer"] for e in _read_dxf(dxf_text(plan_cut([_room_scan()], {"room": _placement()}, [], 1.3, 1.9)))}
+    assert "PLAN_CUT" in plain and "WALLS" not in plain and not any(x.startswith("CLUTTER") for x in plain), plain
+    print(f"    split layers: {sorted(layers)}")

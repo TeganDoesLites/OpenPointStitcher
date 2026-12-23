@@ -98,6 +98,26 @@ def test_height_settle_setting_is_on_by_default_and_reaches_the_run(page):
     print("    on by default, unticking reached the server and the run's request, put back on")
 
 
+@pytest.mark.timeout(120)
+def test_plan_clutter_layers_setting_is_on_by_default_saves_and_has_help(page):
+    """Settings > Exporting: furniture and clutter on their own plan layers is on by default, saved when changed,
+    and put back."""
+    _goto(page)
+    _open_settings(page, "Exporting")
+    box = page.locator("#cbPlanClutterLayers")
+    assert box.is_checked(), "the clutter layers should be on by default"
+    assert "CLUTTER_LOW" in (box.locator("xpath=ancestor-or-self::*[@title][1]").get_attribute("title") or "")
+    box.set_checked(False)
+    try:
+        assert _saved_settings(page, plan_clutter_layers=False).get("plan_clutter_layers") is False
+    finally:
+        _open_settings(page, "Exporting")
+        page.locator("#cbPlanClutterLayers").set_checked(True)
+        assert _saved_settings(page, plan_clutter_layers=True).get("plan_clutter_layers") is True
+        page.keyboard.press("Escape")
+    print("    on by default, unticking was saved, put back on")
+
+
 @pytest.mark.timeout(180)
 @pytest.mark.run_late(2)
 def test_hold_site_measurements_is_on_by_default_has_help_and_reaches_the_run(page):

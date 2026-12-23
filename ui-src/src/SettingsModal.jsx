@@ -117,6 +117,9 @@ export default function SettingsModal({ opened, onClose, onHelp }) {
             <Tg id="cbLandmarksInDrawings" mt={12} defaultChecked label="Named landmarks in the drawings"
               helpAnchor="cbLandmarksInDrawings" onHelp={onHelp}
               title="On: the features you named in review (windows, doorways, columns...) are drawn with their names on a LANDMARKS layer in the plan view and the 3D drawing. Off: left out of both." />
+            <Tg id="cbPlanClutterLayers" mt={12} defaultChecked label="Furniture and clutter on their own layers in the plan"
+              helpAnchor="cbPlanClutterLayers" onHelp={onHelp}
+              title="On: the plan view draws floors, ceilings and full-height walls on a WALLS layer, and everything else (furniture, appliances, boxes) on CLUTTER_LOW, CLUTTER_MID and CLUTTER_HIGH layers by height, so you can switch them off in your drawing program. The split is a guess from shape and height, not a recognised object. Off: one PLAN_CUT layer with everything in the cut. Nothing is removed from the scans or the point export." />
           </Pad>
         </Tabs.Panel>
 

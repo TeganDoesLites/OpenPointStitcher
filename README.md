@@ -44,7 +44,8 @@ It was built for lighting designers who survey venues, but works for any room-sc
   run's saved report
 - Exports
   - merged point cloud (`.pts`, lossless; `.ply`, `.pcd`, `.xyz` also supported)
-  - plan view as DXF, in metres, ready to draw a plot over
+  - plan view as DXF, in metres, ready to draw a plot over; floors, ceilings and walls on a WALLS layer, furniture and
+    clutter on CLUTTER_LOW, CLUTTER_MID and CLUTTER_HIGH layers you can switch off (Settings > Exporting)
   - 3D surfaces as DXF: floors, ceilings (flat, dropped and sloped) and walls as real planes
   - a full report of every alignment, with quality numbers for each pair of scans
 - Optional NVIDIA GPU acceleration, with the CPU always confirming the final answer

@@ -1988,6 +1988,11 @@ def _export_keeps_excluded(out_dir: str) -> bool:
     return bool((_read_placement(out_dir) or {}).get("settings", {}).get("export_keeps_excluded", True))
 
 
+def _clutter_layers_in_plan(out_dir: str) -> bool:
+    """Whether the plan drawing puts furniture and clutter on their own layers (the project setting, on by default)."""
+    return bool((_read_placement(out_dir) or {}).get("settings", {}).get("plan_clutter_layers", True))
+
+
 def _landmarks_for_drawings(out_dir: str) -> list[dict]:
     """The named landmarks the drawings show: all of them, unless the project's "Named landmarks in the drawings"
     setting is off."""
@@ -2092,6 +2097,7 @@ def _run_export_plan(app: App, job_id: str, params: dict) -> None:
                 crop,
                 progress_cb=lambda phase, detail: app.jobs.set_progress(job_id, phase, detail),
                 should_cancel=lambda: app.jobs.is_cancel_requested(job_id),
+                split_clutter=_clutter_layers_in_plan(app.out_dir),
             )
     except concurrent.futures.CancelledError as exc:
         _finish_cancelled(app, job_id, "plan export", exc)

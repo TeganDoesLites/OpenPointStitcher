@@ -3,6 +3,13 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## 0.70.9 (2026-12-23)
+
+- Plan view (DXF): floors, ceilings and full-height walls are on a WALLS layer, and furniture and other clutter are on
+  CLUTTER_LOW, CLUTTER_MID and CLUTTER_HIGH layers by height, so they can be switched off in a drawing program. Settings >
+  Exporting can turn it off for the single PLAN_CUT layer. The split is a guess from shape and height. Nothing is removed
+  from the scans or the point export.
+
 ## 0.70.8 (2026-12-23)
 
 - Settings > Aligning: "Hold site measurements after a run" (on by default). An automatic run now ends by settling its layout to

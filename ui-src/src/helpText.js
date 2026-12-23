@@ -70,6 +70,11 @@ export const SETTINGS_HELP = [
   html: "Only applies to \"Run from my alignment\" (and its \"using my links too\" variant). Instead of ranking candidate alignments by raw point closeness alone, this checks whether the matched walls, floors and ceilings - and corners, where three of them meet, and the line where two meet at an edge - actually agree with each other once a candidate is applied, and, only as a second opinion, whether their colour does too. A candidate whose surfaces, corners or edges disagree geometrically is rejected outright; colour alone can never reject one. Corners are the strongest single check: in a symmetric room two walls can look like a match for the wrong wall, but a corner's three angles rarely can. <b>On by default.</b> Untick it to compare against plain point-closeness ranking."
  },
  {
+  anchor: "cbPlanClutterLayers",
+  heading: "Furniture and clutter on their own layers in the plan",
+  html: "The plan view (DXF) sorts what the scans saw into layers you can switch on and off in Vectorworks or AutoCAD. <b>WALLS</b> holds the floor, the ceiling and walls that run floor to ceiling. Everything else goes on <b>CLUTTER_LOW</b> (under 1 m), <b>CLUTTER_MID</b> (1 to 2 m) and <b>CLUTTER_HIGH</b> (over 2 m), so turning the clutter layers off leaves a plan to trace. The tool cannot name objects, so the split is a guess from shape and height: a full-height wardrobe counts as wall, and a patch of wall seen from only one scan may land on a clutter layer. Untick it to get one PLAN_CUT layer with everything in the cut. Nothing is taken out of the scans or the point export.",
+ },
+ {
   anchor: "cbHoldMeasurements",
   heading: "Hold site measurements after a run",
   html: "When you have entered distances measured on site (Measurements tab), an automatic run now finishes by settling the new layout to them, the same as pressing <b>settle to measurements</b>, so a run cannot undo a layout that reads true. It only turns and slides scans in plan, never slides a scan more than 25 cm, and leaves the run's own answer alone if the measurements do not come closer. The run's report lists each measurement before and after. Does nothing for a project with no measurements. Untick it to keep the run's answer as it is.",

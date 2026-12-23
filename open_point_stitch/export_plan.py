@@ -6,6 +6,7 @@ from __future__ import annotations
 import logging
 from concurrent.futures import CancelledError
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 from collections.abc import Callable
 
 import cv2
@@ -14,6 +15,9 @@ import numpy as np
 from .exclusions import filter_scan
 from .lib.dxf import DxfWriter
 from .lib.files import write_drawing
+from .find_edges import normals_and_spread
+from .ml.clutter import CEILING_BAND_M, FLOOR_BAND_M, UPRIGHT_NZ, WALL_CELL_M, WALL_MIN_SPAN_M, WALL_REACH_M
+from .point_labels import ceiling_height
 from .placement import Exclusion, Placement, label_points
 from .pts_file import Scan
 
@@ -26,6 +30,12 @@ SIMPLIFY_M = 0.02  # outlines are straightened to within this
 MIN_SHAPE_M = 0.30  # shapes smaller than this in both directions are specks, not architecture
 MAX_CELLS = 60_000_000  # past this the cell grows rather than the raster
 DEFAULT_ABOVE_FLOOR_M = (1.0, 1.6)
+CLUTTER_BANDS = (
+    ("CLUTTER_LOW", 0.10, 1.0),
+    ("CLUTTER_MID", 1.0, 2.0),
+    ("CLUTTER_HIGH", 2.0, 99.0),
+)  # m above the floor
+MIN_CLUTTER_M = 0.15  # clutter shapes smaller than this in both directions are specks
 
 
 @dataclass
@@ -41,6 +51,8 @@ class PlanCut:
     points_in_cut: int = 0
     scans_used: int = 0
     landmarks: list = field(default_factory=list)  # placement.LandmarkBox, named in review
+    split: bool = False  # polylines are structure only, and the rest is in clutter
+    clutter: dict[str, list[np.ndarray]] = field(default_factory=dict)  # layer name -> closed outlines
 
 
 def default_band(placements: dict[str, Placement]) -> tuple[float, float]:
@@ -50,7 +62,54 @@ def default_band(placements: dict[str, Placement]) -> tuple[float, float]:
     return base + DEFAULT_ABOVE_FLOOR_M[0], base + DEFAULT_ABOVE_FLOOR_M[1]
 
 
-def cut_points(scan: Scan, placement: Placement, z_lo: float, z_hi: float, crop: tuple | None = None) -> np.ndarray:
+def point_features(scan: Scan, placement: Placement) -> SimpleNamespace:
+    """Every point of a scan in world metres, with its height above the scan's floor and the two structure tests."""
+    pts = np.asarray(scan.points, dtype=float)
+    height = pts[:, 2] - np.percentile(pts[:, 2], 0.5)
+    levelled = np.column_stack([pts[:, :2], height])
+    normals, _ = normals_and_spread(levelled)
+    ceiling = ceiling_height(levelled)
+    m = placement.matrix()
+    return SimpleNamespace(
+        world=(pts @ m[:3, :3].T + m[:3, 3]).astype(np.float32),
+        height=height.astype(np.float32),
+        upright=np.abs(normals[:, 2]) < UPRIGHT_NZ,
+        shell=(height < FLOOR_BAND_M) | (height > ceiling - CEILING_BAND_M),
+        ceiling=float(ceiling),
+    )
+
+
+def structure_flags(feats: list[SimpleNamespace]) -> list[np.ndarray]:
+    """Per scan, True for floor, ceiling and wall points. A wall is judged per plan cell over every scan together,
+    so a wall one scan sees only partly is completed by the others."""
+    keys = np.floor(np.concatenate([f.world[:, :2] for f in feats]) / WALL_CELL_M).astype(np.int64)
+    _, inv = np.unique(keys, axis=0, return_inverse=True)
+    inv = inv.reshape(-1)
+    height = np.concatenate([f.height for f in feats])
+    upright = np.concatenate([f.upright for f in feats])
+    lo = np.full(inv.max() + 1, np.inf)
+    hi = np.full(inv.max() + 1, -np.inf)
+    np.minimum.at(lo, inv[upright], height[upright])
+    np.maximum.at(hi, inv[upright], height[upright])
+    ceiling = float(np.median([f.ceiling for f in feats]))
+    tall = (hi - lo >= WALL_MIN_SPAN_M) | ((lo <= WALL_REACH_M) & (hi >= ceiling - WALL_REACH_M))
+    flags = np.concatenate([f.shell for f in feats]) | tall[inv]
+    return np.split(flags, np.cumsum([len(f.height) for f in feats])[:-1])
+
+
+def in_crop(xy: np.ndarray, crop: tuple | None) -> np.ndarray:
+    if crop is None:
+        return np.ones(len(xy), bool)
+    return (xy[:, 0] >= crop[0]) & (xy[:, 0] <= crop[1]) & (xy[:, 1] >= crop[2]) & (xy[:, 1] <= crop[3])
+
+
+def cut_points(
+    scan: Scan,
+    placement: Placement,
+    z_lo: float,
+    z_hi: float,
+    crop: tuple | None = None,
+) -> np.ndarray:
     """The scan's points inside the band, as world x, y. Every point is considered, none are thinned."""
     m = placement.matrix()
     world = scan.points @ m[:3, :3].T + m[:3, 3]
@@ -105,12 +164,14 @@ def plan_cut(
     crop: tuple | None = None,
     progress_cb=None,
     should_cancel: Callable[[], bool] | None = None,
+    split_clutter: bool = False,
 ) -> PlanCut:
     """The whole cut: every placed scan, at full resolution, through the placement the workspace draws.
     `should_cancel`, if given, is checked once per scan - the loop below reads every one at full
     resolution, which is where a large plan export actually spends its time."""
     parts = []
-    result = PlanCut(z_lo=z_lo, z_hi=z_hi)
+    used: list[tuple[Scan, Placement]] = []
+    result = PlanCut(z_lo=z_lo, z_hi=z_hi, split=split_clutter)
     for i, scan in enumerate(scans):
         if scan.name not in placements:
             continue
@@ -119,17 +180,42 @@ def plan_cut(
         if progress_cb:
             progress_cb("cutting", f"{i + 1}/{len(scans)}: {scan.name}")
         s = filter_scan(scan, exclusions) if exclusions else scan
-        xy = cut_points(s, placements[scan.name], z_lo, z_hi, crop)
-        if len(xy):
-            parts.append(xy)
-            result.scans_used += 1
         p = placements[scan.name]
+        if split_clutter:
+            used.append((s, p))
+        else:
+            xy = cut_points(s, p, z_lo, z_hi, crop)
+            if len(xy):
+                parts.append(xy)
+                result.scans_used += 1
         result.labels.append((scan.name, p.tx, p.ty))
+    clutter_parts: dict[str, list[np.ndarray]] = {name: [] for name, _, _ in CLUTTER_BANDS}
+    if split_clutter and used:
+        feats = []
+        for i, (s, p) in enumerate(used):
+            if should_cancel and should_cancel():
+                raise CancelledError(f"cancelled after sorting {i}/{len(used)} scan(s)")
+            if progress_cb:
+                progress_cb("sorting", f"structure from clutter, {i + 1}/{len(used)}: {s.name}")
+            feats.append(point_features(s, p))
+        for f, structure in zip(feats, structure_flags(feats), strict=True):
+            xy = f.world[:, :2]
+            inside = in_crop(xy, crop)
+            band = structure & inside & (f.world[:, 2] >= z_lo) & (f.world[:, 2] <= z_hi)
+            if band.any():
+                parts.append(xy[band])
+                result.scans_used += 1
+            for name, lo, hi in CLUTTER_BANDS:
+                clutter_parts[name].append(xy[~structure & inside & (f.height >= lo) & (f.height < hi)])
+        del feats
     xy_all = np.concatenate(parts) if parts else np.zeros((0, 2), np.float32)
     result.points_in_cut = int(len(xy_all))
     if progress_cb:
         progress_cb("tracing", f"{len(xy_all):,} points in the cut")
     result.polylines, result.preview, result.bounds, result.cell_m = trace_outlines(xy_all)
+    for name, found in clutter_parts.items():
+        xy = np.concatenate(found) if found else np.zeros((0, 2), np.float32)
+        result.clutter[name] = trace_outlines(xy, min_shape_m=MIN_CLUTTER_M)[0]
     return result
 
 
@@ -147,19 +233,34 @@ def footprints_from_payloads(payloads: dict[str, dict], placements: dict[str, Pl
 
 
 # --- the DXF file itself -------------------------------------------------------------------------------
-LAYERS = (("PLAN_CUT", 7), ("SCAN_FOOTPRINTS", 8), ("SCAN_NAMES", 3), ("LANDMARKS", 3), ("INFO", 2))
+LAYERS = (
+    ("PLAN_CUT", 7),
+    ("WALLS", 7),
+    ("CLUTTER_LOW", 30),
+    ("CLUTTER_MID", 40),
+    ("CLUTTER_HIGH", 50),
+    ("SCAN_FOOTPRINTS", 8),
+    ("SCAN_NAMES", 3),
+    ("LANDMARKS", 3),
+    ("INFO", 2),
+)
 
 
 def dxf_text(cut: PlanCut, note: str = "") -> str:
     """The DXF as text. Layers: PLAN_CUT (the traced outlines), SCAN_FOOTPRINTS, SCAN_NAMES, INFO."""
-    dxf = DxfWriter(LAYERS)
+    used = {"WALLS" if cut.split else "PLAN_CUT", "SCAN_FOOTPRINTS", "SCAN_NAMES", "LANDMARKS", "INFO"}
+    used |= {name for name, outlines in cut.clutter.items() if outlines}
+    dxf = DxfWriter([layer for layer in LAYERS if layer[0] in used])
     polyline = dxf.polyline
 
     def text(x: float, y: float, height: float, value: str, layer: str) -> None:
         dxf.label(x, y, "0.0", height, value, layer)
 
     for poly in cut.polylines:
-        polyline(poly, "PLAN_CUT", True)
+        polyline(poly, "WALLS" if cut.split else "PLAN_CUT", True)
+    for name, outlines in cut.clutter.items():
+        for poly in outlines:
+            polyline(poly, name, True)
     for poly in cut.footprints:
         polyline(poly, "SCAN_FOOTPRINTS", True)
     for name, x, y in cut.labels:
@@ -217,6 +318,7 @@ def write_plan(cut: PlanCut, folder: str, note: str = "", stem: str = "plan_view
         "dxf_path": dxf_path,
         "png_path": png_path,
         "outlines": len(cut.polylines),
+        "clutter_outlines": {name: len(o) for name, o in cut.clutter.items()},
         "footprints": len(cut.footprints),
         "points_in_cut": cut.points_in_cut,
         "scans_used": cut.scans_used,
