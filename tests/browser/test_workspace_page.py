@@ -352,6 +352,8 @@ def test_every_menu_item_the_page_binds_is_in_a_menu_and_shortcuts_are_real(page
     assert not outside, f"menu items the page script binds but no menu holds: {outside}"
     assert page.locator("#cbMouseAssist").count() == 0, "the unused mouse snapping switch is back"
 
+    # Shortcuts are read from HOTKEYS when a menu opens, once the page is ready.
+    page.locator('.menubtn[data-menu="menuView"]').click()
     letters = page.evaluate("""() => [...document.querySelectorAll('[data-menu-panel] [data-setting] [data-shortcut]')]
         .map(s => { const id = s.closest('[data-setting]').querySelector('input').id, k = s.textContent.trim().toLowerCase();
                     return [id, k, HOTKEYS[k] ? HOTKEYS[k].el : null]; })""")
