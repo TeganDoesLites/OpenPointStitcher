@@ -3,6 +3,11 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## Unreleased
+
+- Fix a measurement: edit a saved measurement's ends (drag a handle, click a wall, or pick the scan from a list) or its
+  distance, with the same two-scan rule as a new one. Enter keeps, Esc puts it back; a change after a settle marks it out of date.
+
 ## 0.70.11 (2026-12-23)
 
 - Plan view (DXF): the floor and ceiling pieces the scans agree on are drawn on FLOORS and CEILINGS layers, each labelled with

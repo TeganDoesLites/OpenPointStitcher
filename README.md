@@ -31,6 +31,10 @@ It was built for lighting designers who survey venues, but works for any room-sc
   A measurement's two ends must be walls of two different scans, since it checks how the scans were put together;
   the pinned scan shows beside the mouse and Tab steps to another scan's copy. The reading is taken on the two copies
   that were clicked, and the row says so when the copies of a joined wall disagree by more than 5 cm
+- Fix a measurement: **edit** on its row in the Measurements tab shows a handle at each end in the Plan view. Drag
+  a handle, or click a wall to move the white end there; pick which scan each end is pinned to; or retype the distance.
+  The two ends must still be walls of two different scans. Enter keeps it (one undo step), Esc puts it back. A change
+  after a settle marks that settle out of date
 - Hold site measurements (Settings > Aligning, on by default): an automatic run ends by settling its layout to your
   tape measurements, so a run cannot undo a layout that reads true; it never slides a scan more than 25 cm, and the run's
   report lists each measurement before and after

@@ -527,3 +527,161 @@ def test_check_accuracy_button_writes_the_summary_and_moves_nothing(page):
     # The page's own wording, either way: the numbers are checked on made-up scans above.
     assert got["text"] and got["text"].startswith(("as placed: median", "no measurement between two scans")), got
     print("    " + got["text"])
+
+
+def test_a_measurement_is_fixed_by_dragging_an_end_retyping_the_distance_and_undo(page, project_file):
+    """Fix a measurement on the project's own scans, through the page's own controls: "edit" on its row opens the form
+    (keep, drop, the two pinned-scan lists) with a handle at each end. Dragging the first end's handle along its wall
+    moves that end live and keeps it on the same wall; retyping the distance and pressing Enter keeps both as one undo
+    step. Ctrl+Z puts the measurement back, Ctrl+Shift+Z brings the fix back, Esc during an edit puts the edit back,
+    and drop takes the measurement off (undo returns it). Restores the file."""
+    _goto(page)
+    page.locator('[data-view="plan"]').click()
+    page.evaluate("() => fitAll()")
+    got = page.evaluate("""() => {
+      const on = p => p[0] > 20 && p[1] > 20 && p[0] < cv.width - 20 && p[1] < cv.height - 20;
+      const len = w => Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
+      const ws = venueWalls().walls.filter(w => w.scans.size >= 2 && on(w2s(w.a)) && on(w2s(w.b))).sort((p, q) => len(q) - len(p));
+      const end = m => { const w = effectiveWalls(S.find(s => s.name === m.scan))[m.k];
+                         return {scan: m.scan, wall: wallAt(w), at: [(w.x1 + w.x2) / 2, (w.y1 + w.y2) / 2]}; };
+      for (const W1 of ws) for (const a of [...W1.members].sort((p, q) => len(q) - len(p))) for (const W2 of ws) {
+        if (W2 === W1 || len(a) < 1) continue;
+        const b = W2.members.find(m => m.scan !== a.scan); if (!b) continue;
+        measurements = [{id: 'qa-edit', a: end(a), b: end(b), site_m: 3, entered: '3 m', unit: 'm', note: ''}];
+        _vwCache = null;
+        const r = measureReading(measurements[0]); if (r.gone || r.sameWall) continue;
+        // Zoom so the first end's wall copy is at least 240 px long, centred on it.
+        const pa = w2s(a.a), pb = w2s(a.b), px = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]);
+        if (px < 240) zoomTo(cam.s * 240 / px, (pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2);
+        renderAll(); return {ok: true, before: JSON.stringify(measurements[0]), wall: W1.members.map(m => m.scan + '#' + m.k).sort()};
+      }
+      return {ok: false, walls: ws.length};
+    }""")
+    assert got["ok"], f"the project has no two joined walls on screen, seen by two different scans: {got}"
+    before = got["before"]
+    state = "() => JSON.stringify(measurements[0] || null)"
+    rect = page.locator("#cv").bounding_box()
+    # Where the first end's handle is, and a spot a fifth of the way along that end's wall copy (viewport pixels).
+    spots = """() => { const m = measurements[0], E = measureEnd(m.a), s = S.find(x => x.name === m.a.scan);
+      const w = effectiveWalls(s)[findWall(effectiveWalls(s), m.a.wall)], p = place(s, [w.x1, w.y1]), q = place(s, [w.x2, w.y2]);
+      return [w2s(E.p), w2s([p[0] + (q[0] - p[0]) * 0.2, p[1] + (q[1] - p[1]) * 0.2])]; }"""
+
+    _show_bottom_tab(page, "measurements")
+    page.locator("[data-editmeasure='qa-edit']").click()
+    assert page.locator("#measureForm").is_visible() and page.locator("#msAdd").inner_text() == "keep"
+    assert page.locator("#msDrop").is_visible() and page.locator("#msEndA").is_visible()
+    assert page.evaluate("() => [tool, view, measureEdit && measureEdit.id]") == ["measure", "plan", "qa-edit"]
+    page.wait_for_selector("[data-measure-editing='1']", timeout=5000)
+    (hx, hy), (tx, ty) = page.evaluate(spots)
+    page.mouse.move(rect["x"] + hx, rect["y"] + hy)
+    assert page.evaluate("() => cv.style.cursor") == "grab", "the handle does not show it can be dragged"
+    page.mouse.down()
+    page.mouse.move(rect["x"] + (hx + tx) / 2, rect["y"] + (hy + ty) / 2, steps=4)
+    mid = page.evaluate("() => measurements[0].a.at")
+    page.mouse.move(rect["x"] + tx, rect["y"] + ty, steps=4)
+    page.mouse.up()
+    moved = page.evaluate("""() => { const m = measurements[0], E = measureEnd(m.a);
+      return {at: m.a.at, scan: m.a.scan, other: m.b.scan, wall: E && E.vw.members.map(x => x.scan + '#' + x.k).sort()}; }""")
+    orig_at = json.loads(before)["a"]["at"]
+    assert mid != orig_at, "the end did not follow the handle while dragging"
+    assert moved["at"] != orig_at and moved["wall"] == got["wall"] and moved["scan"] != moved["other"], moved
+    page.fill("#msValue", "3.5 m")
+    page.press("#msValue", "Enter")
+    kept = page.evaluate(
+        "() => [measurements[0].site_m, measureEdit, $('measureForm').style.display, undoStack.length]"
+    )
+    assert kept[0] == 3.5 and kept[1] is None and kept[2] == "none", kept
+    assert "M1 changed: site 3.500 m" in page.locator("#out").input_value()
+    fixed = page.evaluate(state)
+
+    page.keyboard.press("Escape")  # leave the tool, so Ctrl+Z reaches undo
+    page.keyboard.press("Control+z")
+    assert page.evaluate(state) == before, "undo did not put the measurement back"
+    page.keyboard.press("Control+Shift+z")
+    assert page.evaluate(state) == fixed, "redo did not bring the fix back"
+
+    # Esc during an edit puts it back, however far the end was dragged.
+    page.locator("[data-editmeasure='qa-edit']").click()
+    (hx, hy), (tx, ty) = page.evaluate(spots)
+    page.mouse.move(rect["x"] + hx, rect["y"] + hy)
+    page.mouse.down()
+    page.mouse.move(rect["x"] + hx + (hx - tx) * 0.5, rect["y"] + hy + (hy - ty) * 0.5, steps=6)
+    page.mouse.up()
+    page.keyboard.press("Escape")
+    assert page.evaluate(state) == fixed and page.evaluate("() => measureEdit") is None, "Esc did not put the edit back"
+
+    page.locator("[data-editmeasure='qa-edit']").click()
+    page.locator("#msDrop").click()
+    assert page.evaluate("() => measurements.length") == 0, "drop left the measurement"
+    page.keyboard.press("Escape")
+    page.keyboard.press("Control+z")
+    assert page.evaluate(state) == fixed, "undo did not bring the dropped measurement back"
+    print(
+        f"    end dragged from {orig_at} to {moved['at']} on the same wall, 3.000 -> 3.500 m, undo, redo, Esc and drop"
+    )
+
+
+def test_an_edit_that_breaks_a_rule_is_refused_and_a_kept_edit_marks_the_settle_out_of_date(page):
+    """Made-up scans in one 4 m room: a, b and c see the west, south and east walls, and only c sees a short wall in the
+    middle. M1 runs from a's west wall to c's east wall, taped 4.02 m, and is settled to. Editing M1's first end: the
+    middle wall (only c, the other end's scan, saw it) and the east wall (the other end's own wall) are refused with the
+    reason, and the end stays put. The list re-pins the first end to b's copy. Retyping the distance as 4.00 m and
+    keeping it marks the settle out of date in the status and the tab, and a settle now moves c differently."""
+    _goto(page)
+    page.locator('[data-view="plan"]').click()
+    page.evaluate("() => fitAll()")
+    got = _settle_room(
+        page,
+        0,
+        """
+        const keep2 = {notifyUI, tool, view, settledFor};
+        notifyUI = () => {}; tool = 'measure'; view = 'plan';
+        try {
+          S[2].walls.push(seg(2, 1.5, 2, 2.5)); _vwCache = null;
+          const end = (scan, x, y) => ({scan, wall: [x, 0, x, 4], at: [x, y]});
+          measurements = [{id: 'm', a: end('a', 0, 2), b: end('c', 4, 2), site_m: 4.02, entered: '4.02 m', unit: 'm', note: ''}];
+          const cx0 = () => settlePoses(null).poses.get(S[2]).x;
+          const settledC = cx0();
+          settleToMeasurements();
+          const staleAfterSettle = settleStale();
+          startMeasureEdit('m');
+          measureEdit.end = 'a';
+          const at = (x, y) => w2s([x, y]);
+          said.length = 0;
+          measureEditDown(...at(2, 2.2));
+          const middle = said.join(' | '), afterMiddle = JSON.stringify(measurements[0].a);
+          said.length = 0;
+          measureEditDown(...at(4, 1));
+          const east = said.join(' | '), afterEast = JSON.stringify(measurements[0].a);
+          const sel = document.getElementById('msEndA');
+          const offered = [...sel.options].map(o => o.value);
+          sel.value = [...sel.options].find(o => o.value.startsWith('b#')).value;
+          sel.dispatchEvent(new Event('change'));
+          const repinned = measurements[0].a.scan;
+          document.getElementById('msValue').value = '4.00 m';
+          said.length = 0;
+          keepMeasureEdit();
+          return {settledC, staleAfterSettle, middle, east, afterMiddle, afterEast, offered, repinned,
+                  site: measurements[0].site_m, stale: settleStale(), kept: said.join(' | '), editedC: cx0()};
+        } finally {
+          if (measureEdit) closeMeasureForm();
+          ({notifyUI, tool, view, settledFor} = keep2);
+          document.getElementById('measureForm').style.display = 'none';
+        }""",
+    )
+    a0 = json.dumps({"scan": "a", "wall": [0, 0, 0, 4], "at": [0, 2]}, separators=(",", ":"))
+    assert not got["staleAfterSettle"], got
+    assert "only seen by C scan" in got["middle"] and "two different scans" in got["middle"], got
+    assert "the wall the other end is on" in got["east"], got
+    assert got["afterMiddle"] == a0 and got["afterEast"] == a0, f"a refused edit moved the end: {got}"
+    assert sorted(o.split("#")[0] for o in got["offered"]) == ["a", "b"] and got["repinned"] == "b", got
+    assert got["site"] == 4.0 and got["stale"], got
+    assert "M1 changed: site 4.000 m" in got["kept"] and "last settle to measurements is out of date" in got["kept"], (
+        got
+    )
+    # Taped 4.02 m, c is pulled east (less than 20 mm: b's copies of the shared walls hold it back); taped 4.00 m, it
+    # stays put.
+    assert got["settledC"] > 0.008 and abs(got["editedC"]) < 0.002, got
+    print(
+        f"    refused: middle wall and the other end's wall; c settles {got['settledC'] * 1000:.1f} mm, after the edit {got['editedC'] * 1000:.1f} mm"
+    )

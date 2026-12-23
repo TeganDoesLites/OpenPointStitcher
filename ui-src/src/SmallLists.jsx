@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button, Group, Stack, Table, Text, UnstyledButton } from "@mantine/core";
 import { useWorkspaceChanges, workspaceReady } from "./bridge.js";
 
@@ -123,6 +123,12 @@ function accuracyLine(a) {
 export function MeasurementsList() {
   useWorkspaceChanges();
   const [accuracy, setAccuracy] = useState(null);
+  // A shown accuracy line is worked out again once a measurement changes (after an edit is kept, not while dragging).
+  const sig = workspaceReady() ? measurementsSig() : "";
+  const editing = workspaceReady() && !!measureEdit;
+  useEffect(() => {
+    if (accuracy && accuracy.sig !== sig && !editing) setAccuracy({ sig, a: accuracyReport() });
+  }, [sig, editing]);
   if (!workspaceReady()) return null;
   if (!measurements.length) return <Text size="xs" c="dimmed" py={4}>none yet</Text>;
   // Both ends pinned to one scan: saved before the two-scan rule. Kept, but it checks only that scan, not how the
@@ -136,13 +142,16 @@ export function MeasurementsList() {
         <Button size="compact-xs" variant="default" data-settle-measurements onClick={() => settleToMeasurements()}
           title="Move scans (turn and x, y) so these measurements read as taped, keeping each wall's copies from different scans together. The reference scan and locked scans stay still. Undo puts them back; nothing is saved until Save">
           settle to measurements</Button>
+        {settleStale() && <Text size="xs" c="var(--dim)" data-settle-stale
+          title="A measurement changed since the last settle, so the scans are settled to the old figures">
+          last settle: stale - rerun</Text>}
       </Group>
       <Group gap={8} wrap="nowrap">
-        <Button size="compact-xs" variant="default" data-check-accuracy onClick={() => setAccuracy(accuracyReport())}
+        <Button size="compact-xs" variant="default" data-check-accuracy onClick={() => setAccuracy({ sig, a: accuracyReport() })}
           title="How close the layout is to your tape measurements, judged fairly: each measurement is also read after settling to all the others, so one the settle fitted cannot mark its own work. Moves nothing.">
           check accuracy
         </Button>
-        {accuracy && <Text size="xs" c="dimmed" data-accuracy-summary>{accuracyLine(accuracy)}</Text>}
+        {accuracy && <Text size="xs" c="dimmed" data-accuracy-summary>{accuracyLine(accuracy.a)}</Text>}
       </Group>
       <Text size="xs" c="dimmed" data-measure-summary>
         {groups.filter(([, g]) => g.length).map(([name, g]) =>
@@ -157,7 +166,8 @@ export function MeasurementsList() {
         </Table.Thead>
         <Table.Tbody>
           {rows.map(({ m, r, one }, i) => (
-            <Table.Tr key={m.id} data-measure-row={i}>
+            <Table.Tr key={m.id} data-measure-row={i} data-measure-editing={editing && measureEdit.id === m.id ? "1" : undefined}
+              style={editing && measureEdit.id === m.id ? { outline: "1px solid #4dd0e1" } : undefined}>
               <Table.Td>M{i + 1}</Table.Td>
               <Table.Td style={{ fontFamily: "var(--sans)" }} title="The scans that saw each wall">
                 {r.gone ? `${shownScan(m.a.scan)} to ${shownScan(m.b.scan)}`
@@ -189,7 +199,10 @@ export function MeasurementsList() {
                 </>
               )}
               <Table.Td style={{ fontFamily: "var(--sans)" }}>{m.note}</Table.Td>
-              <Table.Td>
+              <Table.Td style={{ whiteSpace: "nowrap" }}>
+                <Button size="compact-xs" variant="default" data-editmeasure={m.id} mr={4}
+                  title="Fix this measurement: drag either end to another spot or wall in the Plan view, pick which scan each end is pinned to, or change the distance. Enter keeps it, Esc puts it back"
+                  onClick={() => startMeasureEdit(m.id)}>edit</Button>
                 <Button size="compact-xs" variant="default" data-dropmeasure={m.id} title="Take this measurement off. Undo puts it back"
                   onClick={() => removeMeasurement(m.id)}>drop</Button>
               </Table.Td>
