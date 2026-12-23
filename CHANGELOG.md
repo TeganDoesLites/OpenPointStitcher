@@ -3,6 +3,11 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## Unreleased
+
+- Measure: an end clicked on the side of a wall facing the next room moves to that wall's other side, the side facing
+  the other end, when a scan saw that side. The status line says so.
+
 ## 0.70.18 (2026-12-23)
 
 - Help shows every entry it has, in a new Tools, explained tab; tools in the Measure, Run and View menus and the

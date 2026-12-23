@@ -37,7 +37,9 @@ It was built for lighting designers who survey venues, but works for any room-sc
   is put on the side whose floor that scan saw, and Measure mode shows that side with a small arrow.
   A measurement's two ends must be walls of two different scans, since it checks how the scans were put together;
   the pinned scan shows beside the mouse and Tab steps to another scan's copy. The reading is taken on the two copies
-  that were clicked, and the row says so when the copies of a joined wall disagree by more than 5 cm
+  that were clicked, and the row says so when the copies of a joined wall disagree by more than 5 cm.
+  A tape runs inside one room: an end clicked on the side of a wall facing the next room moves to that wall's
+  other side, the side facing the other end, when a scan saw that side
 - Fix a measurement: **edit** on its row in the Measurements tab shows a handle at each end in the Plan view. Drag
   a handle, or click a wall to move the white end there; pick which scan each end is pinned to; or retype the distance.
   The two ends must still be walls of two different scans. Enter keeps it (one undo step), Esc puts it back. A change

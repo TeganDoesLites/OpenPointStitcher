@@ -3595,6 +3595,39 @@ function measureEndAt(h,mx,my){
   const t=Math.max(0,Math.min(v.len,(q[0]-v.x)*v.ux+(q[1]-v.y)*v.uy));
   return {scan:s.name, wall:wallAt(w), at:[+(v.x+v.ux*t).toFixed(3),+(v.y+v.uy*t).toFixed(3)]};
 }
+// The other face of vw's wall, as seen from p's side: a joined wall facing the opposite way, at most a wall's
+// thickness (VW_THICK_M + VW_OFFSET_M) behind vw along a stretch they share, with p in front of it. Of those within
+// VW_OFFSET_M of the nearest, the one the most scans saw. null when no scan saw that side.
+function otherFace(vw,p){
+  const cos=Math.cos(VW_TILT_DEG*D2R), tOn=q=>-vw.n[1]*q[0]+vw.n[0]*q[1];
+  const t0=Math.min(tOn(vw.a),tOn(vw.b)), t1=Math.max(tOn(vw.a),tOn(vw.b)), found=[];
+  for(const w of venueWalls().walls){
+    if(w===vw||vw.n[0]*w.n[0]+vw.n[1]*w.n[1]>-cos||w.n[0]*p[0]+w.n[1]*p[1]<=w.off) continue;
+    const gap=vw.off-(vw.n[0]*(w.a[0]+w.b[0])/2+vw.n[1]*(w.a[1]+w.b[1])/2);
+    const u0=Math.min(tOn(w.a),tOn(w.b)), u1=Math.max(tOn(w.a),tOn(w.b));
+    if(gap>0&&gap<=VW_THICK_M+VW_OFFSET_M&&Math.min(t1,u1)-Math.max(t0,u0)>0) found.push({w,gap});
+  }
+  if(!found.length) return null;
+  const near=Math.min(...found.map(f=>f.gap));
+  return found.filter(f=>f.gap<=near+VW_OFFSET_M).sort((x,y)=>y.w.scans.size-x.w.scans.size||x.gap-y.gap)[0].w;
+}
+// A tape runs between two faces of one room. When end e of m sits on a face that looks away from the other end, it
+// moves to the same spot on that wall's other face, pinned to a copy whose face is sure and whose scan is not the
+// other end's. Returns the scan it moved to, or null (face already toward the other end, or that side unseen).
+function measureRoomSide(m,e){
+  const o=e==='a'?'b':'a', E=measureEnd(m[e]), O=measureEnd(m[o]);
+  if(!E||!O||(O.p[0]-E.p[0])*E.vw.n[0]+(O.p[1]-E.p[1])*E.vw.n[1]>=0) return null;
+  const w=otherFace(E.vw,O.p), ms=w?w.members.filter(x=>x.faceSure&&x.scan!==m[o].scan):[];
+  if(!ms.length) return null;
+  const d=w.n[0]*E.p[0]+w.n[1]*E.p[1]-w.off, q=[E.p[0]-w.n[0]*d,E.p[1]-w.n[1]*d], px=w2s(q);
+  const pick=ms.reduce((b,x)=>segPx(px[0],px[1],w2s(x.a),w2s(x.b))<segPx(px[0],px[1],w2s(b.a),w2s(b.b))?x:b);
+  m[e]=measureEndAt({member:pick},px[0],px[1]);
+  return pick.scan;
+}
+function sayRoomSide(m,ends){
+  for(const e of ends){ const to=measureRoomSide(m,e); if(to) appendStatus(`the ${e==='a'?'first':'second'} end was on the far side of its wall, `+
+    `the side facing the next room. It now sits on the side facing the other end, as ${shownScan(to)} saw it.`); }
+}
 function measureClick(mx,my){
   if(view!=='plan'){ appendStatus('measuring works from above: switch to the Plan view.'); return true; }
   const h=measureHit(mx,my); if(!h) return false;
@@ -3609,6 +3642,7 @@ function measureClick(mx,my){
       'it has to be a wall another scan saw, so the measurement checks how the scans fit together. Tab picks another scan\'s copy.');
   } else {
     measurePending.b=measureEndAt(h,mx,my);
+    sayRoomSide(measurePending,['b','a']);
     openMeasureForm();
   }
   measurePin=null; measureHover=measureMouse?measureHit(measureMouse[0],measureMouse[1]):null; showMeasureTip();
@@ -3717,6 +3751,7 @@ function measureEditPick(mx,my,final){
     :!h.member?`that wall is only seen by ${shownScan(h.first)}, the scan the other end is pinned to. The two ends must come from two different scans, so the measurement checks how the scans fit together.`:null;
   if(why){ if(final) appendStatus(`that end can't go there: ${why}`); return true; }
   m[measureEdit.end]=measureEndAt(h,mx,my);
+  if(final) sayRoomSide(m,[measureEdit.end]); else measureRoomSide(m,measureEdit.end);
   fillMeasureEnds(); notifyUI(true); requestDraw();
   return true;
 }
