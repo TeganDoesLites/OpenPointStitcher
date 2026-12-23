@@ -14,6 +14,7 @@ from helpers import (
     PROJECT_DIR,
     _canvas_rect,
     _goto,
+    _menu_item,
     _pick_run,
     _pose,
     _press_run,
@@ -105,13 +106,12 @@ def test_an_exclude_box_started_on_the_spin_handle_is_a_box_not_a_spin(page):
 
 @pytest.mark.timeout(180)
 def test_review_view_removes_points_by_box_lasso_and_brush_and_the_server_cuts_the_same(page, project_file):
-    """Edit > Review shows one scan alone; box, lasso and brush select; Delete removes; Undo and Redo; Save and reload
+    """Scan > Review shows one scan alone; box, lasso and brush select; Delete removes; Undo and Redo; Save and reload
     keep it; the server's full-resolution cut matches what the page hid. Restores the file."""
     _goto(page)
     scan_i = _select_scan_row(page, 0)
     page.locator('[data-view="plan"]').click()
-    page.locator('.menubtn[data-menu="menuEdit"]').click()
-    page.locator("#mReviewScan").click()
+    _menu_item(page, "mReviewScan")
     page.wait_for_function("() => getComputedStyle($('reviewBar')).display !== 'none'")
     shown = page.evaluate("() => S.filter(s => s.vis).map(s => s.i)")
     assert shown == [scan_i], f"review should show the one scan alone, shows {shown}"
@@ -197,8 +197,7 @@ def test_stairs_marked_in_review_survive_a_reload_and_re_processing_flags_the_sa
         scan_i = _select_scan_row(page, 0)
         name = page.evaluate("(i) => S[i].name", scan_i)
         page.locator('[data-view="plan"]').click()
-        page.locator('.menubtn[data-menu="menuEdit"]').click()
-        page.locator("#mReviewScan").click()
+        _menu_item(page, "mReviewScan")
         drawn = page.evaluate("() => glr.nPoints")
         rect = page.locator("#cv").bounding_box()
         cx0, cy0 = rect["x"] + rect["width"] / 2, rect["y"] + rect["height"] / 2
@@ -220,8 +219,7 @@ def test_stairs_marked_in_review_survive_a_reload_and_re_processing_flags_the_sa
         _save(page)
         _goto(page)
         assert page.evaluate("() => stairs.length") == 1, "the stairs mark did not survive a reload"
-        page.locator('.menubtn[data-menu="menuEdit"]').click()
-        page.locator("#mReviewScan").click()
+        _menu_item(page, "mReviewScan")
         page.locator("#rvReprocess").click()
         page.wait_for_function("() => /^re-processed:|^could not/.test($('rvInfo').textContent)", timeout=240_000)
         assert page.locator("#rvInfo").inner_text().startswith("re-processed:")
@@ -482,8 +480,7 @@ def test_labels_given_in_review_colour_the_points_list_on_their_tab_and_survive_
     _goto(page)
     scan_i = _select_scan_row(page, 0)
     page.locator('[data-view="plan"]').click()
-    page.locator('.menubtn[data-menu="menuEdit"]').click()
-    page.locator("#mReviewScan").click()
+    _menu_item(page, "mReviewScan")
     page.wait_for_function("() => getComputedStyle($('reviewBar')).display !== 'none'")
     page.locator("#rvLabelOpen").click()
     page.locator("#rvHideCeiling").click()

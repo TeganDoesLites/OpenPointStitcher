@@ -1750,7 +1750,7 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
             if not stage2_anchors:
                 anchor_stage = {"n_anchors": 0}
             else:
-                app.jobs.set_progress(job_id, "applying your links", f"0/{len(stage2_anchors)} anchor(s)")
+                app.jobs.set_progress(job_id, "applying your anchors", f"0/{len(stage2_anchors)} anchor(s)")
                 anchor_poses: dict[str, ScanPose] = {}
                 anchor_locked: dict[str, bool] = {}
                 for s in data["scans"]:
@@ -1769,7 +1769,7 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
                     max_shift_m=float(params.get("max_shift_m", LINKS_MAX_SHIFT_M)),
                     reference_scan=root_name,
                     progress_cb=lambda done, total: app.jobs.set_progress(
-                        job_id, "applying your links", f"{done}/{total} anchor(s)"
+                        job_id, "applying your anchors", f"{done}/{total} anchor(s)"
                     ),
                     should_cancel=lambda: app.jobs.is_cancel_requested(job_id),
                 )

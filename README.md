@@ -21,9 +21,10 @@ It was built for lighting designers who survey venues, but works for any room-sc
 
 - Browser-based workspace with plan, side and isometric views: drag, spin and lift scans into place
 - Automatic alignment from your placement, using walls, floors, ceilings, corners and shared surfaces
-- Links: mark regions two scans share and align from them
+- Anchors: box the same feature in two or more scans and align from them
 - Resizable panels: drag the edge of the scan list, the right panel or the links table, or click it and use the arrow keys
   (Shift for bigger steps). Double-click an edge for the usual size. Each project keeps its own sizes and which panels are shut
+- Menus by task: File, Edit, Scan, Measure, Run, Export and View, with each item's keyboard shortcut shown beside it
 - Wall finder and review tools: correct, label and measure walls; tag doorways and fixtures
   Furniture the point classifier recognises (a TV, a cabinet) is left out of the walls; a setting turns this off
 - Tape-measure check: enter distances measured on site and compare them with the model. Each scan's copy of a wall
@@ -70,7 +71,7 @@ flowchart TD
     C --> D["Starting poses per pair<br/>walls, gravity sweep, RANSAC;<br/>optional: corner keypoints,<br/>density grid, landmarks"]
     D --> E["Refine and judge<br/>ICP, surface agreement,<br/>tilt and overlap gates"]
     E --> F["Weighted placement<br/>every scan solved together;<br/>well-overlapping, crisp pairs count most;<br/>locked scans stay put;<br/>movement limits"]
-    F --> R["Check and fix (you)<br/>drag and spin, lock scans,<br/>links, landmarks, tape measurements,<br/>revert a scan to your placement"]
+    F --> R["Check and fix (you)<br/>drag and spin, lock scans,<br/>anchors, landmarks, tape measurements,<br/>revert a scan to your placement"]
     R -- "Run from my alignment<br/>(starts from your fixes)" --> D
     R -- "happy with it" --> G["Exports<br/>merged cloud, plan DXF,<br/>3D surfaces DXF, report"]
     B -.-> H["Detectors<br/>walls, floors, ceilings,<br/>openings, slice stack"]
@@ -84,7 +85,7 @@ and the export but never deleted from the scan, and exclude regions keep flawed 
 scanned as a thick band, out of alignment only.
 
 Alignment is a loop, not a one-shot. After a run, check the result in the workspace and fix anything it got wrong by
-hand: move or spin a scan, lock the ones you trust, add links between scans, name landmarks, or enter distances you
+hand: move or spin a scan, lock the ones you trust, draw anchors between scans, name landmarks, or enter distances you
 measured on site. **Run from my alignment** then starts again from your corrected layout and only refines near it,
 and a scan whose best answer is where you put it simply stays there. Repeat until you are happy, then export.
 
@@ -95,7 +96,7 @@ the movement limits, and a move that makes a good match with a neighbour worse i
 after the run a panel steps through each one, flipping the scan between where it stayed (A) and where the run
 wanted it (B). A slider, a 50/50 button and Best blend (which trusts thin, crisp surfaces over thick, fuzzy ones)
 put it anywhere in between, with each neighbour's fit shown live; when both sides are crisp and still disagree, the
-panel says one scan may be bent instead. Accept the pose shown or keep A (Edit > Review held-back moves brings it
+panel says one scan may be bent instead. Accept the pose shown or keep A (Run > Review held-back moves brings it
 back later).
 Dashed lines are the detectors that feed alignment and drawings.
 
@@ -156,7 +157,7 @@ None of these are tracked by git. Set `SCANS`, `PROJECTS` or `OUT` to use other 
 
 To take a scan out of a project, right-click it in the workspace and choose **Remove from project**. Nothing is
 deleted: its file moves from the project's `scans-raw/` folder to `removed-scans/`, next to a small `.json` note of
-everything the placement said about it (its position, links, exclusions, landmarks, measurements). The placement is
+everything the placement said about it (its position, anchors, exclusions, landmarks, measurements). The placement is
 saved as a version first, as with any save. File > Import scans lists removed scans with a **Put back** button that
 brings the file and all of that back. Removing the last scan closes the project and opens the import pane. Removing
 and putting back both wait until a running job has finished.

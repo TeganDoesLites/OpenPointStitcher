@@ -3,6 +3,11 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## 0.70.14 (2026-12-23)
+
+- Menus grouped by task (File, Edit, Scan, Measure, Run, Export, View), with icons and each item's keyboard shortcut
+  shown. The boxes you draw between scans are called anchors everywhere; the unused mouse snapping switch is gone.
+
 ## 0.70.13 (2026-12-23)
 
 - Plan view: soft colour pictures of the scans to trace over (from above, and one per wall face seen), placed by a

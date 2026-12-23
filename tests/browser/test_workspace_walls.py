@@ -6,7 +6,7 @@ import json
 import os
 import pytest
 
-from helpers import _save, PROJECT_DIR, _goto, _scan_point_screen_pos, _select_scan_row
+from helpers import _save, PROJECT_DIR, _goto, _menu_item, _scan_point_screen_pos, _select_scan_row
 
 
 def test_floor_and_ceiling_marks_drag_type_select_and_survive_a_reload(page, project_file):
@@ -16,8 +16,7 @@ def test_floor_and_ceiling_marks_drag_type_select_and_survive_a_reload(page, pro
     _goto(page)
     scan_i = _select_scan_row(page, 0)
     page.locator('[data-view="side"]').click()
-    page.locator('.menubtn[data-menu="menuEdit"]').click()
-    page.locator("#mReviewScan").click()
+    _menu_item(page, "mReviewScan")
     page.wait_for_function("() => getComputedStyle($('reviewBar')).display !== 'none'")
     planes = page.evaluate("(i) => markPlanes(S[i]).map(p => [p.key, p.h, p.tag])", scan_i)
     assert [p[0] for p in planes] == ["floor_h_m", "ceiling_h_m"], f"expected a floor and a ceiling plane: {planes}"
@@ -92,8 +91,7 @@ def test_walls_move_delete_and_add_in_review_and_the_server_applies_the_same(pag
     _goto(page)
     scan_i = _select_scan_row(page, 0)
     page.locator('[data-view="plan"]').click()
-    page.locator('.menubtn[data-menu="menuEdit"]').click()
-    page.locator("#mReviewScan").click()
+    _menu_item(page, "mReviewScan")
     page.locator('#reviewBar [data-rvtool="walls"]').click()
     n0 = page.evaluate("(i) => effectiveWalls(S[i]).length", scan_i)
     assert n0 >= 2, f"need two detected walls, the scan has {n0}"
@@ -232,12 +230,11 @@ def test_walls_move_delete_and_add_in_review_and_the_server_applies_the_same(pag
 
 
 @pytest.mark.timeout(320)
-def test_wall_thickness_report_from_the_file_menu(page):
-    """File > Check wall thickness (inches): a plain summary and a line per wall naming the scans and how far each is
+def test_wall_thickness_report_from_the_measure_menu(page):
+    """Measure > Check wall thickness (inches): a plain summary and a line per wall naming the scans and how far each is
     off, in inches."""
     _goto(page)
-    page.locator('.menubtn[data-menu="menuFile"]').click()
-    page.locator("#mWallReport").click()
+    _menu_item(page, "mWallReport")
     page.wait_for_function(
         "() => /WALL THICKNESS|no wall was found|WALL CHECK FAILED/.test($('out').value)", timeout=280_000
     )
