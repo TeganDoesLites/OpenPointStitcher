@@ -119,6 +119,46 @@ def test_plan_clutter_layers_setting_is_on_by_default_saves_and_has_help(page):
     print("    on by default, unticking was saved, put back on")
 
 
+@pytest.mark.timeout(120)
+def test_colour_picture_settings_have_defaults_hover_text_help_and_save(page):
+    """Settings > Exporting > Colour pictures to trace over: on by default with 100 pixels a metre, 2 cm blur, a 2 m
+    clip and see-through gaps; each control has hover text and a Help entry, changes are saved, and all are put back."""
+    _goto(page)
+    _open_settings(page, "Exporting")
+    defaults = {"underlayRes": "100", "underlayBlur": "2", "underlayClip": "2"}
+    for el, value in defaults.items():
+        assert page.locator(f"#{el}").input_value() == value, el
+        assert page.locator(f"#{el}").get_attribute("title"), f"{el} has no hover text"
+    for el in ("cbUnderlays", "cbUnderlayClear"):
+        box = page.locator(f"#{el}")
+        assert box.is_checked(), f"{el} should be on by default"
+        assert box.locator("xpath=ancestor-or-self::*[@title][1]").get_attribute("title"), f"{el} has no hover text"
+    try:
+        page.select_option("#underlayRes", "200")
+        page.select_option("#underlayBlur", "4")
+        page.select_option("#underlayClip", "2.5")
+        page.locator("#cbUnderlayClear").set_checked(False)
+        page.locator("#cbUnderlays").set_checked(False)
+        want = dict(underlay_px_per_m=200, underlay_blur_cm=4, underlay_clip_m=2.5, underlay_transparent=False)
+        got = _saved_settings(page, underlays=False, **want)
+        assert got.get("underlays") is False and all(got.get(k) == v for k, v in want.items()), got
+    finally:
+        page.select_option("#underlayRes", "100")
+        page.select_option("#underlayBlur", "2")
+        page.select_option("#underlayClip", "2")
+        page.locator("#cbUnderlayClear").set_checked(True)
+        page.locator("#cbUnderlays").set_checked(True)
+        back = _saved_settings(page, underlays=True, underlay_px_per_m=100, underlay_transparent=True)
+        assert back.get("underlays") is True and back.get("underlay_px_per_m") == 100, back
+    page.locator('[data-setting="cbUnderlays"] .mc-help-link').click()
+    entry = page.locator("#help-cbUnderlays")
+    assert entry.is_visible() and "not a measurement source" in entry.inner_text()
+    for anchor in ("underlayRes", "underlayBlur", "underlayClip", "underlayClear"):
+        assert page.locator(f"#help-{anchor}").count() == 1, f"Help has no entry for {anchor!r}"
+    page.keyboard.press("Escape")
+    print("    defaults 100 px/m, 2 cm, 2 m, on, see-through; changes saved; put back; hover text and Help entries")
+
+
 @pytest.mark.timeout(180)
 @pytest.mark.run_late(2)
 def test_hold_site_measurements_is_on_by_default_has_help_and_reaches_the_run(page):

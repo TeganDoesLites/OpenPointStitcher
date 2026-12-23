@@ -79,6 +79,31 @@ export const SETTINGS_HELP = [
   html: "The plan view (DXF) sorts what the scans saw into layers you can switch on and off in Vectorworks or AutoCAD. <b>WALLS</b> holds the floor, the ceiling and walls that run floor to ceiling. Everything else goes on <b>CLUTTER_LOW</b> (under 1 m), <b>CLUTTER_MID</b> (1 to 2 m) and <b>CLUTTER_HIGH</b> (over 2 m), so turning the clutter layers off leaves a plan to trace. The tool cannot name objects, so the split is a guess from shape and height: a full-height wardrobe counts as wall, and a patch of wall seen from only one scan may land on a clutter layer. Floor and ceiling pieces are drawn on <b>FLOORS</b> and <b>CEILINGS</b> layers, each labelled with its height. Your site measurements are drawn on a <b>MEASUREMENTS</b> layer, and <b>NOTES</b> carries a 1 m scale bar and the list of scans, whichever way this is set. Untick it to get one PLAN_CUT layer with everything in the cut. Nothing is taken out of the scans or the point export.",
  },
  {
+  anchor: "cbUnderlays",
+  heading: "Colour pictures of the scans with the plan view",
+  html: "With this on, the plan export also writes soft colour pictures of the scans to trace over, next to the plan DXF in the project's exports folder. Points are spread into each other like a blurry photograph, so colour, doors, windows and furniture are easy to see. They are blurry on purpose: they are a reference to draw from, not a measurement source. Draw from the DXF lines and your site measurements. <b>From above</b>: <i>plan_view-..._underlay_floor.png</i> shows the floor and what stands on it, and <i>..._underlay_all.png</i> shows everything up to the height you choose. Each comes with a world file (<i>.pgw</i>, same name) that places it in metres on the plan; Vectorworks reads one when you import the picture with <b>File &gt; Import &gt; Import Image File</b> (its help lists georeferenced import for its Design Suite products). Either way, the plan DXF has an <b>UNDERLAY</b> layer with a frame the pictures fill exactly, corner to corner, so you can snap an imported picture onto it. <b>Walls</b>: one picture per wall face the scans saw, in the <i>..._walls</i> folder, never one made up for a side nobody scanned. <i>..._walls.obj</i> holds each as a flat picture in its place in 3D (metres, height up) and <i>..._walls.json</i> lists each picture's corners. Patches with no points are see-through unless you turn that off.",
+ },
+ {
+  anchor: "underlayRes",
+  heading: "Picture detail",
+  html: "Pixels per metre in the colour pictures. 100 (the default) makes one pixel 1 cm. Double it and the files are four times bigger. A very large venue gets a coarser pixel on its own so the picture stays a manageable size; the world file and the UNDERLAY frame always match the size actually used.",
+ },
+ {
+  anchor: "underlayBlur",
+  heading: "Blur",
+  html: "How far each point is spread into its neighbours in the colour pictures. Where the scan's points are far apart (far from where you stood, or at a glancing angle) the tool spreads them further on its own, up to eight times this, so the gaps between them close up. A patch with no points at all stays open.",
+ },
+ {
+  anchor: "underlayClip",
+  heading: "Leave out everything higher than",
+  html: "Only for the colour picture from above that shows everything. Points higher than this above each scan's floor are left out, so the ceiling does not cover the room. Where things stack, the highest point below this height shows most, the way you would see it looking down.",
+ },
+ {
+  anchor: "underlayClear",
+  heading: "Leave unscanned patches see-through",
+  html: "On (the default): where the scans have no points, the colour pictures are see-through, so a gap reads as a gap. Off: those patches are white, for a program that does not show see-through pictures.",
+ },
+ {
   anchor: "cbHoldMeasurements",
   heading: "Hold site measurements after a run",
   html: "When you have entered distances measured on site (Measurements tab), an automatic run now finishes by settling the new layout to them, the same as pressing <b>settle to measurements</b>, so a run cannot undo a layout that reads true. It only turns and slides scans in plan, never slides a scan more than 25 cm, and leaves the run's own answer alone if the measurements do not come closer. The run's report lists each measurement before and after. Does nothing for a project with no measurements. Untick it to keep the run's answer as it is.",

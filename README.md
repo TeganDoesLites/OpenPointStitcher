@@ -51,6 +51,11 @@ It was built for lighting designers who survey venues, but works for any room-sc
   - plan view as DXF, in metres, ready to draw a plot over; floors, ceilings and walls on a WALLS layer, furniture and
     clutter on CLUTTER_LOW, CLUTTER_MID and CLUTTER_HIGH layers you can switch off (Settings > Exporting); your site
     measurements as MEASUREMENTS lines, the floor and ceiling pieces (each labelled with its height) on FLOORS and CEILINGS, and a 1 m scale bar with a list of the scans on NOTES
+  - soft colour pictures of the scans to trace over, written with the plan view (Settings > Exporting): two from
+    above and one per wall face the scans saw, blurry on purpose so doors, windows and furniture read at a glance.
+    Each plan picture has a world file (`.pgw`) placing it in metres, and the DXF's UNDERLAY layer has the frame it
+    fills; the wall pictures also come as a 3D `.obj` with each picture in place and a `.json` of corners. A picture
+    is reference, not a measurement source
   - 3D surfaces as DXF: floors, ceilings (flat, dropped and sloped) and walls as real planes
   - a full report of every alignment, with quality numbers for each pair of scans
 - Optional NVIDIA GPU acceleration, with the CPU always confirming the final answer

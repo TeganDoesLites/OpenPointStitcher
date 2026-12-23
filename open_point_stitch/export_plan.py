@@ -4,6 +4,7 @@ written as a DXF to draw over. Units are metres."""
 from __future__ import annotations
 
 import logging
+import os
 from concurrent.futures import CancelledError
 from dataclasses import dataclass, field
 from types import SimpleNamespace
@@ -14,7 +15,8 @@ import numpy as np
 
 from .exclusions import filter_scan
 from .lib.dxf import DxfWriter
-from .lib.files import write_drawing
+from .lib.files import write_bytes_atomic, write_drawing, write_json_atomic, write_text_atomic
+from .lib.splat import SplatGrid, png_rgba
 from .find_edges import normals_and_spread
 from .ml.clutter import CEILING_BAND_M, FLOOR_BAND_M, UPRIGHT_NZ, WALL_CELL_M, WALL_MIN_SPAN_M, WALL_REACH_M
 from .point_labels import ceiling_height
@@ -55,6 +57,7 @@ class PlanCut:
     clutter: dict[str, list[np.ndarray]] = field(default_factory=dict)  # layer name -> closed outlines
     tapes: list[tuple[float, float, float, float, str]] = field(default_factory=list)  # x1, y1, x2, y2, label
     flats: list[tuple[str, np.ndarray, str]] = field(default_factory=list)  # FLOORS or CEILINGS, outline (n, 2), label
+    underlay: tuple | None = None  # (x0, y0, x1, y1, file names): where the colour pictures go, on UNDERLAY
 
 
 def default_band(placements: dict[str, Placement]) -> tuple[float, float]:
@@ -234,6 +237,209 @@ def footprints_from_payloads(payloads: dict[str, dict], placements: dict[str, Pl
     return out
 
 
+# --- soft colour pictures to trace over (underlays) ------------------------------------------------------------
+UNDERLAY_FLOOR_BAND_M = (-0.10, 0.50)  # m above each scan's floor: the floor and what stands on it
+UNDERLAY_SOFT_TOP_M = 0.15  # all-heights picture: a point this much lower counts e times less, so tops show
+WALL_BAND_M = 0.06  # points this close to a wall's plane are drawn on its picture
+WALL_NUDGE_M = 0.005  # each face's quad sits this far out on its own side, so two faces of a wall never touch
+MIN_FACE_POINTS = 500
+SAME_FACE_M, SAME_FACE_DEG = 0.15, 3.0  # two faces this close and this parallel, seen one way, are one
+
+
+@dataclass
+class UnderlaySettings:
+    px_per_m: float = 100.0
+    blur_m: float = 0.02
+    clip_m: float = 2.0  # all-heights picture: points higher than this above the floor are left out
+    transparent: bool = True
+
+
+@dataclass
+class WallFace:
+    """One side of a wall, as seen from that side: u runs to the viewer's right, v is height."""
+
+    wall: object  # export_3d.Surface
+    side: int  # +1 or -1: which way along wall.normal the viewer stands
+    right: np.ndarray
+    grid: object  # lib.splat.SplatGrid
+    points: int = 0
+    scans: set = field(default_factory=set)
+
+
+def point_colours(scan: Scan) -> np.ndarray:
+    """Each point's colour in 0..1; grey from intensity where the scan has no colour, mid grey with neither."""
+    if scan.colors is not None:
+        return np.asarray(scan.colors, np.float32)
+    if scan.intensity is not None and np.ptp(scan.intensity) > 0:
+        i = scan.intensity.astype(np.float32)
+        g = (i - i.min()) / np.ptp(i)
+        return np.repeat(g[:, None], 3, axis=1)
+    return np.full((scan.n_points, 3), 0.5, np.float32)
+
+
+def _scan_xy_box(scan: Scan, placement: Placement) -> np.ndarray:
+    """The plan corners of the scan's bounding box, placed: a cheap outer bound for sizing the picture."""
+    lo, hi = scan.bounds()
+    corners = np.array([[x, y, z] for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])])
+    m = placement.matrix()
+    return (corners @ m[:3, :3].T + m[:3, 3])[:, :2]
+
+
+def underlays(
+    scans: list[Scan],
+    placements: dict[str, Placement],
+    exclusions: list[Exclusion],
+    walls: list,
+    settings: UnderlaySettings,
+    crop: tuple | None = None,
+    progress_cb=None,
+    should_cancel: Callable[[], bool] | None = None,
+) -> tuple[dict, list[WallFace]]:
+    """Two plan pictures ({"floor": grid, "all": grid}, the same pixel grid) and one picture per wall face that has
+    points, from every point of every placed scan. Each wall gets one face, seen from the side most of its points' scans
+    started on (a scan's origin is where it stood)."""
+    placed = [s for s in scans if s.name in placements]
+    if not placed:
+        return {}, []
+    box = np.concatenate([_scan_xy_box(s, placements[s.name]) for s in placed])
+    lo, hi = box.min(axis=0), box.max(axis=0)
+    if crop is not None:
+        lo, hi = np.maximum(lo, [crop[0], crop[2]]), np.minimum(hi, [crop[1], crop[3]])
+    plan = {key: SplatGrid(tuple(lo), tuple(hi), settings.px_per_m) for key in ("floor", "all")}
+    up = np.array([0.0, 0.0, 1.0])
+    faces = []
+    for wall in walls:  # built seen from +normal; flipped at the end if the scans stood behind
+        right = np.cross(-np.asarray(wall.normal, float), up)
+        right /= np.linalg.norm(right)
+        quad = wall.outlines[0]
+        u, z = quad @ right, quad[:, 2]
+        faces.append(WallFace(wall, 1, right, SplatGrid((u.min(), z.min()), (u.max(), z.max()), settings.px_per_m)))
+    votes = np.zeros(len(faces))
+    for i, scan in enumerate(placed):
+        if should_cancel and should_cancel():
+            raise CancelledError(f"cancelled after drawing {i}/{len(placed)} scan(s)")
+        if progress_cb:
+            progress_cb("colour pictures", f"{i + 1}/{len(placed)}: {scan.name}")
+        s = filter_scan(scan, exclusions) if exclusions else scan
+        m = placements[scan.name].matrix()
+        world = s.points @ m[:3, :3].T + m[:3, 3]
+        height = world[:, 2] - np.percentile(world[:, 2], 0.5)
+        rgb = point_colours(s)
+        band = (height >= UNDERLAY_FLOOR_BAND_M[0]) & (height <= UNDERLAY_FLOOR_BAND_M[1])
+        plan["floor"].add(world[band, :2], rgb[band])
+        below = (height >= UNDERLAY_FLOOR_BAND_M[0]) & (height <= settings.clip_m)
+        weight = np.exp((height[below] - settings.clip_m) / UNDERLAY_SOFT_TOP_M)
+        plan["all"].add(world[below, :2], rgb[below], weight)
+        stood = m[:2, 3]  # where the scan's own origin lands: where it stood
+        for k, face in enumerate(faces):
+            n = np.asarray(face.wall.normal, float)
+            near = np.abs(world @ n - face.wall.offset) <= WALL_BAND_M
+            if near.sum() < MIN_FACE_POINTS:
+                continue
+            got = face.grid.add(np.column_stack([world[near] @ face.right, world[near, 2]]), rgb[near])
+            if got:
+                face.points += got
+                face.scans.add(scan.name)
+                votes[k] += got * (1 if float(stood @ n[:2]) >= face.wall.offset else -1)
+        del world, height, rgb
+    for face, vote in zip(faces, votes, strict=True):
+        if vote < 0:
+            face.side, face.right = -1, -face.right
+            face.grid.mirror()
+    return plan, distinct_faces([f for f in faces if f.points >= MIN_FACE_POINTS])
+
+
+def distinct_faces(faces: list[WallFace]) -> list[WallFace]:
+    """One picture per face: a face seen from the same side as a better-covered one, on nearly its plane (scans' copies
+    of a wall can sit a few centimetres apart) and overlapping at least half its length, is dropped."""
+    kept = []
+    order = {id(f): i for i, f in enumerate(faces)}
+    for face in sorted(faces, key=lambda f: -f.points):
+        n = face.side * np.asarray(
+            face.wall.normal, float
+        )  # toward the viewer: walls' own normals may point either way
+        u0, _, u1, _ = face.grid.extent
+        for other in kept:
+            m = other.side * np.asarray(other.wall.normal, float)
+            if float(n @ m) < np.cos(np.radians(SAME_FACE_DEG)):
+                continue
+            if abs(float(face.wall.outlines[0].mean(axis=0) @ m) - other.side * other.wall.offset) > SAME_FACE_M:
+                continue
+            o0, _, o1, _ = other.grid.extent  # both measured along the same right-hand direction
+            if min(u1, o1) - max(u0, o0) >= 0.5 * min(u1 - u0, o1 - o0):
+                break
+        else:
+            kept.append(face)
+    return sorted(kept, key=lambda f: order[id(f)])
+
+
+def _face_corners(face: WallFace) -> np.ndarray:
+    """The face picture's four corners in the venue, bottom-left, bottom-right, top-right, top-left as seen."""
+    u0, v0, u1, v1 = face.grid.extent
+    n = np.asarray(face.wall.normal, float)
+    base = n * (face.wall.offset + face.side * WALL_NUDGE_M)
+    return np.array(
+        [base + face.right * u + np.array([0.0, 0.0, v]) for u, v in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))]
+    )
+
+
+def write_underlays(
+    plan: dict, faces: list[WallFace], folder: str, stem: str, settings: UnderlaySettings
+) -> tuple[dict, tuple | None]:
+    """Plan pictures as <stem>_underlay_<key>.png, each with a world file (.pgw) placing it in metres; wall pictures in
+    <stem>_walls/, plus <stem>_walls.obj/.mtl (one picture-mapped quad per face) and <stem>_walls.json (corners).
+    Returns (what was written, the plan frame for the DXF's UNDERLAY layer, or None)."""
+    info: dict = {"plan_underlays": [], "wall_underlays": 0}
+    frame = None
+    names = []
+    for key, grid in plan.items():
+        if not grid.count.any():
+            continue
+        name = f"{stem}_underlay_{key}.png"
+        write_bytes_atomic(os.path.join(folder, name), png_rgba(grid.image(settings.blur_m, settings.transparent)))
+        write_text_atomic(os.path.join(folder, name[:-4] + ".pgw"), grid.world_file())
+        names.append(name)
+        info["plan_underlays"].append(os.path.join(folder, name))
+        info["underlay_px_m"] = round(grid.px, 5)
+        info["underlay_size_px"] = [grid.w, grid.h]
+        frame = (*grid.extent, names)
+    if not faces:
+        return info, frame
+    sub = f"{stem}_walls"
+    os.makedirs(os.path.join(folder, sub), exist_ok=True)
+    obj = [f"mtllib {sub}.mtl"]
+    mtl, rows = [], []
+    for k, face in enumerate(faces, start=1):
+        img = f"{sub}/face_{k:02d}.png"
+        write_bytes_atomic(os.path.join(folder, img), png_rgba(face.grid.image(settings.blur_m, settings.transparent)))
+        corners = _face_corners(face)
+        mtl += [f"newmtl face_{k:02d}", "Kd 1 1 1", f"map_Kd {img}", ""]
+        obj += [f"o face_{k:02d}", f"usemtl face_{k:02d}"]
+        obj += [f"v {x:.4f} {y:.4f} {z:.4f}" for x, y, z in corners]
+        obj += ["vt 0 0", "vt 1 0", "vt 1 1", "vt 0 1"]
+        b = 4 * (k - 1)
+        obj.append(f"f {b + 1}/{b + 1} {b + 2}/{b + 2} {b + 3}/{b + 3} {b + 4}/{b + 4}")
+        rows.append(
+            {
+                "image": img,
+                "wall": face.wall.label,
+                "seen_from": [round(float(v), 4) for v in face.side * np.asarray(face.wall.normal, float)],
+                "corners_bl_br_tr_tl": np.round(corners, 4).tolist(),
+                "pixel_m": round(face.grid.px, 5),
+                "size_px": [face.grid.w, face.grid.h],
+                "points": face.points,
+                "scans": sorted(face.scans),
+            }
+        )
+    write_text_atomic(os.path.join(folder, f"{sub}.obj"), "\n".join(obj) + "\n")
+    write_text_atomic(os.path.join(folder, f"{sub}.mtl"), "\n".join(mtl))
+    note = "metres, z up; each picture is seen from the side seen_from points to; corners as seen from there"
+    write_json_atomic(os.path.join(folder, f"{sub}.json"), {"units": note, "faces": rows}, indent=1)
+    info["wall_underlays"] = len(faces)
+    info["walls_obj"] = os.path.join(folder, f"{sub}.obj")
+    return info, frame
+
+
 # --- the DXF file itself -------------------------------------------------------------------------------
 LAYERS = (
     ("PLAN_CUT", 7),
@@ -248,6 +454,7 @@ LAYERS = (
     ("SCAN_NAMES", 3),
     ("LANDMARKS", 3),
     ("NOTES", 2),
+    ("UNDERLAY", 8),
     ("INFO", 2),
 )
 
@@ -259,6 +466,8 @@ def dxf_text(cut: PlanCut, note: str = "") -> str:
     if cut.tapes:
         used.add("MEASUREMENTS")
     used |= {layer for layer, _, _ in cut.flats}
+    if cut.underlay:
+        used.add("UNDERLAY")
     dxf = DxfWriter([layer for layer in LAYERS if layer[0] in used])
     polyline = dxf.polyline
 
@@ -284,6 +493,10 @@ def dxf_text(cut: PlanCut, note: str = "") -> str:
     for x1, y1, x2, y2, label in cut.tapes:  # each site measurement, drawn between the two walls it was taken across
         polyline(np.array([[x1, y1], [x2, y2]]), "MEASUREMENTS", False)
         text((x1 + x2) / 2, (y1 + y2) / 2, 0.15, label, "MEASUREMENTS")
+    if cut.underlay:  # the colour pictures' outer edge, to snap an imported picture's corners to
+        ux0, uy0, ux1, uy1, files = cut.underlay
+        polyline(np.array([[ux0, uy0], [ux1, uy0], [ux1, uy1], [ux0, uy1]]), "UNDERLAY", True)
+        text(ux0, uy1 + 0.1, 0.15, f"Colour pictures {', '.join(files)} fill this frame exactly", "UNDERLAY")
     x0, y0, _, _ = cut.bounds
     bar_y = y0 - 1.6  # a 1 m scale bar with end ticks, so the drawing's scale can be checked after import
     polyline(np.array([[x0, bar_y], [x0 + 1.0, bar_y]]), "NOTES", False)

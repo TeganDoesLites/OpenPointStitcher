@@ -121,6 +121,26 @@ export default function SettingsModal({ opened, onClose, onHelp }) {
               helpAnchor="cbPlanClutterLayers" onHelp={onHelp}
               title="On: the plan view draws floors, ceilings and full-height walls on a WALLS layer, and everything else (furniture, appliances, boxes) on CLUTTER_LOW, CLUTTER_MID and CLUTTER_HIGH layers by height, so you can switch them off in your drawing program. The split is a guess from shape and height, not a recognised object. Off: one PLAN_CUT layer with everything in the cut. Nothing is removed from the scans or the point export." />
           </Pad>
+          <Heading>Colour pictures to trace over</Heading>
+          <Pad>
+            <Tg id="cbUnderlays" defaultChecked label="Colour pictures of the scans with the plan view"
+              helpAnchor="cbUnderlays" onHelp={onHelp}
+              title="On: the plan export also writes soft colour pictures of the scans, seen from above and of each wall face, sized to drop exactly under the drawing, so you can see doors, windows and furniture while you draw. They are blurry on purpose: a reference to trace, not something to measure from." />
+            <Choice id="underlayRes" mt={8} label="Picture detail" onHelp={onHelp} defaultValue="100"
+              title="How many pixels each metre gets. 100 means one pixel is 1 cm. More detail makes bigger files and a longer export."
+              options={[["50", "50 per metre (2 cm a pixel)"], ["100", "100 per metre (1 cm, default)"],
+                ["200", "200 per metre (5 mm)"]]} />
+            <Choice id="underlayBlur" mt={8} label="Blur" onHelp={onHelp} defaultValue="2"
+              title="How far each point is spread into its neighbours. Where points are sparse the tool spreads them further on its own, so small gaps close up."
+              options={[["1", "1 cm (sharper)"], ["2", "2 cm (default)"], ["4", "4 cm"], ["8", "8 cm (softest)"]]} />
+            <Choice id="underlayClip" mt={8} label="Leave out everything higher than" onHelp={onHelp} defaultValue="2"
+              title="For the picture from above: points higher than this above the floor are left out, so the ceiling does not hide the room. The second picture from above, the floor picture, only ever shows the floor and what stands on it."
+              options={[["1.5", "1.5 m above the floor"], ["2", "2 m (default)"], ["2.5", "2.5 m"], ["3", "3 m"],
+                ["99", "Nothing (keep the ceiling)"]]} />
+            <Tg id="cbUnderlayClear" mt={10} defaultChecked label="Leave unscanned patches see-through"
+              helpAnchor="underlayClear" onHelp={onHelp}
+              title="On: where the scans have no points the picture is see-through, so your drawing shows through it. Off: those patches are white." />
+          </Pad>
         </Tabs.Panel>
 
         <Tabs.Panel value="versions" p={0}>

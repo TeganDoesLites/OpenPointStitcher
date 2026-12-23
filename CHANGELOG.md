@@ -3,6 +3,11 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## 0.70.13 (2026-12-23)
+
+- Plan view: soft colour pictures of the scans to trace over (from above, and one per wall face seen), placed by a
+  world file and an UNDERLAY frame in the DXF, with the wall pictures as a 3D OBJ. Settings > Exporting.
+
 ## 0.70.12 (2026-12-23)
 
 - Fix a measurement: edit a saved measurement's ends (drag a handle, click a wall, or pick the scan from a list) or its

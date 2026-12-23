@@ -71,7 +71,15 @@ from open_point_stitch.lib.poses import (
     yaw_of,
     yaw_transform,
 )
-from open_point_stitch.export_plan import default_band, footprints_from_payloads, plan_cut, write_plan
+from open_point_stitch.export_plan import (
+    UnderlaySettings,
+    default_band,
+    footprints_from_payloads,
+    plan_cut,
+    underlays,
+    write_plan,
+    write_underlays,
+)
 from open_point_stitch.wall_checks import measure_walls, summarise as summarise_walls
 from open_point_stitch.exclusions import filter_scans, for_export, payload_without_excluded
 from open_point_stitch.align_points import seed_key
@@ -1993,6 +2001,32 @@ def _clutter_layers_in_plan(out_dir: str) -> bool:
     return bool((_read_placement(out_dir) or {}).get("settings", {}).get("plan_clutter_layers", True))
 
 
+def _underlay_settings(out_dir: str) -> UnderlaySettings | None:
+    """The project's colour-picture settings for the plan export (on by default), or None when turned off."""
+    s = (_read_placement(out_dir) or {}).get("settings", {})
+    if not s.get("underlays", True):
+        return None
+    return UnderlaySettings(
+        px_per_m=min(max(float(s.get("underlay_px_per_m", 100)), 10.0), 400.0),
+        blur_m=min(max(float(s.get("underlay_blur_cm", 2)), 0.0), 20.0) / 100,
+        clip_m=float(s.get("underlay_clip_m", 2.0)),
+        transparent=bool(s.get("underlay_transparent", True)),
+    )
+
+
+def _walls_for_underlays(out_dir: str, loaded, payloads: dict) -> list:
+    """Every wall the workspace has (hand edits included), placed and joined across scans as the 3D export does."""
+    with open(_placement_path(out_dir)) as fh:
+        data = json.load(fh)
+    walls = wall_checks.with_wall_edits(payloads, wall_checks.edits_by_scan(data))
+    per_scan = {
+        n: export_3d.scan_surfaces(n, [], walls[n].get("walls", []), p)
+        for n, p in loaded.placements.items()
+        if n in walls
+    }
+    return [s for s in export_3d.venue_surfaces(per_scan) if s.kind == "wall"]
+
+
 def _flats_for_drawing(app: App, loaded, payloads: dict, job_id: str) -> list:
     """Each floor and ceiling piece the scans agree on, as (layer, plan outline, label with its height). Empty when
     they cannot be found: a plan is never held up by this."""
@@ -2149,8 +2183,31 @@ def _run_export_plan(app: App, job_id: str, params: dict) -> None:
     app.jobs.set_progress(job_id, "finding floors and ceilings", "")
     cut.flats = _flats_for_drawing(app, loaded, payloads, job_id)
     stem = os.path.basename(_export_path(app.out_dir, "plan_view", "dxf"))[: -len(".dxf")]
+    pictures = _underlay_settings(app.out_dir)
+    if pictures is not None:
+        started = time.monotonic()
+        try:
+            with _thread_cap(params):
+                plan_pics, faces = underlays(
+                    scans,
+                    loaded.placements,
+                    for_export(loaded.exclusions, _export_keeps_excluded(app.out_dir)),
+                    _walls_for_underlays(app.out_dir, loaded, payloads),
+                    pictures,
+                    crop,
+                    progress_cb=lambda phase, detail: app.jobs.set_progress(job_id, phase, detail),
+                    should_cancel=lambda: app.jobs.is_cancel_requested(job_id),
+                )
+        except concurrent.futures.CancelledError as exc:
+            _finish_cancelled(app, job_id, "plan export", exc)
+            return
     app.jobs.commit(job_id)  # writing results from here; Cancel waits
-    info = write_plan(cut, project_mod.exports_dir(app.out_dir), note="cropped" if crop else "", stem=stem)
+    folder = project_mod.exports_dir(app.out_dir)
+    extra = {}
+    if pictures is not None:
+        extra, cut.underlay = write_underlays(plan_pics, faces, folder, stem, pictures)
+        extra["underlay_seconds"] = round(time.monotonic() - started, 1)
+    info = {**write_plan(cut, folder, note="cropped" if crop else "", stem=stem), **extra}
     _note_latest_export(app.out_dir, plan_view_dxf=info["dxf_path"], plan_view_png=info["png_path"])
     app.jobs.finish(job_id, info)
 
