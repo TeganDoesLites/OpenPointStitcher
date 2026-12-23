@@ -31,6 +31,9 @@ It was built for lighting designers who survey venues, but works for any room-sc
   A measurement's two ends must be walls of two different scans, since it checks how the scans were put together;
   the pinned scan shows beside the mouse and Tab steps to another scan's copy. The reading is taken on the two copies
   that were clicked, and the row says so when the copies of a joined wall disagree by more than 5 cm
+- Hold site measurements (Settings > Aligning, on by default): an automatic run ends by settling its layout to your
+  tape measurements, so a run cannot undo a layout that reads true; it never slides a scan more than 25 cm, and the run's
+  report lists each measurement before and after
 - Settle to measurements: nudge scans (turn and x, y) until the tape measurements read true, keeping each wall's
   copies together. Which copies belong to which wall is fixed when it starts. A copy that disagrees with the other
   scans' copies by more than 5 cm is ignored and named, and each measurement is listed before and after. One undo step

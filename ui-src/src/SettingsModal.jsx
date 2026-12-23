@@ -75,6 +75,9 @@ export default function SettingsModal({ opened, onClose, onHelp }) {
             <Tg id="cbHeightSettle" mt={10} defaultChecked label="Settle heights on shared floors and ceilings"
               helpAnchor="cbHeightSettle" onHelp={onHelp}
               title="Last step of every run: nudges each scan the run moved up or down so floors and ceilings it shares with overlapping scans meet. Heights only; locked scans never move." />
+            <Tg id="cbHoldMeasurements" mt={10} defaultChecked label="Hold site measurements after a run"
+              helpAnchor="cbHoldMeasurements" onHelp={onHelp}
+              title="After an automatic run, settles the new layout to the distances you measured on site (the same as the Measurements tab's settle), so a run cannot undo a layout that reads true. Never slides a scan more than 25 cm, and leaves the run's own answer alone if the measurements do not come closer. Does nothing when the project has no measurements." />
             <Tg id="cbSettlePieces" indent label="... using only the floors and ceilings it found"
               helpAnchor="cbSettlePieces" onHelp={onHelp}
               title="Off by default. When on, a scan you have not marked by hand settles only on the floor and ceiling pieces the tool found in it (several floor levels and sloped ceilings included), so a table, counter or row of seats never counts as a floor. Floors and ceilings you marked by hand still come first." />

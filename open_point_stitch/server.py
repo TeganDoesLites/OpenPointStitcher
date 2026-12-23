@@ -13,6 +13,7 @@ import functools
 import dataclasses
 import datetime
 import json
+import math
 import logging
 import multiprocessing
 import os
@@ -988,6 +989,35 @@ def _measurement_accuracy_entry(out_dir: str) -> dict:
         return {}
 
 
+def _hold_site_measurements(out_dir: str, enabled: bool) -> dict | None:
+    """After a run, settle the new layout to the project's site measurements (the Measurements tab's settle), so a run
+    cannot undo a layout that reads true. Returns what it did, or None when it is off or there is nothing to hold."""
+    if not enabled:
+        return None
+    try:
+        layout, _ = project_layout(out_dir)
+        got = measurement_accuracy.hold(layout)
+        if got is None:
+            return None
+        if got["poses"]:
+
+            def _apply(fresh: dict) -> None:
+                for s in fresh.get("scans", []):
+                    pose = got["poses"].get(s["name"])
+                    if pose:
+                        s["x_m"], s["y_m"], s["yaw_deg"] = (
+                            round(pose[0], 6),
+                            round(pose[1], 6),
+                            math.degrees(pose[2]) % 360,
+                        )
+
+            _write_placement_merged(out_dir, _apply)
+        return {k: v for k, v in got.items() if k != "poses"}
+    except Exception:  # noqa: BLE001
+        log.exception("holding the site measurements after a run failed (the run's own answer stands)")
+        return None
+
+
 def _freeze_wall_edits(out_dir: str, saved: dict, paths: dict, cache_dir: str) -> dict:
     """Freeze hand wall edits made on an older wall finder's walls (wall_checks.frozen) before the preview is rebuilt,
     so the user's walls come back exactly. Returns the placement as written, or saved unchanged."""
@@ -1908,10 +1938,15 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
         marks.append(("bent-scan check", time.time()))
         app.jobs.commit(job_id)  # writing results from here; Cancel waits
         _write_placement_merged(app.out_dir, _apply)
+        measurement_hold = _hold_site_measurements(
+            app.out_dir,
+            bool(params.get("hold_measurements", (data.get("settings") or {}).get("hold_measurements", True))),
+        )
 
         result = {
             "pairs": [r.as_row() for r in results],
             "poses": pose_rows,
+            "measurement_hold": measurement_hold,  # None when off or the project has no usable measurement
             "n_odometry_edges": global_result.n_odometry_edges,
             "n_loop_edges": global_result.n_loop_edges,
             "connected": global_result.connected,

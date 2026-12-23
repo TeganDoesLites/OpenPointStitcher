@@ -70,6 +70,11 @@ export const SETTINGS_HELP = [
   html: "Only applies to \"Run from my alignment\" (and its \"using my links too\" variant). Instead of ranking candidate alignments by raw point closeness alone, this checks whether the matched walls, floors and ceilings - and corners, where three of them meet, and the line where two meet at an edge - actually agree with each other once a candidate is applied, and, only as a second opinion, whether their colour does too. A candidate whose surfaces, corners or edges disagree geometrically is rejected outright; colour alone can never reject one. Corners are the strongest single check: in a symmetric room two walls can look like a match for the wrong wall, but a corner's three angles rarely can. <b>On by default.</b> Untick it to compare against plain point-closeness ranking."
  },
  {
+  anchor: "cbHoldMeasurements",
+  heading: "Hold site measurements after a run",
+  html: "When you have entered distances measured on site (Measurements tab), an automatic run now finishes by settling the new layout to them, the same as pressing <b>settle to measurements</b>, so a run cannot undo a layout that reads true. It only turns and slides scans in plan, never slides a scan more than 25 cm, and leaves the run's own answer alone if the measurements do not come closer. The run's report lists each measurement before and after. Does nothing for a project with no measurements. Untick it to keep the run's answer as it is.",
+ },
+ {
   anchor: "cbHeightSettle",
   heading: "Settle heights on shared floors and ceilings",
   html: "The last step of every automatic run. Two scans of the same floor should put it at the same height, so for every pair of overlapping scans the tool measures how far apart their floors and ceilings sit, then nudges each scan the run was allowed to move up or down until those gaps close as well as they can all at once. Heights only: turn and position are never touched, and a locked scan never moves, so the others settle around it. A pair that disagrees with all the rest (for example raked seating seen from slightly different places) counts for less. Untick it to compare."

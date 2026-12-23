@@ -100,6 +100,17 @@ def test_height_settle_setting_is_on_by_default_and_reaches_the_run(page):
 
 @pytest.mark.timeout(180)
 @pytest.mark.run_late(2)
+def test_hold_site_measurements_is_on_by_default_has_help_and_reaches_the_run(page):
+    """Settings > Aligning > Hold site measurements after a run: on by default, saved, sent with a run (cancelled at
+    once), put back."""
+    _goto(page)
+    body = _setting_reaches_run(page, "Aligning", "cbHoldMeasurements", "hold_measurements", default=True)
+    assert body.get("hold_measurements") is False, f"unticked, the run should be told so: {body}"
+    print("    on by default, unticking reached the server and the run's request, put back on")
+
+
+@pytest.mark.timeout(180)
+@pytest.mark.run_late(2)
 def test_relative_movement_limits_are_off_by_default_and_reach_the_run(page):
     """Settings > Aligning > Movement limits ignore the whole layout moving together: off by default, saved, and sent
     with a run; with no scan dragged to the top, no reference scan is sent. Cancelled at once."""

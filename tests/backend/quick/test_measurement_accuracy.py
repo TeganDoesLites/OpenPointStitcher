@@ -113,3 +113,24 @@ def test_the_run_report_entry_carries_the_accuracy_and_is_empty_without_measurem
     assert entry["measurement_accuracy"]["target_m"] == ma.ACCURACY_TARGET_M
     layout.measurements = []
     assert server._measurement_accuracy_entry("project") == {}
+
+
+def test_holding_the_site_measurements_after_a_run_brings_a_slipped_scan_back_and_moves_nothing_itself():
+    layout = _room(0.03)
+    before = {n: (s.x, s.y, s.yaw) for n, s in layout.scans.items()}
+    got = ma.hold(layout)
+    assert got["applied"], got["why"]
+    assert {n: (s.x, s.y, s.yaw) for n, s in layout.scans.items()} == before, "hold must not touch the layout"
+    assert got["median_before_m"] > 0.02 and got["median_after_m"] < 0.005, got
+    assert abs(got["poses"]["c"][0] - (before["c"][0] - 0.03)) < 0.005, "the slipped scan is brought back"
+    print(
+        f"    median {got['median_before_m'] * 1000:.1f} mm -> {got['median_after_m'] * 1000:.1f} mm, moved {got['moved_m'] * 100:.1f} cm"
+    )
+
+
+def test_holding_does_nothing_with_no_measurements_when_already_true_and_when_the_slide_is_too_big():
+    assert ma.hold(Layout(_room().scans, [], reference="a")) is None
+    already = ma.hold(_room(0.0))
+    assert not already["applied"] and already["poses"] == {}, "a layout that already reads true is left alone"
+    far = ma.hold(_room(0.6))
+    assert not far["applied"] and far["poses"] == {} and "more than" in far["why"], far["why"]

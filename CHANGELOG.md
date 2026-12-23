@@ -3,6 +3,13 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## 0.70.8 (2026-12-23)
+
+- Settings > Aligning: "Hold site measurements after a run" (on by default). An automatic run now ends by settling its layout to
+  the project's site measurements, so it cannot undo a layout that reads true. It never slides a scan more than 25 cm and
+  leaves the run's answer alone if the measurements do not come closer. The run's report lists each measurement before
+  and after.
+
 ## 0.70.7 (2026-12-23)
 
 - The scan list, the right panel and the links table all resize the same way: drag, arrow keys (Shift for bigger steps) or

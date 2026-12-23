@@ -399,6 +399,48 @@ def settle(layout: Layout, use: list[int] | None = None) -> dict[str, tuple[floa
             s.x, s.y, s.yaw = x, y, yaw
 
 
+HOLD_MAX_MOVE_M = 0.25  # a run's settle never slides a scan further than this; past it the run's own answer stands
+
+
+def hold(layout: Layout) -> dict | None:
+    """What settling a finished run to its site measurements would do, for the run to apply: {"poses": new (x, y, yaw)
+    per scan or {} when nothing should change, "applied", "why", "rows" (before and after, per measurement), "moved_m"}.
+    None when the layout has no usable measurement. The layout is left as it was."""
+    ok = [k for k, m in enumerate(layout.measurements) if _usable(layout, m)]
+    if not ok:
+        return None
+    before = {k: reading(layout, layout.measurements[k])["diff_m"] for k in ok}
+    poses = settle(layout, ok)
+    keep = {n: (layout.scans[n].x, layout.scans[n].y, layout.scans[n].yaw) for n in poses}
+    try:
+        for n, (x, y, yaw) in poses.items():
+            layout.scans[n].x, layout.scans[n].y, layout.scans[n].yaw = x, y, yaw
+        after = {k: reading(layout, layout.measurements[k])["diff_m"] for k in ok}
+    finally:
+        for n, (x, y, yaw) in keep.items():
+            layout.scans[n].x, layout.scans[n].y, layout.scans[n].yaw = x, y, yaw
+    moved = max((math.hypot(poses[n][0] - keep[n][0], poses[n][1] - keep[n][1]) for n in poses), default=0.0)
+    med_before = _median(sorted(abs(v) for v in before.values()))
+    med_after = _median(sorted(abs(v) for v in after.values()))
+    why = ""
+    if moved > HOLD_MAX_MOVE_M:
+        why = f"the settle would slide a scan {moved:.2f} m, more than the {HOLD_MAX_MOVE_M:.2f} m allowed"
+    elif med_after >= med_before:
+        why = "the settle did not bring the measurements closer"
+    rows = [
+        {"k": k, "site_m": layout.measurements[k]["site_m"], "before_m": before[k], "after_m": after[k]} for k in ok
+    ]
+    return {
+        "poses": {} if why else poses,
+        "applied": not why,
+        "why": why,
+        "rows": rows,
+        "moved_m": moved,
+        "median_before_m": med_before,
+        "median_after_m": med_after,
+    }
+
+
 def accuracy_report(layout: Layout) -> dict:
     """For each measurement between two scans: diff_m as the layout stands, and loo_m after settling to every OTHER such
     measurement (None when there is no other), so a measurement the settle used never grades itself. Moves nothing."""
