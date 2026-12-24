@@ -67,8 +67,10 @@ It was built for lighting designers who survey venues, but works for any room-sc
   report lists each measurement before and after
 - Settle to measurements: nudge scans (turn and x, y) until the tape measurements read true, keeping each wall's
   copies together, and the two sides of a wall seen from both rooms one wall's thickness apart (this project's own,
-  saved by Check wall thickness; 11 cm until then). Which copies belong to which wall is fixed when it starts. A copy that disagrees with the other
-  scans' copies by more than 5 cm is ignored and named, and each measurement is listed before and after. One undo step
+  saved by Check wall thickness; 11 cm until then). Which copies belong to which wall is fixed when it starts. Copies
+  are compared along the stretch of wall they share, so a scan turned a degree or two is turned back, not slid. A copy
+  that is more than 5 cm from the other scans' copies all along that stretch is ignored and named, and each
+  measurement is listed before and after. One undo step
 - Check accuracy (Measurements tab): how close the layout is to your tape measurements, judged fairly. Each
   measurement between two scans is read as placed, and again after settling to all the others, so a measurement the
   settle fitted cannot mark its own work. Shows the median, how many are within a quarter inch, and moves nothing.

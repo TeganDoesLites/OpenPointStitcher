@@ -124,6 +124,28 @@ def _along(n, c) -> float:
     return n[0] * m[0] + n[1] * m[1]
 
 
+def _at(n, a, b, t) -> tuple[float, float]:
+    """The point on the line a-b at t along the wall of normal n (extrapolated past the ends)."""
+    ta, tb = -n[1] * a[0] + n[0] * a[1], -n[1] * b[0] + n[0] * b[1]
+    u = (t - ta) / (tb - ta) if abs(tb - ta) > 1e-9 else 0.5
+    return (a[0] + u * (b[0] - a[0]), a[1] + u * (b[1] - a[1]))
+
+
+def _off_at(n, c, t) -> float:
+    p = _at(n, c.a, c.b, t)
+    return n[0] * p[0] + n[1] * p[1]
+
+
+def _shared_stretch(n, a1, b1, a2, b2) -> list[float]:
+    """Where two copies of a wall are compared: both ends of the stretch they share, or the middle of the gap between
+    them. Two copies a degree apart differ by centimetres between their own middles; at the same spot they do not."""
+    al = (-n[1], n[0])
+    s = sorted(al[0] * p[0] + al[1] * p[1] for p in (a1, b1))
+    u = sorted(al[0] * p[0] + al[1] * p[1] for p in (a2, b2))
+    lo, hi = max(s[0], u[0]), min(s[1], u[1])
+    return [lo, hi] if hi > lo else [(lo + hi) / 2]
+
+
 def _median(v: list[float]) -> float:
     v = sorted(v)
     return v[len(v) >> 1] if len(v) % 2 else (v[len(v) // 2 - 1] + v[len(v) // 2]) / 2
@@ -225,16 +247,18 @@ def venue_walls(layout: Layout, frozen: list[list[str]] | None = None) -> tuple[
         grew = True
         while grew and not seed.alone:
             grew = False
-            med = _median([_along(seed.n, g) for g in group])
             for j, it in enumerate(items):
                 if used[j] or it.alone or it.kind != seed.kind or it.scan.layer != seed.scan.layer:
                     continue
                 if seed.n[0] * it.n[0] + seed.n[1] * it.n[1] < cos_tilt:
                     continue
-                if abs(_along(seed.n, it) - med) > VW_OFFSET_M:
-                    continue
                 t0, t1 = min(t_of(it.a), t_of(it.b)), max(t_of(it.a), t_of(it.b))
                 if max(0.0, t0 - hi, lo - t1) > VW_GAP_M:
+                    continue
+                # Compared with the group's middle copy at the middle of the stretch they share, not at its own
+                # middle: a copy turned a degree or two is still that face.
+                tm = (max(t0, lo) + min(t1, hi)) / 2
+                if abs(_off_at(seed.n, it, tm) - _median([_off_at(seed.n, g, tm) for g in group])) > VW_OFFSET_M:
                     continue
                 used[j] = True
                 group.append(it)
@@ -368,26 +392,32 @@ def settle(layout: Layout, use: list[int] | None = None) -> dict[str, tuple[floa
             for w in walls:
                 if len(w.members) < 2:
                     continue
-                mids = []
-                for name, _k, pa, pb, _sure in w.members:
-                    p = ((pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2)
-                    mids.append((layout.scans[name], p, w.n[0] * p[0] + w.n[1] * p[1]))
-                wt = 1 / SETTLE_FACE_M**2 / (len(mids) - 1)
-                for i in range(len(mids)):
-                    for j in range(i + 1, len(mids)):
-                        (sp, pp, op), (sq, pq, oq) = mids[i], mids[j]
+                ms = [(layout.scans[name], pa, pb) for name, _k, pa, pb, _sure in w.members]
+                wt = 1 / SETTLE_FACE_M**2 / (len(ms) - 1)
+                for i in range(len(ms)):
+                    for j in range(i + 1, len(ms)):
+                        (sp, a1, b1), (sq, a2, b2) = ms[i], ms[j]
                         if sp is sq:
                             continue
-                        r = op - oq
-                        cp, cq = turn(pp, sp), turn(pq, sq)
-                        add(
-                            [
-                                (sp.name, (w.n[0] * cp[0] + w.n[1] * cp[1], w.n[0], w.n[1])),
-                                (sq.name, (-(w.n[0] * cq[0] + w.n[1] * cq[1]), -w.n[0], -w.n[1])),
-                            ],
-                            r,
-                            0.0 if abs(r) > SETTLE_DROP_M else wt / (1 + (r / SETTLE_ROBUST_M) ** 2),
-                        )
+                        # Pulled together at both ends of the stretch they share, so a copy turned off its wall is
+                        # turned back, not slid. Weighed by the gap at that stretch's middle; ignored only when the two
+                        # are apart at both ends, as a turned copy still meets its face at one end.
+                        ts = _shared_stretch(w.n, a1, b1, a2, b2)
+                        pts = [(_at(w.n, a1, b1, t), _at(w.n, a2, b2, t)) for t in ts]
+                        rs = [w.n[0] * (p[0] - q[0]) + w.n[1] * (p[1] - q[1]) for p, q in pts]
+                        rm = sum(rs) / len(rs)
+                        near = min(abs(r) for r in rs) <= SETTLE_DROP_M
+                        wp = wt / (1 + (rm / SETTLE_ROBUST_M) ** 2) / len(rs) if near else 0.0
+                        for (pp, pq), r in zip(pts, rs, strict=True):
+                            cp, cq = turn(pp, sp), turn(pq, sq)
+                            add(
+                                [
+                                    (sp.name, (w.n[0] * cp[0] + w.n[1] * cp[1], w.n[0], w.n[1])),
+                                    (sq.name, (-(w.n[0] * cq[0] + w.n[1] * cq[1]), -w.n[0], -w.n[1])),
+                                ],
+                                r,
+                                wp,
+                            )
             for k, m in enumerate(layout.measurements):
                 if (use is not None and k not in use) or k in away:
                     continue

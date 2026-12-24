@@ -136,6 +136,109 @@ def test_holding_does_nothing_with_no_measurements_when_already_true_and_when_th
     assert not far["applied"] and far["poses"] == {} and "more than" in far["why"], far["why"]
 
 
+THICK = 0.11  # the wall between the two rooms
+TWO_ROOMS = {  # world walls, each run with its room on its left; room A x 0..4, room B x 4.11..8.11, both 5 m deep
+    "A": [((0, 0), (4, 0)), ((4, 0), (4, 5)), ((4, 5), (0, 5)), ((0, 5), (0, 0))],
+    "B": [((4 + THICK, 0), (8 + THICK, 0)), ((8 + THICK, 0), (8 + THICK, 5)), ((8 + THICK, 5), (4 + THICK, 5))]
+    + [((4 + THICK, 5), (4 + THICK, 0))],
+}
+
+
+def _seen(name: str, room: str, x: float, y: float, yaw_deg: float, off: tuple[float, float, float] = (0, 0, 0)):
+    """A scan standing at x, y turned yaw_deg, seeing its room's walls (0 south, 1 east, 2 north, 3 west), placed off
+    by (dx, dy, turn in degrees about the east wall's middle)."""
+    t = np.radians(yaw_deg)
+    c, s = np.cos(t), np.sin(t)
+    walls = []
+    for a, b in TWO_ROOMS[room]:
+        la = (c * (a[0] - x) + s * (a[1] - y), -s * (a[0] - x) + c * (a[1] - y))
+        lb = (c * (b[0] - x) + s * (b[1] - y), -s * (b[0] - x) + c * (b[1] - y))
+        walls.append({"x1": la[0], "y1": la[1], "x2": lb[0], "y2": lb[1]})
+    e = np.radians(off[2])
+    px, py = (
+        TWO_ROOMS[room][1][0][0],
+        2.5,
+    )  # turned about the east wall's middle, as a scan that only got that wall right
+    qx, qy = x - px, y - py
+    placed = (px + np.cos(e) * qx - np.sin(e) * qy + off[0], py + np.sin(e) * qx + np.cos(e) * qy + off[1])
+    return Scan(name, float(placed[0]), float(placed[1]), float(t + e), walls, [1, 1, 1, 1])
+
+
+def _tape_at(sa: Scan, wa: int, sb: Scan, wb: int, frac: float, site_m: float) -> dict:
+    """A tape clicked frac of the way along sa's wall wa (from its first end) to sb's wall wb."""
+    m, w = _tape(sa, wa, sb, wb, site_m), sa.walls[wa]
+    m["a"]["at"] = [w["x1"] + frac * (w["x2"] - w["x1"]), w["y1"] + frac * (w["y2"] - w["y1"])]
+    return m
+
+
+def _two_rooms(turn_deg: float) -> tuple[Layout, dict]:
+    """Two rooms either side of an 11 cm wall. Scan b2 got only room B's east wall right: it is turned turn_deg about
+    that wall's middle, so its copy of the wall between the rooms sits about a wall's thickness off at its middle."""
+    truth = {
+        "a1": ("A", 1.5, 2.0, 0.0),
+        "a2": ("A", 2.5, 3.5, 20.0),
+        "b1": ("B", 5.5, 1.5, -15.0),
+        "b2": ("B", 6.8, 3.6, 35.0),
+    }
+    scans = {n: _seen(n, *v, off=(0, 0, turn_deg if n == "b2" else 0)) for n, v in truth.items()}
+    a1, a2, b1, b2 = (scans[n] for n in ("a1", "a2", "b1", "b2"))
+    tapes = [
+        _tape(a1, 3, a2, 1, 4.0),
+        _tape_at(b1, 3, b2, 1, 0.8, 4.0),
+        _tape(b1, 0, b2, 2, 5.0),
+        _tape(b1, 1, b2, 3, 4.0),
+    ]
+    true_pose = {n: (v[1], v[2], np.radians(v[3])) for n, v in truth.items()}
+    return Layout(scans, tapes, reference="a1"), true_pose
+
+
+def test_the_two_faces_of_the_wall_between_two_rooms_are_never_joined():
+    layout, _ = _two_rooms(0.0)
+    by_member = ma.venue_walls(layout)[1]
+    a_face, b_face = by_member["a1#1"], by_member["b1#3"]
+    assert a_face is by_member["a2#1"] and b_face is by_member["b2#3"], "each face joins its own room's copies"
+    assert a_face is not b_face and a_face.n[0] * b_face.n[0] + a_face.n[1] * b_face.n[1] < -0.99
+    assert abs(abs(a_face.off + b_face.off) - THICK) < 1e-9, "the two faces stay a wall's thickness apart"
+
+
+def test_a_copy_turned_off_its_wall_is_joined_where_it_meets_the_other_copies_not_at_its_own_middle():
+    """A copy turned 2.5 degrees crosses the wall where it overlaps the others but is 11 cm off at its own middle,
+    which is past their end: it is the same face. A copy 15 cm in front, parallel, is a different surface."""
+
+    def scan(name, x1, y1, x2, y2):
+        return Scan(name, 0.0, 0.0, 0.0, [{"x1": x1, "y1": y1, "x2": x2, "y2": y2}], [1])
+
+    tilt = np.tan(np.radians(2.5))
+    layout = Layout(
+        {
+            "s1": scan("s1", 0.0, 6.0, 0.0, 0.0),
+            "s2": scan("s2", 0.0, 6.0, 0.0, 0.5),
+            "turned": scan("turned", 5.4 * tilt, 10.9, -0.5 * tilt, 5.0),
+            "front": scan("front", 0.15, 5.0, 0.15, 0.0),
+        },
+        [],
+    )
+    by_member = ma.venue_walls(layout)[1]
+    assert by_member["turned#0"] is by_member["s1#0"], "the turned copy is that face"
+    assert by_member["front#0"] is not by_member["s1#0"], "a surface 15 cm in front is not"
+
+
+def test_the_settle_turns_a_turned_scan_back_rather_than_sliding_it():
+    """b2 turned 1.5 degrees: its copies sit off by up to 10 cm, one tape reads 5 cm long. Holding to the tapes turns it
+    most of the way back (the hold may move a scan only so far) and every tape, each left out in turn, then reads true."""
+    layout, truth = _two_rooms(1.5)
+    got = ma.hold(layout)
+    assert got["applied"], got["why"]
+    yaw_off = np.degrees(got["poses"]["b2"][2] - truth["b2"][2])
+    assert 0 <= yaw_off < 0.75, f"b2 still turned {yaw_off:.2f} deg of 1.5"
+    for n, (px, py, pyaw) in got["poses"].items():
+        s = layout.scans[n]
+        s.x, s.y, s.yaw = px, py, pyaw
+    left_out = accuracy_report(layout)["left_out"]
+    assert left_out["p90_m"] < 0.001, left_out
+    print(f"    b2 turned 1.5 deg, held to {yaw_off:.2f} deg; left out worst {left_out['p90_m'] * 1000:.2f} mm")
+
+
 def test_tape_lines_run_between_the_two_walls_and_say_tape_and_layout():
     lines = ma.tape_lines(_room(0.02))
     assert len(lines) == 3

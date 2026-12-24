@@ -221,10 +221,10 @@ def test_settle_keeps_the_same_walls_joined_from_its_first_round_to_its_last(pag
         page,
         0.06,
         """
-        // a and b's east copies sit 6 cm apart (joined); c's tape says the room is 7 cm short, so c is pulled west and
+        // a and b's east copies sit 6 cm apart (joined); c's tape says the room is 10 cm short, so c is pulled west and
         // its east copy ends up more than 7 cm from b's.
         measurements = [{id: 'm', a: {scan: 'a', wall: [0, 0, 0, 4], at: [0, 2]}, b: {scan: 'c', wall: [4, 0, 4, 4], at: [4, 2]},
-                         site_m: 3.93}];
+                         site_m: 3.90}];
         const names = () => JSON.stringify(wallGrouping());
         const start = names(), seen = [], real = venueWalls;
         venueWalls = f => { const r = real(f); seen.push(JSON.stringify(r.walls.map(w => w.members.map(m => m.scan + '#' + m.k)))); return r; };
@@ -236,6 +236,27 @@ def test_settle_keeps_the_same_walls_joined_from_its_first_round_to_its_last(pag
     )
     assert got["calls"] > 3 and got["changed"] == 0, f"the grouping changed during the settle: {got}"
     assert got["regrouped"], f"the scene never regroups, so this test proves nothing: {got}"
+
+
+def test_settle_turns_a_turned_scan_back_rather_than_sliding_it(page):
+    """b is turned 1.5 degrees about the middle of the east wall: its east and west copies cross the other scans' at
+    their middles and its south copy sits 5 cm off there. Comparing copies only at their middles sees nothing to turn.
+    Settle pulls copies together at both ends of the stretch they share, so it turns b back by more than half."""
+    _goto(page)
+    got = _settle_room(
+        page,
+        0,
+        """
+        const t = 1.5 * Math.PI / 180, b = S[1];
+        b.yaw = t; b.x = 4 - (Math.cos(t) * 4 - Math.sin(t) * 2); b.y = 2 - (Math.sin(t) * 4 + Math.cos(t) * 2);
+        _vwCache = null; measurements = [];  // the walls alone must turn it back
+        const joined = ['b#0', 'b#1', 'b#2'].map(k => venueWalls().byMember.get(k).members.length);
+        const r = settlePoses(null);
+        return {joined, yaw: r.poses.get(b).yaw * 180 / Math.PI};""",
+    )
+    assert got["joined"] == [3, 3, 3], f"b's copies should all be joined, or there is nothing to test: {got}"
+    assert 0 <= got["yaw"] < 0.75, f"b is still turned {got['yaw']:.2f} deg of 1.5: {got}"
+    print(f"    b turned 1.5 deg, settled to {got['yaw']:.2f} deg")
 
 
 def test_the_panel_and_the_settle_read_a_measurement_on_the_copies_that_were_clicked(page):

@@ -3,6 +3,11 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## Unreleased
+
+- Settle to measurements, and the run's hold to them, compare two scans' copies of a wall where they overlap and pull
+  at both ends, so a scan turned a degree or two is turned back instead of slid; copies are joined the same way.
+
 ## 0.70.30 (2026-12-24)
 
 - `python tools/dupscan.py --volume` reports comment, docstring and code lines per file; stale code comments
