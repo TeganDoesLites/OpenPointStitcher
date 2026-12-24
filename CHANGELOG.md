@@ -3,7 +3,7 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
-## Unreleased
+## 0.70.19 (2026-12-23)
 
 - Measure: an end clicked on the side of a wall facing the next room moves to that wall's other side, the side facing
   the other end, when a scan saw that side. The status line says so.
