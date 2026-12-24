@@ -96,6 +96,7 @@ def gpu_status() -> dict:
         status["cuda_device_count"] = int(cuda_mod.device_count())
     except Exception:
         pass
+    status["device_name"] = card_name() if status["cuda_device_available"] else None
 
     # 3. whether this build's GPU code runs on that card (a card older than the build supports is visible but
     #    cannot run it)
@@ -208,6 +209,18 @@ def card_memory() -> tuple[float, float] | None:
     if lib.nvmlDeviceGetMemoryInfo(handle, ctypes.byref(mem)) != 0:
         return None
     return mem.used / 1e9, mem.total / 1e9
+
+
+def card_name() -> str | None:
+    """Card 0's name as the driver reports it ("NVIDIA GeForce RTX 3080"), or None if it cannot be read."""
+    nv = _nvml()
+    if nv is None:
+        return None
+    lib, handle = nv
+    buf = ctypes.create_string_buffer(96)
+    if lib.nvmlDeviceGetName(handle, buf, ctypes.c_uint(len(buf))) != 0:
+        return None
+    return buf.value.decode("utf-8", "replace") or None
 
 
 def card_too_full(needs_gb: float) -> str:

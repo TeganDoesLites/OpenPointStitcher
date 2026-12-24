@@ -8,6 +8,16 @@ patch for fixes. One line per change.
 - The start screen and its New project, Open, Import existing work and Import scans dialogs use the same controls as
   the rest of the workspace. Escape closes a dialog, and a missing project name is now said inside the dialog.
 
+## 0.70.23 (2026-12-23)
+
+- A status bar along the bottom of the workspace: the running job (amber when stuck), the graphics card, how the
+  layout reads against your site measurements, live as you move scans, and the selection.
+
+## 0.70.22 (2026-12-23)
+
+- Export surfaces (OBJ): every flat surface the scans saw as a flat polygon, low and mid detail, with gaps left open and
+  no polygon passing through another; also as a DXF of 3D faces. Export > Surfaces (OBJ): low / mid.
+
 ## 0.70.21 (2026-12-23)
 
 - Learn from my choices: the held-back panel asks A, B, a blend or No difference, and after 20 answers the tool tunes

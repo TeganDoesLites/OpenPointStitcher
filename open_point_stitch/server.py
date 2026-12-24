@@ -94,7 +94,7 @@ from open_point_stitch.pts_file import load_folder, quick_point_count
 from open_point_stitch import align_gravity, limits
 from open_point_stitch import project as project_mod
 from open_point_stitch import find_floors_ceilings
-from open_point_stitch import export_3d, find_walls
+from open_point_stitch import export_3d, export_polygons, find_walls
 from open_point_stitch import explain
 from open_point_stitch import learn_choices
 from open_point_stitch import wall_checks
@@ -2400,6 +2400,36 @@ def _run_export_3d(app: App, job_id: str, params: dict) -> None:
     app.jobs.finish(job_id, {**info, "scans_used": len(names), "scans_with_pieces": len(pieces)})
 
 
+@_job("surfaces export failed", needs="exporting")
+def _run_export_surfaces(app: App, job_id: str, params: dict) -> None:
+    """Every flat surface of the placed scans as polygons, low and mid detail, as OBJ and DXF in the exports folder."""
+    loaded = load_placements(_placement_path(app.out_dir))
+    app.jobs.set_progress(job_id, "loading scans", "full resolution")
+    app.wait_for_all()
+    scans = load_folder(app.scans_dir)
+    tick = lambda phase, detail: app.jobs.set_progress(job_id, phase, detail)  # noqa: E731
+    cancel = lambda: app.jobs.is_cancel_requested(job_id)  # noqa: E731
+    try:
+        with _thread_cap(params):
+            keep = for_export(loaded.exclusions, _export_keeps_excluded(app.out_dir))
+            parts, floors = export_polygons.venue_parts(scans, loaded.placements, keep, tick, cancel)
+            del scans
+            patches, found = export_polygons.find_patches(parts, floors=floors, progress=tick, should_cancel=cancel)
+            del parts
+            tick("outlining", "low and mid detail")
+            levels = {
+                d.name: export_polygons.polygons(patches, d)[0] for d in (export_polygons.LOW, export_polygons.MID)
+            }
+    except concurrent.futures.CancelledError as exc:
+        _finish_cancelled(app, job_id, "surfaces export", exc)
+        return
+    stem = os.path.basename(_export_path(app.out_dir, "surfaces", "obj"))[: -len(".obj")]
+    app.jobs.commit(job_id)  # writing results from here; Cancel waits
+    info = export_polygons.write_surfaces(levels, found, project_mod.exports_dir(app.out_dir), stem)
+    _note_latest_export(app.out_dir, surfaces_low_obj=info["low_obj"], surfaces_mid_obj=info["mid_obj"])
+    app.jobs.finish(job_id, info)
+
+
 @_job("wall thickness report failed", needs="measuring walls")
 def _run_wall_report(app: App, job_id: str, params: dict) -> None:
     """How thick each wall reads on the placed scans, in inches, and which scan is off by how much."""
@@ -3464,7 +3494,15 @@ def make_handler(session: Session):
                         return
                     body = self._body()
                     kind = body.get("kind")
-                    if kind not in ("align", "align_auto", "export", "export_plan", "export_3d", "wall_report"):
+                    if kind not in (
+                        "align",
+                        "align_auto",
+                        "export",
+                        "export_plan",
+                        "export_3d",
+                        "export_surfaces",
+                        "wall_report",
+                    ):
                         self._json(
                             400,
                             {"error": "kind must be 'align', 'align_auto', 'export', 'export_plan' or 'wall_report'"},
@@ -3481,6 +3519,7 @@ def make_handler(session: Session):
                         "export": _run_export,
                         "export_plan": _run_export_plan,
                         "export_3d": _run_export_3d,
+                        "export_surfaces": _run_export_surfaces,
                         "wall_report": _run_wall_report,
                     }[kind]
                     try:
