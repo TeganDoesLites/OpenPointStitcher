@@ -38,7 +38,8 @@ TIE_SHARE = 0.85  # a different answer fitting this well relative to the best on
 DISTINCT_STEP_M = 0.10  # agreeing wall is counted in steps this long
 NOISE_TIMES = 2.0  # a move no bigger than this many times the scatter of its answers is not made
 BASIN_TURNS_DEG, BASIN_SHIFTS_M = (-1.0, -0.5, 0.0, 0.5, 1.0), (-0.1, 0.0, 0.1)  # starts around the fit
-MAX_STARTS, START_SHARE = 6, 0.5  # coarse peaks refined, and how good one must be against the best
+MAX_STARTS, START_SHARE = 6, 0.5
+MIN_BASE_SCAN_M = 1.0  # a settled scan counts as a second witness with this much wall agreeing  # coarse peaks refined, and how good one must be against the best
 MIN_SPREAD = 0.05  # the solve's weakest direction, relative to its strongest, below which it is not pinned down
 ANCHOR_WEIGHT_M = 2.0  # a drawn link pulls like this much agreeing wall
 TAPE_WEIGHT_M = 2.0  # ... and so does a site measurement
@@ -85,7 +86,8 @@ class LayerMove:
     wall_m_by_direction: list[float] = field(default_factory=list)
     inset_m: float | None = None
     runner_up_share: float | None = None
-    uncertainty_m: float | None = None  # scatter of the fit from nearby starts, RMS over the layer's walls
+    base_scans: int = 0  # settled scans whose walls agree with the moved layer
+    uncertainty_m: float | None = None  # scatter of the fit from nearby starts or with a scan left out, RMS
     links: int = 0
     tapes: int = 0
     gap_below_m: float | None = None  # this layer's floor above the next layer down's floor
@@ -262,13 +264,16 @@ class _Extra:
     lifts: list[float] = field(default_factory=list)
 
 
-def _solve(moving: Faces, base: Faces, pivot, turn, shift, extra: _Extra, use_walls: bool):
-    """Gauss-Newton with robust weights from a starting move: (turn, shift, inset, agreeing samples' mask, pinned)."""
-    inset = 0.0
+def _solve(
+    moving: Faces, base: Faces, pivot, turn, shift, extra: _Extra, use_walls: bool, inset=0.0, tols=REFINE_TOLS_M
+):
+    """Gauss-Newton with robust weights from a starting move and inset, matching walls within each of tols in turn:
+    (turn, shift, inset, agreeing samples' mask, pinned)."""
+    inset = inset or 0.0
     idx = np.zeros(0, int)
     pinned = True
     lever = max(float(np.sqrt(np.mean(np.sum((moving.xy - pivot) ** 2, axis=1)))) if len(moving.xy) else 1.0, 1.0)
-    for tol in REFINE_TOLS_M if use_walls else (None,) * 4:
+    for tol in tols if use_walls else (None,) * 4:
         rows, rhs, wts = [], [], []
         if use_walls:
             q = _moved(moving.xy, pivot, turn, shift)
@@ -363,6 +368,38 @@ def _settled_fit(moving: Faces, base: Faces, pivot, fit: dict, extra: _Extra) ->
     best = max(found, key=lambda f: f["wall_m"])
     spread = float(np.sqrt(np.mean([_apart(f["q"], best["q"]) ** 2 for f in found])))
     return best, spread
+
+
+def _base_scans(moving: Faces, base: Faces, pivot, fit: dict) -> int:
+    """How many settled scans have at least MIN_BASE_SCAN_M of wall agreeing with the moved layer."""
+    q = _moved(moving.xy, pivot, fit["turn"], fit["shift"])
+    qf = moving.facing @ rot2(fit["turn"]).T
+    i, j, s = _match(q, qf, base, AGREE_TOL_M, fit["inset"] or 0.0)
+    names, counts = np.unique(base.face_scan[j], return_counts=True)
+    return int((counts * SAMPLE_M >= MIN_BASE_SCAN_M).sum())
+
+
+def _left_out_spread(moving: Faces, base: Faces, pivot, fit: dict, extra: _Extra) -> float:
+    """How far the answer moves (RMS over the layer's walls) when one scan on either side is left out, over the
+    left-out fits that would still be accepted on their own: the scans' own disagreement, which a fit against few
+    walls hides from the restarts."""
+    gaps = []
+    for name in sorted(set(moving.scan) | set(base.face_scan)):
+        m, b = moving.without(name), base.without(name)
+        if not len(m.xy) or not len(b.start):
+            continue
+        # from the fit itself, so only walls already matched count: a wide first look would grab neighbours
+        turn, shift, inset, _, pinned = _solve(
+            m, b, pivot, fit["turn"], fit["shift"], extra, True, fit["inset"], REFINE_TOLS_M[-3:]
+        )
+        if not pinned:
+            continue
+        wall_m, dirs = _agreeing(m, b, pivot, turn, shift, inset or 0.0)
+        if wall_m < MIN_AGREE_M or min(dirs) < MIN_DIRECTION_M:
+            continue
+        gaps.append(_apart(_moved(moving.xy, pivot, turn, shift), fit["q"]))
+    n = len(gaps)
+    return float(np.sqrt((n - 1) / n * np.sum(np.square(gaps)))) if n > 1 else 0.0
 
 
 def layer_heights(layout: Layout, placement: dict, pieces: dict[str, list[dict]] | None) -> dict[str, tuple]:
@@ -485,9 +522,15 @@ def stack_layers(
         moves[ly].status, moves[ly].reason = "fixed", f"Stays where it is: it {why[ly]}."
     settled = set(fixed)
     while len(settled) < len(order):
-        ly = min(
+        # the layer sharing the most wall with those placed goes next, so a layer lines up on the most evidence
+        # there is; nearest in height breaks a tie
+        theirs = {n for x in settled for n in by_layer[x]}
+        ly = max(
             (x for x in order if x not in settled),
-            key=lambda x: min(abs(heights[x][0] - heights[s][0]) for s in settled),
+            key=lambda x: (
+                _shared_wall(layout, set(by_layer[x]), theirs),
+                -min(abs(heights[x][0] - heights[s][0]) for s in settled),
+            ),
         )
         _line_up(moves[ly], layout, by_layer, settled, anchors, poses)
         if moves[ly].status == "moved":
@@ -505,6 +548,15 @@ def stack_layers(
     rows = [moves[ly].row() for ly in order]
     n_moved = sum(r["status"] == "moved" for r in rows)
     return {"layers": rows, "summary": f"{n_moved} of {len(rows)} layers would move."}
+
+
+def _shared_wall(layout: Layout, mine: set[str], theirs: set[str]) -> float:
+    """The most wall (m) of one layer the coarse search can line up with the given scans' walls, rounded to 1 m so
+    near-equal layers tie."""
+    moving, base = layer_faces(layout, mine), layer_faces(layout, theirs)
+    if not len(moving.xy) or not len(base.xy):
+        return 0.0
+    return float(np.round(_coarse(moving, base, moving.xy.mean(axis=0))[0].max()))
 
 
 def _shift_layout(layout: Layout, names: list[str], mv: LayerMove) -> None:
@@ -566,10 +618,12 @@ def _line_up(mv: LayerMove, layout: Layout, by_layer, settled: set[str], anchors
             fits, tie = [], True
     walls_ok = bool(fits)
     if walls_ok:
-        fit, mv.uncertainty_m = _settled_fit(moving, base, pivot, fits[0], extra)
+        fit, scatter = _settled_fit(moving, base, pivot, fits[0], extra)
+        mv.uncertainty_m = max(scatter, _left_out_spread(moving, base, pivot, fit, extra))
         turn, shift, inset = fit["turn"], fit["shift"], fit["inset"]
         mv.wall_m, mv.wall_m_by_direction = fit["wall_m"], fit["dirs"]
         moved_by = _apart(fit["q"], moving.xy)
+        mv.base_scans = _base_scans(moving, base, pivot, fit)
     elif (
         extra.pairs or extra.tapes
     ):  # from the user's placement; the walls that agree count, unless they fit two places
@@ -601,6 +655,13 @@ def _line_up(mv: LayerMove, layout: Layout, by_layer, settled: set[str], anchors
     small = math.hypot(*mv.shift_m) < MIN_MOVE_M and abs(mv.turn_deg) < MIN_TURN_DEG and abs(mv.lift_m) < MIN_MOVE_M
     mv.status = "same" if small else "moved"
     if walls_ok and not small and not extra.pairs and not extra.tapes:
+        if mv.base_scans < 2:
+            mv.status = "left"
+            mv.reason = (
+                "Left where it is: only one scan of the layers already placed shares walls with it, so the fit "
+                "cannot be checked against a second scan. Put that scan's layer with others, or draw a link."
+            )
+            return
         if mv.wall_m <= mv.wall_m_before:
             mv.status = "same"
             mv.reason = (
@@ -612,7 +673,7 @@ def _line_up(mv: LayerMove, layout: Layout, by_layer, settled: set[str], anchors
             mv.status = "same"
             mv.reason = (
                 f"Already lined up within what the walls can tell: the best fit moves its walls {moved_by * 100:.1f} cm "
-                f"on average, and starting the fit from nearby places scatters it by about {mv.uncertainty_m * 100:.1f} cm."
+                f"on average, but starting it from nearby places, or leaving any one scan out, moves it by about {mv.uncertainty_m * 100:.1f} cm."
             )
             return
     basis = []

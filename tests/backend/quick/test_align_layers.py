@@ -95,6 +95,43 @@ def test_a_drawn_link_across_layers_pins_what_the_walls_cannot():
     assert metres < 0.01 and degrees < 0.1, (metres, degrees)
 
 
+def _local(pose: dict, xy) -> list[float]:
+    th = math.radians(pose["yaw_deg"])
+    rx, ry = xy[0] - pose["x_m"], xy[1] - pose["y_m"]
+    return [math.cos(th) * rx + math.sin(th) * ry, -math.sin(th) * rx + math.cos(th) * ry]
+
+
+def test_site_measurements_across_layers_pin_what_the_walls_cannot():
+    rooms = {**ROOMS, "Bay": [((0.0, 1.6), (1.5, 6.4))]}
+    truth, payloads = building(rooms)
+    true_by = {s["name"]: s for s in truth["scans"]}
+
+    def end(scan: str, wall: int, at) -> dict:
+        w = payloads[scan]["walls"][wall]
+        return {"scan": scan, "wall": [w["x1"], w["y1"], w["x2"], w["y2"]], "at": _local(true_by[scan], at)}
+
+    # the bay's end wall to the outside wall below, and its inner side wall to the interior wall below
+    truth["measurements"] = [
+        {"a": end("Bay 1", 0, (0.75, 1.6)), "b": end("Ground 1", 0, (0.75, 0.0)), "site_m": 1.6},
+        {"a": end("Bay 1", 1, (1.5, 4.0)), "b": end("Ground 1", 1, (3.94, 4.0)), "site_m": 4 - 0.06 - 1.5},
+    ]
+    start = nudged(truth, "Bay", 1.0, (0.15, 0.1))
+    result = align_layers.stack_layers(start, payloads)
+    row = _row(result, "Bay")
+    assert row["status"] == "moved" and row["tapes"] == 2, row["reason"]
+    align_layers.apply_layer_moves(start, result)
+    metres, degrees = _pose_error(true_by["Bay 1"], next(s for s in start["scans"] if s["name"] == "Bay 1"))
+    assert metres < 0.01 and degrees < 0.1, (metres, degrees)
+
+
+def test_a_fit_on_one_settled_scan_alone_is_not_made():
+    rooms = {"Below": [((0, 0), (5, 4))], "Above": [((0, 0), (5, 4))]}
+    truth, payloads = building(rooms)
+    start = nudged(truth, "Above", 1.0, (0.2, 0.1))
+    row = _row(align_layers.stack_layers(start, payloads), "Above")
+    assert row["status"] == "left" and "only one scan" in row["reason"], row
+
+
 def test_one_layer_changes_nothing():
     truth, payloads = building()
     flat = copy.deepcopy(truth)
