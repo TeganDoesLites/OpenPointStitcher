@@ -5248,7 +5248,7 @@ function isolateSelection(){
 }
 // Layers (floors): named sets of scans meant to line up. Runs only match scans within one layer, unless a link
 // joins two. The eye and lock on a layer set every scan in it at once, so they undo and save like the scan's own.
-const DEFAULT_LAYER='All';
+const DEFAULT_LAYER='Main';
 const LAYER_PAL=[[90,170,255],[255,170,60],[120,220,120],[230,110,200],[240,220,90],[150,130,255]];
 const layerMembers=name=>S.filter(s=>!s.deleted&&s.layer===name);   // '' is the default layer
 function scanColour(s){

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-DEFAULT_LAYER = "All"
+DEFAULT_LAYER = "Main"
 
 
 def layer_names(data: dict) -> list[str]:

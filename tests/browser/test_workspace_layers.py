@@ -22,7 +22,7 @@ def test_layers_made_assigned_hidden_locked_deleted_and_kept_through_reload(page
     first, second, third = (int(rows.nth(k).get_attribute("data-i")) for k in range(3))
 
     page.locator("#bNewLayer").click()
-    assert page.locator('[data-layer="All"]').count() == 1 and page.locator('[data-layer="Layer 1"]').count() == 1
+    assert page.locator('[data-layer="Main"]').count() == 1 and page.locator('[data-layer="Layer 1"]').count() == 1
     page.locator('[data-layer-name="Layer 1"]').dblclick()
     page.locator('[data-layer-name-input="Layer 1"]').fill("Basement")
     page.locator('[data-layer-name-input="Layer 1"]').press("Enter")
@@ -128,7 +128,7 @@ def test_layers_made_assigned_hidden_locked_deleted_and_kept_through_reload(page
     assert page.locator('[data-layer="Layer 2"]').count() == 0
     assert _layer_of(page, third) == "Basement", "a deleted layer's scans move to the layer above it"
     page.locator('[data-layer-delete="Basement"]').click()
-    assert [_layer_of(page, i) for i in (first, second, third)] == ["", "", ""], "the first layer's scans go to All"
+    assert [_layer_of(page, i) for i in (first, second, third)] == ["", "", ""], "the first layer's scans go to Main"
     print(
         "    layers made, renamed, coloured, shown by layer colour, filled by drag and menu, hidden, locked, exported"
         " one layer, saved, reloaded, deleted into the layer above"

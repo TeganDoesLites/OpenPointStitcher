@@ -40,18 +40,18 @@ def _link(*names):
 
 def test_a_file_without_layers_is_one_layer_and_plans_every_pair_unchanged():
     data = {"scans": [{"name": n} for n in "abc"]}
-    assert layers.layer_names(data) == ["All"]
-    assert set(layers.scan_layers(data).values()) == {"All"}
+    assert layers.layer_names(data) == ["Main"]
+    assert set(layers.scan_layers(data).values()) == {"Main"}
     pairs = [(0, 1), (0, 2), (1, 2)]
     kept, skipped = layers.same_layer_pairs(pairs, list("abc"), layers.scan_layers(data))
     assert kept == pairs and skipped == []
 
 
 def test_layer_names_and_unknown_layers():
-    data = {**TWO_FLOORS, "layers": TWO_FLOORS["layers"] + [{"name": "Ground"}, {"name": " "}, {"name": "All"}]}
-    assert layers.layer_names(data) == ["All", "Basement", "Ground"]
+    data = {**TWO_FLOORS, "layers": TWO_FLOORS["layers"] + [{"name": "Ground"}, {"name": " "}, {"name": "Main"}]}
+    assert layers.layer_names(data) == ["Main", "Basement", "Ground"]
     stray = {"layers": [], "scans": [{"name": "x", "layer": "Attic"}]}
-    assert layers.scan_layers(stray) == {"x": "All"}, "a layer the list lacks reads as the default"
+    assert layers.scan_layers(stray) == {"x": "Main"}, "a layer the list lacks reads as the default"
 
 
 def test_cross_layer_pairs_are_skipped_unless_a_drawn_link_joins_them():
@@ -66,7 +66,7 @@ def test_cross_layer_pairs_are_skipped_unless_a_drawn_link_joins_them():
 
 def test_report_lists_layers_and_flags_cross_layer_links_and_pairs():
     rep = layers.layer_report(TWO_FLOORS, [_link("b2", "g1"), _link("b1", "b2")], skipped=4)
-    assert rep["layers"][0] == {"name": "All", "scans": ["loose"]}
+    assert rep["layers"][0] == {"name": "Main", "scans": ["loose"]}
     assert rep["layers"][1] == {"name": "Basement", "scans": ["b1", "b2"]}
     assert rep["n_cross_layer_pairs_skipped"] == 4
     assert rep["cross_layer_links"] == [{"link": "stairs", "scans": ["b2", "g1"], "layers": ["Basement", "Ground"]}]
