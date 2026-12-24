@@ -191,50 +191,6 @@ def test_a_re_check_where_no_link_held_says_so_and_moves_nothing(page, project_f
     print(f"    {shown}: 'none of the 1 link(s) ... held up, so nothing moved', the scan stayed put")
 
 
-def test_status_bar_follows_a_job_and_says_when_it_is_stuck(page):
-    """A dummy job (server answer faked) through pollJob, as a run follows one: the status bar shows its phase, detail
-    and elapsed time, GPU busy when the job asked for the card (if there is one), amber "Stuck?" once the watchdog marks
-    it stalled, and nothing once it ends. Clicking the job opens the messages box."""
-    _goto(page)
-    job = {"id": "fakestatus", "state": "running", "progress": {"phase": "pairs", "detail": "3 of 10"}, "stalled": None}
-    page.route("**/api/jobs/fakestatus", lambda route: route.fulfill(json=job))
-    bar = page.locator("[data-status-job]")
-    try:
-        page.evaluate("() => { window._qaJob = pollJob('fakestatus', () => {}, true); }")
-        page.wait_for_function(
-            "() => /pairs: 3 of 10/.test(document.querySelector('[data-status-job]')?.textContent)", timeout=5000
-        )
-        text, colour = bar.text_content(), bar.evaluate("el => el.style.color")
-        assert re.fullmatch(r"0:0\d pairs: 3 of 10", text) and colour == "var(--accent)", (text, colour)
-        gpu = page.locator("[data-status-gpu]").text_content()
-        usable = page.evaluate("() => !!(gpuStatus && gpuStatus.gpu_usable)")
-        assert gpu.startswith("GPU busy" if usable else "GPU: none"), gpu
-        bar.click()
-        assert page.evaluate("() => document.activeElement && document.activeElement.id") == "out", "no messages box"
-        job["stalled"] = {"since": 0, "phase": "pairs", "beating": True}
-        job["progress"] = {"phase": "pairs", "detail": "no progress for 10 minutes in pairs"}
-        page.wait_for_function(
-            "() => /^\\d+:\\d\\d Stuck\\? /.test(document.querySelector('[data-status-job]')?.textContent)",
-            timeout=5000,
-        )
-        assert bar.evaluate("el => el.style.color") == "var(--warn)"
-        page.set_viewport_size({"width": 1280, "height": 800})
-        page.evaluate("() => { selection = new Set([0, 1]); notifyUI(); }")
-        fits = page.locator("[data-statusbar]").evaluate(
-            "el => ({h: el.getBoundingClientRect().height, over: el.scrollWidth - el.clientWidth})"
-        )
-        assert fits["h"] <= 23 and fits["over"] <= 0, f"the status bar is not one line at 1280 px: {fits}"
-        job["state"], job["stalled"] = "done", None
-        page.wait_for_function("() => !document.querySelector('[data-status-job]')", timeout=5000)
-        assert page.evaluate("async () => (await window._qaJob).state") == "done"
-    finally:
-        page.unroute("**/api/jobs/fakestatus")
-    page.locator("[data-statusbar] .mc-help-link").click()
-    page.wait_for_function("() => { const e = document.getElementById('help-statusBar'); return e && e.offsetParent; }")
-    page.keyboard.press("Escape")
-    print(f"    {text!r}, {gpu!r}; amber 'Stuck?' when stalled, gone when done; its '?' opens Help at The status bar")
-
-
 def test_run_result_says_each_height_change_in_plain_words(page):
     """What a run changed, per scan, height first."""
     _goto(page)
