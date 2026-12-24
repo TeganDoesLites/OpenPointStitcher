@@ -189,7 +189,7 @@ function LayerHeader({ name, open, toggleOpen, renaming, setRenaming, dragPos })
       </RowToggle>
       {layer && (
         <RowToggle data-layer-delete={label} aria-label="Delete layer"
-          title="Delete this layer. Its scans are kept and go back to the default layer"
+          title="Delete this layer. Its scans are kept and move to the layer above it"
           act={() => deleteLayer(name)}>
           <IconDelete />
         </RowToggle>

@@ -3,18 +3,25 @@ and the exports keep to one layer unless a drawn link joins two."""
 
 from __future__ import annotations
 
+import json
+import os
+
 import numpy as np
+import pytest
+from acceptance_scans import FIXTURE_DIR
 from rooms import corner_room
 
 from open_point_stitch import layers
+from open_point_stitch import measurement_accuracy as ma
 from open_point_stitch.align_graph import build_and_optimize
 from open_point_stitch.config import PipelineConfig
 from open_point_stitch.find_floors_ceilings import pair_gaps
+from open_point_stitch.merge import place_merge
 from open_point_stitch.pair_filter import placed_pairs
 from open_point_stitch.pipeline import run_pairwise
-from open_point_stitch.placement import Anchor, AnchorMember, Placement
+from open_point_stitch.placement import SCHEMA, Anchor, AnchorMember, Placement
 from open_point_stitch.prepare import preprocess_scan
-from open_point_stitch.pts_file import Scan
+from open_point_stitch.pts_file import Scan, read_pts
 
 TWO_FLOORS = {
     "layers": [{"name": "Basement", "color": [80, 160, 255]}, {"name": "Ground", "color": [255, 170, 60]}],
@@ -117,3 +124,72 @@ def test_two_identical_floors_keep_their_heights_only_because_the_floors_are_not
     assert apart.components == [[0, 1], [2]], "kept apart, the upper floor is never matched to the basement"
     b2_from_b1 = np.linalg.inv(apart.poses[0]) @ apart.poses[1]
     assert np.allclose(b2_from_b1[:3, 3], -shift, atol=0.03), b2_from_b1[:3, 3]
+
+
+def _square_walls(dx: float) -> list[dict]:
+    """The four walls of a 4 m room as a scan standing dx east of its middle sees them."""
+    c = [(-2 - dx, -2), (2 - dx, -2), (2 - dx, 2), (-2 - dx, 2)]
+    return [{"x1": a[0], "y1": a[1], "x2": b[0], "y2": b[1]} for a, b in zip(c, c[1:] + c[:1], strict=True)]
+
+
+def test_measurement_wall_copies_are_joined_only_within_a_layer():
+    """The same room on two floors, stacked: in plan the walls coincide, so without layers each wall's two copies join
+    into one; in two layers they stay apart, and a tape taken across them on purpose still reads."""
+    placement = {
+        "layers": [{"name": "Basement"}, {"name": "Ground"}],
+        "scans": [{"name": "b1", "layer": "Basement"}, {"name": "g1", "x_m": 0.5, "layer": "Ground"}],
+    }
+    payloads = {"b1": {"walls": _square_walls(0.0)}, "g1": {"walls": _square_walls(0.5)}}
+    layout = ma.layout_from_project(placement, payloads)
+    assert {s.name: s.layer for s in layout.scans.values()} == {"b1": "Basement", "g1": "Ground"}
+    walls = ma.venue_walls(layout)[0]
+    assert len(walls) == 8 and all(len(w.scans) == 1 for w in walls), "copies from two layers were joined"
+
+    one_layer = ma.layout_from_project(
+        {"scans": [{k: v for k, v in s.items() if k != "layer"} for s in placement["scans"]]}, payloads
+    )
+    assert len(ma.venue_walls(one_layer)[0]) == 4, "without layers the stacked copies join, as before"
+
+    b, g = layout.scans["b1"], layout.scans["g1"]
+    tape = {
+        "a": {"scan": "b1", "wall": [b.walls[3][k] for k in ("x1", "y1", "x2", "y2")], "at": [-2.0, 0.0]},
+        "b": {"scan": "g1", "wall": [g.walls[1][k] for k in ("x1", "y1", "x2", "y2")], "at": [1.5, 0.0]},
+        "site_m": 4.0,
+    }
+    got = ma.reading(ma.Layout(layout.scans, [tape]), tape)
+    assert not got["gone"] and not got["same_wall"] and abs(got["diff_m"]) < 1e-9, got
+
+
+def _two_layer_placement(d: str) -> str:
+    path = os.path.join(d, "placement.json")
+    with open(path, "w") as fh:
+        json.dump(
+            {
+                "schema": SCHEMA,
+                "layers": [{"name": "Basement"}, {"name": "Empty"}],
+                "scans": [{"name": "scan_00", "layer": "Basement"}, {"name": "scan_01"}, {"name": "scan_02"}],
+            },
+            fh,
+        )
+    return path
+
+
+def test_merged_export_of_one_layer_is_that_layer_lossless(tmp_path):
+    placement_path = _two_layer_placement(str(tmp_path))
+    out = str(tmp_path / "basement.pts")
+    got = place_merge(FIXTURE_DIR, placement_path, out, PipelineConfig(), layer="Basement")
+    assert got.names == ["scan_00"] and got.other_layers == ["scan_01", "scan_02"]
+    assert got.skipped_no_placement == [], "scans in another layer are not reported as having no placement"
+    src, written = read_pts(os.path.join(FIXTURE_DIR, "scan_00.pts")), read_pts(out)
+    assert written.n_points == src.n_points, "a one-layer export dropped or thinned points"
+    assert np.allclose(written.points, src.points, atol=1e-6)
+    assert written.has_color and np.allclose(written.colors, src.colors, atol=1 / 255), "colour was lost"
+
+    every = place_merge(FIXTURE_DIR, placement_path, None, PipelineConfig())
+    assert every.names == ["scan_00", "scan_01", "scan_02"] and every.other_layers == []
+
+
+def test_merged_export_of_an_empty_layer_says_so(tmp_path):
+    placement_path = _two_layer_placement(str(tmp_path))
+    with pytest.raises(ValueError, match="no placed scan is in the layer 'Empty'"):
+        place_merge(FIXTURE_DIR, placement_path, str(tmp_path / "x.pts"), PipelineConfig(), layer="Empty")

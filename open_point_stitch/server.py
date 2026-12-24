@@ -2110,6 +2110,7 @@ def _run_export(app: App, job_id: str, params: dict) -> None:
                 progress_cb=progress_cb,
                 should_cancel=lambda: app.jobs.is_cancel_requested(job_id),
                 keep_excluded=_export_keeps_excluded(app.out_dir),
+                layer=params.get("layer") or None,
             )
     except concurrent.futures.CancelledError as exc:
         # Nothing has been written yet: place_merge writes output_path only after merging finishes, and
@@ -2138,6 +2139,8 @@ def _run_export(app: App, job_id: str, params: dict) -> None:
             "output_path": output_path,
             "points": outcome.merged.n_points,
             "skipped_no_placement": outcome.skipped_no_placement,
+            "layer": params.get("layer") or None,
+            "other_layers": outcome.other_layers,
             "refine_log": outcome.refine_log,
         },
     )

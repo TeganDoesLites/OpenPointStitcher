@@ -28,14 +28,17 @@ export const RUN_KINDS = [
     "Every scan returns to your own placement, undoing what runs moved."],
 ];
 
-// Which layer the plan and 3D exports draw; shown once the project has layers. The page script reads #exportLayer.
-function ExportLayer() {
+// Which layer the exports draw, shown once the project has layers. The Run window and the Export menu each show one;
+// both set window.exportLayerChoice, which the page script's exportLayer() reads.
+export function ExportLayer({ id, ...props }) {
   useWorkspaceChanges();
   const names = workspaceReady() ? [DEFAULT_LAYER, ...scanLayers.map((l) => l.name)] : [];
   return (
-    <NativeSelect id="exportLayer" size="xs" mb={8} label="Plan view and 3D exports draw"
+    <NativeSelect id={id} size="xs" label="Exports draw" {...props}
       style={{ display: names.length > 1 ? undefined : "none" }}
-      title="Export one layer (one floor, say) or every layer together"
+      title="Which scans the merged points, plan view and 3D exports take in: one layer (one floor, say) or every layer together"
+      value={window.exportLayerChoice || ""}
+      onChange={(ev) => { window.exportLayerChoice = ev.currentTarget.value; window.dispatchEvent(new Event("workspace:changed")); }}
       data={[{ value: "", label: "Every layer" }, ...names.map((n) => ({ value: n, label: `Only the layer ${n}` }))]} />
   );
 }
@@ -50,7 +53,7 @@ export default function RunModal({ opened, onClose }) {
   };
   return (
     <MenuModal opened={opened} onClose={onClose} title="What kind of run?" size="md" id="runModal" marker="runModal">
-      <ExportLayer />
+      <ExportLayer id="exportLayer" mb={8} />
       <Stack gap={6}>
         {RUN_KINDS.map(([kind, label, help]) => (
           <Button key={kind} data-run-kind={kind} variant="default" fullWidth justify="flex-start" h="auto" py={6}

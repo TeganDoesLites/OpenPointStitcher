@@ -26,8 +26,11 @@ It was built for lighting designers who survey venues, but works for any room-sc
   right-click a selection and pick **Move to layer**. A run only matches scans in the same layer, so the basement is
   never lined up with the ground floor; an anchor drawn between two layers (a stairwell) is the one way across, and the
   run's report marks it. Each layer has a name (double click), a colour (View > Colour scans by layer), an eye that hides
-  it in every view and a lock that holds it still while you place the others. Deleting a layer keeps its scans. The Run
-  window chooses whether the plan and 3D exports draw one layer or every layer. A project with no layers works as before
+  it in every view and a lock that holds it still while you place the others. Deleting a layer moves its scans to the
+  layer above. Site measurements join the copies of a wall only within one layer; one taken across two layers on purpose
+  is kept and marked. **Exports draw**, in the Export menu and the Run window, chooses whether the merged points, the
+  plan and the 3D exports take one layer or every layer (one layer's points stay full resolution and full colour). A
+  project with no layers works as before
 - Resizable panels: drag the edge of the scan list, the right panel or the links table, or click it and use the arrow keys
   (Shift for bigger steps). Double-click an edge for the usual size. Each project keeps its own sizes and which panels are shut
 - Menus by task: File, Edit, Scan, Measure, Run, Export and View, with each item's keyboard shortcut shown beside it

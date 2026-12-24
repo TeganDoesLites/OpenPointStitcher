@@ -10,7 +10,7 @@ import { Item, MenuDivider, Tg, SliderRow, Heading, Pad } from "./MenuControls.j
 import { workspaceReady } from "./bridge.js";
 import SettingsModal from "./SettingsModal.jsx";
 import HelpModal from "./HelpModal.jsx";
-import RunModal from "./RunModal.jsx";
+import RunModal, { ExportLayer } from "./RunModal.jsx";
 
 // Top bar menus. React owns markup and open/close; the page script owns what most items do and binds to the ids
 // here. Popovers stay mounted (keepMounted) because the page script clicks menu items from code. Settings and Help
@@ -107,7 +107,8 @@ function RunMenu() {
 function ExportMenu() {
   return (
     <List>
-      <Item id="mExport" icon={IconFileExport} title="Writes every placed scan into one point file, full resolution and full colour">Merged points (.pts)</Item>
+      <ExportLayer id="exportLayerMenu" mx={8} mb={6} />
+      <Item id="mExport" icon={IconFileExport} title="Writes every placed scan (or every scan in the layer chosen above) into one point file, full resolution and full colour">Merged points (.pts)</Item>
       <Item id="mExportPlan" icon={IconVectorTriangle} title="Cuts the placed scans at full resolution and draws the outlines as a DXF in metres, plus a picture to check it by. Uses the band of your Z clip if it is on, otherwise 1.0 to 1.6 m above the typical floor. Saved in the project's exports folder with the date and time in its name, so an earlier drawing is never overwritten.">Plan view (DXF)</Item>
       <Item id="mExport3d" icon={IconCube} title="Every floor, ceiling piece (flat, lowered or sloped) and wall of the placed scans as a 3D plane, in one DXF in metres, plus a picture from above to check it by. Where several scans saw the same surface it is drawn once and its label says how closely they agreed. Saved in the project's exports folder with the date and time in its name.">Floors, ceilings and walls in 3D (DXF)</Item>
     </List>

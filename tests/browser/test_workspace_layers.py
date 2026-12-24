@@ -1,5 +1,5 @@
 """Browser tests: layers (floors) in the scan list: make, rename, colour, assign by drag and by menu, hide, lock,
-delete, and all of it through a save and a reload."""
+colour scans by layer, choose a layer to export, delete, and all of it through a save and a reload."""
 
 from __future__ import annotations
 
@@ -49,9 +49,68 @@ def test_layers_made_assigned_hidden_locked_deleted_and_kept_through_reload(page
     assert page.evaluate("(ids) => ids.every(i => S[i].lock)", [first, second]), "the lock did not lock the layer"
     page.locator('[data-layer-lock="Basement"]').click()
 
+    # View > Colour scans by layer: with True colour off, each scan draws in its layer's colour.
+    colour_of = "(i) => scanColour(S[i])"
+    own = page.evaluate("(i) => S[i].col", first)
+    page.locator('.menubtn[data-menu="menuView"]').click()
+    page.locator("#cbCol").uncheck()
+    page.locator("#cbLayerCol").check()
+    assert page.evaluate(colour_of, first) == [255, 0, 0], "the layer's colour was not used"
+    layer2 = page.evaluate("() => scanLayers.find(l => l.name === 'Layer 2').col")
+    assert page.evaluate(colour_of, third) == layer2
+    page.locator("#cbLayerCol").uncheck()
+    assert page.evaluate(colour_of, first) == own, "turning it off did not give the scan its own colour back"
+    page.locator("#cbCol").check()
+    page.keyboard.press("Escape")
+
+    # Site measurements join the copies of a wall only within one layer.
+    joined = page.evaluate(
+        "() => venueWalls().walls.map(w => new Set(w.members.map(m => S.find(s => s.name === m.scan).layer)).size)"
+    )
+    assert joined and max(joined) == 1, f"a joined wall takes copies from more than one layer: {joined}"
+
+    # One layer choice for every export: the Export menu and the Run window show the same one, and the merged
+    # points export sends it. The server's answer is faked; tests/backend/quick/test_export_job.py runs the real job.
+    page.locator('.menubtn[data-menu="menuExport"]').click()
+    page.locator("#exportLayerMenu").select_option("Basement")
+    sent = []
+    page.route(
+        "**/api/jobs",
+        lambda route: (
+            (sent.append(route.request.post_data_json), route.fulfill(json={"id": "fakelayer"}))
+            if route.request.method == "POST"
+            else route.continue_()
+        ),
+    )
+    page.route(
+        "**/api/jobs/fakelayer",
+        lambda route: route.fulfill(
+            json={
+                "id": "fakelayer",
+                "state": "done",
+                "progress": None,
+                "result": {
+                    "points": 4321,
+                    "output_path": "/projects/qa/exports/merged-z.pts",
+                    "skipped_no_placement": [],
+                    "layer": "Basement",
+                    "other_layers": ["x"],
+                },
+            }
+        ),
+    )
+    page.locator("#mExport").click()
+    page.wait_for_function("() => /EXPORTED|EXPORT FAILED/.test($('out').value)", timeout=30_000)
+    page.unroute("**/api/jobs")
+    page.unroute("**/api/jobs/fakelayer")
+    assert sent and sent[0]["kind"] == "export" and sent[0]["layer"] == "Basement", sent
+    assert "only the layer Basement; 1 scan(s) in other layers left out" in page.locator("#out").input_value()
     page.locator("#bRunMenu").click()
     options = page.locator("#exportLayer option").all_inner_texts()
     assert "Only the layer Basement" in options and "Every layer" in options, options
+    assert page.locator("#exportLayer").input_value() == "Basement", "the Run window shows a different export choice"
+    page.locator("#exportLayer").select_option("")
+    assert page.evaluate("() => exportLayer()") == ""
     page.keyboard.press("Escape")
 
     _save(page)
@@ -67,5 +126,10 @@ def test_layers_made_assigned_hidden_locked_deleted_and_kept_through_reload(page
 
     page.locator('[data-layer-delete="Layer 2"]').click()
     assert page.locator('[data-layer="Layer 2"]').count() == 0
-    assert _layer_of(page, third) == "", "a deleted layer's scans go back to the default layer"
-    print("    layers made, renamed, coloured, filled by drag and menu, hidden, locked, saved, reloaded, deleted")
+    assert _layer_of(page, third) == "Basement", "a deleted layer's scans move to the layer above it"
+    page.locator('[data-layer-delete="Basement"]').click()
+    assert [_layer_of(page, i) for i in (first, second, third)] == ["", "", ""], "the first layer's scans go to All"
+    print(
+        "    layers made, renamed, coloured, shown by layer colour, filled by drag and menu, hidden, locked, exported"
+        " one layer, saved, reloaded, deleted into the layer above"
+    )
