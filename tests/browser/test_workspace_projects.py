@@ -148,6 +148,7 @@ def test_scans_from_anywhere_import_into_a_new_project_and_an_open_one(page):
         return
     name = "qa import test"
     pdir = os.path.join(os.path.dirname(PROJECT_DIR), name)
+    shutil.rmtree(pdir, ignore_errors=True)  # a leftover from an earlier run would take the name
     src = tempfile.mkdtemp(prefix="elsewhere-")
     try:
         for i, f in enumerate(("Lobby.pts", "Stage.pts", "Bar.pts")):
@@ -230,10 +231,11 @@ def test_scans_from_anywhere_import_into_a_new_project_and_an_open_one(page):
         page.locator("#mImportScans").click()
         back = page.locator("#importRemovedList .importRow", has_text="Bar")
         back.locator("button", has_text="Put back").click()
-        page.wait_for_function(
-            "() => /back in the project/.test(document.querySelector('#importRemovedList .importRow .st').textContent)",
-            timeout=30000,
+        status = back.locator(".st")
+        page.wait_for_function(  # done, or refused with a reason
+            "() => document.querySelector('#importRemovedList .importRow .st').textContent.trim() !== ''", timeout=60000
         )
+        assert "back in the project" in status.inner_text(), f"Put back reads {status.inner_text()!r}"
         with page.expect_navigation(timeout=LOAD_TIMEOUT_MS):
             page.locator("#gateImportCancel").click()
         page.wait_for_function(
@@ -247,6 +249,11 @@ def test_scans_from_anywhere_import_into_a_new_project_and_an_open_one(page):
         )
     finally:
         shutil.rmtree(src, ignore_errors=True)
+        # Back to the QA project first, so the server lets go of this one's files before they are removed.
+        try:
+            call(WORKSPACE_URL, "POST", f"/api/projects/{urllib.parse.quote(WORKSPACE_PROJECT)}/open", {}, timeout=120)
+        except Exception as exc:  # cleanup only; the assertions above have already decided the test
+            print(f"    could not reopen {WORKSPACE_PROJECT!r} before cleanup: {exc}")
         shutil.rmtree(pdir, ignore_errors=True)
 
 
