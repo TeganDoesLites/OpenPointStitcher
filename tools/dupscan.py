@@ -8,6 +8,7 @@ The percentage is per area (package, page, ui-src, tests, tools), against tools/
   python tools/dupscan.py --check             fail if any area is above its baseline (the QA guard)
   python tools/dupscan.py --update-baseline   lower the baseline; refuses if any area went up
   python tools/dupscan.py --names             top-level function names defined in more than one module
+  python tools/dupscan.py --volume            raw, code, comment and docstring lines per area and per file
 """
 
 from __future__ import annotations
@@ -138,6 +139,63 @@ def scan(root: str = ROOT) -> tuple[dict[str, float], dict[str, int], dict[str, 
     return percent, dict(total), copied
 
 
+def _docstring_lines(tree: ast.AST) -> set[int]:
+    """Line numbers covered by module, class and function docstrings."""
+    out = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and node.body:
+            first = node.body[0]
+            if (
+                isinstance(first, ast.Expr)
+                and isinstance(first.value, ast.Constant)
+                and isinstance(first.value.value, str)
+            ):
+                out.update(range(first.lineno, first.end_lineno + 1))
+    return out
+
+
+def line_kinds(path: str, text: str) -> collections.Counter:
+    """Counts of raw, code, comment, docstring and blank lines. A line with code and a trailing comment is code.
+    Outside Python, a comment is a line starting with //, /*, * or <!--."""
+    lines = text.splitlines()
+    kinds = collections.Counter(raw=len(lines))
+    blank = {n for n, t in enumerate(lines, 1) if not t.strip()}
+    if path.endswith(".py"):
+        try:
+            docs = _docstring_lines(ast.parse(text)) - blank
+            toks = list(tokenize.generate_tokens(io.StringIO(text).readline))
+        except (tokenize.TokenError, SyntaxError):
+            docs, toks = set(), None
+    if path.endswith(".py") and toks is not None:
+        has_code = set()
+        for tok in toks:
+            if tok.type not in _SKIP_TOKENS and tok.type != tokenize.NEWLINE:
+                has_code.update(range(tok.start[0], tok.end[0] + 1))
+        comment = {t.start[0] for t in toks if t.type == tokenize.COMMENT} - has_code
+        code = has_code - docs - blank
+    else:
+        docs = set()
+        comment = {n for n, t in enumerate(lines, 1) if t.strip().startswith(("//", "/*", "*", "<!--"))}
+        code = set(range(1, len(lines) + 1)) - comment - blank
+    kinds.update(code=len(code), comment=len(comment), docstring=len(docs), blank=len(blank))
+    return kinds
+
+
+def volume(root: str = ROOT) -> tuple[dict[str, collections.Counter], dict[str, collections.Counter]]:
+    """(line kinds per file, line kinds per area)."""
+    per_file, per_area = {}, collections.defaultdict(collections.Counter)
+    for path in source_files(root):
+        with open(os.path.join(root, path), encoding="utf-8", errors="ignore") as fh:
+            per_file[path] = line_kinds(path, fh.read())
+        per_area[area_of(path)].update(per_file[path])
+    return per_file, dict(per_area)
+
+
+def _volume_row(label: str, k: collections.Counter) -> str:
+    other = 100 * (k["raw"] - k["code"]) / k["raw"] if k["raw"] else 0.0
+    return f"  {k['raw']:6} {k['code']:6} {k['comment']:7} {k['docstring']:9} {k['blank']:6} {other:6.1f}%  {label}"
+
+
 NAMED_FOLDERS = ("open_point_stitch", "tools")
 
 
@@ -203,7 +261,17 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--update-baseline", action="store_true", help="write the baseline; refuses a higher number")
     ap.add_argument("--top", type=int, default=10, help="how many files with most near-copy lines to list")
     ap.add_argument("--names", action="store_true", help="list repeated top-level function names and exit")
+    ap.add_argument("--volume", action="store_true", help="raw, code, comment and docstring lines per area and file")
     args = ap.parse_args(argv)
+    if args.volume:
+        per_file, per_area = volume()
+        print("     raw   code comment docstring  blank  not code")
+        for area in AREAS:
+            if area in per_area:
+                print(_volume_row(area, per_area[area]))
+        for path, k in sorted(per_file.items(), key=lambda kv: -kv[1]["raw"]):
+            print(_volume_row(path, k))
+        return 0
     if args.names:
         allowed, found = load_allowed_names(), repeated_function_names()
         for name, paths in found.items():
