@@ -3,7 +3,7 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
-## Unreleased
+## 0.70.23 (2026-12-23)
 
 - A status bar along the bottom of the workspace: the running job (amber when stuck), the graphics card, how the
   layout reads against your site measurements, live as you move scans, and the selection.
