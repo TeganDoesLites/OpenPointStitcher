@@ -3,6 +3,13 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## 0.70.25 (2026-12-23)
+
+- Layers (floors): group scans that are meant to line up. Runs only match scans within one layer unless an anchor joins
+  two, the report lists layers, and the plan and 3D exports can draw one layer or all of them.
+- Layers: the merged points (.pts) export can take one layer, site measurements join wall copies only within a layer,
+  and deleting a layer moves its scans to the layer above.
+
 ## 0.70.24 (2026-12-24)
 
 - The X, Y and Z slice bars no longer shift sideways as their numbers change.
@@ -45,13 +52,6 @@ patch for fixes. One line per change.
 ## 0.70.16 (2026-12-23)
 
 - New start screen art: one of two point-cloud pictures, picked each time the page loads.
-
-## Unreleased
-
-- Layers (floors): group scans that are meant to line up. Runs only match scans within one layer unless an anchor joins
-  two, the report lists layers, and the plan and 3D exports can draw one layer or all of them.
-- Layers: the merged points (.pts) export can take one layer, site measurements join wall copies only within a layer,
-  and deleting a layer moves its scans to the layer above.
 
 ## 0.70.15 (2026-12-23)
 

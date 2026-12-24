@@ -12,4 +12,4 @@ Stages:
     6. merge        apply final poses, combine, export
 """
 
-__version__ = "0.70.24"
+__version__ = "0.70.25"
