@@ -3,7 +3,7 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
-## Unreleased
+## 0.70.30 (2026-12-24)
 
 - `python tools/dupscan.py --volume` reports comment, docstring and code lines per file; stale code comments
   corrected.
