@@ -103,8 +103,10 @@ export default function ClipAxisSlider({ axis, orientation, style = {} }) {
           dimmed={!on}
           format={(v) => `${toMetres(v)} m`}
         />
-        <Text size="xs" c="dimmed" ff="var(--sans, sans-serif)">
-          {toMetres(range[0])} to {toMetres(range[1])} m
+        {/* A fixed width with equal-width digits, so the bar centred on this box never shifts as the numbers change. */}
+        <Text size="xs" c="dimmed" ff="var(--sans, sans-serif)" ta="center" w={orientation === "vertical" ? "11ch" : "21ch"}
+          style={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
+          {toMetres(range[0])} to{orientation === "vertical" ? <br /> : " "}{toMetres(range[1])} m
         </Text>
       </div>
     </div>

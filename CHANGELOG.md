@@ -3,6 +3,10 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## 0.70.24 (2026-12-24)
+
+- The X, Y and Z slice bars no longer shift sideways as their numbers change.
+
 ## 0.70.23 (2026-12-23)
 
 - A status bar along the bottom of the workspace: the running job (amber when stuck), the graphics card, how the

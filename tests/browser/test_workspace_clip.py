@@ -220,6 +220,27 @@ def _cursor_at(page, x, y):
     return page.evaluate("([x, y]) => getComputedStyle(document.elementFromPoint(x, y)).cursor", [x, y])
 
 
+def test_slice_bars_stay_put_while_their_numbers_change(page):
+    """Each slice bar's box on screen is the same whatever its readout says: short, long, negative and half
+    centimetre values."""
+    _goto(page)
+    page.wait_for_function("() => clip.z.rangeMin != null && clip.x.rangeMin != null", timeout=LOAD_TIMEOUT_MS)
+    before = page.evaluate("() => ['x','y','z'].map(a => [clip[a].lo, clip[a].hi])")
+
+    def boxes():
+        page.wait_for_timeout(300)
+        return [page.locator(f"#rc-clip-{a}-root .clipTrack").bounding_box() for a in "xyz"]
+
+    seen = []
+    for lo, hi in ((0, 100), (-888, -111), (111, 188.5), (-1.5, 1111)):
+        page.evaluate(f"() => {{ for (const a of ['x','y','z']) {{ clip[a].lo = {lo}; clip[a].hi = {hi}; }} draw(); }}")
+        seen.append(boxes())
+    page.evaluate(
+        "v => { ['x','y','z'].forEach((a, i) => { clip[a].lo = v[i][0]; clip[a].hi = v[i][1]; }); draw(); }", before
+    )
+    assert all(s == seen[0] for s in seen[1:]), f"a slice bar moved when its numbers changed: {seen}"
+
+
 def test_thin_slice_bar_moves_and_resizes_by_mouse_at_the_thinnest_setting(page):
     """At the thinnest setting (0.5 cm) the Z slice bar is still grabbable by mouse: each edge grows and shrinks the
     slice around the same centre, Shift moves one end, the middle moves it at its thickness and the view cuts while
