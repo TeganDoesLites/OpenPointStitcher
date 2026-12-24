@@ -55,7 +55,7 @@ def test_run_cancel_and_save_are_on_the_top_bar_and_the_lists_are_bottom_tabs(pa
 
     page.locator("#bRunMenu").click()
     kinds = page.locator("[data-run-kind]")
-    assert kinds.count() == 10, f"the Run window lists {kinds.count()} kinds of run, expected 10"
+    assert kinds.count() == 11, f"the Run window lists {kinds.count()} kinds of run, expected 11"
     for k in range(kinds.count()):
         assert len(kinds.nth(k).inner_text().split("\n")) >= 2, "a kind of run has no description under its name"
     page.keyboard.press("Escape")
