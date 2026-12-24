@@ -1728,13 +1728,13 @@ function snapshotState(){
       // for the review, so the snapshot keeps their real visibility.
       vis:review?review.savedVis[s.i]:s.vis, deleted:!!s.deleted, reviewed:!!s.reviewed,
       floor_h_m:s.floor_h_m??null, ceiling_h_m:s.ceiling_h_m??null, wall_edits:s.wall_edits||[], layer:s.layer})),
-    scanLayers: scanLayers,
     anchors: anchors,
     exclusions: exclusions,
     stairs: stairs,
     landmarks: landmarks,
     labels: labels,
     measurements: measurements,
+    scanLayers,
   });
 }
 function restoreState(snap){
