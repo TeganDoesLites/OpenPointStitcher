@@ -3,6 +3,11 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## 0.70.28 (2026-12-24)
+
+- The start screen and its New project, Open, Import existing work and Import scans dialogs use the same controls as
+  the rest of the workspace. Escape closes a dialog, and a missing project name is now said inside the dialog.
+
 ## 0.70.27 (2026-12-24)
 
 - Plan view: doors and windows drawn on an OPENINGS layer when a scan saw through them, and on OPENINGS_UNSURE
@@ -23,11 +28,6 @@ patch for fixes. One line per change.
 ## 0.70.24 (2026-12-24)
 
 - The X, Y and Z slice bars no longer shift sideways as their numbers change.
-
-## Unreleased
-
-- The start screen and its New project, Open, Import existing work and Import scans dialogs use the same controls as
-  the rest of the workspace. Escape closes a dialog, and a missing project name is now said inside the dialog.
 
 ## 0.70.23 (2026-12-23)
 
