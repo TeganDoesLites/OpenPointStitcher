@@ -133,3 +133,77 @@ def test_layers_made_assigned_hidden_locked_deleted_and_kept_through_reload(page
         "    layers made, renamed, coloured, shown by layer colour, filled by drag and menu, hidden, locked, exported"
         " one layer, saved, reloaded, deleted into the layer above"
     )
+
+
+def _pose_of(page, i):
+    return page.evaluate("(i) => { const s = S.find(x => x.i === i); return [s.x, s.y, s.yaw, s.dz]; }", i)
+
+
+def test_line_up_floors_shows_the_move_previews_applies_and_undoes(page, project_file):
+    _goto(page)
+    rows = page.locator("#scanlist .scan")
+    assert rows.count() >= 2, "setup: need two scans"
+    first, second = (int(rows.nth(k).get_attribute("data-i")) for k in range(2))
+    assert page.locator("#bLineUpFloors").count() == 0, "no layers: the button is not offered"
+    page.locator("#bNewLayer").click()
+    page.locator(f'#scanlist .scan[data-i="{second}"]').drag_to(page.locator('[data-layer="Layer 1"]'))
+
+    # The real server's answer on the real scans: a window with a row per layer, and a reason for each.
+    page.locator("#bLineUpFloors").click()
+    page.wait_for_function("() => $('layerModal').style.display === 'flex'", timeout=120_000)
+    real = page.evaluate("() => pendingLayers")
+    assert {r["layer"] for r in real["layers"]} == {"Main", "Layer 1"}, real
+    assert all(r["reason"] for r in real["layers"]) and real["path"].endswith(".json")
+    assert page.locator("[data-layer-row]").count() == 2
+    page.locator("#layerCancel").click()
+    assert page.locator("#layerModal").is_hidden()
+
+    # Preview, Put back, Apply and Undo, on a known answer: the server's reply is faked so the move is certain.
+    name = page.evaluate("(i) => S.find(x => x.i === i).name", second)
+    before, main_before = _pose_of(page, second), _pose_of(page, first)
+    fake = {
+        "ready": True,
+        "summary": "1 of 2 layers would move.",
+        "path": "/projects/qa/reports/line_up_layers-x.json",
+        "layers": [
+            {"layer": "Main", "status": "fixed", "reason": "Stays where it is.", "move_m": 0, "turn_deg": 0,
+             "lift_m": 0, "wall_m": 0, "ceiling_h": None, "gap_below_m": None, "slab_m": None, "inset_m": None},
+            {"layer": "Layer 1", "status": "moved", "reason": "Lines up on 12.0 m of wall agrees.", "move_m": 0.3,
+             "turn_deg": 2.0, "lift_m": 0, "wall_m": 12.0, "ceiling_h": 2.4, "gap_below_m": 2.7, "below": "Main",
+             "slab_m": 0.3, "inset_m": -0.08},
+        ],
+        "poses": [
+            {"name": name, "x_m": before[0] + 0.3, "y_m": before[1], "z_m": before[3],
+             "yaw_deg": before[2] * 180 / 3.141592653589793 + 2.0}
+        ],
+    }  # fmt: skip
+    page.route("**/api/layer-stacking", lambda route: route.fulfill(json=fake))
+    page.locator("#bLineUpFloors").click()
+    page.wait_for_function("() => $('layerModal').style.display === 'flex'")
+    assert "8.0 cm further out" in page.locator("#layerModalBody").inner_text(), "the measured wall offset is shown"
+    page.locator("#layerPreviewBtn").click()
+    assert page.locator("#layerPreview").is_visible()
+    assert abs(_pose_of(page, second)[0] - before[0] - 0.3) < 1e-6, "preview did not show the move"
+    page.locator("#layerPreviewBack").click()
+    assert page.locator("#layerPreview").is_hidden() and _pose_of(page, second) == before, "put back did not"
+
+    page.locator("#bLineUpFloors").click()
+    page.wait_for_function("() => $('layerModal').style.display === 'flex'")
+    page.locator("#layerPreviewBtn").click()
+    page.locator("#layerPreviewApply").click()
+    moved = _pose_of(page, second)
+    assert abs(moved[0] - before[0] - 0.3) < 1e-6 and page.locator("#layerPreview").is_hidden()
+    assert _pose_of(page, first) == main_before, "a scan in the layer that stays was moved"
+    page.locator("#bUndo").click()
+    assert _pose_of(page, second) == before, "undo did not take the floor move back"
+
+    page.locator("#bLineUpFloors").click()
+    page.wait_for_function("() => $('layerModal').style.display === 'flex'")
+    page.locator("#layerApply").click()
+    assert abs(_pose_of(page, second)[0] - before[0] - 0.3) < 1e-6, "apply did not move the layer"
+    page.locator("#bUndo").click()
+    assert _pose_of(page, second) == before
+    page.unroute("**/api/layer-stacking")
+    print(
+        "    line up floors: real answer shown with reasons; preview, put back, apply from the bar and the window, undo"
+    )
