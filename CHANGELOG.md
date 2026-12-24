@@ -3,6 +3,10 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## 0.70.17 (2026-12-23)
+
+- Start screen: full-window art with a neon title, in one of three styles you pick at the bottom of the panel.
+
 ## 0.70.16 (2026-12-23)
 
 - New start screen art: one of two point-cloud pictures, picked each time the page loads.

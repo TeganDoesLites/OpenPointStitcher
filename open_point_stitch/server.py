@@ -2897,13 +2897,13 @@ def make_handler(session: Session):
                             "running_job": running,
                         },
                     )
-                elif path in ("/splash-1.webp", "/splash-2.webp"):
+                elif path in ("/start-bg.webp", "/start-title-1.webp", "/start-title-2.webp", "/start-title-3.webp"):
                     # Start-screen art; a file swap replaces it, no code change.
-                    splash_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", path[1:])
-                    if not os.path.isfile(splash_path):
+                    art_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", path[1:])
+                    if not os.path.isfile(art_path):
                         self._json(404, {"error": f"no {path[1:]} shipped"})
                         return
-                    with open(splash_path, "rb") as fh:
+                    with open(art_path, "rb") as fh:
                         body = fh.read()
                     self._reply(200, body, "image/webp")
                 elif path.startswith("/api/projects/") and path.endswith("/" + THUMBNAIL_FILENAME):

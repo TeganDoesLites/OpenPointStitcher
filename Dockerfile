@@ -28,7 +28,7 @@ COPY open_point_stitch/ ./open_point_stitch/
 COPY tools/ ./tools/
 COPY tests/ ./tests/
 COPY pyproject.toml ./
-COPY workspace.html splash-1.webp splash-2.webp ./
+COPY workspace.html start-bg.webp start-title-1.webp start-title-2.webp start-title-3.webp ./
 COPY README.md CHANGELOG.md FIELD_GUIDE.md FAILURE_MODES.md LICENSE THIRD_PARTY_LICENSES.md ./
 COPY docker-entrypoint.sh /usr/local/bin/
 # A Windows checkout or editor can give the script CRLF endings, which breaks its first line.

@@ -84,7 +84,14 @@ def test_start_screen_no_silent_resume_and_actions_present(page):
     )
     assert page.locator("#startOpenExisting").is_visible()
     assert page.locator("#startNewProject").is_visible()
-    page.wait_for_function("document.getElementById('startSplash').naturalWidth > 0", timeout=10_000)
+    loaded = "['startSplash','startTitle'].every(i => document.getElementById(i).naturalWidth > 0)"
+    page.wait_for_function(loaded, timeout=10_000)
+    page.select_option("#startTitleStyle", "3")
+    page.reload()
+    page.wait_for_function(loaded, timeout=10_000)
+    assert page.locator("#startTitleStyle").input_value() == "3", "the chosen title style did not survive a reload"
+    assert page.locator("#startTitle").get_attribute("src") == "/start-title-3.webp"
+    page.select_option("#startTitleStyle", "1")
 
     real_errors = [e for e in errors if not e.startswith("Failed to load resource")]
     assert not real_errors, f"console error(s) on the start screen: {real_errors}"
