@@ -123,7 +123,7 @@ class Found:
 
 
 # --- finding the planes ---------------------------------------------------------------------------------------------
-def _frame(n: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def _plane_axes(n: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """In-plane axes (u, v) with u x v = n: on a wall u runs level and v up; on a floor they are x and y."""
     if abs(n[2]) > 0.999:
         u = np.array([1.0, 0.0, 0.0]) if n[2] > 0 else np.array([-1.0, 0.0, 0.0])
@@ -144,7 +144,7 @@ def _snap(n: np.ndarray, deg: float) -> np.ndarray:
     return n
 
 
-def _fit(c: np.ndarray, w: np.ndarray, hint: np.ndarray, snap_deg: float) -> tuple[np.ndarray, float]:
+def _fit_weighted_plane(c: np.ndarray, w: np.ndarray, hint: np.ndarray, snap_deg: float) -> tuple[np.ndarray, float]:
     """Weighted plane through points c, its normal on the side of `hint`."""
     m = np.average(c, axis=0, weights=w)
     d = (c - m) * np.sqrt(w)[:, None]
@@ -208,7 +208,7 @@ def find_planes(
             for _ in range(3):
                 if cand.size < s.min_plane_voxels:
                     break
-                n, o = _fit(centres[cand], weight[cand], n, s.snap_deg)
+                n, o = _fit_weighted_plane(centres[cand], weight[cand], n, s.snap_deg)
                 w = wide[free[wide]]
                 cand = w[(np.abs(centres[w] @ n - o) < s.dist_tol_m) & (np.abs(normals[w] @ n) >= cos_wide)]
             if cand.size >= s.min_plane_voxels:
@@ -228,7 +228,7 @@ def _merge_planes(planes: list, centres: np.ndarray, weight: np.ndarray, s: Sett
         for k, (n2, o2, idx2) in enumerate(out):
             if abs(n @ n2) >= cos_tol and abs(c @ n2 - o2) < s.merge_m:
                 both = np.concatenate([idx2, idx])
-                out[k] = (*_fit(centres[both], weight[both], n2, s.snap_deg), both)
+                out[k] = (*_fit_weighted_plane(centres[both], weight[both], n2, s.snap_deg), both)
                 break
         else:
             out.append((n, o, idx))
@@ -272,7 +272,7 @@ def pool_points(
 def _patches_on_plane(n, o, members, pools: Pools, keep: np.ndarray, s: Settings) -> list[Patch]:
     """The plane's connected patches: cells with enough points, from its own pools plus any nearby pool on the plane
     (corners and creases, whose facing is unclear), gaps up to max_gap_m bridged."""
-    u, v = _frame(n)
+    u, v = _plane_axes(n)
     near = np.flatnonzero(keep & (np.abs(pools.centres @ n - o) < s.dist_tol_m))
     uv = np.column_stack([pools.centres[near] @ u, pools.centres[near] @ v])
     own = np.isin(near, members)
@@ -331,7 +331,7 @@ def _face_the_scans(p: Patch, pools: Pools, cell_m: float) -> None:
         p.mask = np.ascontiguousarray(p.mask[:, ::-1])
 
 
-def _kind(normal: np.ndarray, height: float, extent_up: float) -> str:
+def _surface_kind(normal: np.ndarray, height: float, extent_up: float) -> str:
     """WALLS, FLOORS, CEILINGS or OBJECTS. height: the patch's middle above the nearest scan's floor."""
     nz = float(normal[2])
     if abs(nz) < np.sin(np.radians(15)):
@@ -684,7 +684,7 @@ def find_patches(
             mid_uv = p.lo + (np.array([xs.mean(), ys.mean()]) + 0.5) * s.cell_m
             mid = _to_3d(p, mid_uv[None])[0]
             extent_up = (ys.max() - ys.min() + 1) * s.cell_m * abs(float(p.v[2]))
-            p.kind = _kind(p.normal, float(mid[2] - _floor_under(mid, floors)), extent_up)
+            p.kind = _surface_kind(p.normal, float(mid[2] - _floor_under(mid, floors)), extent_up)
             patches.append(p)
     found.patches = len(patches)
     found.seconds["patches"] = round(time.monotonic() - t0, 1)

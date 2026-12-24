@@ -220,7 +220,7 @@ def _apart(q1: np.ndarray, q2: np.ndarray) -> float:
     return float(np.sqrt(np.mean(np.sum((q1 - q2) ** 2, axis=1))))
 
 
-def _match(q: np.ndarray, qf: np.ndarray, base: Faces, tol: float, inset: float = 0.0):
+def _nearest_faces(q: np.ndarray, qf: np.ndarray, base: Faces, tol: float, inset: float = 0.0):
     """For each moved sample, the nearest settled face facing the same way, within tol of the inset across and on it
     lengthwise: (sample index, face index, signed offset along the face's normal)."""
     cos_f = math.cos(math.radians(1.5 * FACING_BIN_DEG))
@@ -243,7 +243,7 @@ def _match(q: np.ndarray, qf: np.ndarray, base: Faces, tol: float, inset: float 
     return np.concatenate(rows_i), np.concatenate(rows_j), np.concatenate(rows_s)
 
 
-def _directions(facing: np.ndarray, weight: np.ndarray) -> list[float]:
+def _wall_directions(facing: np.ndarray, weight: np.ndarray) -> list[float]:
     """Agreeing wall length in its main direction and in all directions at least DIRECTION_SPLIT_DEG away from it."""
     if not len(weight):
         return [0.0, 0.0]
@@ -278,7 +278,7 @@ def _solve(
         if use_walls:
             q = _moved(moving.xy, pivot, turn, shift)
             qf = moving.facing @ rot2(turn).T
-            i, j, s = _match(q, qf, base, tol, inset)
+            i, j, s = _nearest_faces(q, qf, base, tol, inset)
             idx = i
             if len(i):
                 f = base.normal[j]
@@ -334,7 +334,7 @@ def _agreeing(moving: Faces, base: Faces, pivot, turn, shift, inset: float) -> t
     counts once."""
     q = _moved(moving.xy, pivot, turn, shift)
     qf = moving.facing @ rot2(turn).T
-    i, _, s = _match(q, qf, base, COARSE_TOL_M, inset)
+    i, _, s = _nearest_faces(q, qf, base, COARSE_TOL_M, inset)
     good = i[np.abs(s - inset) < AGREE_TOL_M]
     q, f = q[good], qf[good]
     b = _bins(f)
@@ -343,7 +343,7 @@ def _agreeing(moving: Faces, base: Faces, pivot, turn, shift, inset: float) -> t
     lengthwise = np.floor((q[:, 1] * np.cos(ang) - q[:, 0] * np.sin(ang)) / DISTINCT_STEP_M)
     first = np.unique(np.column_stack([b, across, lengthwise]), axis=0, return_index=True)[1]
     w = np.full(len(first), DISTINCT_STEP_M)
-    return float(w.sum()), _directions(f[first], w)
+    return float(w.sum()), _wall_directions(f[first], w)
 
 
 def _settled_fit(moving: Faces, base: Faces, pivot, fit: dict, extra: _Extra) -> tuple[dict, float]:
@@ -374,7 +374,7 @@ def _base_scans(moving: Faces, base: Faces, pivot, fit: dict) -> int:
     """How many settled scans have at least MIN_BASE_SCAN_M of wall agreeing with the moved layer."""
     q = _moved(moving.xy, pivot, fit["turn"], fit["shift"])
     qf = moving.facing @ rot2(fit["turn"]).T
-    i, j, s = _match(q, qf, base, AGREE_TOL_M, fit["inset"] or 0.0)
+    i, j, s = _nearest_faces(q, qf, base, AGREE_TOL_M, fit["inset"] or 0.0)
     names, counts = np.unique(base.face_scan[j], return_counts=True)
     return int((counts * SAMPLE_M >= MIN_BASE_SCAN_M).sum())
 

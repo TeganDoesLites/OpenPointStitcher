@@ -68,7 +68,8 @@
       "reason": "the same step for two drawings, both on lib.dxf.DxfWriter: export_3d writes 3D planes, export_plan the plan cut",
       "modules": [
         "open_point_stitch/export_3d.py",
-        "open_point_stitch/export_plan.py"
+        "open_point_stitch/export_plan.py",
+        "open_point_stitch/export_polygons.py"
       ]
     },
     "find_scans": {
@@ -93,6 +94,7 @@
         "open_point_stitch/server.py",
         "tools/build_react_ui.py",
         "tools/build_workspace.py",
+        "tools/check_help.py",
         "tools/compare_detectors.py",
         "tools/dupscan.py",
         "tools/hunt_nondeterminism.py",
@@ -115,7 +117,8 @@
       "reason": "the same step for two drawings: export_3d draws the 3D planes from above, export_plan draws the plan cut",
       "modules": [
         "open_point_stitch/export_3d.py",
-        "open_point_stitch/export_plan.py"
+        "open_point_stitch/export_plan.py",
+        "open_point_stitch/export_polygons.py"
       ]
     },
     "settle": {
@@ -140,6 +143,41 @@
         "open_point_stitch/wall_checks.py",
         "tools/hunt_nondeterminism.py"
       ]
+    },
+    "_moved": {
+      "modules": [
+        "open_point_stitch/align_layers.py",
+        "tools/score_stitch.py"
+      ],
+      "reason": "one moves plan points about a pivot, the other applies a 4x4 pose"
+    },
+    "_side": {
+      "modules": [
+        "open_point_stitch/export_polygons.py",
+        "open_point_stitch/learn_choices.py"
+      ],
+      "reason": "vertex distances from a plane against one side of a held-back choice"
+    },
+    "_solve": {
+      "modules": [
+        "open_point_stitch/align_layers.py",
+        "open_point_stitch/align_tilt.py"
+      ],
+      "reason": "a plan fit of one floor against a height and tilt least squares"
+    },
+    "_verdict": {
+      "modules": [
+        "open_point_stitch/learn_choices.py",
+        "open_point_stitch/wall_checks.py"
+      ],
+      "reason": "reads a choice probability against reads a bent wall"
+    },
+    "status": {
+      "modules": [
+        "open_point_stitch/learn_choices.py",
+        "open_point_stitch/ml/backend.py"
+      ],
+      "reason": "the Settings line for learning against what each model loads as"
     }
   }
 }

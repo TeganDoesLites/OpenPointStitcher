@@ -14,7 +14,7 @@ from open_point_stitch.export_polygons import (
     Patch,
     Polygon,
     Settings,
-    _frame,
+    _plane_axes,
     crossings,
     dxf_text,
     find_patches,
@@ -151,7 +151,7 @@ def test_no_two_polygons_cross_and_low_has_fewer_than_mid():
 
 def _square(normal, offset, corners):
     n = np.asarray(normal, float)
-    u, v = _frame(n)
+    u, v = _plane_axes(n)
     patch = Patch(n, offset, u, v, np.zeros(2), np.ones((1, 1), np.uint8), 100, {"a": 100}, np.ones(3) * 0.5, 0.0)
     return Polygon(patch, np.asarray(corners, float))
 
