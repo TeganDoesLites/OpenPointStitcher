@@ -3,6 +3,11 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## Unreleased
+
+- A status bar along the bottom of the workspace: the running job (amber when stuck), the graphics card, how the
+  layout reads against your site measurements, live as you move scans, and the selection.
+
 ## 0.70.22 (2026-12-23)
 
 - Export surfaces (OBJ): every flat surface the scans saw as a flat polygon, low and mid detail, with gaps left open and

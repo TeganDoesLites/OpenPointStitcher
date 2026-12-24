@@ -16,7 +16,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:13px;overflow:hidden}
 /* The top bar, full width above everything else. */
 /* Hidden until a project is open; #projectGate is shown first. */
-#app{display:none;grid-template-columns:210px 1fr 250px;grid-template-rows:minmax(42px,auto) 1fr 150px;height:100vh}
+#app{display:none;grid-template-columns:210px 1fr 250px;grid-template-rows:minmax(42px,auto) 1fr 150px auto;height:100vh}
 #app.open{display:grid}
 #topbar{grid-column:1/4;grid-row:1;background:var(--panel);border-bottom:1px solid var(--line);
         display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px;position:relative;min-height:42px}
@@ -29,6 +29,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font
 #right{grid-column:3;grid-row:2/4;background:var(--panel);border-left:1px solid var(--line);
        overflow-y:auto;overflow-x:hidden;position:relative}
 #bottom{grid-column:2;grid-row:3;background:var(--panel);border-top:1px solid var(--line);overflow-y:auto}
+/* The status bar, full width under everything (React: StatusBar.jsx). */
+#statusbar{grid-column:1/4;grid-row:4;min-width:0}
 canvas{display:block;cursor:default}
 /* Resize handles on each sidebar's inner edge, and a collapse tab that stays clickable at zero width: both are siblings
    of the sidebar, not inside it, so its scrollbar and clipping never cover them. */
@@ -637,6 +639,7 @@ textarea{display:none}
        title="Drag to make this panel wider or narrower, or focus and use the left and right arrows. Double-click for the usual width."></div>
 
   <div id="bottom"></div>
+  <div id="statusbar"></div>
 </div>
 <script>
 // Carry viewer settings saved under the project's old name (before 0.50.0) over to the new keys.
@@ -1980,7 +1983,7 @@ function applySidebarWidths(){
     const h=$(id); h.style.display=(id==='leftResize'?leftCollapsed:rightCollapsed)?'none':''; h.setAttribute('aria-valuenow',w); h.setAttribute('aria-valuemin',MIN_SIDE); h.setAttribute('aria-valuemax',maxSide());
   }
   bottomH=Math.round(Math.max(MIN_BOTTOM, Math.min(maxBottom(), bottomH)));
-  appEl.style.gridTemplateRows=`minmax(42px,auto) 1fr ${bottomCollapsed?0:bottomH}px`;
+  appEl.style.gridTemplateRows=`minmax(42px,auto) 1fr ${bottomCollapsed?0:bottomH}px auto`;
   const br=$('bottomResize');
   br.setAttribute('aria-valuenow', bottomH); br.setAttribute('aria-valuemin', MIN_BOTTOM);
   br.setAttribute('aria-valuemax', maxBottom());
@@ -5920,21 +5923,27 @@ async function saveAndRunJob(params,startLine){
   const started=await api('/api/jobs',params);
   currentJobId=started.id;                  // #bCancelJob's onclick reads this
   $('bCancelJob').disabled=false;           // every job kind checks for Cancel between units of work
-  const job=await pollJob(started.id,p=>appendStatus(`  ${p.phase}: ${p.detail}`));
+  const job=await pollJob(started.id,p=>appendStatus(`  ${p.phase}: ${p.detail}`),!!params.gpu);
   if(job.state==='cancelled'){ $('bCancelJob').disabled=true; reportCancelled(job); return null; }
   if(job.state==='error') throw new Error(job.error);
   return job;
 }
-async function pollJob(id,onProgress){
-  while(true){
-    const r=await fetch('/api/jobs/'+id);
-    const job=await r.json();
-    if(job.progress) onProgress(job.progress);
-    if(job.state==='running'&&job.cancel_requested&&job.committing)      // say why it has not stopped
-      showJobNotice(`Cancelling... "${job.progress.phase}" is saving its results now, which cannot be stopped; a moment.`);
-    if(job.state!=='running') return job;
-    await new Promise(res=>setTimeout(res,600));
-  }
+// The job the status bar shows: its phase and detail, when this page started following it, whether it asked for the
+// GPU, and the stall watchdog's record (job.stalled). null when no job is being followed. The bar polls it.
+let jobStatus=null;
+async function pollJob(id,onProgress,gpu=false){
+  jobStatus={id,gpu,t0:Date.now(),phase:'starting',detail:'',stalled:null};
+  try{
+    while(true){
+      const r=await fetch('/api/jobs/'+id);
+      const job=await r.json();
+      if(job.progress){ onProgress(job.progress); Object.assign(jobStatus,job.progress,{stalled:job.stalled||null}); }
+      if(job.state==='running'&&job.cancel_requested&&job.committing)      // say why it has not stopped
+        showJobNotice(`Cancelling... "${job.progress.phase}" is saving its results now, which cannot be stopped; a moment.`);
+      if(job.state!=='running') return job;
+      await new Promise(res=>setTimeout(res,600));
+    }
+  }finally{ jobStatus=null; }
 }
 
 function runRevertAll(){
@@ -6553,10 +6562,11 @@ setInterval(checkBuildDrift, 30000);
 
 // The GPU checkbox reflects whether the GPU is actually reachable. Checked once at load.
 let gpuChoiceFromProject=false; // set once a project's settings say whether to use the card
+let gpuStatus=null;             // /api/gpu-status as read at load, for the status bar
 async function checkGpuStatus(){
   const note=$('gpuStatusNote'), box=$('cbGpu');
   try{
-    const st=await (await fetch('/api/gpu-status')).json();
+    const st=gpuStatus=await (await fetch('/api/gpu-status')).json();
     if(st.gpu_usable){
       box.disabled=false;
       if(!gpuChoiceFromProject) box.checked=true; // on by default when the card works; a saved project choice wins

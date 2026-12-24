@@ -25,6 +25,9 @@ It was built for lighting designers who survey venues, but works for any room-sc
 - Resizable panels: drag the edge of the scan list, the right panel or the links table, or click it and use the arrow keys
   (Shift for bigger steps). Double-click an edge for the usual size. Each project keeps its own sizes and which panels are shut
 - Start screen: full-window art with a neon title in one of three styles (Title style, at the bottom of the panel)
+- Status bar along the bottom: the running job and how long it has run (amber if it looks stuck), the graphics card
+  and whether a job is using it, how the layout reads against your site measurements (updated as you move scans), and
+  how many scans are selected and locked
 - Menus by task: File, Edit, Scan, Measure, Run, Export and View, with each item's keyboard shortcut shown beside it
 - X, Y and Z slices: a bar on each edge of the view keeps the points between its ends. Drag the middle to move the
   slice, drag an end to make it thicker or thinner around its middle (Shift: that end only). The bar stays grabbable

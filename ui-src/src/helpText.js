@@ -30,6 +30,11 @@ export const HELP = {
   "attrs": "",
   "html": "Drag the edge of the scan list, the right panel or the links table to make it bigger or smaller. You can also click an edge and use the arrow keys (hold Shift for bigger steps). Double-click an edge to put that panel back to its usual size. A side panel can take up to 40% of the window, and never gets so small that you lose it. Each project remembers its own sizes, and which panels you had shut, in this browser."
  },
+ "The status bar": {
+  "attrs": "",
+  "anchor": "statusBar",
+  "html": "The thin bar along the bottom of the window. Each part shows only when it has something to say. <b>Job</b>: what a running job is doing and how long it has been going; it turns amber and starts with <i>Stuck?</i> when the job has made no progress for a long while (Cancel stops it). Click it to see the job's messages. <b>GPU</b>: whether jobs use the graphics card (on or off, from Settings, Resources), the card's name, and <i>GPU busy</i> while a job that uses it runs. <i>GPU: none</i> means no usable card was found; hover for why. <b>Measurements</b>: how the layout reads against your site measurements between two scans, the same figures as <b>check accuracy</b>: the median difference as placed, the median with each measurement left out of the settle (LOO), and how many are within a quarter inch. Green is within a quarter inch, amber within 15 mm, red more. It updates as you move scans. Inches or millimetres follow the unit picked in the Measure tool. Click it for the Measurements tab. <b>Selection</b>: how many scans are selected, and how many of those are locked."
+ },
  "Check accuracy": {
   "attrs": "",
   "anchor": "checkAccuracy",
