@@ -6929,7 +6929,7 @@ async function loadSettingsAndWireSave(){
   // The clip sliders read these when used (ClipRangeTrack.jsx).
   const applySlicing=()=>{ window.clipMinGapCm=+$('clipMinGap').value||5; window.clipStepCm=$('clipStep').value||'slice'; };
   applySlicing(); ['clipMinGap','clipStep'].forEach(id=>$(id).addEventListener('change',applySlicing));
-  $('levelTilt').addEventListener('change',()=>{ setStatus('levelling limit set to '+$('levelTilt').value+' degrees. It takes effect when previews are rebuilt (File > Rebuild previews).'); });
+  $('levelTilt').addEventListener('change',()=>{ setStatus('levelling limit set to '+$('levelTilt').value+' degrees. Previews already built keep their levelling until this project is opened after another project, or the workspace is restarted; File > Rebuild previews alone does not apply it.'); });
 }
 
 function enterOpenedProject(name){

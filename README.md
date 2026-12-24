@@ -29,6 +29,8 @@ It was built for lighting designers who survey venues, but works for any room-sc
 - X, Y and Z slices: a bar on each edge of the view keeps the points between its ends. Drag the middle to move the
   slice, drag an end to make it thicker or thinner around its middle (Shift: that end only). The bar stays grabbable
   however thin the slice, down to 0.5 cm (Settings > Appearance > Thinnest slice)
+- Help that matches the app: every control has hover text, and the "?" beside a setting, a View menu switch, a
+  Measure or Run command or the Measurements tab's buttons opens Help at that tool's own entry
 - Wall finder and review tools: correct, label and measure walls; tag doorways and fixtures
   Furniture the point classifier recognises (a TV, a cabinet) is left out of the walls; a setting turns this off
 - Tape-measure check: enter distances measured on site and compare them with the model. Each scan's copy of a wall
@@ -63,7 +65,8 @@ It was built for lighting designers who survey venues, but works for any room-sc
     is reference, not a measurement source
   - 3D surfaces as DXF: floors, ceilings (flat, dropped and sloped) and walls as real planes
   - a full report of every alignment, with quality numbers for each pair of scans
-- Optional NVIDIA GPU acceleration, with the CPU always confirming the final answer
+- Optional NVIDIA GPU acceleration; a setting (Settings > Resources, off by default) repeats the graphics card's
+  best answers on the processor as a double check
 
 ## How it works
 
@@ -188,7 +191,7 @@ Everything the workspace does is also available without the browser:
 Useful `stitch` options (all off or at their defaults unless given): `--voxel-size`, `--min-fitness`, `--max-rmse`,
 `--keypoints` (also try wall-corner keypoints with a robust 4-degree-of-freedom solver, for pairs that share little
 surface), `--grid-align` (also compare point-density boxes of the two scans band by band at every turn, then finer
-boxes where they agree), `--landmarks`. Both experimental aligners are also checkboxes in the workspace's Settings.
+boxes where they agree), `--landmarks`. Both experimental aligners are also checkboxes in the workspace's Settings (Aligning).
 `--pairs-per-scan K` (default 4): before the slow pair-by-pair matching, every pair gets a quick density-box score,
 and only each scan's K best partners are matched, plus any pair needed to keep every scan joined up. `0` matches
 every pair, as before. In the workspace this is the Settings slider "Pairs per scan to try" (Aligning), saved with the

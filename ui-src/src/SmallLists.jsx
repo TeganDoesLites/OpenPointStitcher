@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button, Group, Stack, Table, Text, UnstyledButton } from "@mantine/core";
 import { useWorkspaceChanges, workspaceReady } from "./bridge.js";
+import { HelpLink, openHelpAt } from "./MenuControls.jsx";
 
 // The small dynamic lists in the right sidebar.
 
@@ -142,6 +143,7 @@ export function MeasurementsList() {
         <Button size="compact-xs" variant="default" data-settle-measurements onClick={() => settleToMeasurements()}
           title="Move scans (turn and x, y) so these measurements read as taped, keeping each wall's copies from different scans together. The reference scan and locked scans stay still. Undo puts them back; nothing is saved until Save">
           settle to measurements</Button>
+        <HelpLink anchor="settle" onHelp={openHelpAt} />
         {settleStale() && <Text size="xs" c="var(--dim)" data-settle-stale
           title="A measurement changed since the last settle, so the scans are settled to the old figures">
           last settle: stale - rerun</Text>}
@@ -151,6 +153,7 @@ export function MeasurementsList() {
           title="How close the layout is to your tape measurements, judged fairly: each measurement is also read after settling to all the others, so one the settle fitted cannot mark its own work. Moves nothing.">
           check accuracy
         </Button>
+        <HelpLink anchor="checkAccuracy" onHelp={openHelpAt} />
         {accuracy && <Text size="xs" c="dimmed" data-accuracy-summary>{accuracyLine(accuracy.a)}</Text>}
       </Group>
       <Text size="xs" c="dimmed" data-measure-summary>

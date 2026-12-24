@@ -6,10 +6,12 @@
 #   ./stitch.sh qa                 list the test suites (tests/suites.toml)
 #   ./stitch.sh qa <suite> [-KeepGoing] [-Changed] [-FreshImage]
 #   ./stitch.sh stitch
+#   ./stitch.sh place-merge        merge using a saved placement, no alignment
 #   ./stitch.sh hunt --runs 40
 #   ./stitch.sh workspace | workspace-update | workspace-stop | workspace-logs   (add -Dev for dev mode)
 #   ./stitch.sh gpu-info
 #   ./stitch.sh ml-status
+#   ./stitch.sh accuracy "My Project"   check a project's layout against its tape measurements
 #
 # Reads ./scans and writes ./out unless SCANS / OUT are set.
 # OPENPOINT_NO_GPU=1 runs without --gpus all, for a machine with no usable NVIDIA card.
@@ -56,7 +58,7 @@ has_flag() { local f="$1"; shift; for a in "$@"; do [ "$a" = "$f" ] && return 0;
 
 if [ "$cmd" = "build" ]; then do_build; exit 0; fi
 
-if [ "$cmd" = "help" ]; then sed -n '2,16p' "$0"; exit 0; fi
+if [ "$cmd" = "help" ]; then sed -n '/^set -euo/q;2,$p' "$0"; exit 0; fi
 
 # The suites are defined once, in tests/suites.toml.
 list_suites() {
@@ -92,6 +94,7 @@ mounts=(-v "$scans:/scans:ro" -v "$out:/out"
         -e "OMP_NUM_THREADS=$threads" -e "OPENBLAS_NUM_THREADS=$threads"
         -e "MKL_NUM_THREADS=$threads" -e "NUMEXPR_NUM_THREADS=$threads")
 [ -d "$scans_regression" ] && mounts+=(-v "$scans_regression:/scans-regression:ro")
+[ "$cmd" = accuracy ] && mounts+=(-v "$projects:/projects:ro")  # reads a project's saved layout
 
 golden_mounts=()
 [ -d "$golden" ] && golden_mounts=(-v "$golden:/golden:ro" -e OPENPOINT_GOLDEN_DIR=/golden)
@@ -191,7 +194,9 @@ case "$action" in
     fi
     src=(-v "$root/open_point_stitch:/app/open_point_stitch:ro" -v "$root/tools:/app/tools:ro"
          -v "$root/tests:/app/tests:ro" -v "$root/pyproject.toml:/app/pyproject.toml:ro" -v "$root/ui-src/src:/app/ui-src/src:ro"
-         -v "$root/workspace.html:/app/workspace.html:ro")
+         -v "$root/workspace.html:/app/workspace.html:ro" -v "$root/README.md:/app/README.md:ro"
+         -v "$root/stitch.ps1:/app/stitch.ps1:ro" -v "$root/stitch.sh:/app/stitch.sh:ro"
+         -v "$root/docker-entrypoint.sh:/app/docker-entrypoint.sh:ro")
     if [ -n "$suite" ]; then qa_args=(--suite "$suite"); else qa_args=("--$speed"); fi
     qa_args+=("${extra[@]+"${extra[@]}"}")
     if has_flag -Changed "${rest[@]+"${rest[@]}"}"; then

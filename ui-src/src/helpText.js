@@ -23,6 +23,7 @@ export const HELP = {
  },
  "Settle to measurements": {
   "attrs": "",
+  "anchor": "settle",
   "html": "The <b>settle to measurements</b> button in the Measurements tab (also Measure &gt; Settle to measurements) nudges scans so the measurements read as taped. It only turns and slides scans in plan (x, y); height, tilt, the reference scan and locked scans stay as they are, and each scan is held near where it is now. It also keeps each wall's copies from different scans together. Which copies belong to which wall is decided once, from where the scans are when you press the button, and stays fixed while it works, so moving scans cannot change which copies pull on each other. A copy that is more than 5 cm from every other scan's copy of its wall pulls nothing: it is listed as ignored, so you can check it in review (clutter in front of the wall, or the other side of it). It leaves out a measurement with both ends on one scan, and one that reaches a wall seen from the room behind it, since the tape met that wall's other face. Afterwards each measurement it used is listed with its difference before and after; one marked <i>WORSE</i> is fighting the others, so check its two ends. One <b>Undo</b> puts every scan back; nothing is saved until Save."
  },
  "Resizing the panels": {
@@ -31,7 +32,28 @@ export const HELP = {
  },
  "Check accuracy": {
   "attrs": "",
+  "anchor": "checkAccuracy",
   "html": "The <b>check accuracy</b> button in the Measurements tab says how close the layout is to your tape measurements, without letting the settle mark its own work. For every measurement between walls of two different scans it gives two readings: <i>as placed</i>, the layout against the tape right now, and <i>left out of the settle</i>, which settles the scans to every other measurement and then reads this one. The second is the honest figure: it shows how well the layout predicts a distance it was never told. It reports the median, the 90th percentile, and how many are within a quarter inch (6.35 mm). It needs at least two measurements between scans to leave one out. It moves nothing, and the result is as of the moment you pressed it, so press it again after moving scans."
+ },
+ "Check wall thickness": {
+  "attrs": "",
+  "anchor": "wallReport",
+  "html": "Measure &gt; Check wall thickness (inches) measures, on every point of the saved placement, how thick each wall reads where scans saw it. Each face of a wall is measured on its own: the side a scan saw is read from the floor just behind the wall, so a wall seen from two rooms gives two readings, one per face, plus the distance between its two faces (which includes the wall itself). Furniture and clutter in front of a wall are left out first. Under 2 inches is one sheet you can draw on; a thick band means the scans disagree, and the list says which scan is off and by how much. It saves the placement first, moves nothing, and writes the full list to a file whose name the status line gives."
+ },
+ "Review held-back moves": {
+  "attrs": "",
+  "anchor": "heldBack",
+  "html": "With <b>Keep back a move that makes a good match worse</b> on (Settings, Aligning), a run leaves a scan where it was when moving it would have made a good match with a neighbour worse, and lists the move it wanted. Run &gt; Review held-back moves steps through those moves, also offered when the run ends. <b>A</b> is where the scan stayed and <b>B</b> where the run wanted it; the slider puts it anywhere in between, <b>50/50</b> halfway, and <b>Best blend</b> finds the point in between that fits the neighbours best. Each neighbour's fit is shown as you go. <b>Accept this</b> moves the scan to the pose shown, as one step Undo takes back, and <b>Keep A</b> leaves it. Nothing is saved until Save placement."
+ },
+ "Live fit while dragging": {
+  "attrs": "",
+  "anchor": "cbLiveFit",
+  "html": "View &gt; Live fit while dragging (off by default). While you drag or spin a scan, dots on it show how far each part sits from the nearest point of the other scans you can see: green where they meet, yellow at about 7 cm, red at 15 cm or more. A badge says how much of the overlap is within 5 cm, the middle gap, and how much of the scan overlaps at all. It is worked out in the browser from the preview points while you move; nothing is saved and the scans are not changed."
+ },
+ "Magnetic wall snapping": {
+  "attrs": "",
+  "anchor": "cbWallSnap",
+  "html": "View &gt; Magnetic wall snapping (off by default). While you drag a scan in the Plan view, a wall of it that comes within 15 cm and 3 degrees of another scan's wall, and runs alongside it for at least 30 cm, is pulled flush to it; a second wall at an angle to the first then locks the other direction too. While you spin a scan, the turn snaps to line a wall up with a nearby wall of another scan, within 3 degrees. A dashed line shows what it snapped to. Hold Alt to move freely. It only helps you place scans by hand: nothing moves on its own."
  }
 };
 
@@ -51,7 +73,7 @@ export const SETTINGS_HELP = [
  {
   anchor: "levelTilt",
   heading: "Levelling: largest floor tilt to straighten",
-  html: "When a scan is levelled to its own floor (a one-time step when its preview is built), this is the steepest floor the tool will accept as 'the floor' at all. Raked seating and sloped floors in real venues measured between about 2 and 8 degrees. Lower this (3 is the strict end) if a ramp, a raked section, or a stage lip is being mistaken for the floor and levelled flat when it should stay sloped; raise it only if a genuinely steep real floor is being rejected outright. Takes effect the next time previews are built (File &gt; Rebuild previews) - changing it does not touch a scan already loaded.<br><br><b>Off</b> does not level any scan to its floor: every scan keeps the level the iPhone recorded when it was scanned. Use it for a venue whose floors are raked or sloped everywhere, where straightening each scan to its own patch of floor would tip correctly levelled scans by a different amount each. The floor height is still found, so heights still read from the floor. To do this for one scan only, tick \"keep the iPhone's level\" in that scan's review bar."
+  html: "When a scan is levelled to its own floor (a one-time step when its preview is built), this is the steepest floor the tool will accept as 'the floor' at all. Raked seating and sloped floors in real venues measured between about 2 and 8 degrees. Lower this (3 is the strict end) if a ramp, a raked section, or a stage lip is being mistaken for the floor and levelled flat when it should stay sloped; raise it only if a genuinely steep real floor is being rejected outright. Takes effect when a scan's preview is next built: straight away for a scan added or changed from now on, and for every scan once this project is opened after another project, or the workspace is restarted. File &gt; Rebuild previews keeps previews that are already built, so it does not apply this.<br><br><b>Off</b> does not level any scan to its floor: every scan keeps the level the iPhone recorded when it was scanned. Use it for a venue whose floors are raked or sloped everywhere, where straightening each scan to its own patch of floor would tip correctly levelled scans by a different amount each. The floor height is still found, so heights still read from the floor. To do this for one scan only, tick \"keep the iPhone's level\" in that scan's review bar."
  },
  {
   anchor: "rangeLimit",
@@ -72,6 +94,16 @@ export const SETTINGS_HELP = [
   anchor: "cbDetectorVote",
   heading: "Detector voting",
   html: "Only applies to \"Run from my alignment\" (and its \"using my anchors too\" variant). Instead of ranking candidate alignments by raw point closeness alone, this checks whether the matched walls, floors and ceilings - and corners, where three of them meet, and the line where two meet at an edge - actually agree with each other once a candidate is applied, and, only as a second opinion, whether their colour does too. A candidate whose surfaces, corners or edges disagree geometrically is rejected outright; colour alone can never reject one. Corners are the strongest single check: in a symmetric room two walls can look like a match for the wrong wall, but a corner's three angles rarely can. <b>On by default.</b> Untick it to compare against plain point-closeness ranking."
+ },
+ {
+  anchor: "cbKeypoints",
+  heading: "Wall-corner keypoints (experimental)",
+  html: "Applies to the automatic runs (Automatic align and Run from my alignment), and only adds guesses: each pair of scans also gets starting positions from wall corners (where two walls meet) matched between the two scans and solved for the turn and shift alone, since both scans are already level. A scan with too few corners uses creases in its surfaces instead. Every guess it adds is fine-tuned and judged like any other, so it can add a right answer but cannot overrule your placement. It is meant for pairs that share little surface in rooms with clear corners. <b>Off by default:</b> on real scans it rarely found the right answer, and theatre houses have almost no wall corners, so leave it off unless you are comparing. The command line has the same switch as <code>stitch --keypoints</code>."
+ },
+ {
+  anchor: "cbGridAlign",
+  heading: "Density-grid matching (experimental)",
+  html: "Applies to the automatic runs (Automatic align and Run from my alignment), and only adds guesses: each scan is cut into 40 cm boxes in four height bands (floor, low, middle, high) and the points in each box are counted. One scan's boxes are slid over the other's at every turn, 2 degrees apart, and the best few lineups are then redone with 20, 10 and 5 cm boxes where the two scans overlap. The bands keep a doorway lined up with a doorway, not just a wall with any wall. Every guess it adds is fine-tuned and judged like any other. It is meant for pairs where the other methods pick the wrong turn. <b>Off by default.</b> The command line has the same switch as <code>stitch --grid-align</code>."
  },
  {
   anchor: "cbPlanClutterLayers",
@@ -116,12 +148,12 @@ export const SETTINGS_HELP = [
  {
   anchor: "wallSearch",
   heading: "Wall search",
-  html: "How hard the tool looks for walls when it builds each scan's preview: the walls you see on the page, correct in review, and get in the 3D drawing. <b>Standard</b> (the default) looks for up to 8 walls in a scan. In a busy room some of those 8 are the same wall found twice, and a real wall can be missed. <b>Thorough</b> looks for up to 24 and keeps a wall only where there is solid wall behind it, standing at least 40 cm tall, wherever that is, so half walls and walls hanging from the ceiling (a beam, a bulkhead face) stay, and a wall behind a curtain is kept whole. It finds walls Standard misses, and it can also take tall cabinets or stacked boxes for walls; you can remove those in review. Alignment does its own wall search and is not changed by this. Takes effect the next time previews are built (File &gt; Rebuild previews)."
+  html: "How hard the tool looks for walls when it builds each scan's preview: the walls you see on the page, correct in review, and get in the 3D drawing. <b>Standard</b> (the default) looks for up to 8 walls in a scan. In a busy room some of those 8 are the same wall found twice, and a real wall can be missed. <b>Thorough</b> looks for up to 24 and keeps a wall only where there is solid wall behind it, standing at least 40 cm tall, wherever that is, so half walls and walls hanging from the ceiling (a beam, a bulkhead face) stay, and a wall behind a curtain is kept whole. It finds walls Standard misses, and it can also take tall cabinets or stacked boxes for walls; you can remove those in review. Alignment does its own wall search and is not changed by this. Takes effect when a scan's preview is next built: straight away for a scan added or changed from now on, and for every scan once this project is opened after another project, or the workspace is restarted. File &gt; Rebuild previews keeps previews that are already built, so it does not apply this."
  },
  {
   anchor: "cbDropFurniture",
   heading: "Leave furniture out of the walls",
-  html: "Furniture can look like a wall in a scan: a TV, a speaker cabinet or a hutch is a flat, upright sheet of points. With this on (the default), the tool asks its point classifier what the points under each wall are, and a wall that is nine tenths furniture or more is left out of the walls you see and measure, and is listed as rejected with the reason. A wall that only stands partly behind furniture (a washer and dryer in front of a laundry wall) is mostly wall, so it stays, and a wall standing from the floor to the ceiling is never questioned. Only the wall is left out: the points stay in the scan and in every export. Where the classifier has no idea (a theatre, say) it changes nothing. Takes effect the next time previews are built (File &gt; Rebuild previews). Untick it to see every wall the tool finds."
+  html: "Furniture can look like a wall in a scan: a TV, a speaker cabinet or a hutch is a flat, upright sheet of points. With this on (the default), the tool asks its point classifier what the points under each wall are, and a wall that is nine tenths furniture or more is left out of the walls you see and measure, and is listed as rejected with the reason. A wall that only stands partly behind furniture (a washer and dryer in front of a laundry wall) is mostly wall, so it stays, and a wall standing from the floor to the ceiling is never questioned. Only the wall is left out: the points stay in the scan and in every export. Where the classifier has no idea (a theatre, say) it changes nothing. Takes effect when a scan's preview is next built: straight away for a scan added or changed from now on, and for every scan once this project is opened after another project, or the workspace is restarted. File &gt; Rebuild previews keeps previews that are already built, so it does not apply this. Untick it to see every wall the tool finds."
  },
  {
   anchor: "cbLandmarksInDrawings",
