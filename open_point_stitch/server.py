@@ -521,7 +521,7 @@ def _write_placement_merged(out_dir: str, apply, backup_first: bool = True) -> d
     return fresh
 
 
-_SERVER_OWNED_KEYS = ("settings", "last_run", "excluded_pairs")  # the page never sends these
+_SERVER_OWNED_KEYS = ("settings", "last_run", "excluded_pairs", "wall_model")  # the page never sends these
 
 
 # How far a link may move a scan (Links button, and links as a run's second stage) unless the page says.
@@ -1347,6 +1347,8 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
             cfg_kwargs["proposals"] = {k: v["transform"] for k, v in loaded.items()}
             cfg_kwargs["proposal_agree"] = {k: int(v.get("agree", 0)) for k, v in loaded.items()}
         cfg_kwargs["excluded_pairs"] = _project_excluded_pairs(data)
+        if (data.get("wall_model") or {}).get("thickness_m"):  # measured by the wall report
+            cfg_kwargs["wall_thickness_m"] = float(data["wall_model"]["thickness_m"])
         # The reference scan (top of the page's list) is the one the solve holds still and the result is pinned to.
         reference_scan = params.get("reference_scan") or data.get("reference_scan")
         scan_names = [sc.name for sc in scans]
@@ -2281,15 +2283,22 @@ def _run_wall_report(app: App, job_id: str, params: dict) -> None:
         _finish_cancelled(app, job_id, "wall report", exc)
         return
     rows = [dataclasses.asdict(r) for r in reports]
+    model = wall_checks.wall_model(reports)
     app.jobs.set_progress(job_id, "checking for bent scans", "")
     bent = _bent_scan_report(scans, loaded.placements, payloads)
     app.jobs.commit(job_id)  # writing results from here; Cancel waits
     path = os.path.join(project_mod.reports_dir(app.out_dir), "wall_thickness.json")
-    write_json_atomic(path, {"summary": summarise_walls(reports), "walls": rows, "bent_scans": bent}, indent=1)
+    write_json_atomic(
+        path,
+        {"summary": summarise_walls(reports), "wall_model": model, "walls": rows, "bent_scans": bent},
+        indent=1,
+    )
+    _write_placement_merged(app.out_dir, lambda fresh: fresh.update(wall_model=model), backup_first=False)
     app.jobs.finish(
         job_id,
         {
             "summary": summarise_walls(reports),
+            "wall_model": model,
             "walls": rows[:40],
             "total_walls": len(rows),
             "bent_scans": bent,

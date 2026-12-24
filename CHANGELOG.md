@@ -7,6 +7,8 @@ patch for fixes. One line per change.
 
 - Measure: an end clicked on the side of a wall facing the next room moves to that wall's other side, the side facing
   the other end, when a scan saw that side. The status line says so.
+- Walls seen from both sides: settle keeps the two sides one wall's thickness apart instead of pulling them together,
+  and a run from your placement scores them the same way. Check wall thickness saves the project's own thickness.
 
 ## 0.70.18 (2026-12-23)
 

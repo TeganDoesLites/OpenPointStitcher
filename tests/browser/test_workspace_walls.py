@@ -251,6 +251,13 @@ def test_wall_thickness_report_from_the_measure_menu(page):
         bent = saved.get("bent_scans")
         assert bent is not None and "error" not in bent and isinstance(bent.get("flags"), list), bent
         print(f"    bent-scan check: {bent['checked']} scans checked, {len(bent['flags'])} flagged")
+        # The project's wall thickness: in the report, in the project file for the next run, and in the page's settle.
+        model = saved["wall_model"]
+        with open(os.path.join(PROJECT_DIR, "placement.json")) as fh:
+            assert json.load(fh).get("wall_model") == model, model
+        assert 0.05 <= model["thickness_m"] <= 0.30 and page.evaluate("() => wallThicknessM") == model["thickness_m"]
+        assert "settle keeps the two sides of a wall" in text, text[-400:]
+        print(f"    wall thickness for settle: {model['thickness_m'] * 100:.1f} cm from {model['walls_used']} wall(s)")
     print("    " + [l for l in text.splitlines() if "WALL THICKNESS:" in l][0].strip()[:200])
 
 

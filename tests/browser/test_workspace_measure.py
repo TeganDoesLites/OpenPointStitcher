@@ -777,3 +777,49 @@ def test_an_end_on_the_next_rooms_side_of_a_shared_wall_moves_to_this_rooms_side
         f"    shared wall from the living room {fl['read']:.3f} m, from the bedroom {fb['read']:.3f} m; "
         "far-side clicks moved to this room's side, by what the scans saw, not their names"
     )
+
+
+def test_settle_keeps_a_walls_two_faces_the_walls_thickness_apart(page):
+    """Two made-up rooms either side of a 12 cm wall: a (the reference) saw room A (x 0 to 4), b saw room B (x 4.12
+    to 7), so the wall's two faces are copies of different joined walls. b sits 3 cm too far east, then 3 cm too far
+    west (the faces 9 cm apart). Settle moves b until they read 12 cm apart within 2 mm, never onto each other. With
+    the project's thickness changed to 10 cm, the same wall settles 10 cm apart."""
+    _goto(page)
+    got = page.evaluate(
+        """() => {"""
+        + _MADE_UP_SCAN_JS
+        + """
+      const keep = {S, drawOrder, wallThicknessM};
+      const grid = (x0, x1, y0, y1, nx, ny) => { const p = []; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++)
+        p.push([x0 + (x1 - x0) * (i + 0.5) / nx, y0 + (y1 - y0) * (j + 0.5) / ny]); return p; };
+      const roomA = grid(0.05, 3.95, 0.05, 2.95, 40, 30), roomB = grid(4.17, 6.95, 0.05, 2.95, 30, 30);
+      const seg = (x1, y1, x2, y2) => ({x1, y1, x2, y2, kind: 'full'});
+      S = [madeUpScan('a', roomA, new Array(roomA.length).fill(0), [seg(0, 0, 0, 3), seg(4, 0, 4, 3)]),
+           madeUpScan('b', roomB, new Array(roomB.length).fill(0), [seg(4.12, 0, 4.12, 3), seg(7, 0, 7, 3)])];
+      drawOrder = [0, 1];
+      const run = (dx, t) => {
+        wallThicknessM = t; S[1].x = S[1].humanX = dx; _vwCache = null;
+        const across = settleFacePairs(null).filter(p => p.across).length, p = settlePoses(null).poses.get(S[1]);
+        const left = S[1].x === dx, keepB = [S[1].x, S[1].y, S[1].yaw];
+        [S[1].x, S[1].y, S[1].yaw] = [p.x, p.y, p.yaw];
+        const gap = place(S[1], [4.12, 1.5])[0] - 4;   // b's face against a's, at b's copy's middle
+        [S[1].x, S[1].y, S[1].yaw] = keepB;
+        return {across, gap, dy: p.y, yaw: p.yaw, left};
+      };
+      try {
+        return {faces: S.map(s => wallFace(s).map(f => f.by)), east: run(0.03, 0.12), west: run(-0.03, 0.12),
+                thinner: run(0, 0.10)};
+      } finally { ({S, drawOrder, wallThicknessM} = keep); _vwCache = null; }
+    }"""
+    )
+    assert all(by == "floor" for f in got["faces"] for by in f), (
+        f"the fixture's faces should come from the floor: {got}"
+    )
+    for key, want in (("east", 0.12), ("west", 0.12), ("thinner", 0.10)):
+        r = got[key]
+        assert r["across"] == 1 and r["left"], f"{key}: one pair across the wall, and the pose put back: {got}"
+        assert abs(r["gap"] - want) < 0.002 and abs(r["dy"]) < 0.005 and abs(r["yaw"]) < 0.002, f"{key}: {r}"
+    print(
+        f"    faces settled {got['east']['gap'] * 100:.1f} cm and {got['west']['gap'] * 100:.1f} cm apart "
+        f"(wall 12 cm); {got['thinner']['gap'] * 100:.1f} cm with the project's thickness at 10 cm"
+    )

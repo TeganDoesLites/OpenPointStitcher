@@ -3217,6 +3217,9 @@ const VW_TILT_DEG=3, VW_OFFSET_M=0.07, VW_GAP_M=0.30, MEASURE_PARALLEL_DEG=5, ME
 // through a doorway or over a half wall a scan sees things behind a wall, but not the floor right behind it.
 const FACE_NEAR_M=0.10, FACE_FAR_M=0.80, FACE_RATIO=3, FACE_MIN_POINTS=100, FACE_FLOOR_M=0.12;
 const FACE_CENTRE_M=0.5, VW_THICK_M=0.14;   // centre fallback distance; thickest wall the two faces of are kept apart
+// How far apart settle keeps a wall's two faces: the project's measured wall (the wall report's wall_model), else
+// the middle of wall_checks.THICK_DEFAULT_M.
+let wallThicknessM=0.11;
 function wallFacing(s){
   const ws=effectiveWalls(s);
   if(s._facingFor===ws) return s._facing;
@@ -3386,11 +3389,11 @@ function measureReading(m){
 }
 // Settle to measurements: move scans in plan (turn and x, y) so the site measurements read as taped, while copies
 // of one wall face seen by different scans stay together as alignment found them. A least-squares solve over
-// three pulls: same-face copies within SETTLE_FACE_M of each other, each measurement within SETTLE_MEASURE_M of the
-// tape (whole-inch entries are up to 12.7 mm off), and every scan near where it is now. The reference scan and
-// locked scans stay still. A measurement whose two clicked walls are in one scan cannot be helped by moving scans
-// (that error is inside the scan) and pulls nothing; nor does one whose wall was seen from behind (the tape met the
-// wall's other face, and the page knows no measured thickness to add). One undo step; nothing is saved until Save.
+// three pulls: same-face copies within SETTLE_FACE_M of each other (a wall's two faces wallThicknessM apart), each
+// measurement within SETTLE_MEASURE_M of the tape (whole-inch entries are up to 12.7 mm off), and every scan near
+// where it is now. The reference scan and locked scans stay still. A measurement whose two clicked walls are in one
+// scan cannot be helped by moving scans (that error is inside the scan) and pulls nothing; nor does one whose wall was
+// seen from behind (the tape met the wall's other face). One undo step; nothing is saved until Save.
 // Each round re-weighs every pair of copies by how far apart they are now (Cauchy, SETTLE_ROBUST_M), so one wrong
 // copy (clutter, the wrong face) stops pulling. A pair more than SETTLE_DROP_M apart pulls nothing, and a copy that far
 // from every other scan's copy of its wall at the end is reported as ignored.
@@ -3407,16 +3410,25 @@ function _solveDense(A,g){
   return M.map((row,i)=>row[i]?row[n]/row[i]:0);
 }
 // Every pair of copies, from two scans, of one joined wall at the poses now: the two copies' middles P, Q (with
-// their scans), the gap r between their faces along the wall's normal and the pair's base weight.
+// their scans), the gap r between their faces along the wall's normal and the pair's base weight. A copy of one face
+// and a copy of that wall's other face (otherFace) pair too, with r the gap less wallThicknessM, so they settle a
+// wall's thickness apart, never onto each other.
 function settleFacePairs(frozen){
-  const out=[];
-  for(const W of venueWalls(frozen).walls){
-    if(W.members.length<2) continue;
-    const mids=W.members.map(m=>{ const s=S.find(x=>x.name===m.scan), p=[(m.a[0]+m.b[0])/2,(m.a[1]+m.b[1])/2];
-      return {s,k:m.k,p,o:W.n[0]*p[0]+W.n[1]*p[1]}; });
-    const w=1/SETTLE_FACE_M**2/(mids.length-1);
-    for(let i=0;i<mids.length;i++) for(let j=i+1;j<mids.length;j++)
-      if(mids[i].s!==mids[j].s) out.push({W,P:mids[i],Q:mids[j],r:mids[i].o-mids[j].o,w});
+  const out=[], walls=venueWalls(frozen).walls, mids=(W,n)=>W.members.map(m=>{ const s=S.find(x=>x.name===m.scan),
+    p=[(m.a[0]+m.b[0])/2,(m.a[1]+m.b[1])/2]; return {s,k:m.k,p,o:n[0]*p[0]+n[1]*p[1]}; });
+  const sides=new Set();
+  for(const W of walls){
+    const ms=mids(W,W.n);
+    if(ms.length>=2){
+      const w=1/SETTLE_FACE_M**2/(ms.length-1);
+      for(let i=0;i<ms.length;i++) for(let j=i+1;j<ms.length;j++)
+        if(ms[i].s!==ms[j].s) out.push({W,P:ms[i],Q:ms[j],r:ms[i].o-ms[j].o,w});
+    }
+    const mid=[(W.a[0]+W.b[0])/2,(W.a[1]+W.b[1])/2], B=otherFace(W,[mid[0]-W.n[0],mid[1]-W.n[1]],walls);
+    if(!B||sides.has(B.i+'|'+W.i)) continue;
+    sides.add(W.i+'|'+B.i);
+    const qs=mids(B,W.n), w=1/SETTLE_FACE_M**2/(ms.length+qs.length-1);
+    for(const P of ms) for(const Q of qs) if(P.s!==Q.s) out.push({W,P,Q,r:P.o-Q.o-wallThicknessM,w,across:true});
   }
   return out;
 }
@@ -3598,10 +3610,10 @@ function measureEndAt(h,mx,my){
 // The other face of vw's wall, as seen from p's side: a joined wall facing the opposite way, at most a wall's
 // thickness (VW_THICK_M + VW_OFFSET_M) behind vw along a stretch they share, with p in front of it. Of those within
 // VW_OFFSET_M of the nearest, the one the most scans saw. null when no scan saw that side.
-function otherFace(vw,p){
+function otherFace(vw,p,walls=venueWalls().walls){
   const cos=Math.cos(VW_TILT_DEG*D2R), tOn=q=>-vw.n[1]*q[0]+vw.n[0]*q[1];
   const t0=Math.min(tOn(vw.a),tOn(vw.b)), t1=Math.max(tOn(vw.a),tOn(vw.b)), found=[];
-  for(const w of venueWalls().walls){
+  for(const w of walls){
     if(w===vw||vw.n[0]*w.n[0]+vw.n[1]*w.n[1]>-cos||w.n[0]*p[0]+w.n[1]*p[1]<=w.off) continue;
     const gap=vw.off-(vw.n[0]*(w.a[0]+w.b[0])/2+vw.n[1]*(w.a[1]+w.b[1])/2);
     const u0=Math.min(tOn(w.a),tOn(w.b)), u1=Math.max(tOn(w.a),tOn(w.b));
@@ -5756,6 +5768,7 @@ function applyPlacementResponse(data,{isLoad}={isLoad:false}){
     for(const line of describeBentScans(lr.bent_scans)) appendStatus(line);
   }
   bentScanFlags=(data.last_run&&data.last_run.bent_scans)||[];   // the links panel reads this
+  wallThicknessM=(data.wall_model&&data.wall_model.thickness_m)||0.11;
   // Runs on a fresh load and when a job's landing re-applies the placement; a run of a different kind clears it.
   if(data.last_run && data.last_run.kind==='align_auto' && 'n_pairs_before_filter' in data.last_run){
     lastRunSummaryText=formatSeedSummary(
@@ -6392,6 +6405,9 @@ function runWallReport(){
         (w.body_in!==null?` (its two faces are ${w.body_in} in apart, which includes the wall itself)`:'')+` - scans: ${who}`);
     }
     for(const line of describeBentScans((j.bent_scans||{}).flags)) appendStatus(line);
+    if(j.wall_model){ wallThicknessM=j.wall_model.thickness_m;
+      appendStatus(`  settle keeps the two sides of a wall ${(wallThicknessM/0.0254).toFixed(1)} in apart: `+(j.wall_model.walls_used?
+        `the typical of ${j.wall_model.walls_used} wall(s) measured from both sides.`:'no wall was measured from both sides, so a typical interior wall.')); }
     appendStatus(`  the full list is in ${j.path}`);
   }catch(err){ appendStatus('WALL CHECK FAILED: '+err.message); }
 })()); }
