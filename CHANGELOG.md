@@ -3,7 +3,7 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
-## Unreleased
+## 0.70.25 (2026-12-24)
 
 - Layers (floors): group scans that are meant to line up. Runs only match scans within one layer unless an anchor joins
   two, the report lists layers, and the plan and 3D exports can draw one layer or all of them.
@@ -11,6 +11,49 @@ patch for fixes. One line per change.
   and deleting a layer moves its scans to the layer above.
 - Line up floors: each layer turned and shifted as one piece onto the layers already placed, from the full-height walls
   they share, with a preview, undo and a report; a layer is left alone, with the reason, when the walls cannot tell.
+
+## 0.70.24 (2026-12-24)
+
+- The X, Y and Z slice bars no longer shift sideways as their numbers change.
+
+## 0.70.23 (2026-12-23)
+
+- A status bar along the bottom of the workspace: the running job (amber when stuck), the graphics card, how the
+  layout reads against your site measurements, live as you move scans, and the selection.
+
+## 0.70.22 (2026-12-23)
+
+- Export surfaces (OBJ): every flat surface the scans saw as a flat polygon, low and mid detail, with gaps left open and
+  no polygon passing through another; also as a DXF of 3D faces. Export > Surfaces (OBJ): low / mid.
+
+## 0.70.21 (2026-12-23)
+
+- Learn from my choices: the held-back panel asks A, B, a blend or No difference, and after 20 answers the tool tunes
+  its judge to them on this computer, only when that agrees with you more often. Settings shows how often; Forget resets it.
+
+## 0.70.20 (2026-12-23)
+
+- Walls seen from both sides: settle keeps the two sides one wall's thickness apart instead of pulling them together,
+  and a run from your placement scores them the same way. Check wall thickness saves the project's own thickness.
+
+## 0.70.19 (2026-12-23)
+
+- Measure: an end clicked on the side of a wall facing the next room moves to that wall's other side, the side facing
+  the other end, when a scan saw that side. The status line says so.
+
+## 0.70.18 (2026-12-23)
+
+- Help shows every entry it has, in a new Tools, explained tab; tools in the Measure, Run and View menus and the
+  Measurements tab get a "?" to it, and every menu and Settings control has hover text. The levelling, wall search
+  and furniture settings now say correctly that Rebuild previews keeps previews already built.
+
+## 0.70.17 (2026-12-23)
+
+- Start screen: full-window art with a neon title, in one of three styles you pick at the bottom of the panel.
+
+## 0.70.16 (2026-12-23)
+
+- New start screen art: one of two point-cloud pictures, picked each time the page loads.
 
 ## 0.70.15 (2026-12-23)
 

@@ -199,7 +199,11 @@ def plane_colour_agreement(
         best, best_ang = found[0], -found[1]
         angle_score = max(0.0, 1.0 - best_ang / bound)
         # Perpendicular distance, not centroid to centroid: a plane cannot constrain position along its own face.
+        # Two faces of one wall (seen from opposite sides) should be the wall's thickness apart, the far one behind.
         offset = abs(float((c - best.centroid) @ best.normal))
+        seen = n * s.face  # toward the scan that saw s
+        if s.face and best.face and float(seen @ best.normal) * best.face < 0:
+            offset = abs(float((c - best.centroid) @ seen) - cfg.wall_thickness_m)
         return best, 0.5 * (angle_score + _closeness(offset, cfg.vote_position_scale_m))
 
     return _vote(transform, src_features.surfaces, match, lambda s, u: float(s.support), cfg)
@@ -586,14 +590,18 @@ def clues(values: dict) -> np.ndarray:
     return np.array(out)
 
 
-def predict(model: dict, x: np.ndarray) -> np.ndarray:
-    """Probability each row is right: boosted stumps or a logistic fit, whichever `model` holds."""
+def predict(model: dict, x: np.ndarray, correction: dict | None = None) -> np.ndarray:
+    """Probability each row is right: boosted stumps or a logistic fit, whichever `model` holds. correction
+    ({"w", "mean", "std"}, from learn_choices) adds w . standardised x to the logit."""
     x = np.atleast_2d(x)
     if "stumps" in model:
-        f = sum(a * np.where(x[:, j] > t, s, -s) for j, t, s, a in model["stumps"])
-        return 1 / (1 + np.exp(-2 * f))
-    z = (x - np.asarray(model["mean"])) / np.asarray(model["std"])
-    return 1 / (1 + np.exp(-(z @ np.asarray(model["w"]) + model["b"])))
+        logit = 2 * sum(a * np.where(x[:, j] > t, s, -s) for j, t, s, a in model["stumps"])
+    else:
+        z = (x - np.asarray(model["mean"])) / np.asarray(model["std"])
+        logit = z @ np.asarray(model["w"]) + model["b"]
+    if correction:
+        logit = logit + ((x - np.asarray(correction["mean"])) / np.asarray(correction["std"])) @ correction["w"]
+    return 1 / (1 + np.exp(-logit))
 
 
 def load_model(path: str = MODEL_PATH) -> dict:

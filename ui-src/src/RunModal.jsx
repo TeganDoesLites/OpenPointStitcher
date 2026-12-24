@@ -22,6 +22,8 @@ export const RUN_KINDS = [
     "Cuts the placed scans at full resolution and draws the outlines as a DXF in metres."],
   ["surfaces_3d", "Export floors, ceilings and walls in 3D (DXF)",
     "Every floor, ceiling piece (flat, lowered or sloped) and wall as a 3D plane in metres, drawn once where scans overlap."],
+  ["surfaces_obj", "Export surfaces (OBJ): low / mid",
+    "Every flat surface the scans saw, walls, floors, ceilings and furniture faces, as flat polygons in metres. Low detail keeps the big surfaces with simple outlines; mid detail keeps every surface bigger than about 20 by 20 cm, with finer outlines."],
   ["wall_report", "Check wall thickness (inches)",
     "Measures how thick each wall reads where several scans saw it."],
   ["revert", "Put everything back where I placed it",

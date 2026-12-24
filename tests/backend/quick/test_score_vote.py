@@ -143,6 +143,24 @@ def test_plane_colour_agreement_weights_by_support():
     assert colour_score < 0.1, f"the big disagreeing surface should dominate, got {colour_score}"
 
 
+def _two_faces(src_x, src_face=1, tgt_face=1):
+    """Source saw a wall's face at x = src_x from the +x side; target saw the face at x = 0 from the -x side."""
+    s = _surface(0, [1, 0, 0], [src_x, 0, 1])
+    t = _surface(0, [-1, 0, 0], [0, 0, 1])
+    s.face, t.face = src_face, tgt_face
+    return _features([s]), _features([t])
+
+
+def test_two_faces_of_one_wall_score_best_a_wall_thick_apart_not_on_top_of_each_other():
+    t = CFG.wall_thickness_m
+    apart, together = [plane_colour_agreement(np.eye(4), *_two_faces(x), CFG)[0] for x in (t, 0.0)]
+    assert apart > 0.99 and together < apart - 0.2, (apart, together)
+    # Faces unknown, or both scans on the same side: the old rule, best when the planes coincide.
+    for faces in ((0, 1), (1, 0), (1, -1)):
+        on_top = plane_colour_agreement(np.eye(4), *_two_faces(0.0, *faces), CFG)[0]
+        assert on_top > 0.99, (faces, on_top)
+
+
 def test_apply_detector_vote_noop_when_nothing_was_compared():
     v = _verdict(0.08)
     apply_detector_vote(v, plane_agreement=0.0, colour_agreement=0.0, n_considered=0, cfg=CFG)

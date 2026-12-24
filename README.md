@@ -38,17 +38,25 @@ It was built for lighting designers who survey venues, but works for any room-sc
   wall thickness between floors is measured, not assumed. Shows the move first, with Preview, Apply and Undo
 - Resizable panels: drag the edge of the scan list, the right panel or the links table, or click it and use the arrow keys
   (Shift for bigger steps). Double-click an edge for the usual size. Each project keeps its own sizes and which panels are shut
+- Start screen: full-window art with a neon title in one of three styles (Title style, at the bottom of the panel)
+- Status bar along the bottom: the running job and how long it has run (amber if it looks stuck), the graphics card
+  and whether a job is using it, how the layout reads against your site measurements (updated as you move scans), and
+  how many scans are selected and locked
 - Menus by task: File, Edit, Scan, Measure, Run, Export and View, with each item's keyboard shortcut shown beside it
 - X, Y and Z slices: a bar on each edge of the view keeps the points between its ends. Drag the middle to move the
   slice, drag an end to make it thicker or thinner around its middle (Shift: that end only). The bar stays grabbable
   however thin the slice, down to 0.5 cm (Settings > Appearance > Thinnest slice)
+- Help that matches the app: every control has hover text, and the "?" beside a setting, a View menu switch, a
+  Measure or Run command or the Measurements tab's buttons opens Help at that tool's own entry
 - Wall finder and review tools: correct, label and measure walls; tag doorways and fixtures
   Furniture the point classifier recognises (a TV, a cabinet) is left out of the walls; a setting turns this off
 - Tape-measure check: enter distances measured on site and compare them with the model. Each scan's copy of a wall
   is put on the side whose floor that scan saw, and Measure mode shows that side with a small arrow.
   A measurement's two ends must be walls of two different scans, since it checks how the scans were put together;
   the pinned scan shows beside the mouse and Tab steps to another scan's copy. The reading is taken on the two copies
-  that were clicked, and the row says so when the copies of a joined wall disagree by more than 5 cm
+  that were clicked, and the row says so when the copies of a joined wall disagree by more than 5 cm.
+  A tape runs inside one room: an end clicked on the side of a wall facing the next room moves to that wall's
+  other side, the side facing the other end, when a scan saw that side
 - Fix a measurement: **edit** on its row in the Measurements tab shows a handle at each end in the Plan view. Drag
   a handle, or click a wall to move the white end there; pick which scan each end is pinned to; or retype the distance.
   The two ends must still be walls of two different scans. Enter keeps it (one undo step), Esc puts it back. A change
@@ -57,7 +65,8 @@ It was built for lighting designers who survey venues, but works for any room-sc
   tape measurements, so a run cannot undo a layout that reads true; it never slides a scan more than 25 cm, and the run's
   report lists each measurement before and after
 - Settle to measurements: nudge scans (turn and x, y) until the tape measurements read true, keeping each wall's
-  copies together. Which copies belong to which wall is fixed when it starts. A copy that disagrees with the other
+  copies together, and the two sides of a wall seen from both rooms one wall's thickness apart (this project's own,
+  saved by Check wall thickness; 11 cm until then). Which copies belong to which wall is fixed when it starts. A copy that disagrees with the other
   scans' copies by more than 5 cm is ignored and named, and each measurement is listed before and after. One undo step
 - Check accuracy (Measurements tab): how close the layout is to your tape measurements, judged fairly. Each
   measurement between two scans is read as placed, and again after settling to all the others, so a measurement the
@@ -75,8 +84,12 @@ It was built for lighting designers who survey venues, but works for any room-sc
     fills; the wall pictures also come as a 3D `.obj` with each picture in place and a `.json` of corners. A picture
     is reference, not a measurement source
   - 3D surfaces as DXF: floors, ceilings (flat, dropped and sloped) and walls as real planes
+  - surfaces as flat polygons (Export > Surfaces (OBJ): low / mid): every flat surface the scans saw, walls,
+    floors, ceilings and furniture faces, as an OBJ in two levels of detail (plus a DXF of 3D faces on WALLS, FLOORS,
+    CEILINGS and OBJECTS). Gaps in the scans stay open and no polygon passes through another
   - a full report of every alignment, with quality numbers for each pair of scans
-- Optional NVIDIA GPU acceleration, with the CPU always confirming the final answer
+- Optional NVIDIA GPU acceleration; a setting (Settings > Resources, off by default) repeats the graphics card's
+  best answers on the processor as a double check
 
 ## How it works
 
@@ -113,8 +126,14 @@ the movement limits, and a move that makes a good match with a neighbour worse i
 after the run a panel steps through each one, flipping the scan between where it stayed (A) and where the run
 wanted it (B). A slider, a 50/50 button and Best blend (which trusts thin, crisp surfaces over thick, fuzzy ones)
 put it anywhere in between, with each neighbour's fit shown live; when both sides are crisp and still disagree, the
-panel says one scan may be bent instead. Accept the pose shown or keep A (Run > Review held-back moves brings it
-back later).
+panel says one scan may be bent instead. Accept the pose shown, keep A, or say No difference (Run > Review
+held-back moves brings it back later).
+
+With Learn from my choices on (Settings > Saved versions, the default), every answer in that panel, and a hand move
+soon after a run that takes back most of a scan's move, is remembered on this computer. After 20 answers the tool
+fits a small adjustment to its trained judge, and uses it only if, tested on answers it was not fitted to, it agrees
+with you clearly more often than before; site measurements outrank answers. Answers live in each project's
+`choices.jsonl` and in a shared `.openpointstitcher` folder beside the projects. Forget what I taught it deletes them.
 Dashed lines are the detectors that feed alignment and drawings.
 
 ## Supported scans
@@ -201,7 +220,7 @@ Everything the workspace does is also available without the browser:
 Useful `stitch` options (all off or at their defaults unless given): `--voxel-size`, `--min-fitness`, `--max-rmse`,
 `--keypoints` (also try wall-corner keypoints with a robust 4-degree-of-freedom solver, for pairs that share little
 surface), `--grid-align` (also compare point-density boxes of the two scans band by band at every turn, then finer
-boxes where they agree), `--landmarks`. Both experimental aligners are also checkboxes in the workspace's Settings.
+boxes where they agree), `--landmarks`. Both experimental aligners are also checkboxes in the workspace's Settings (Aligning).
 `--pairs-per-scan K` (default 4): before the slow pair-by-pair matching, every pair gets a quick density-box score,
 and only each scan's K best partners are matched, plus any pair needed to keep every scan joined up. `0` matches
 every pair, as before. In the workspace this is the Settings slider "Pairs per scan to try" (Aligning), saved with the

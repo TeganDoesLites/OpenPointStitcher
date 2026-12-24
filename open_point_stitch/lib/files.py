@@ -62,6 +62,28 @@ def write_bytes_atomic(path: str, data: bytes) -> None:
     _write_atomic(path, "wb", lambda fh: fh.write(data))
 
 
+def append_jsonl(path: str, lines: list) -> None:
+    """Each item as one JSON line at the end of path, creating it and its folder if need be."""
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    with open(path, "a", encoding="utf-8") as fh:
+        for line in lines:
+            fh.write(json.dumps(line) + "\n")
+
+
+def read_jsonl(path: str) -> list:
+    """Every readable line of a JSON-lines file, in order; [] when there is no file."""
+    if not os.path.exists(path):
+        return []
+    out = []
+    with open(path, encoding="utf-8") as fh:
+        for raw in fh:
+            try:
+                out.append(json.loads(raw))
+            except ValueError:
+                continue
+    return out
+
+
 def write_drawing(folder: str, stem: str, dxf: str, png: bytes) -> tuple[str, str | None]:
     """<stem>.dxf (ASCII, CRLF line ends as CAD programs expect) and, when png is not empty, <stem>.png beside it.
     Returns the two paths, the second None when no picture was written."""

@@ -147,6 +147,8 @@ class PipelineConfig:
     trust_search_on_gpu: bool = False
     # In "Run from my alignment", a trained judge (seed_judge.json) ranks candidates and decides whether to move.
     seed_judge: bool = False
+    # A correction to that judge learned from the user's A/B answers (learn_choices.correction); None = as shipped.
+    judge_correction: dict | None = None
     # Bins with at most this many points are never thinned. Matches the browser preview's PREVIEW_FLOOR_N.
     search_thin_floor_n: int = 3
 
@@ -199,6 +201,9 @@ class PipelineConfig:
     # Deliberately not local_only_bound_m, which would hide the placement error this needs to see.
     vote_plane_position_bound_m: float = 1.0
     vote_plane_angle_bound_deg: float = 30.0
+    # Two matched planes that are a wall's two faces (Surface.face) should sit this far apart, not on each other.
+    # The workspace sets it from the project's wall model (wall_checks.wall_model).
+    wall_thickness_m: float = 0.11
     # Read only by tests.
     vote_min_planes: int = 2
 

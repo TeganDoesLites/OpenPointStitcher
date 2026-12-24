@@ -1,5 +1,5 @@
-import { Tabs, Text } from "@mantine/core";
-import { Tg, SliderRow, Heading, Pad, Choice, MenuModal } from "./MenuControls.jsx";
+import { Button, Tabs, Text } from "@mantine/core";
+import { Tg, SliderRow, Heading, Pad, Choice, MenuModal, LiveText } from "./MenuControls.jsx";
 
 // One tabbed modal. Every control keeps its old id and hidden tabs stay in the DOM (keepMounted), because the page
 // script binds to those ids once at load.
@@ -41,15 +41,15 @@ export default function SettingsModal({ opened, onClose, onHelp }) {
           <Heading first>Preparing scans</Heading>
           <Pad>
             <Choice id="levelTilt" label="Levelling: largest floor tilt to straighten" onHelp={onHelp} defaultValue="15"
-              title={"When a scan is levelled to its floor, this is the steepest floor the tool will accept as 'the floor'. Raked seating and sloped floors lie between about 2 and 8 degrees; a lower limit (3) stops a ramp or a raked section being mistaken for the floor, at the cost of failing on a genuinely steep one. Takes effect the next time previews are built (File > Rebuild previews)."}
+              title={"When a scan is levelled to its floor, this is the steepest floor the tool will accept as 'the floor'. Raked seating and sloped floors lie between about 2 and 8 degrees; a lower limit (3) stops a ramp or a raked section being mistaken for the floor, at the cost of failing on a genuinely steep one. Takes effect when previews are next built: for every scan once you open another project and come back, or restart the workspace (Rebuild previews keeps the ones already built)."}
               options={[["0", "Off: keep every scan's level from the iPhone"], ["3", "3 degrees (strict, for raked floors)"],
                 ["5", "5 degrees"], ["8", "8 degrees"], ["15", "15 degrees (default)"], ["25", "25 degrees (lenient)"]]} />
             <Choice id="wallSearch" mt={10} label="Wall search" onHelp={onHelp} defaultValue="standard"
-              title={"Standard looks for up to 8 walls in each scan and can miss one in a busy room. Thorough looks for up to 24 and keeps only those with solid wall behind them, including half walls and walls hanging from the ceiling; it finds walls Standard misses, and can also take tall cabinets or stacked boxes for walls. Takes effect the next time previews are built (File > Rebuild previews)."}
+              title={"Standard looks for up to 8 walls in each scan and can miss one in a busy room. Thorough looks for up to 24 and keeps only those with solid wall behind them, including half walls and walls hanging from the ceiling; it finds walls Standard misses, and can also take tall cabinets or stacked boxes for walls. Takes effect when previews are next built: for every scan once you open another project and come back, or restart the workspace (Rebuild previews keeps the ones already built)."}
               options={[["standard", "Standard (up to 8 walls a scan)"], ["thorough", "Thorough (up to 24, may pick up cabinets)"]]} />
             <Tg id="cbDropFurniture" mt={10} defaultChecked label="Leave furniture out of the walls"
               helpAnchor="cbDropFurniture" onHelp={onHelp}
-              title="On: a wall the tool is sure is furniture (a TV, a speaker cabinet, a hutch) is not drawn as a wall. Nothing is deleted from the scan or the export, and a wall that only stands partly behind furniture stays. Takes effect the next time previews are built (File > Rebuild previews)." />
+              title="On: a wall the tool is sure is furniture (a TV, a speaker cabinet, a hutch) is not drawn as a wall. Nothing is deleted from the scan or the export, and a wall that only stands partly behind furniture stays. Takes effect when previews are next built: for every scan once you open another project and come back, or restart the workspace (Rebuild previews keeps the ones already built)." />
             <Choice id="rangeLimit" mt={10} label="Ignore far points when aligning" onHelp={onHelp} defaultValue=""
               title={"Alignment only, never the export: leave out points farther than this from where each scan started, measured across the floor. A phone's depth sensor is less exact far away. But a scan captured while walking has good points far from where it started, so this is off by default."}
               options={[["", "Off (use every point)"], ["4", "4 m"], ["6", "6 m"], ["8", "8 m"], ["10", "10 m"], ["15", "15 m"]]} />
@@ -68,9 +68,9 @@ export default function SettingsModal({ opened, onClose, onHelp }) {
               title={"How many neighbouring scans each scan is matched against when you press Align. A quick scoring pass first picks the most likely neighbours, and the slow matching then runs only on those, so every scan stays connected. Lower is faster; higher is more thorough. 0 matches every pair. Default 4."} />
             <Tg id="cbDetectorVote" mt={10} defaultChecked label="Detector voting" helpAnchor="cbDetectorVote" onHelp={onHelp}
               title={"Only applies to \"Run from my alignment\". Instead of ranking candidates by raw point closeness alone, checks whether matched walls/floors/ceilings - and corners, where three of them meet - actually agree, and, only as a second opinion, whether their colour does too. A candidate whose surfaces or corners disagree geometrically is rejected outright, never on colour alone. Corners are the stronger check: a symmetric room can line up the wrong wall with the wrong wall, but rarely the wrong corner. On by default. Untick it to compare."} />
-            <Tg id="cbKeypoints" mt={10} label="Wall-corner keypoints (experimental)"
+            <Tg id="cbKeypoints" mt={10} label="Wall-corner keypoints (experimental)" helpAnchor="cbKeypoints" onHelp={onHelp}
               title={"Also propose starting poses from wall corners matched with a robust 4-degree-of-freedom solver, for pairs that share little surface. Off by default: it only adds candidates, which are judged like any other. In testing it rarely found the right answer on real scans (theatre houses have almost no wall corners), so leave it off unless you are comparing."} />
-            <Tg id="cbGridAlign" mt={10} label="Density-grid matching (experimental)"
+            <Tg id="cbGridAlign" mt={10} label="Density-grid matching (experimental)" helpAnchor="cbGridAlign" onHelp={onHelp}
               title={"Also propose starting poses by counting points in boxes, band by band up the height of each scan, and sliding one scan's boxes over the other's at every turn at once; the best few guesses are then redone with finer boxes where the scans agree. Off by default: it only adds candidates, which are judged like any other."} />
             <Tg id="cbHeightSettle" mt={10} defaultChecked label="Settle heights on shared floors and ceilings"
               helpAnchor="cbHeightSettle" onHelp={onHelp}
@@ -154,7 +154,16 @@ export default function SettingsModal({ opened, onClose, onHelp }) {
               options={[["1", "1 day (default), then one per day"], ["3", "3 days, then one per day"],
                 ["7", "7 days, then one per day"]]} />
             <Tg id="cbHandLog" mt={14} defaultChecked label="Keep a log of my hand moves" helpAnchor="cbHandLog" onHelp={onHelp}
-              title="Each time you finish moving a scan by hand, one line goes into hand-moves.jsonl in this project's folder: which scan, where it was, where you put it, and how. It never leaves this computer and nothing reads it yet. Delete the file whenever you like." />
+              title="Each time you finish moving a scan by hand, one line goes into hand-moves.jsonl in this project's folder: which scan, where it was, where you put it, and how. It never leaves this computer. With Learn from my choices on, a hand move that takes back most of a run's move counts as a small vote for where the scan was. Delete the file whenever you like." />
+            <Tg id="cbLearnChoices" mt={10} defaultChecked label="Learn from my choices" helpAnchor="cbLearnChoices" onHelp={onHelp}
+              title="Your answers in the held-back moves panel (A, B, a blend or No difference) teach the tool which matches you trust, for every project on this computer. It only uses them after 20 answers, and only if it then agrees with you more often than before. Nothing leaves this computer." />
+            <div style={{ marginLeft: 18 }}>
+              <LiveText id="learnStatus" initial="" />
+              <Button id="btnForgetChoices" variant="default" size="compact-xs" mt={4}
+                title="Delete every answer it learned from, in the shared store and this project, and go back to the built-in judge.">
+                Forget what I taught it
+              </Button>
+            </div>
           </Pad>
         </Tabs.Panel>
 
