@@ -8,6 +8,7 @@ import tempfile
 import time
 import urllib.parse
 import pytest
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 from helpers import WORKSPACE_PROJECT, WORKSPACE_URL, LOAD_TIMEOUT_MS, PROJECT_DIR, _goto, _wait_previews, call
 
@@ -264,7 +265,11 @@ def test_open_existing_modal_opens_a_project(page):
     page.locator("#startOpenExisting").click()
     page.wait_for_function("() => $('openExistingModal').checkVisibility()")
     rows = page.locator("#openExistingList .modalRow")
-    assert rows.count() >= 1, "the Open-existing modal has no project rows"
+    # The modal opens on "loading..." when the start screen's own project list has not arrived yet.
+    try:
+        rows.first.wait_for(timeout=LOAD_TIMEOUT_MS)
+    except PlaywrightTimeoutError:
+        raise AssertionError("the Open-existing modal has no project rows") from None
     target = rows.filter(has_text=WORKSPACE_PROJECT)
     assert target.count() == 1, f"no row for {WORKSPACE_PROJECT!r} in the Open-existing modal"
     opens = []
