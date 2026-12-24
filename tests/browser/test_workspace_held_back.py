@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 
-from helpers import _MADE_UP_SCAN_JS, _goto
+import json
+import os
+
+from helpers import PROJECT_DIR, _MADE_UP_SCAN_JS, _goto, _open_settings
 
 
 def test_a_held_back_move_slides_between_a_and_b_and_accepting_a_blend_is_one_undo(page):
@@ -103,3 +106,65 @@ def test_best_blend_leans_to_the_crisp_neighbour_and_two_crisp_ones_that_disagre
     assert len(cf["fits"]) == 2, cf
     assert not [e for e in errors if "favicon" not in e], errors
     print(f"    crisp q / fuzzy p: t = {cf['t']:.3f}; even: t = {ev['t']:.3f}; crisp / crisp: warning, scan left at A")
+
+
+def test_no_difference_is_learned_and_settings_can_forget_it_and_switch_learning_off(page):
+    """No difference leaves the scan at A and sends a tie, which the server keeps with the run's clues for that scan.
+    Settings shows the count, Forget what I taught it clears it, and with the switch off an answer is not sent."""
+    errors = _goto(page)
+    name = page.evaluate("() => { const s = S.find(x => x.ready && !x.deleted && !x.lock); return s ? s.name : null; }")
+    if name is None:
+        print("    no unlocked scan in the QA project: skipped")
+        return
+    clue_path = os.path.join(PROJECT_DIR, "choice-clues.json")
+    ends = {"x_m": 0.0, "y_m": 0.0, "z_m": 0.0, "yaw_deg": 0.0}
+    entry = {
+        "kind": "held_back",
+        "t": [0, 0.25, 0.5, 0.75, 1],
+        "start": ends,
+        "end": ends,
+        "nbrs": {"x": [[0.1] * 24] * 5},
+    }
+    with open(clue_path, "w") as fh:
+        json.dump({"at": "2026-12-23T10:00:00Z", "scans": {name: entry}}, fh)
+    show = """() => {
+      const s = S.find(x => x.ready && !x.deleted && !x.lock);
+      const kept = {x_m: s.x, y_m: s.y, z_m: s.dz || 0, yaw_deg: s.yaw * 180 / Math.PI};
+      heldBack = [{scan: s.name, kept, suggested: {...kept, x_m: kept.x_m + 0.1}, moved_m: 0.1, turned_deg: 0, helped: [], hurt: []}];
+      heldBackShow(0); $('hbB').click();
+      return kept.x_m;
+    }"""
+    try:
+        x0 = page.evaluate(show)
+        with page.expect_response(lambda r: r.url.endswith("/api/choice")) as resp:
+            page.locator("#hbSame").click()
+        st = resp.value.json()
+        x_after = page.evaluate(f"() => S.find(x => x.name === {json.dumps(name)}).x")
+        assert st["recorded"] and st["with_clues"] and st["n"] == 1, st
+        assert abs(x_after - x0) < 1e-9, "No difference moved the scan off A"
+        line = json.loads(open(os.path.join(PROJECT_DIR, "choices.jsonl")).read().splitlines()[-1])
+        assert line["answer"] == "tie" and line["scan"] == name and line["clues"]["x"]["A"] == [0.1] * 24, line
+
+        _open_settings(page, "Saved versions")
+        status = page.locator("#learnStatus")
+        status.filter(has_text="Learned from 1 choice so far").wait_for(timeout=5000)
+        page.once("dialog", lambda d: d.accept())
+        page.locator("#btnForgetChoices").click()
+        status.filter(has_text="Learned from 0 choices").wait_for(timeout=5000)
+        assert not os.path.exists(os.path.join(PROJECT_DIR, "choices.jsonl"))
+
+        with page.expect_response(lambda r: r.url.endswith("/api/choices")):
+            page.locator("#cbLearnChoices").set_checked(False)
+        status.filter(has_text="Off.").wait_for(timeout=5000)
+        page.keyboard.press("Escape")
+        page.evaluate(show)
+        sent = []
+        page.on("request", lambda r: sent.append(r.url) if r.url.endswith("/api/choice") else None)
+        page.locator("#hbSame").click()
+        page.wait_for_timeout(500)
+        assert not sent and not os.path.exists(os.path.join(PROJECT_DIR, "choices.jsonl")), sent
+    finally:
+        page.evaluate("() => api('/api/choices', {learn: true, forget: true})")
+        os.remove(clue_path)
+    assert not [e for e in errors if "favicon" not in e], errors
+    print(f"    No difference recorded as a tie with clues for {name}; Forget cleared it; switched off, nothing sent")

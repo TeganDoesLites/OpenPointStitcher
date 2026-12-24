@@ -586,14 +586,18 @@ def clues(values: dict) -> np.ndarray:
     return np.array(out)
 
 
-def predict(model: dict, x: np.ndarray) -> np.ndarray:
-    """Probability each row is right: boosted stumps or a logistic fit, whichever `model` holds."""
+def predict(model: dict, x: np.ndarray, correction: dict | None = None) -> np.ndarray:
+    """Probability each row is right: boosted stumps or a logistic fit, whichever `model` holds. correction
+    ({"w", "mean", "std"}, from learn_choices) adds w . standardised x to the logit."""
     x = np.atleast_2d(x)
     if "stumps" in model:
-        f = sum(a * np.where(x[:, j] > t, s, -s) for j, t, s, a in model["stumps"])
-        return 1 / (1 + np.exp(-2 * f))
-    z = (x - np.asarray(model["mean"])) / np.asarray(model["std"])
-    return 1 / (1 + np.exp(-(z @ np.asarray(model["w"]) + model["b"])))
+        logit = 2 * sum(a * np.where(x[:, j] > t, s, -s) for j, t, s, a in model["stumps"])
+    else:
+        z = (x - np.asarray(model["mean"])) / np.asarray(model["std"])
+        logit = z @ np.asarray(model["w"]) + model["b"]
+    if correction:
+        logit = logit + ((x - np.asarray(correction["mean"])) / np.asarray(correction["std"])) @ correction["w"]
+    return 1 / (1 + np.exp(-logit))
 
 
 def load_model(path: str = MODEL_PATH) -> dict:

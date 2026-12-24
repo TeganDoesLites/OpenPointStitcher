@@ -147,6 +147,8 @@ class PipelineConfig:
     trust_search_on_gpu: bool = False
     # In "Run from my alignment", a trained judge (seed_judge.json) ranks candidates and decides whether to move.
     seed_judge: bool = False
+    # A correction to that judge learned from the user's A/B answers (learn_choices.correction); None = as shipped.
+    judge_correction: dict | None = None
     # Bins with at most this many points are never thinned. Matches the browser preview's PREVIEW_FLOOR_N.
     search_thin_floor_n: int = 3
 

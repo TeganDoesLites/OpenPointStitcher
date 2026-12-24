@@ -65,6 +65,7 @@ from open_point_stitch.lib.poses import (
     tilt_of,
     world_cloud_points,
     world_cloud_points_as_drawn,
+    wrap_deg,
     yaw_gap_deg,
     yaw_matrix2,
     yaw_matrix3,
@@ -95,6 +96,7 @@ from open_point_stitch import project as project_mod
 from open_point_stitch import find_floors_ceilings
 from open_point_stitch import export_3d, find_walls
 from open_point_stitch import explain
+from open_point_stitch import learn_choices
 from open_point_stitch import wall_checks
 from open_point_stitch import measurement_accuracy
 from open_point_stitch import point_trust
@@ -1240,6 +1242,123 @@ def _held_back_rows(move_report: dict, by_name: dict, sigma: dict | None = None)
     return rows
 
 
+def _choice_clues(move_report, placements, final, prepared, features, results, cfg, moved: bool) -> dict:
+    """The judge's clues for every held-back scan between its kept and suggested pose (learn_choices.T_GRID), and with
+    moved set, for every scan the run moved, at its start and its end; each against its neighbours where they ended.
+    Saved per run as learn_choices.RUN_CLUES_FILE so an answer can be learned from. {} on any error."""
+    try:
+        from open_point_stitch.align_pair import pose_clues
+
+        by = {pr.name: pr for pr in prepared}
+        feat = {pr.name: (features[pr.index] if features is not None else None) for pr in prepared}
+        links: dict = {}
+        for r in results:
+            if r.accepted:
+                links.setdefault(r.source_name, set()).add(r.target_name)
+                links.setdefault(r.target_name, set()).add(r.source_name)
+        why = {m["scan"]: m for m in move_report["moves"]}
+        jobs = {}
+        for name, sug in move_report["suggestions"].items():
+            m = why.get(name, {})
+            nbrs = {o[0] for o in m.get("helped", []) + m.get("hurt", [])}
+            start = placements[name]
+            poses = [
+                dataclasses.replace(
+                    start,
+                    tx=start.tx + (sug["x_m"] - start.tx) * t,
+                    ty=start.ty + (sug["y_m"] - start.ty) * t,
+                    tz=start.tz + (sug["z_m"] - start.tz) * t,
+                    yaw_deg=start.yaw_deg + wrap_deg(sug["yaw_deg"] - start.yaw_deg) * t,
+                )
+                for t in learn_choices.T_GRID
+            ]
+            jobs[name] = ("held_back", list(learn_choices.T_GRID), poses, nbrs)
+        if moved:
+            for name, end in final.items():
+                start = placements[name]
+                if name in jobs or (
+                    math.dist((start.tx, start.ty, start.tz), (end.tx, end.ty, end.tz)) < learn_choices.SAME_POSE_M
+                    and yaw_gap_deg(start.yaw_deg, end.yaw_deg) < learn_choices.SAME_POSE_DEG
+                ):
+                    continue
+                jobs[name] = ("moved", [0.0, 1.0], [start, end], links.get(name, set()))
+        out = {}
+        for name, (kind, grid, poses, nbrs) in jobs.items():
+            rows = {}
+            for other in sorted(n for n in nbrs if n in by and n in final):
+                inv = np.linalg.inv(final[other].matrix())
+                got = pose_clues(by[name], by[other], [inv @ p.matrix() for p in poses], cfg, feat[name], feat[other])
+                rows[other] = [c.tolist() for c in got]
+            pose = lambda p: {"x_m": p.tx, "y_m": p.ty, "z_m": p.tz, "yaw_deg": p.yaw_deg}  # noqa: E731
+            out[name] = {"kind": kind, "t": grid, "start": pose(poses[0]), "end": pose(poses[-1]), "nbrs": rows}
+        return {"at": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "scans": out}
+    except Exception:  # noqa: BLE001 - without clues an answer is still recorded, it just cannot teach
+        log.warning("clues for learning from choices failed", exc_info=True)
+        return {}
+
+
+def _measured_at(out_dir: str, scan: str, entry: dict | None) -> dict | None:
+    """How far the site measurements touching scan read from the tape (summed, m) with it at A and at B, or None when
+    none touch it or they cannot be read."""
+    if not entry:
+        return None
+    try:
+        layout, _ = project_layout(out_dir)
+        mine = [m for m in layout.measurements if scan in (m["a"]["scan"], m["b"]["scan"])]
+        me = layout.scans.get(scan)
+        if not mine or me is None:
+            return None
+        out = {"n": len(mine), "target_m": measurement_accuracy.ACCURACY_TARGET_M}
+        for side, p in (("A", entry["start"]), ("B", entry["end"])):
+            me.x, me.y, me.yaw = p["x_m"], p["y_m"], math.radians(p["yaw_deg"])
+            got = [measurement_accuracy.reading(layout, m) for m in mine]
+            got = [abs(r["diff_m"]) for r in got if not r["gone"]]
+            out[side] = sum(got) if got else None
+        return out
+    except Exception:  # noqa: BLE001 - an answer is kept without it
+        log.warning("site measurements for a choice could not be read", exc_info=True)
+        return None
+
+
+def _run_clues(out_dir: str) -> dict | None:
+    try:
+        with open(os.path.join(out_dir, learn_choices.RUN_CLUES_FILE)) as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return None
+
+
+def _record_choice(app: App, body: dict) -> dict:
+    """One answer from the held-back panel: written with the run's clues for that scan, then the model refitted."""
+    scan, answer = body.get("scan"), body.get("answer")
+    if not isinstance(scan, str) or learn_choices.label(answer) is None:
+        raise ValueError("a choice needs a scan and an answer: A, B, tie or a number from 0 to 1")
+    if not learn_choices.learning_on(learn_choices.user_dir(app.out_dir)):
+        return {**learn_choices.status(app.out_dir), "recorded": False}
+    entry = ((_run_clues(app.out_dir) or {}).get("scans") or {}).get(scan)
+    entry = entry if entry and entry.get("kind") == "held_back" else None
+    project = os.path.basename(os.path.abspath(app.out_dir))
+    line = learn_choices.choice_line(project, scan, answer, entry, _measured_at(app.out_dir, scan, entry))
+    learn_choices.record(app.out_dir, line)
+    learn_choices.retrain(app.out_dir)
+    return {**learn_choices.status(app.out_dir), "recorded": True, "with_clues": bool(entry)}
+
+
+def _learn_from_hand_moves(app: App, moves: list) -> int:
+    """Hand moves that take back a recent run's move, recorded as weak answers. Returns how many."""
+    udir = learn_choices.user_dir(app.out_dir)
+    if not learn_choices.learning_on(udir):
+        return 0
+    clean = [m for m in (project_mod.clean_hand_move(x) for x in (moves if isinstance(moves, list) else [])) if m]
+    project = os.path.basename(os.path.abspath(app.out_dir))
+    lines = learn_choices.undone_runs(project, _run_clues(app.out_dir), clean)
+    for line in lines:
+        learn_choices.record(app.out_dir, line)
+    if lines:
+        learn_choices.retrain(app.out_dir)
+    return len(lines)
+
+
 def _run_align_auto(app: App, job_id: str, params: dict) -> None:
     """Automatic align: solve from full-resolution geometry with the same registration as the stitch CLI, then
     carry the result so the root scan keeps its placed pose. With use_anchors set, a second stage runs
@@ -1300,6 +1419,7 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
         cfg_kwargs["midair_trust"] = bool(params.get("midair_trust", False))
         cfg_kwargs["learned_trust"] = bool(params.get("learned_trust", False))
         cfg_kwargs["seed_judge"] = bool(params.get("seed_judge", False))
+        cfg_kwargs["judge_correction"] = learn_choices.correction(app.out_dir)
         gpu_wanted = bool(params.get("gpu", False)) and limits.resolve_use_gpu(True)
         # The weighted step's search runs on the GPU whenever the run has the GPU on.
         cfg_kwargs["trust_search_on_gpu"] = gpu_wanted
@@ -1874,6 +1994,17 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
             if move_report["kept_back"]
             else {}
         )
+        # Clues for learning from the user's answers (and hand moves that undo this run), when learning is on.
+        choice_clues = {}
+        if learn_choices.learning_on(learn_choices.user_dir(app.out_dir)):
+            app.jobs.set_progress(job_id, "noting what each move looked like", "")
+            moved_too = bool((data.get("settings") or {}).get("hand_log", True))
+            final_now = _final_placements(placements, pose_updates)
+            choice_clues = _choice_clues(
+                move_report, placements, final_now, prepared, features, results, cfg, moved_too
+            )
+            if choice_clues:
+                write_json_atomic(os.path.join(app.out_dir, learn_choices.RUN_CLUES_FILE), choice_clues)
 
         # What this run used, saved in last_run and returned in the result alike.
         run_settings = {
@@ -1934,7 +2065,11 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
                     ],
                     # Moves the guard kept back, so the workspace can show them A/B after a reload: where the scan stayed,
                     # where the run wanted it, and the fits (other scan, before, after) the move helped and hurt.
-                    "held_back": _held_back_rows(move_report, by_name, held_sigma),
+                    "held_back": learn_choices.least_sure_first(
+                        _held_back_rows(move_report, by_name, held_sigma),
+                        choice_clues,
+                        cfg.judge_correction,
+                    ),
                 },
             )
 
@@ -3026,6 +3161,11 @@ def make_handler(session: Session):
                         return
                     with open(backup_path) as fh:
                         self._json(200, json.load(fh))
+                elif path == "/api/choices":
+                    app = self._open_app()
+                    if app is None:
+                        return
+                    self._json(200, learn_choices.status(app.out_dir))
                 elif path == "/api/settings":
                     # Per-project settings, stored in the project file; {} when none have been changed.
                     app = self._open_app()
@@ -3267,8 +3407,29 @@ def make_handler(session: Session):
                     app = self._open_app()
                     if app is None:
                         return
-                    written = project_mod.append_hand_moves(app.out_dir, self._body().get("moves", []))
-                    self._json(200, {"written": written, "file": project_mod.HAND_MOVES_FILE})
+                    moves = self._body().get("moves", [])
+                    written = project_mod.append_hand_moves(app.out_dir, moves)
+                    learned = _learn_from_hand_moves(app, moves)
+                    self._json(200, {"written": written, "file": project_mod.HAND_MOVES_FILE, "learned": learned})
+                elif path == "/api/choice":
+                    app = self._open_app()
+                    if app is None:
+                        return
+                    try:
+                        self._json(200, _record_choice(app, self._body()))
+                    except ValueError as exc:
+                        self._json(400, {"error": str(exc)})
+                elif path == "/api/choices":
+                    # {"learn": bool} turns learning on or off; {"forget": true} removes what it was taught.
+                    app = self._open_app()
+                    if app is None:
+                        return
+                    body = self._body()
+                    if "learn" in body:
+                        learn_choices.set_learning(learn_choices.user_dir(app.out_dir), bool(body["learn"]))
+                    if body.get("forget"):
+                        learn_choices.forget(app.out_dir)
+                    self._json(200, learn_choices.status(app.out_dir))
                 elif path == "/api/settings":
                     app = self._open_app()
                     if app is None:

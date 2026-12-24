@@ -95,8 +95,14 @@ the movement limits, and a move that makes a good match with a neighbour worse i
 after the run a panel steps through each one, flipping the scan between where it stayed (A) and where the run
 wanted it (B). A slider, a 50/50 button and Best blend (which trusts thin, crisp surfaces over thick, fuzzy ones)
 put it anywhere in between, with each neighbour's fit shown live; when both sides are crisp and still disagree, the
-panel says one scan may be bent instead. Accept the pose shown or keep A (Edit > Review held-back moves brings it
-back later).
+panel says one scan may be bent instead. Accept the pose shown, keep A, or say No difference (Edit > Review
+held-back moves brings it back later).
+
+With Learn from my choices on (Settings > Saved versions, the default), every answer in that panel, and a hand move
+soon after a run that takes back most of a scan's move, is remembered on this computer. After 20 answers the tool
+fits a small adjustment to its trained judge, and uses it only if, tested on answers it was not fitted to, it agrees
+with you clearly more often than before; site measurements outrank answers. Answers live in each project's
+`choices.jsonl` and in a shared `.openpointstitcher` folder beside the projects. Forget what I taught it deletes them.
 Dashed lines are the detectors that feed alignment and drawings.
 
 ## Supported scans

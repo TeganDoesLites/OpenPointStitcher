@@ -1,5 +1,5 @@
-import { Tabs, Text } from "@mantine/core";
-import { Tg, SliderRow, Heading, Pad, Choice, MenuModal } from "./MenuControls.jsx";
+import { Button, Tabs, Text } from "@mantine/core";
+import { Tg, SliderRow, Heading, Pad, Choice, MenuModal, LiveText } from "./MenuControls.jsx";
 
 // One tabbed modal. Every control keeps its old id and hidden tabs stay in the DOM (keepMounted), because the page
 // script binds to those ids once at load.
@@ -154,7 +154,16 @@ export default function SettingsModal({ opened, onClose, onHelp }) {
               options={[["1", "1 day (default), then one per day"], ["3", "3 days, then one per day"],
                 ["7", "7 days, then one per day"]]} />
             <Tg id="cbHandLog" mt={14} defaultChecked label="Keep a log of my hand moves" helpAnchor="cbHandLog" onHelp={onHelp}
-              title="Each time you finish moving a scan by hand, one line goes into hand-moves.jsonl in this project's folder: which scan, where it was, where you put it, and how. It never leaves this computer and nothing reads it yet. Delete the file whenever you like." />
+              title="Each time you finish moving a scan by hand, one line goes into hand-moves.jsonl in this project's folder: which scan, where it was, where you put it, and how. It never leaves this computer. With Learn from my choices on, a hand move that takes back most of a run's move counts as a small vote for where the scan was. Delete the file whenever you like." />
+            <Tg id="cbLearnChoices" mt={10} defaultChecked label="Learn from my choices" helpAnchor="cbLearnChoices" onHelp={onHelp}
+              title="Your answers in the held-back moves panel (A, B, a blend or No difference) teach the tool which matches you trust, for every project on this computer. It only uses them after 20 answers, and only if it then agrees with you more often than before. Nothing leaves this computer." />
+            <div style={{ marginLeft: 18 }}>
+              <LiveText id="learnStatus" initial="" />
+              <Button id="btnForgetChoices" variant="default" size="compact-xs" mt={4}
+                title="Delete every answer it learned from, in the shared store and this project, and go back to the built-in judge.">
+                Forget what I taught it
+              </Button>
+            </div>
           </Pad>
         </Tabs.Panel>
 
