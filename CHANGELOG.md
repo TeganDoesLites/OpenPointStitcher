@@ -3,6 +3,12 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## 0.70.18 (2026-12-23)
+
+- Help shows every entry it has, in a new Tools, explained tab; tools in the Measure, Run and View menus and the
+  Measurements tab get a "?" to it, and every menu and Settings control has hover text. The levelling, wall search
+  and furniture settings now say correctly that Rebuild previews keeps previews already built.
+
 ## 0.70.17 (2026-12-23)
 
 - Start screen: full-window art with a neon title, in one of three styles you pick at the bottom of the panel.
@@ -20,9 +26,6 @@ patch for fixes. One line per change.
 
 - Menus grouped by task (File, Edit, Scan, Measure, Run, Export, View), with icons and each item's keyboard shortcut
   shown. The boxes you draw between scans are called anchors everywhere; the unused mouse snapping switch is gone.
-- Help shows every entry it has, in a new Tools, explained tab; tools in the Measure, Run and View menus and the
-  Measurements tab get a "?" to it, and every menu and Settings control has hover text. The levelling, wall search
-  and furniture settings now say correctly that Rebuild previews keeps previews already built.
 
 ## 0.70.13 (2026-12-23)
 
