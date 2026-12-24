@@ -132,6 +132,7 @@ function ViewMenu() {
       <Heading>Scans</Heading>
       <Pad>
         <MenuTg id="cbCol" label="True colour" shortcut={k("cbCol")} />
+        <MenuTg id="cbLayerCol" label="Colour scans by layer" title="With True colour off, each scan draws in its layer's colour instead of its own, so you can tell the floors apart. Display only. Scans in no layer keep their own colour." />
         <MenuTg id="cbAdd" label="Glow where scans agree" defaultChecked shortcut={k("cbAdd")} />
         <MenuTg id="cbDepthCue" label="Depth cue (fade points farther from you)" title="Points farther from the viewer fade, so near and far are easier to tell apart in an angled view. Display only: nothing about the scans changes. With 'Glow where scans agree' on, heavily overlapped points still add up to white, so turn the glow off to see the fade fully." />
         <SliderRow label="Opacity (everything)" labId="opLab" labInitial="55%" id="opacity" min={8} max={100} defaultValue={55} />

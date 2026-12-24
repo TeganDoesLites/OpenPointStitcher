@@ -3,6 +3,11 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## Unreleased
+
+- Layers (floors): group scans that are meant to line up. Runs only match scans within one layer unless an anchor joins
+  two, the report lists layers, and the plan and 3D exports can draw one layer or all of them.
+
 ## 0.70.15 (2026-12-23)
 
 - Slice sliders are bars: drag the middle to move a slice, an end to thicken or thin it around its middle (Shift: one

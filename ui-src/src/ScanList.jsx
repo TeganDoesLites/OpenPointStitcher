@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ActionIcon, TextInput } from "@mantine/core";
+import { ActionIcon, Button, TextInput } from "@mantine/core";
 import { useWorkspaceChanges, workspaceReady } from "./bridge.js";
 
 // Scan rows. Re-reads the page globals (S, drawOrder, sel, selection) each render; copies no state.
@@ -43,14 +43,17 @@ function ScanRow({ s, pos, renaming, setRenaming, dragPos }) {
       onDragOver={(ev) => ev.preventDefault()}
       onDrop={(ev) => {
         // Drag to reorder: changes draw order and which scan is the reference only. It splices drawOrder, never S,
-        // links or exclusions, so no geometry moves because a row moved.
+        // links or exclusions, so no geometry moves because a row moved. Dropped on a row of another layer, the
+        // dragged scans join that layer.
         ev.preventDefault();
         if (dragPos.current === null || dragPos.current === pos) return;
+        const dragged = draggedScans(dragPos.current);
         const moved = drawOrder.splice(dragPos.current, 1)[0];
         drawOrder.splice(pos, 0, moved);
         if (pos === 0 || dragPos.current === 0) referenceChosen = true;   // the top changed: the user chose a reference
         dragPos.current = null;
-        renderAll();
+        if (dragged.some((d) => d.layer !== s.layer)) moveToLayer(dragged, s.layer);
+        else renderAll();
       }}
     >
       <div className="sw" style={{ background: `rgb(${s.col})` }} />
@@ -116,6 +119,85 @@ function ScanRow({ s, pos, renaming, setRenaming, dragPos }) {
   );
 }
 
+// The scans a drag carries: the whole selection when the dragged row is part of it, else that row alone.
+function draggedScans(pos) {
+  const s = S[drawOrder[pos]];
+  return selection.has(s.i) ? selectedScansList() : [s];
+}
+
+const IconChevron = ({ open }) => (<svg {...svgProps} style={{ transform: open ? "none" : "rotate(-90deg)" }}><polyline points="6 9 12 15 18 9" /></svg>);
+const IconDelete = () => (<svg {...svgProps}><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>);
+const hex = (c) => "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("");
+
+// One layer's header: open/close, colour, name (double click to rename), and an eye and lock that act on every scan
+// in it. Dropping scans on it moves them into the layer. name "" is the default layer, which cannot be renamed,
+// recoloured or deleted.
+function LayerHeader({ name, open, toggleOpen, renaming, setRenaming, dragPos }) {
+  const layer = scanLayers.find((l) => l.name === name);
+  const scans = layerMembers(name);
+  const shown = scans.some((s) => s.vis), locked = scans.length > 0 && scans.every((s) => s.lock);
+  const label = name || DEFAULT_LAYER;
+  return (
+    <div className="layerhead" data-layer={label} onClick={() => selectLayer(name)}
+      onDragOver={(ev) => ev.preventDefault()}
+      onDrop={(ev) => {
+        ev.preventDefault();
+        if (dragPos.current === null) return;
+        const dragged = draggedScans(dragPos.current);
+        dragPos.current = null;
+        moveToLayer(dragged, name);
+      }}
+      title={name ? "A layer: scans meant to line up with each other, such as one floor. Click to select its scans, drop scans here to move them in" : "Scans in no layer of their own. Click to select them, drop scans here to take them out of a layer"}
+      style={{ display: "flex", alignItems: "center", gap: 6, padding: "5px 8px", borderBottom: "1px solid var(--line)",
+        background: "var(--panel2, rgba(255,255,255,.04))", fontSize: 11, cursor: "pointer" }}>
+      <ActionIcon variant="subtle" color="gray" size="sm" aria-label={open ? "Close layer" : "Open layer"} data-layer-open={label}
+        onClick={(ev) => { ev.stopPropagation(); toggleOpen(); }}>
+        <IconChevron open={open} />
+      </ActionIcon>
+      {layer ? (
+        <input type="color" value={hex(layer.col)} data-layer-colour={label} title="Layer colour, used when View > Colour scans by layer is on"
+          onClick={(ev) => ev.stopPropagation()}
+          onChange={(ev) => { const v = ev.currentTarget.value; setLayerColour(name, [1, 3, 5].map((k) => parseInt(v.slice(k, k + 2), 16))); }}
+          style={{ width: 14, height: 14, padding: 0, border: "none", background: "none", cursor: "pointer" }} />
+      ) : <div className="sw" style={{ background: "var(--dim)" }} />}
+      <div style={{ flex: 1, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        {renaming === label ? (
+          <TextInput autoFocus size="xs" defaultValue={name} classNames={{ input: "num" }} data-layer-name-input={label}
+            onClick={(ev) => ev.stopPropagation()}
+            onFocus={(ev) => ev.currentTarget.select()}
+            onBlur={(ev) => { setRenaming(null); renameLayer(name, ev.currentTarget.value); }}
+            onKeyDown={(ev) => {
+              if (ev.key === "Enter") { ev.preventDefault(); ev.currentTarget.blur(); }
+              else if (ev.key === "Escape") { ev.preventDefault(); setRenaming(null); }
+            }} />
+        ) : (
+          <span data-layer-name={label} title={name ? "double click to rename" : undefined}
+            onDoubleClick={(ev) => { ev.stopPropagation(); if (name) setRenaming(label); }}>
+            {label} <span className="mini">({scans.length})</span>
+          </span>
+        )}
+      </div>
+      <RowToggle warn={locked} data-layer-lock={label} aria-label={locked ? "Layer locked" : "Layer unlocked"}
+        title={locked ? "Every scan in this layer is locked: it stays put while you place the others. Click to unlock them" : "Click to lock every scan in this layer, so it stays put while you place the others"}
+        act={() => toggleLayer(name, "lock")}>
+        {locked ? <IconLocked /> : <IconUnlocked />}
+      </RowToggle>
+      <RowToggle warn={!shown && scans.length > 0} data-layer-vis={label} aria-label={shown ? "Layer shown" : "Layer hidden"}
+        title={shown ? "Click to hide every scan in this layer, in every view" : "Click to show every scan in this layer"}
+        act={() => toggleLayer(name, "vis")}>
+        {shown || !scans.length ? <IconShown /> : <IconHidden />}
+      </RowToggle>
+      {layer && (
+        <RowToggle data-layer-delete={label} aria-label="Delete layer"
+          title="Delete this layer. Its scans are kept and go back to the default layer"
+          act={() => deleteLayer(name)}>
+          <IconDelete />
+        </RowToggle>
+      )}
+    </div>
+  );
+}
+
 // A row's lock or eye button, yellow while the scan is in its unusual state (locked, hidden). A click runs act and
 // redraws, without selecting the row.
 function RowToggle({ warn, act, children, ...props }) {
@@ -130,17 +212,34 @@ function RowToggle({ warn, act, children, ...props }) {
 export default function ScanList() {
   useWorkspaceChanges();
   const [renaming, setRenaming] = useState(null);
+  const [defaultOpen, setDefaultOpen] = useState(true);
   const dragPos = useRef(null);
   if (!workspaceReady()) return null;
 
   // Hidden scans are skipped, not spliced out of drawOrder, so pos stays a true index for the drag handler.
+  const rows = (layer) => drawOrder.map((idx, pos) => {
+    const s = S[idx];
+    if (!s || s.deleted || (layer !== null && s.layer !== layer)) return null;
+    return <ScanRow key={s.i} s={s} pos={pos} renaming={renaming} setRenaming={setRenaming} dragPos={dragPos} />;
+  });
+  // With no layers the list is flat, as it always was.
+  const groups = scanLayers.length ? ["", ...scanLayers.map((l) => l.name)] : [];
   return (
     <>
-      {drawOrder.map((idx, pos) => {
-        const s = S[idx];
-        if (!s || s.deleted) return null;
-        return <ScanRow key={s.i} s={s} pos={pos} renaming={renaming} setRenaming={setRenaming} dragPos={dragPos} />;
-      })}
+      {groups.length ? groups.map((name) => {
+        const layer = scanLayers.find((l) => l.name === name);
+        const open = layer ? layer.open !== false : defaultOpen;
+        const toggleOpen = () => { if (layer) { layer.open = !open; renderAll(); } else setDefaultOpen(!open); };
+        return (
+          <div key={name || DEFAULT_LAYER} data-layer-group={name || DEFAULT_LAYER}>
+            <LayerHeader name={name} open={open} toggleOpen={toggleOpen} renaming={renaming} setRenaming={setRenaming} dragPos={dragPos} />
+            {open && rows(name)}
+          </div>
+        );
+      }) : rows(null)}
+      <Button id="bNewLayer" variant="subtle" size="compact-xs" m={6}
+        title="Make a new layer: a group of scans meant to line up with each other, such as one floor of a building. Runs only match scans within one layer, unless you draw a link between two"
+        onClick={() => newLayer()}>+ New layer</Button>
     </>
   );
 }

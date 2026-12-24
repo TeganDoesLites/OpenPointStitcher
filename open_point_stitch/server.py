@@ -85,6 +85,7 @@ from open_point_stitch.exclusions import filter_scans, for_export, payload_witho
 from open_point_stitch.align_points import seed_key
 from open_point_stitch.pair_filter import candidate_pairs
 from open_point_stitch import pair_filter
+from open_point_stitch import layers
 from open_point_stitch import find_corners, find_openings, find_landmarks
 from open_point_stitch.pipeline import run_pairwise, screen_candidate_pairs
 from open_point_stitch.align_graph import build_and_optimize
@@ -1394,7 +1395,11 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
             app.jobs.finish_cancelled(job_id, result)
             return
         with _cap():
-            all_pairs = candidate_pairs(prepared, cfg)
+            # Scans in different layers are only tried together when a drawn link joins them.
+            drawn = _anchors_from_placement(data)
+            all_pairs, cross_layer = layers.same_layer_pairs(
+                candidate_pairs(prepared, cfg), scan_names, layers.scan_layers(data), layers.linked_scan_pairs(drawn)
+            )
             # "Run from my alignment": bounded local refinement only.
             seed_from_placement = bool(params.get("seed_from_placement", False))
             # With use_anchors, a second stage runs align_from_anchors on this result (see below).
@@ -1842,6 +1847,7 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
                 marks=floor_marks,
                 pieces=settle_pieces,
                 along_normal=bool(params.get("settle_along_normal", True)),
+                layer_of=layers.scan_layers(data),
             )
             for name, d in settle_dz.items():
                 pose_updates[name]["z_m"] = round(settle_poses[name].z_m + d, 5)
@@ -1952,7 +1958,8 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
         )
 
         result = {
-            "pairs": [r.as_row() for r in results],
+            "pairs": layers.mark_cross_layer([r.as_row() for r in results], layers.scan_layers(data)),
+            "layers": layers.layer_report(data, drawn, len(cross_layer)),
             "poses": pose_rows,
             "measurement_hold": measurement_hold,  # None when off or the project has no usable measurement
             "n_odometry_edges": global_result.n_odometry_edges,
@@ -2143,6 +2150,7 @@ def _run_export_plan(app: App, job_id: str, params: dict) -> None:
     above the typical floor."""
     placement_path = _placement_path(app.out_dir)
     loaded = load_placements(placement_path)
+    loaded.placements = layers.only_layer(loaded.placements, _read_placement(app.out_dir), params.get("layer"))
     z_lo, z_hi = default_band(loaded.placements)
     if params.get("z_lo") is not None and params.get("z_hi") is not None:
         z_lo, z_hi = float(params["z_lo"]), float(params["z_hi"])
@@ -2220,6 +2228,7 @@ def _run_export_3d(app: App, job_id: str, params: dict) -> None:
     loaded = load_placements(placement_path)
     with open(placement_path) as fh:
         data = json.load(fh)
+    loaded.placements = layers.only_layer(loaded.placements, data, params.get("layer"))
     app.wait_for_all()
     with app._lock:
         payloads = wall_checks.with_wall_edits(dict(app.payloads), wall_checks.edits_by_scan(data))

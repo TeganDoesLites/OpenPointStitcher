@@ -1,5 +1,6 @@
 import { Button, NativeSelect, Stack, Text } from "@mantine/core";
 import { MenuModal } from "./MenuControls.jsx";
+import { useWorkspaceChanges, workspaceReady } from "./bridge.js";
 
 // The top bar's Run opens this to pick the kind of run. Choosing one sets the hidden #runKind and presses the hidden
 // #bRun, so the page script's run code and disabled state are unchanged. keepMounted: the page script binds
@@ -27,6 +28,18 @@ export const RUN_KINDS = [
     "Every scan returns to your own placement, undoing what runs moved."],
 ];
 
+// Which layer the plan and 3D exports draw; shown once the project has layers. The page script reads #exportLayer.
+function ExportLayer() {
+  useWorkspaceChanges();
+  const names = workspaceReady() ? [DEFAULT_LAYER, ...scanLayers.map((l) => l.name)] : [];
+  return (
+    <NativeSelect id="exportLayer" size="xs" mb={8} label="Plan view and 3D exports draw"
+      style={{ display: names.length > 1 ? undefined : "none" }}
+      title="Export one layer (one floor, say) or every layer together"
+      data={[{ value: "", label: "Every layer" }, ...names.map((n) => ({ value: n, label: `Only the layer ${n}` }))]} />
+  );
+}
+
 export default function RunModal({ opened, onClose }) {
   const start = (kind) => {
     onClose();
@@ -37,6 +50,7 @@ export default function RunModal({ opened, onClose }) {
   };
   return (
     <MenuModal opened={opened} onClose={onClose} title="What kind of run?" size="md" id="runModal" marker="runModal">
+      <ExportLayer />
       <Stack gap={6}>
         {RUN_KINDS.map(([kind, label, help]) => (
           <Button key={kind} data-run-kind={kind} variant="default" fullWidth justify="flex-start" h="auto" py={6}
