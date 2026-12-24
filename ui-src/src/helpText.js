@@ -176,7 +176,7 @@ export const SETTINGS_HELP = [
  {
   anchor: "clipMinGap",
   heading: "Thinnest slice",
-  html: "The X, Y and Z clip sliders along the edges of the view each keep the points between their two ends. This is how close those two ends may come, so you can cut a thin slice and look through the building one slice at a time, like a CT scan. Drag an end to change the slice, drag the coloured band between the ends to move the whole slice, or click the slider and use the arrow keys to step through. 5 cm by default. It only changes what you see; nothing is saved into the scans."
+  html: "The X, Y and Z clip sliders along the edges of the view each keep the points between their two ends. This is how close those two ends may come, so you can cut a thin slice and look through the building one slice at a time, like a CT scan. Each slider is one bar. Drag the middle of the bar to move the slice; the view cuts as you drag. Drag either end of the bar to make the slice thicker or thinner around its middle, or hold Shift while dragging an end to move only that end. However thin the slice, the bar stays long enough to grab, and its bright centre shows the slice's true thickness. Click the slider and use the arrow keys to step through. 5 cm by default, down to 0.5 cm. It only changes what you see; nothing is saved into the scans."
  },
  {
   anchor: "clipStep",

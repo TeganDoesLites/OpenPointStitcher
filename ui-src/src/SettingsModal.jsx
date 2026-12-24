@@ -176,7 +176,7 @@ export default function SettingsModal({ opened, onClose, onHelp }) {
           <Pad>
             <Choice id="clipMinGap" label="Thinnest slice" onHelp={onHelp} defaultValue="5"
               title="How close the two ends of an X, Y or Z clip slider may come. 5 cm by default."
-              options={[["1", "1 cm"], ["2", "2 cm"], ["5", "5 cm (default)"], ["10", "10 cm"], ["20", "20 cm"]]} />
+              options={[["0.5", "0.5 cm"], ["1", "1 cm"], ["2", "2 cm"], ["5", "5 cm (default)"], ["10", "10 cm"], ["20", "20 cm"]]} />
             <Choice id="clipStep" mt={10} label="Arrow keys move the slice by" onHelp={onHelp} defaultValue="slice"
               title="With a clip slider clicked, each arrow key press moves the whole slice by this much. Shift with an arrow always moves 1 cm."
               options={[["slice", "Its own thickness (default)"], ["1", "1 cm"], ["5", "5 cm"], ["10", "10 cm"]]} />

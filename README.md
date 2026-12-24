@@ -25,6 +25,9 @@ It was built for lighting designers who survey venues, but works for any room-sc
 - Resizable panels: drag the edge of the scan list, the right panel or the links table, or click it and use the arrow keys
   (Shift for bigger steps). Double-click an edge for the usual size. Each project keeps its own sizes and which panels are shut
 - Menus by task: File, Edit, Scan, Measure, Run, Export and View, with each item's keyboard shortcut shown beside it
+- X, Y and Z slices: a bar on each edge of the view keeps the points between its ends. Drag the middle to move the
+  slice, drag an end to make it thicker or thinner around its middle (Shift: that end only). The bar stays grabbable
+  however thin the slice, down to 0.5 cm (Settings > Appearance > Thinnest slice)
 - Wall finder and review tools: correct, label and measure walls; tag doorways and fixtures
   Furniture the point classifier recognises (a TV, a cabinet) is left out of the walls; a setting turns this off
 - Tape-measure check: enter distances measured on site and compare them with the model. Each scan's copy of a wall

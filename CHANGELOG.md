@@ -3,6 +3,11 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## 0.70.15 (2026-12-23)
+
+- Slice sliders are bars: drag the middle to move a slice, an end to thicken or thin it around its middle (Shift: one
+  end). A slice can be made as thin as the Thinnest slice setting, now down to 0.5 cm, and stays grabbable.
+
 ## 0.70.14 (2026-12-23)
 
 - Menus grouped by task (File, Edit, Scan, Measure, Run, Export, View), with icons and each item's keyboard shortcut
