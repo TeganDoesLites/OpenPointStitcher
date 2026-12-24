@@ -179,6 +179,7 @@ class _Walk:
     texture: float = 0.03  # point-to-point colour variation (0..1): paint is near 0, carpet and wood more
     blocked: object = None  # optional: (scanner position, points) -> which are hidden; else this venue's walls
     phone: object = None  # optional phone_scanner.PhoneNoise: real-phone drift and surface effects on top
+    range_noise_m: tuple = (0.005, 0.0025)  # depth noise sd: this much, plus this much per metre of range
 
 
 def _drift(points: np.ndarray, u: np.ndarray, walk: _Walk) -> np.ndarray:
@@ -253,7 +254,7 @@ def _scan(surfaces, walk: _Walk, frame, n_target, rng, track=None) -> tuple[np.n
             )
             smear = edge & (rng.random(len(p)) < 0.12)
             p[smear] += ray[smear] * rng.uniform(0.02, 0.3, smear.sum())[:, None]
-        sd = 0.005 + 0.0025 * r
+        sd = walk.range_noise_m[0] + walk.range_noise_m[1] * r
         if phone is not None:
             sd = sd * phone_scanner.grazing_factor(s, ray, phone)
         p = p + ray * rng.normal(0.0, 1.0, len(p))[:, None] * sd[:, None]
