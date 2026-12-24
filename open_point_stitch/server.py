@@ -86,6 +86,7 @@ from open_point_stitch.align_points import seed_key
 from open_point_stitch.pair_filter import candidate_pairs
 from open_point_stitch import pair_filter
 from open_point_stitch import layers
+from open_point_stitch import align_layers
 from open_point_stitch import find_corners, find_openings, find_landmarks
 from open_point_stitch.pipeline import run_pairwise, screen_candidate_pairs
 from open_point_stitch.align_graph import build_and_optimize
@@ -431,6 +432,46 @@ def _compute_tilt_suggestion(app: App, body: dict) -> dict:
             "per_scan": {n: [round(near_before[n], 4), round(near_after[n], 4)] for n in near_before},
         },
     }
+
+
+LAYER_PLAN_KEYS = ("scans", "layers", "anchors", "landmarks", "measurements", "reference_scan")
+
+
+def _compute_layer_stacking(app: App, body: dict) -> dict:
+    """How lining the layers (floors) up would turn and shift each one, from the placement the page holds now (body)
+    or else the saved one, with the poses it would give the moved scans. Writes a report; moves nothing (the page
+    applies the poses, undoably)."""
+    saved = _read_placement(app.out_dir) or {}
+    data = {**saved, **{k: body[k] for k in LAYER_PLAN_KEYS if k in body}} if body.get("scans") else saved
+    if "reference_scan" not in body and body.get("scans"):
+        data.pop("reference_scan", None)
+    names = [s["name"] for s in data.get("scans", []) if not s.get("deleted")]
+    with app._lock:
+        payloads = {n: app.payloads[n] for n in names if n in app.payloads}
+        waiting = [n for n in names if n not in payloads and n not in app.build_errors]
+    if waiting:
+        return {"ready": False, "reason": f"{len(waiting)} scan preview(s) are still building; try again in a moment"}
+    pieces = {}
+    for n, p in payloads.items():  # heights only from pieces already found: this never waits on a full scan read
+        if n in app._paths:
+            pieces[n] = find_floors_ceilings.cached_pieces(
+                app._paths[n],
+                app._cache_dir,
+                p["level_rotation"],
+                p["floor_z"],
+                find_floors_ceilings.scan_exclusions(data, n),
+                compute=False,
+            )
+    result = align_layers.stack_layers(
+        data, payloads, _anchors_from_placement(data), {n: v for n, v in pieces.items() if v}
+    )
+    after = copy.deepcopy(data)
+    moved = set(align_layers.apply_layer_moves(after, result))
+    result["poses"] = [
+        {k: s[k] for k in ("name", "x_m", "y_m", "z_m", "yaw_deg")} for s in after["scans"] if s["name"] in moved
+    ]
+    result["path"] = _write_timestamped_report(app.out_dir, "line_up_layers", result)
+    return {"ready": True, **result}
 
 
 # One module-level lock serialises every placement writer, so _write_placement stays a plain function.
@@ -3274,6 +3315,11 @@ def make_handler(session: Session):
                     if app is None:
                         return
                     self._json(200, _compute_tilt_suggestion(app, self._body()))
+                elif path == "/api/layer-stacking":
+                    app = self._open_app()
+                    if app is None:
+                        return
+                    self._json(200, _compute_layer_stacking(app, self._body()))
                 elif path == "/api/hand-moves":
                     # Append-only log of finished hand moves.
                     app = self._open_app()

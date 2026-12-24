@@ -31,6 +31,11 @@ It was built for lighting designers who survey venues, but works for any room-sc
   is kept and marked. **Exports draw**, in the Export menu and the Run window, chooses whether the merged points, the
   plan and the 3D exports take one layer or every layer (one layer's points stay full resolution and full colour). A
   project with no layers works as before
+- **Line up floors**, under the scan list: each layer is turned and shifted as one piece until its full-height walls
+  sit over the walls of the layers already placed. Only walls that stand over each other count, so floors with
+  different outlines still line up. A layer is left where it is, with the reason, when too little wall agrees, when two
+  positions fit equally well, or when the move is smaller than the walls can tell. Heights are kept; the difference in
+  wall thickness between floors is measured, not assumed. Shows the move first, with Preview, Apply and Undo
 - Resizable panels: drag the edge of the scan list, the right panel or the links table, or click it and use the arrow keys
   (Shift for bigger steps). Double-click an edge for the usual size. Each project keeps its own sizes and which panels are shut
 - Menus by task: File, Edit, Scan, Measure, Run, Export and View, with each item's keyboard shortcut shown beside it

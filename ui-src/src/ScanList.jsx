@@ -240,6 +240,11 @@ export default function ScanList() {
       <Button id="bNewLayer" variant="subtle" size="compact-xs" m={6}
         title="Make a new layer: a group of scans meant to line up with each other, such as one floor of a building. Runs only match scans within one layer, unless you draw a link between two"
         onClick={() => newLayer()}>+ New layer</Button>
+      {scanLayers.length > 0 && (
+        <Button id="bLineUpFloors" variant="subtle" size="compact-xs" m={6}
+          title="Turns and shifts each layer as one piece so its full-height walls sit over the walls of the layers already placed. Shows what would move first; nothing moves until you press Apply, and Ctrl+Z undoes it"
+          onClick={() => runLineUpFloors()}>Line up floors</Button>
+      )}
     </>
   );
 }

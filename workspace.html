@@ -186,12 +186,12 @@ td{padding:4px 10px;border-bottom:1px solid var(--row)}
      font-weight:600;pointer-events:none}
 #measureForm{pointer-events:auto;font-size:11px;font-family:var(--sans);padding:4px 10px;border-radius:4px;
      background:var(--panel);border:1px solid #4dd0e1;color:var(--ink);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-#reviewNudge{pointer-events:auto;font-size:11px;font-family:var(--sans);padding:4px 10px;border-radius:4px;
+#reviewNudge,#layerPreview{pointer-events:auto;font-size:11px;font-family:var(--sans);padding:4px 10px;border-radius:4px;
      background:var(--panel);border:1px solid var(--line);color:var(--ink);display:flex;gap:8px;align-items:center}
 #connectNudge{pointer-events:auto;font-size:11px;font-family:var(--sans);padding:4px 10px;border-radius:4px;
      background:var(--panel);border:1px solid var(--warn);color:var(--ink);display:flex;gap:8px;align-items:center;
      flex-wrap:wrap;justify-content:center}
-#connectNudge button,#reviewNudge button{padding:2px 8px;font-size:11px;border-radius:4px;border:1px solid var(--accent);background:none;
+#connectNudge button,#reviewNudge button,#layerPreview button{padding:2px 8px;font-size:11px;border-radius:4px;border:1px solid var(--accent);background:none;
      color:var(--accent);cursor:pointer}
 /* The review toolbar, in the same flow as the notices. */
 #reviewBar{pointer-events:auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;
@@ -402,6 +402,19 @@ textarea{display:none}
   </div>
 </div>
 
+<!-- Lining layers (floors) up: how each layer would turn and shift as one piece, before anything moves. -->
+<div id="layerModal" class="startOverlay" style="display:none">
+  <div class="startOverlayBox" style="width:700px">
+    <h2>Line up floors</h2>
+    <div id="layerModalBody" class="note" style="margin-bottom:14px"></div>
+    <div class="startOverlayBtns">
+      <button class="act" id="layerApply">Apply</button>
+      <button class="act ghost" id="layerPreviewBtn" title="Shows the move on the views, with a bar to apply it or put it back">Preview</button>
+      <button class="act ghost" id="layerCancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
 <!-- Saved versions: every save keeps a timestamped copy of what it overwrote. Outside #projectGate, like tiltModal. -->
 <div id="backupsModal" class="startOverlay" style="display:none">
   <div class="startOverlayBox startModalBox">
@@ -566,6 +579,9 @@ textarea{display:none}
           <button type="button" id="reviewNudgeGo">Review the next one</button></div>
         <div id="jobNotice" style="display:none"></div>
         <div id="connectNudge" style="display:none"></div>
+        <div id="layerPreview" style="display:none"><span>Previewing the floor move.</span>
+          <button type="button" id="layerPreviewApply">Apply</button>
+          <button type="button" id="layerPreviewBack">Put back</button></div>
         <div id="staleWarn" style="display:none"></div>
         <div id="stateLine" title="What the current placement file actually is - read from the saved data, not remembered"></div>
         <!-- What the last run was seeded from; persists across reloads. -->
@@ -1801,6 +1817,7 @@ function pushUndo(){
 function undo(){
   // restoreState() writes straight into the pose fields, bypassing setPose()'s guard, so check here too.
   if(viewAsImported)return;
+  if(layerPreviewBack()){ pendingLayers=null; setStatus('put back the floor move being previewed.'); return; }
   if(measureEdit){ closeMeasureForm(); return; }   // an open measurement edit is put back first, nothing else
   if(handMove) handMoveFlush();        // the gesture being undone is logged first, then the undo
   const handPrev=handPosesNow();
@@ -5914,6 +5931,7 @@ async function api(path,body,method){
   return j;
 }
 async function savePlacement(){
+  if(layerPreviewBack()) pendingLayers=null;   // a preview is never saved
   const j=await api('/api/placement',buildPlacementPayload());
   markPlacementSaved();
   return j;
@@ -6003,6 +6021,83 @@ $('tiltApply').onclick=()=>{
   setStatus(`applied the suggested tilt and height to ${n} scan(s). Ctrl+Z undoes it. Save placement to keep it.`);
   for(const line of describePoseChanges(before)) appendStatus(line);
 };
+
+// Lining layers (floors) up: the server works out how each layer turns and shifts as one piece onto the layers already
+// placed. Nothing moves until Apply, and Ctrl+Z undoes it; Preview shows the move until Apply or Put back.
+let pendingLayers=null, layerPreviewSnap=null;
+async function runLineUpFloors(){
+  if(viewAsImported){ setStatus('turn off "show as imported" first - it is a read-only view.'); return; }
+  if(jobRunning){ setStatus('a job is running; wait for it to finish before lining up floors.'); return; }
+  layerPreviewBack();
+  setStatus('comparing the walls of each layer with the layers already placed...');
+  let j;
+  try{ j=await api('/api/layer-stacking',buildPlacementPayload()); }
+  catch(err){ setStatus('LINE UP FLOORS FAILED: '+err.message); return; }
+  if(!j.ready){ setStatus(j.reason); return; }
+  showLayerModal(j);
+}
+function showLayerModal(j){
+  pendingLayers=j;
+  const m=v=>v==null?'-':v.toFixed(2)+' m';
+  const rows=j.layers.map(r=>{
+    const move=r.status==='moved'?`${Math.round(r.move_m*100)} cm, turn ${deg(r.turn_deg)}`+(r.lift_m?`, ${cm(r.lift_m)} up`:''):'no move';
+    const height=[r.ceiling_h!=null?`floor to ceiling ${m(r.ceiling_h)}`:'',
+      r.gap_below_m!=null?`floor to floor ${m(r.gap_below_m)} above ${escHtml(r.below)}`:'',
+      r.slab_m!=null?`${m(r.slab_m)} between the ceiling below and this floor`:''].filter(Boolean).join(', ');
+    const inset=r.inset_m!=null&&Math.abs(r.inset_m)>=0.005?` Walls here sit ${Math.abs(r.inset_m*100).toFixed(1)} cm ${r.inset_m<0?'further out':'further in'} than the matching walls below (a different wall thickness), measured, not assumed.`:'';
+    return `<tr data-layer-row="${escHtml(r.layer)}" data-layer-status="${r.status}"><td><b>${escHtml(r.layer)}</b></td><td>${move}</td><td>${r.wall_m?r.wall_m.toFixed(1)+' m':'-'}</td><td>${height||'-'}</td></tr>`+
+      `<tr><td></td><td colspan="3" class="mini">${escHtml(r.reason)}${inset}</td></tr>`;
+  }).join('');
+  $('layerModalBody').innerHTML=j.layers.length?
+    `<p>Each layer is turned and shifted as one piece, so its scans never move against each other, until its full-height walls sit over the walls of the layers already placed. Only walls that stand over each other count, so floors with different outlines still line up on the walls they share. A layer is left where it is when too little wall agrees, when the walls agree in only one direction, or when two positions fit about equally well.</p>`+
+    `<table style="width:100%;font-size:11px;margin:6px 0"><thead><tr><th align="left">layer</th><th align="left">move</th><th align="left">wall agreeing</th><th align="left">heights</th></tr></thead><tbody>${rows}</tbody></table>`+
+    `<p>Heights are never changed from the walls: each layer keeps your height unless a link drawn across two layers says otherwise.</p>`+
+    `<p>Nothing changes until you press Apply, and Ctrl+Z undoes it. Preview shows the move on the views first.</p>`
+    :`<p>${escHtml(j.summary)}</p>`;
+  $('layerApply').disabled=$('layerPreviewBtn').disabled=!(j.poses||[]).length;
+  $('layerModal').style.display='flex';
+  setStatus(`${j.summary} Review it and press Apply, Preview or Cancel.`);
+}
+function applyLayerPoses(j){
+  const byName={}; S.forEach(s=>byName[s.name]=s);
+  let n=0;
+  for(const p of j.poses){
+    const s=byName[p.name]; if(!s||s.lock)continue;
+    applyAlgoPose(s,{x:p.x_m,y:p.y_m,dz:p.z_m,yaw:p.yaw_deg*Math.PI/180}); n++;
+  }
+  invalidateHeatmap();
+  renderAll();
+  return n;
+}
+function applyLayerMove(j){
+  if(!j||jobRunning||viewAsImported)return;
+  pushUndo();
+  const before=snapshotPoses(), n=applyLayerPoses(j);
+  const layers=j.layers.filter(r=>r.status==='moved').map(r=>r.layer).join(', ');
+  setStatus(`lined up ${layers}: ${n} scan(s) moved together. Ctrl+Z undoes it. Save placement to keep it.`);
+  for(const line of describePoseChanges(before)) appendStatus(line);
+}
+// Puts the scans back where they were before Preview; a no-op when nothing is being previewed.
+function layerPreviewBack(){
+  if(layerPreviewSnap===null)return false;
+  restoreState(layerPreviewSnap);
+  layerPreviewSnap=null;
+  $('layerPreview').style.display='none';
+  return true;
+}
+function closeLayerModal(){ $('layerModal').style.display='none'; }
+$('layerCancel').onclick=()=>{ closeLayerModal(); pendingLayers=null; setStatus('lining up floors cancelled; nothing moved.'); };
+$('layerApply').onclick=()=>{ const j=pendingLayers; closeLayerModal(); pendingLayers=null; applyLayerMove(j); };
+$('layerPreviewBtn').onclick=()=>{
+  const j=pendingLayers; closeLayerModal();
+  if(!j||jobRunning||viewAsImported)return;
+  layerPreviewSnap=snapshotState();
+  applyLayerPoses(j);
+  $('layerPreview').style.display='flex';
+  setStatus('previewing the floor move: Apply keeps it, Put back returns every scan to where it was.');
+};
+$('layerPreviewApply').onclick=()=>{ const j=pendingLayers; layerPreviewBack(); pendingLayers=null; applyLayerMove(j); };
+$('layerPreviewBack').onclick=()=>{ layerPreviewBack(); pendingLayers=null; setStatus('put back; nothing moved.'); };
 
 // Saved versions: every save keeps a timestamped copy of what it overwrote (server.py's _backup_placement).
 function closeBackupsModal(){ $('backupsModal').style.display='none'; _resetTidy(); }

@@ -95,7 +95,7 @@ def layout_from_project(placement: dict, payloads: dict[str, dict]) -> Layout:
 FACE_CENTRE_M = 0.5  # a scan's centre this far from a wall says which face it saw, when its floor points do not
 
 
-def _face(scan: Scan, k: int) -> tuple[int, bool]:
+def face_side(scan: Scan, k: int) -> tuple[int, bool]:
     """(side, sure): the floor's answer when it gives one, else the side the scan's centre is on when that is far enough
     from the wall, else unsure."""
     if scan.faces[k]:
@@ -142,7 +142,7 @@ def venue_walls(layout: Layout, frozen: list[list[str]] | None = None) -> tuple[
             length = math.hypot(b[0] - a[0], b[1] - a[1])
             if length < MIN_WALL_M:
                 continue
-            f, sure = _face(s, k)
+            f, sure = face_side(s, k)
             n = (-f * (b[1] - a[1]) / length, f * (b[0] - a[0]) / length)
             off = n[0] * (a[0] + b[0]) / 2 + n[1] * (a[1] + b[1]) / 2
             items.append(

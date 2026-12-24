@@ -550,10 +550,16 @@ def cache_path(cache_dir: str, name: str) -> str:
 
 
 def cached_pieces(
-    path: str, cache_dir: str, level_rotation, floor_z: float, exclusions: list[Exclusion] | None = None
-) -> list[dict]:
+    path: str,
+    cache_dir: str,
+    level_rotation,
+    floor_z: float,
+    exclusions: list[Exclusion] | None = None,
+    compute: bool = True,
+) -> list[dict] | None:
     """The scan's pieces as JSON rows, in its levelled frame (heights above its detected floor). Exclusions and
-    review removals are cut first. Reads the saved copy when nothing it depends on has changed."""
+    review removals are cut first. Reads the saved copy when nothing it depends on has changed; without one, finds
+    them, or returns None when compute is False."""
     name = os.path.splitext(os.path.basename(path))[0]
     key = _key(path, level_rotation, floor_z, exclusions)
     cpath = cache_path(cache_dir, name)
@@ -564,6 +570,8 @@ def cached_pieces(
             return saved["pieces"]
     except (OSError, ValueError):
         pass
+    if not compute:
+        return None
     pieces = [p.to_json() for p in find_floors_and_ceilings(levelled_scan(path, level_rotation, floor_z, exclusions))]
     write_json_atomic(cpath, {"_key": key, "pieces": pieces})
     return pieces

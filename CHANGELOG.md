@@ -9,6 +9,8 @@ patch for fixes. One line per change.
   two, the report lists layers, and the plan and 3D exports can draw one layer or all of them.
 - Layers: the merged points (.pts) export can take one layer, site measurements join wall copies only within a layer,
   and deleting a layer moves its scans to the layer above.
+- Line up floors: each layer turned and shifted as one piece onto the layers already placed, from the full-height walls
+  they share, with a preview, undo and a report; a layer is left alone, with the reason, when the walls cannot tell.
 
 ## 0.70.15 (2026-12-23)
 
