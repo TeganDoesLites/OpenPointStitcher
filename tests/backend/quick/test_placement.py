@@ -119,7 +119,7 @@ def test_an_unknown_schema_is_refused():
 
 
 def test_saved_links_load_the_same_for_the_file_reader_and_the_server():
-    from open_point_stitch.server import _anchors_from_placement
+    from open_point_stitch.server_placement import _anchors_from_placement
 
     member = {"scan": "a", "points": [[1, 2, 3]], "centroid": [1, 2, 3]}
     data = {

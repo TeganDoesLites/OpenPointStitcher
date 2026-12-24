@@ -48,6 +48,23 @@ def test_near_copy_code_is_not_above_the_baseline():
     )
 
 
+def test_near_copy_code_is_under_the_fixed_ceilings():
+    percent, _, copied = dupscan.scan()
+    over = quality.over_ceilings(percent, copied)
+    assert not over, "\n".join(over) + "\nShare the code instead of copying it (tools/quality.py holds the ceilings)"
+
+
+def test_the_ceiling_message_names_the_area_its_share_the_ceiling_and_five_files():
+    copied = {f"tools/t{i}.py": set(range(i)) for i in range(1, 8)} | {"tests/x.py": set(range(50))}
+    ceiling = quality.NEAR_COPY_CEILING_PERCENT["tools"]
+    [line] = quality.over_ceilings({"tools": ceiling + 0.1, "tests": 0.0}, copied)
+    assert line.startswith(f"tools: {ceiling + 0.1}% near-copy, above its {ceiling}% ceiling")
+    assert [f"tools/t{i}.py" in line for i in range(1, 8)] == [False, False, True, True, True, True, True]
+    assert "tests/x.py" not in line, "only the area's own files are listed"
+    assert quality.over_ceilings({"tools": ceiling}, copied) == [], "at the ceiling is allowed"
+    assert quality.over_ceilings({}, copied) == [], "an area the scan could not see is not judged"
+
+
 def test_no_new_function_name_is_defined_in_two_modules():
     """A top-level function name in two modules of the package or tools is often the same job written twice. Each
     known repeat is in tools/quality_baseline.json with its reason; that list may only shrink."""
@@ -86,10 +103,20 @@ def test_the_duplication_scan_ignores_how_a_statement_is_wrapped():
     assert [t for _, t in dupscan.statements(wrapped)] == expected
 
 
-def test_no_test_file_is_over_the_size_budget():
+def test_no_file_is_over_its_size_budget():
     warnings, failures = quality.size_report()
     assert not failures, "\n".join(failures)
     print(f"    {len(warnings)} source file(s) over {quality.SOURCE_WARN_LINES} lines (a warning, see the QA summary)")
+
+
+def test_a_package_file_over_the_line_ceiling_fails_and_a_tool_file_only_warns(tmp_path):
+    for folder in ("open_point_stitch", "tools"):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / "big.py").write_text("x = 1\n" * (quality.PACKAGE_FAIL_LINES + 1))
+    (tmp_path / "open_point_stitch" / "ok.py").write_text("x = 1\n" * quality.PACKAGE_FAIL_LINES)
+    warnings, failures = quality.size_report(str(tmp_path))
+    assert [f.split(":")[0] for f in failures] == ["open_point_stitch/big.py"]
+    assert len(warnings) == 3, "all three are over the warning size"
 
 
 def test_memory_budget_fails_a_test_over_it_unless_it_says_why():

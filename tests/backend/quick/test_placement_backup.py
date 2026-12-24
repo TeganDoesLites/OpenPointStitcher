@@ -7,7 +7,7 @@ import json
 import os
 import tempfile
 
-from open_point_stitch.server import (
+from open_point_stitch.server_placement import (
     _backup_file_path,
     _list_backups,
     _placement_path,  # noqa: E402
@@ -124,7 +124,7 @@ def test_a_backup_id_can_never_reach_outside_the_project():
 
 def test_a_save_keeps_the_projects_settings_and_last_run():
     """The page never sends settings or last_run; a Save must keep both."""
-    from open_point_stitch.server import _write_whole_placement
+    from open_point_stitch.server_placement import _write_whole_placement
 
     with tempfile.TemporaryDirectory() as d:
         _write_placement(d, {"schema": "x", "scans": [], "settings": {"gpu": False}, "last_run": {"kind": "align"}})

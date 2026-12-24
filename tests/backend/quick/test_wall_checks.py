@@ -598,7 +598,7 @@ def test_opening_a_project_freezes_edits_made_on_an_older_wall_finder_and_writes
     import json
     import tempfile
     import build_workspace
-    from open_point_stitch.server import _freeze_wall_edits
+    from open_point_stitch.server_reprocess import _freeze_wall_edits
 
     edits = [{"op": "delete", "at": [2.0, 2.0, 3.0, 2.0]}, {"op": "add", "wall": [0.0, 4.0, 6.0, 4.0]}]
     with tempfile.TemporaryDirectory() as tmp:

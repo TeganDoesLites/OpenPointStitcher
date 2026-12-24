@@ -116,6 +116,6 @@ def payload_without_excluded(payload: dict, regions: list[Exclusion]) -> dict:
 
 def filter_scans(scans: list[Scan], regions: list[Exclusion]) -> list[Scan]:
     """`filter_scan` over a whole list, in scan order - the shape every
-    caller here (place_merge, server.py's automatic-align path) already
+    caller here (place_merge, server_align.py's automatic-align path) already
     has scans in."""
     return [filter_scan(s, regions) for s in scans]

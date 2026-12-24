@@ -205,7 +205,7 @@ def test_export_job_writes_both_levels_into_the_exports_folder():
     from open_point_stitch.jobs import JobStore
     from open_point_stitch.placement import SCHEMA
     from open_point_stitch.pts_file import write_pts
-    from open_point_stitch.server import _run_export_surfaces
+    from open_point_stitch.server_export import _run_export_surfaces
 
     with tempfile.TemporaryDirectory() as tmp:
         scans, out = os.path.join(tmp, "scans"), os.path.join(tmp, "project")

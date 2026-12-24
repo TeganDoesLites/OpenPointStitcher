@@ -18,7 +18,7 @@ from open_point_stitch.lib.files import append_jsonl, read_jsonl, write_json_ato
 from open_point_stitch.placement import SCHEMA
 
 SCANS_RAW_DIRNAME = "scans-raw"
-PROJECT_FILE_NAME = "placement.json"  # same file server.py already reads/writes; see module docstring
+PROJECT_FILE_NAME = "placement.json"  # same file server_placement.py already reads/writes; see module docstring
 BACKUPS_DIRNAME = "backups"
 EXPORTS_DIRNAME = "exports"
 REPORTS_DIRNAME = "reports"
@@ -26,7 +26,7 @@ REPORTS_DIRNAME = "reports"
 # Allowed characters for a project name that becomes a Windows-safe folder.
 _SAFE_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _-]{0,63}$")
 
-# The exact file name shapes server.py's writers produce; the layout migration and backup cleaner match on them.
+# The exact file name shapes server_placement.py's writers produce; the layout migration and backup cleaner match on them.
 BACKUP_RE = re.compile(r"^placement\.backup-\d{8}T\d{6}\.\d{3}Z(?:-\d+)?\.json$")
 REPORT_RE = re.compile(r"^(align_auto_pairs|align_anchors_pairs)-\d{8}T\d{6}\.\d{3}Z(?:-\d+)?\.json$")
 REPORT_BASENAMES = ("wall_thickness.json",)
@@ -62,7 +62,7 @@ def project_file_path(pdir: str) -> str:
     return os.path.join(pdir, PROJECT_FILE_NAME)
 
 
-# server.py adds settings and last_run on first write.
+# The server adds settings and last_run on first write.
 _DEFAULT_PROJECT_FILE = {
     "schema": SCHEMA,
     "note": "per-scan yaw and position from the workspace; scans are gravity levelled",
@@ -219,7 +219,7 @@ def import_upload(pdir: str, filename: str, stream, length: int, keep_both: bool
 # -------------------------------------------------------------------------------------------------------------------
 # Removing a scan from a project. The .pts moves out of scans-raw/ into removed-scans/, never deleted, with a note
 # beside it (<file>.json) holding everything placement.json said about that scan, so putting it back restores its
-# pose, links, exclusions and the rest. server.py does the placement write (locked, saved version first).
+# pose, links, exclusions and the rest. server_placement.py does the placement write (locked, saved version first).
 # -------------------------------------------------------------------------------------------------------------------
 
 REMOVED_SCANS_DIRNAME = "removed-scans"

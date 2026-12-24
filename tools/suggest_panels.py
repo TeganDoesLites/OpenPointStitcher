@@ -95,12 +95,12 @@ def main() -> int:
     if not args.write:
         print("(nothing written: add --write to put them in the project for review)")
         return 0
-    from open_point_stitch import server
+    from open_point_stitch import server_placement
 
     def apply(fresh: dict) -> None:
         fresh["labels"] = [e for e in fresh.get("labels", []) if e.get("source", "label") != "suggestion"] + found
 
-    server._write_placement_merged(args.project, apply)
+    server_placement._write_placement_merged(args.project, apply)
     print(f"added to {os.path.join(args.project, 'placement.json')} (the previous one is in backups/)")
     return 0
 

@@ -103,16 +103,16 @@ def test_floor_points_say_which_side_of_a_wall_a_scan_stood():
 
 
 def test_the_run_report_entry_carries_the_accuracy_and_is_empty_without_measurements(monkeypatch):
-    from open_point_stitch import server
+    from open_point_stitch import server_measurements
 
     layout = _room(0.02)
-    monkeypatch.setattr(server, "project_layout", lambda out_dir: (layout, []))
-    entry = server._measurement_accuracy_entry("project")
+    monkeypatch.setattr(server_measurements, "project_layout", lambda out_dir: (layout, []))
+    entry = server_measurements._measurement_accuracy_entry("project")
     assert set(entry) == {"measurement_accuracy"}
     assert entry["measurement_accuracy"]["left_out"]["n"] == 3
     assert entry["measurement_accuracy"]["target_m"] == ma.ACCURACY_TARGET_M
     layout.measurements = []
-    assert server._measurement_accuracy_entry("project") == {}
+    assert server_measurements._measurement_accuracy_entry("project") == {}
 
 
 def test_holding_the_site_measurements_after_a_run_brings_a_slipped_scan_back_and_moves_nothing_itself():

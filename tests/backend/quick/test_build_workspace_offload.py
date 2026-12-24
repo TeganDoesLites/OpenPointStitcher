@@ -1,4 +1,4 @@
-"""server.py builds previews (build_scan_payload_cached) in a worker process, not the request thread. The payload
+"""The server builds previews (build_scan_payload_cached) in a worker process, not the request thread. The payload
 a scan's preview gets must be the same either way."""
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""Tests for server.py's pose-graph landing maths (not the HTTP layer)."""
+"""Tests for the server's pose-graph landing maths (not the HTTP layer)."""
 
 from __future__ import annotations
 
@@ -9,12 +9,12 @@ import pytest
 
 from open_point_stitch.placement import Placement  # noqa: E402
 from open_point_stitch.lib.poses import yaw_matrix3  # noqa: E402
-from open_point_stitch.server import (  # noqa: E402
+from open_point_stitch.server_moves import (  # noqa: E402
     _decompose_pose,
     _yaw_and_translation_only,
     _layout_bound_check,
-    _IdleStoppingPool,
 )
+from open_point_stitch.server_session import _IdleStoppingPool  # noqa: E402
 
 
 def _root_and_child():
@@ -74,7 +74,7 @@ def test_deviation_heatmap_uses_the_saved_hand_tilt():
     from types import SimpleNamespace
 
     from open_point_stitch.lib.poses import tilt_matrix3
-    from open_point_stitch.server import _compute_deviation
+    from open_point_stitch.server_suggest import _compute_deviation
 
     gx, gy = np.meshgrid(np.arange(-3.0, 3.01, 0.25), np.arange(-3.0, 3.01, 0.25))
     plane = np.column_stack([gx.ravel(), gy.ravel(), np.zeros(gx.size)])  # scan A: a flat plate at z=0
@@ -112,7 +112,7 @@ def test_a_dropped_tilt_keeps_the_scans_centre_not_its_origin():
     """The solve tipped a hand-tilted scan one more degree; only yaw and position are kept, so its centre, 10 m from
     its origin, must stay where the solve put it."""
     from open_point_stitch.lib.poses import tilt_matrix3
-    from open_point_stitch.server import _centre_shift_for_dropped_tilt
+    from open_point_stitch.server_moves import _centre_shift_for_dropped_tilt
 
     level = np.eye(3)
     hand = Placement(
@@ -179,7 +179,7 @@ def test_the_shipped_settings_name_no_venues_scans():
 
 
 def test_a_project_names_its_own_pairs_never_to_try_and_a_save_keeps_them():
-    from open_point_stitch.server import _SERVER_OWNED_KEYS, _project_excluded_pairs
+    from open_point_stitch.server_placement import _SERVER_OWNED_KEYS, _project_excluded_pairs
 
     got = _project_excluded_pairs({"excluded_pairs": [["scan a", "scan b"], ["scan c", "scan a"]]})
     assert got == frozenset([frozenset(("scan a", "scan b")), frozenset(("scan a", "scan c"))]), got
@@ -188,7 +188,7 @@ def test_a_project_names_its_own_pairs_never_to_try_and_a_save_keeps_them():
 
 
 def test_the_reference_scan_is_the_one_the_run_is_pinned_to():
-    from open_point_stitch.server import _pick_root
+    from open_point_stitch.server_moves import _pick_root
 
     names = ["GR from entry", "green room", "stage", "seating 2"]
     largest = [0, 1, 3]

@@ -7,7 +7,7 @@ from __future__ import annotations
 import numpy as np
 
 from open_point_stitch.lib.poses import ScanPose, carry_pose, common_motion, world_cloud_points, yaw_matrix2  # noqa: E402
-from open_point_stitch.server import MoveCheck, _limit_moves  # noqa: E402
+from open_point_stitch.server_moves import MoveCheck, _limit_moves  # noqa: E402
 
 
 def _payload(seed: int, centre=(0.0, 0.0)) -> dict:

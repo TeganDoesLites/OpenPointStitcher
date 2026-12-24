@@ -72,7 +72,7 @@ def test_previews_built_under_one_tilt_limit_are_not_reused_under_another():
 
 
 def test_levelling_off_leaves_the_process_default_where_it_was():
-    from open_point_stitch.server import _apply_process_settings
+    from open_point_stitch.server_session import _apply_process_settings
 
     set_default_max_tilt(15.0)
     _apply_process_settings({"level_tilt_deg": 0})

@@ -3,6 +3,11 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## Unreleased
+
+- The workspace server is split into modules by job; QA now fails a package file over 1,500 lines and holds each
+  area under a fixed near-copy ceiling.
+
 ## 0.70.31 (2026-12-24)
 
 - Settle to measurements, and the run's hold to them, compare two scans' copies of a wall where they overlap and pull

@@ -125,7 +125,7 @@ def test_list_import_source_counts_past_a_leading_geodata_line():
 
 def test_a_project_with_no_scans_says_so_and_stays_closed():
     """The page offers its import pane on this answer, so it must be told apart from a missing project."""
-    from open_point_stitch.server import ProjectHasNoScans, Session
+    from open_point_stitch.server_session import ProjectHasNoScans, Session
 
     with tempfile.TemporaryDirectory() as root:
         pj.create_project(root, "empty")
@@ -142,28 +142,28 @@ def test_a_project_with_no_scans_says_so_and_stays_closed():
 
 
 def test_a_missing_file_while_loading_a_project_with_scans_is_not_called_empty():
-    from open_point_stitch import server
+    from open_point_stitch import server_session
 
     with tempfile.TemporaryDirectory() as root:
         pdir = pj.create_project(root, "has_scans")
         _make_pts(os.path.join(pj.scans_raw_dir(pdir), "A.pts"))
-        s = server.Session(root, root, root)
-        real_app = server.App
+        s = server_session.Session(root, root, root)
+        real_app = server_session.App
 
         def broken_app(*args, **kwargs):
             raise FileNotFoundError("some cache file")
 
-        server.App = broken_app
+        server_session.App = broken_app
         try:
             s.open_project("has_scans")
-        except server.ProjectHasNoScans:
+        except server_session.ProjectHasNoScans:
             raise AssertionError("a project with scans was reported as having none") from None
         except FileNotFoundError as exc:
             assert "some cache file" in str(exc), exc
         else:
             raise AssertionError("the load error was swallowed")
         finally:
-            server.App = real_app
+            server_session.App = real_app
 
 
 def test_migrate_project_layout_moves_flat_backups_reports_and_exports():
@@ -221,7 +221,7 @@ def test_migrate_project_layout_on_missing_project_is_a_noop():
 
 
 def test_reopening_the_open_project_keeps_it_loaded_until_a_scan_file_changes():
-    from open_point_stitch.server import Session
+    from open_point_stitch.server_session import Session
 
     # A preview cache write can land as the folder is removed; removing it is not what this tests.
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as root:
@@ -245,7 +245,7 @@ def test_reopening_the_open_project_keeps_it_loaded_until_a_scan_file_changes():
 
 
 def test_opening_reads_saved_previews_without_a_worker_and_makes_no_saved_version():
-    from open_point_stitch.server import Session
+    from open_point_stitch.server_session import Session
 
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as root:
         pdir = pj.create_project(root, "p")
@@ -501,7 +501,7 @@ def _project_with_two_scans(root):
 
 
 def test_removing_a_scan_from_the_open_project_saves_a_version_first_and_restoring_undoes_it():
-    from open_point_stitch.server import Session
+    from open_point_stitch.server_session import Session
 
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as root:
         pdir = _project_with_two_scans(root)
@@ -542,7 +542,7 @@ def test_removing_a_scan_from_the_open_project_saves_a_version_first_and_restori
 
 
 def test_removing_is_refused_while_a_job_runs_and_the_last_scan_closes_the_project():
-    from open_point_stitch.server import Session
+    from open_point_stitch.server_session import Session
 
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as root:
         pdir = _project_with_two_scans(root)
@@ -579,7 +579,8 @@ def test_the_remove_and_restore_routes():
     import urllib.error
     import urllib.request
     from http.server import ThreadingHTTPServer
-    from open_point_stitch.server import Session, make_handler
+    from open_point_stitch.server import make_handler
+    from open_point_stitch.server_session import Session
 
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as root:
         _project_with_two_scans(root)

@@ -113,7 +113,7 @@ def _entry(rng, kind="held_back"):
 def test_store_retrain_status_and_forget_round_trip(tmp_path, monkeypatch):
     """Answers land in the project and the user folder, the model is refitted from the user folder, and forgetting
     removes both and the model. Learning off records nothing."""
-    from open_point_stitch.server import _record_choice
+    from open_point_stitch.server_learn import _record_choice
 
     udir, pdir = tmp_path / "user", tmp_path / "projects" / "Venue"
     pdir.mkdir(parents=True)

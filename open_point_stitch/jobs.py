@@ -342,7 +342,7 @@ def _child_main(fn_name: str, job_id: str, params: dict, snapshot: dict, q, stat
         from . import align_gravity
 
         align_gravity.set_default_max_tilt(float(snapshot["level_tilt_deg"]))
-    module, _, name = fn_name.partition(":")  # "open_point_stitch.server:_run_export"
+    module, _, name = fn_name.partition(":")  # "open_point_stitch.server_export:_run_export"
     try:
         fn = getattr(importlib.import_module(module), name)
         fn(_ChildApp(snapshot, _ChildJobs(q, state, lock)), job_id, params)

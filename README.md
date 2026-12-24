@@ -302,7 +302,9 @@ saying what to do.
   lines found twice or more, per area (package, page, ui-src, tests, tools). `tools/quality_baseline.json` holds today's
   percentages and QA fails if any area is higher. When your change lowers one, run
   `python tools/dupscan.py --update-baseline`: it refuses to write a higher number. Without the QA image, `python
-  tools/dupscan.py` prints the numbers and the files with the most copies.
+  tools/dupscan.py` prints the numbers and the files with the most copies. Each area also has a fixed ceiling for
+  1.0.0 in `tools/quality.py` (package 7.5 %, page 0.5 %, tests 2.5 %, tools 1.5 %, ui-src 1.5 %); QA fails an area
+  above it and names the five files with the most copied lines.
 - **One name, one job.** A top-level function name defined in more than one module of `open_point_stitch/` or `tools/`
   fails QA unless it is in the `repeated_function_names` list in `tools/quality_baseline.json`, with the modules and a
   one-line reason. Reuse the existing function or pick a name that says what yours does. The list may only shrink;
@@ -313,7 +315,8 @@ saying what to do.
   `@pytest.mark.memory_heavy(reason="why it needs this much")`. Docker has 15 GB and QA runs at most five test processes
   side by side. Each QA summary lists the heaviest ten tests. The figure is the test process's own peak; a server or child
   process a test starts is not counted.
-- **File size:** QA warns about a source file over 1,000 lines and fails a test file over 800.
+- **File size:** QA warns about a source file over 1,000 lines, fails a test file over 800 and fails a file in
+  `open_point_stitch/` over 1,500.
 - **Coverage:** the quick checks record which lines of `open_point_stitch/` and `tools/` they run, and QA prints the
   report after the summary. There is no minimum yet.
 

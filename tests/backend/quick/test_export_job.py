@@ -16,7 +16,7 @@ import numpy as np
 from open_point_stitch.jobs import JobStore  # noqa: E402
 from open_point_stitch.placement import SCHEMA  # noqa: E402
 from open_point_stitch.pts_file import read_pts  # noqa: E402
-from open_point_stitch.server import _run_export  # noqa: E402
+from open_point_stitch.server_export import _run_export  # noqa: E402
 from acceptance_scans import FIXTURE_DIR, _fixture_files, _validate_output  # noqa: E402
 
 

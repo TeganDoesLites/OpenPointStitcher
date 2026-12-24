@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import numpy as np  # noqa: E402
 
-from open_point_stitch.server import _held_back_rows, _held_back_sigma  # noqa: E402
+from open_point_stitch.server_run_report import _held_back_rows, _held_back_sigma  # noqa: E402
 
 
 def _report():

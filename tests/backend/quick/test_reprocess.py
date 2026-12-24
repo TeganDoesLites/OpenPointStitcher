@@ -12,7 +12,7 @@ import build_workspace  # noqa: E402
 from rooms import box_room_parts
 from open_point_stitch.placement import Exclusion  # noqa: E402
 from open_point_stitch.pts_file import write_pts
-from open_point_stitch.server import _describe_reprocess, _reprocessed_exclusions  # noqa: E402
+from open_point_stitch.server_reprocess import _describe_reprocess, _reprocessed_exclusions  # noqa: E402
 
 
 # A plan view at 100 px per metre (as in test_exclusions.py): raw (x, y, z) -> screen px, raw -> world.

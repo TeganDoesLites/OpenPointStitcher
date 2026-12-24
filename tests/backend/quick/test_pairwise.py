@@ -204,7 +204,7 @@ def test_a_placement_that_is_really_wrong_still_gets_corrected():
 def test_detector_voting_is_on_by_default():
     """A job that does not say gets the vote. The server reads PipelineConfig's default, so this is where it lives."""
     assert PipelineConfig().detector_vote_enabled is True
-    assert PipelineConfig.detector_vote_enabled is True  # what server.py reads when a job says nothing
+    assert PipelineConfig.detector_vote_enabled is True  # what server_align.py reads when a job says nothing
     assert PipelineConfig(detector_vote_enabled=False).detector_vote_enabled is False  # still switchable off
 
 
