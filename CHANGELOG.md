@@ -3,6 +3,10 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## 0.70.29 (2026-12-24)
+
+- QA fails when a function name is defined in two modules without a listed reason (`python tools/dupscan.py --names`).
+
 ## 0.70.28 (2026-12-24)
 
 - The start screen and its New project, Open, Import existing work and Import scans dialogs use the same controls as
@@ -59,10 +63,6 @@ patch for fixes. One line per change.
 - Help shows every entry it has, in a new Tools, explained tab; tools in the Measure, Run and View menus and the
   Measurements tab get a "?" to it, and every menu and Settings control has hover text. The levelling, wall search
   and furniture settings now say correctly that Rebuild previews keeps previews already built.
-
-## Unreleased
-
-- QA fails when a function name is defined in two modules without a listed reason (`python tools/dupscan.py --names`).
 
 ## 0.70.17 (2026-12-23)
 
