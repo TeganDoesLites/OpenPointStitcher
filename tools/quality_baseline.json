@@ -6,5 +6,140 @@
     "ui-src": 2.6,
     "tests": 2.6,
     "tools": 1.7
+  },
+  "repeated_function_names": {
+    "_densest": {
+      "reason": "different jobs: align_keypoints votes the densest window of a 1D set, wall_checks finds the fullest 1 cm bin",
+      "modules": [
+        "open_point_stitch/align_keypoints.py",
+        "open_point_stitch/wall_checks.py"
+      ]
+    },
+    "_fit_pair": {
+      "reason": "different jobs: align_anchors corrects one scan pair by ICP, align_tilt fits the tilted plane of one pair's height differences",
+      "modules": [
+        "open_point_stitch/align_anchors.py",
+        "open_point_stitch/align_tilt.py"
+      ]
+    },
+    "_label": {
+      "reason": "different jobs: export_3d words one exported surface, find_floors_ceilings words every floor and ceiling piece",
+      "modules": [
+        "open_point_stitch/export_3d.py",
+        "open_point_stitch/find_floors_ceilings.py"
+      ]
+    },
+    "_levelled": {
+      "reason": "both level an open3d cloud with floor at 0 (lib.poses.levelled_points does the core step); align_grid also finds the level, align_keypoints also returns normals",
+      "modules": [
+        "open_point_stitch/align_grid.py",
+        "open_point_stitch/align_keypoints.py"
+      ]
+    },
+    "_raster": {
+      "reason": "different jobs: align_grid counts points per height band, export_3d fills a surface outline",
+      "modules": [
+        "open_point_stitch/align_grid.py",
+        "open_point_stitch/export_3d.py"
+      ]
+    },
+    "_shape": {
+      "reason": "different jobs: point_labels gives per-point neighbourhood shape features, slice_detect gives size and direction of a group of plan cells",
+      "modules": [
+        "open_point_stitch/point_labels.py",
+        "open_point_stitch/slice_detect.py"
+      ]
+    },
+    "_thin": {
+      "reason": "same job with different picks: align_grid takes a random subset for a search, compare_detectors keeps one point per 2 cm cell (point_labels.thin does that)",
+      "modules": [
+        "open_point_stitch/align_grid.py",
+        "tools/compare_detectors.py"
+      ]
+    },
+    "build": {
+      "reason": "different jobs: slice_stack builds the height-slice grid, tools/build_workspace bakes the offline page",
+      "modules": [
+        "open_point_stitch/slice_stack.py",
+        "tools/build_workspace.py"
+      ]
+    },
+    "dxf_text": {
+      "reason": "the same step for two drawings, both on lib.dxf.DxfWriter: export_3d writes 3D planes, export_plan the plan cut",
+      "modules": [
+        "open_point_stitch/export_3d.py",
+        "open_point_stitch/export_plan.py"
+      ]
+    },
+    "find_scans": {
+      "reason": "different jobs: pts_file lists a folder's scans, tools/hunt_nondeterminism finds the two regression scans",
+      "modules": [
+        "open_point_stitch/pts_file.py",
+        "tools/hunt_nondeterminism.py"
+      ]
+    },
+    "load_model": {
+      "reason": "each module's one-line wrapper over its own lib.files.TrainedModel",
+      "modules": [
+        "open_point_stitch/point_labels.py",
+        "open_point_stitch/point_trust.py",
+        "open_point_stitch/score.py"
+      ]
+    },
+    "main": {
+      "reason": "the entry point of each command-line tool, the CLI and the server",
+      "modules": [
+        "open_point_stitch/cli.py",
+        "open_point_stitch/server.py",
+        "tools/build_react_ui.py",
+        "tools/build_workspace.py",
+        "tools/compare_detectors.py",
+        "tools/dupscan.py",
+        "tools/hunt_nondeterminism.py",
+        "tools/qa.py",
+        "tools/score_stitch.py",
+        "tools/self_train_point_labels.py",
+        "tools/suggest_panels.py",
+        "tools/train_panels.py",
+        "tools/train_point_labels.py"
+      ]
+    },
+    "point_features": {
+      "reason": "different jobs: export_plan gives each point's world position and structure tests, point_trust gives the trust model's inputs",
+      "modules": [
+        "open_point_stitch/export_plan.py",
+        "open_point_stitch/point_trust.py"
+      ]
+    },
+    "preview_png": {
+      "reason": "the same step for two drawings: export_3d draws the 3D planes from above, export_plan draws the plan cut",
+      "modules": [
+        "open_point_stitch/export_3d.py",
+        "open_point_stitch/export_plan.py"
+      ]
+    },
+    "settle": {
+      "reason": "different jobs: find_floors_ceilings solves scan heights from floors, measurement_accuracy solves plan positions from taped measurements",
+      "modules": [
+        "open_point_stitch/find_floors_ceilings.py",
+        "open_point_stitch/measurement_accuracy.py"
+      ]
+    },
+    "solve_4dof": {
+      "reason": "different jobs: align_graph solves the pose graph for many scans, align_keypoints finds one pair's turn and shift from matched points",
+      "modules": [
+        "open_point_stitch/align_graph.py",
+        "open_point_stitch/align_keypoints.py"
+      ]
+    },
+    "summarise": {
+      "reason": "each module's own headline numbers for its own report rows",
+      "modules": [
+        "open_point_stitch/align_tilt.py",
+        "open_point_stitch/layout_error.py",
+        "open_point_stitch/wall_checks.py",
+        "tools/hunt_nondeterminism.py"
+      ]
+    }
   }
 }

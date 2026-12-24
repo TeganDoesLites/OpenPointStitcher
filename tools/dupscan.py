@@ -7,11 +7,13 @@ The percentage is per area (package, page, ui-src, tests, tools), against tools/
   python tools/dupscan.py                     print the numbers and the files with most near-copies
   python tools/dupscan.py --check             fail if any area is above its baseline (the QA guard)
   python tools/dupscan.py --update-baseline   lower the baseline; refuses if any area went up
+  python tools/dupscan.py --names             top-level function names defined in more than one module
 """
 
 from __future__ import annotations
 
 import argparse
+import ast
 import collections
 import hashlib
 import io
@@ -136,12 +138,54 @@ def scan(root: str = ROOT) -> tuple[dict[str, float], dict[str, int], dict[str, 
     return percent, dict(total), copied
 
 
-def load_baseline() -> dict[str, float]:
+NAMED_FOLDERS = ("open_point_stitch", "tools")
+
+
+def repeated_function_names(root: str = ROOT) -> dict[str, list[str]]:
+    """{name: modules} for each top-level function defined in more than one module of the package and tools.
+    Read with ast, nothing imported."""
+    where = collections.defaultdict(list)
+    for path in source_files(root):
+        if not path.endswith(".py") or path.split("/")[0] not in NAMED_FOLDERS:
+            continue
+        with open(os.path.join(root, path), encoding="utf-8") as fh:
+            tree = ast.parse(fh.read(), path)
+        for node in tree.body:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                where[node.name].append(path)
+    return {name: sorted(set(paths)) for name, paths in sorted(where.items()) if len(set(paths)) > 1}
+
+
+def name_problems(found: dict[str, list[str]], allowed: dict[str, dict]) -> list[str]:
+    """New repeats, repeats in a module the allowlist does not name, and allowlist entries that no longer apply."""
+    out = []
+    for name, paths in found.items():
+        extra = sorted(set(paths) - set(allowed.get(name, {}).get("modules", [])))
+        if extra:
+            out.append(f"{name}() is defined in {', '.join(paths)}; not allowed in {', '.join(extra)}")
+    for name, entry in allowed.items():
+        gone = sorted(set(entry.get("modules", [])) - set(found.get(name, [])))
+        if gone:
+            out.append(f"allowlist entry {name}() no longer applies to {', '.join(gone)}: remove it from the list")
+        if not entry.get("reason"):
+            out.append(f"allowlist entry {name}() has no reason")
+    return out
+
+
+def _read_baseline_file() -> dict:
     try:
         with open(BASELINE, encoding="utf-8") as fh:
-            return json.load(fh)["near_copy_percent"]
-    except (OSError, ValueError, KeyError):
+            return json.load(fh)
+    except (OSError, ValueError):
         return {}
+
+
+def load_baseline() -> dict[str, float]:
+    return _read_baseline_file().get("near_copy_percent", {})
+
+
+def load_allowed_names() -> dict[str, dict]:
+    return _read_baseline_file().get("repeated_function_names", {})
 
 
 def raised(percent: dict[str, float], baseline: dict[str, float]) -> list[str]:
@@ -158,7 +202,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--check", action="store_true", help="exit 1 if any area is above the baseline")
     ap.add_argument("--update-baseline", action="store_true", help="write the baseline; refuses a higher number")
     ap.add_argument("--top", type=int, default=10, help="how many files with most near-copy lines to list")
+    ap.add_argument("--names", action="store_true", help="list repeated top-level function names and exit")
     args = ap.parse_args(argv)
+    if args.names:
+        allowed, found = load_allowed_names(), repeated_function_names()
+        for name, paths in found.items():
+            print(f"{name}(){'' if name in allowed else '   NOT IN THE ALLOWLIST'}\n    " + "\n    ".join(paths))
+        problems = name_problems(found, allowed)
+        print("\n".join(problems) if problems else "every repeat is in the allowlist")
+        return 1 if problems else 0
     percent, total, copied = scan()
     baseline = load_baseline()
     print(f"near-copy code ({WINDOW}-line runs, names and numbers blanked)   now   baseline")
@@ -174,9 +226,9 @@ def main(argv: list[str] | None = None) -> int:
         if worse:
             print("NOT updated, the baseline only moves down:\n  " + "\n  ".join(worse))
             return 1
-        lowered = {**baseline, **percent}
+        kept = {**_read_baseline_file(), "window_lines": WINDOW, "near_copy_percent": {**baseline, **percent}}
         with open(BASELINE, "w", encoding="utf-8", newline="\n") as fh:
-            json.dump({"window_lines": WINDOW, "near_copy_percent": lowered}, fh, indent=2)
+            json.dump(kept, fh, indent=2)
             fh.write("\n")
         print("baseline written")
         return 0

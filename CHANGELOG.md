@@ -3,6 +3,10 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## Unreleased
+
+- QA fails when a function name is defined in two modules without a listed reason (`python tools/dupscan.py --names`).
+
 ## 0.70.17 (2026-12-23)
 
 - Start screen: full-window art with a neon title, in one of three styles you pick at the bottom of the panel.

@@ -1,4 +1,5 @@
-"""The guards that keep the code small and clean: lint, near-copies, file size, and the memory budget's own rule.
+"""The guards that keep the code small and clean: lint, near-copies, repeated function names, file size, and the
+memory budget's own rule.
 Memory per test is enforced by the memory_budget fixture in tests/conftest.py; the QA summary lists the heaviest ten."""
 
 from __future__ import annotations
@@ -45,6 +46,36 @@ def test_near_copy_code_is_not_above_the_baseline():
     assert not worse, (
         "\n".join(worse) + "\nShare the code instead of copying it (python tools/dupscan.py lists the files)"
     )
+
+
+def test_no_new_function_name_is_defined_in_two_modules():
+    """A top-level function name in two modules of the package or tools is often the same job written twice. Each
+    known repeat is in tools/quality_baseline.json with its reason; that list may only shrink."""
+    problems = dupscan.name_problems(dupscan.repeated_function_names(), dupscan.load_allowed_names())
+    assert not problems, (
+        "\n".join(problems) + "\nReuse the existing function or rename yours (python tools/dupscan.py --names)"
+    )
+
+
+def test_the_name_guard_flags_a_new_repeat_and_a_stale_allowance(tmp_path):
+    for folder, body in (("open_point_stitch", "def fit(): pass\ndef solo(): pass\n"), ("tools", "def fit(): pass\n")):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / "a.py").write_text(body + "class C:\n    def solo(self): pass\n")
+    found = dupscan.repeated_function_names(str(tmp_path))
+    assert found == {"fit": ["open_point_stitch/a.py", "tools/a.py"]}, "only top-level functions, across modules"
+    assert dupscan.name_problems(found, {}), "a repeat not in the allowlist fails"
+    assert not dupscan.name_problems(found, {"fit": {"reason": "why", "modules": found["fit"]}})
+    assert dupscan.name_problems(found, {"fit": {"reason": "", "modules": found["fit"]}}), "a reason is required"
+    stale = {"fit": {"reason": "why", "modules": found["fit"]}, "gone": {"reason": "why", "modules": ["tools/b.py"]}}
+    assert dupscan.name_problems(found, stale), "an entry that no longer applies must be removed"
+
+
+def test_updating_the_near_copy_baseline_keeps_the_name_allowlist(tmp_path, monkeypatch):
+    path = tmp_path / "quality_baseline.json"
+    path.write_text('{"near_copy_percent": {"package": 100.0}, "repeated_function_names": {"main": {}}}')
+    monkeypatch.setattr(dupscan, "BASELINE", str(path))
+    assert dupscan.main(["--update-baseline"]) == 0
+    assert dupscan.load_allowed_names() == {"main": {}}
 
 
 def test_the_duplication_scan_ignores_how_a_statement_is_wrapped():

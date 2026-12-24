@@ -265,6 +265,10 @@ saying what to do.
   percentages and QA fails if any area is higher. When your change lowers one, run
   `python tools/dupscan.py --update-baseline`: it refuses to write a higher number. Without the QA image, `python
   tools/dupscan.py` prints the numbers and the files with the most copies.
+- **One name, one job.** A top-level function name defined in more than one module of `open_point_stitch/` or `tools/`
+  fails QA unless it is in the `repeated_function_names` list in `tools/quality_baseline.json`, with the modules and a
+  one-line reason. Reuse the existing function or pick a name that says what yours does. The list may only shrink;
+  an entry that no longer applies fails too. `python tools/dupscan.py --names` lists every repeat.
 - **Memory per test:** a test that uses more than 3 GB fails, unless it is marked
   `@pytest.mark.memory_heavy(reason="why it needs this much")`. Docker has 15 GB and QA runs at most five test processes
   side by side. Each QA summary lists the heaviest ten tests. The figure is the test process's own peak; a server or child
