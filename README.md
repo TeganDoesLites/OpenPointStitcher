@@ -77,7 +77,10 @@ It was built for lighting designers who survey venues, but works for any room-sc
   - merged point cloud (`.pts`, lossless; `.ply`, `.pcd`, `.xyz` also supported)
   - plan view as DXF, in metres, ready to draw a plot over; floors, ceilings and walls on a WALLS layer, furniture and
     clutter on CLUTTER_LOW, CLUTTER_MID and CLUTTER_HIGH layers you can switch off (Settings > Exporting); your site
-    measurements as MEASUREMENTS lines, the floor and ceiling pieces (each labelled with its height) on FLOORS and CEILINGS, and a 1 m scale bar with a list of the scans on NOTES
+    measurements as MEASUREMENTS lines, the floor and ceiling pieces (each labelled with its height) on FLOORS and CEILINGS, and a 1 m scale bar with a list of the scans on NOTES;
+    doors and windows on OPENINGS when a scan saw through them, and on OPENINGS_UNSURE (switched off) when not; wall
+    faces no scan saw the back of on ONE_SIDED, ticked on the side nobody scanned. Vectorworks imports DXF layers as
+    classes; the file does not state its units, so check the import uses metres
   - soft colour pictures of the scans to trace over, written with the plan view (Settings > Exporting): two from
     above and one per wall face the scans saw, blurry on purpose so doors, windows and furniture read at a glance.
     Each plan picture has a world file (`.pgw`) placing it in metres, and the DXF's UNDERLAY layer has the frame it

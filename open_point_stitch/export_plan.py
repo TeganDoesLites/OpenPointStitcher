@@ -58,6 +58,8 @@ class PlanCut:
     tapes: list[tuple[float, float, float, float, str]] = field(default_factory=list)  # x1, y1, x2, y2, label
     flats: list[tuple[str, np.ndarray, str]] = field(default_factory=list)  # FLOORS or CEILINGS, outline (n, 2), label
     underlay: tuple | None = None  # (x0, y0, x1, y1, file names): where the colour pictures go, on UNDERLAY
+    faces: list[dict] = field(default_factory=list)  # wall_checks.wall_faces
+    openings: list[dict] = field(default_factory=list)  # merge_openings
 
 
 def default_band(placements: dict[str, Placement]) -> tuple[float, float]:
@@ -441,10 +443,90 @@ def write_underlays(
     return info, frame
 
 
+MIN_COHESION = 0.5  # how clear and wall-bounded a gap must read before it is drawn at all
+SURE_THROUGH = 0.30  # an opening is drawn as sure when some scan saw this share of it through to beyond the wall ...
+SURE_BLOCKED = 0.30  # ... with less than this share hidden by something in front of it
+SAME_OPENING_ACROSS_M = 0.45  # two scans' openings this close across the wall (both rooms) ...
+SAME_OPENING_COS = float(np.cos(np.radians(10.0)))  # ... on walls this near parallel are one opening
+
+
+def merge_openings(found: list[dict]) -> list[dict]:
+    """One entry per opening from every scan's find_openings.row_openings, already in world metres (mid, u) with
+    "scan". Each has "scans", "sure" and a "label" saying what was seen. Openings below MIN_COHESION are left out."""
+    left = [o for o in found if o["cohesion"] >= MIN_COHESION]
+    left.sort(key=lambda o: -o["cohesion"])
+    out = []
+    while left:
+        seed = left.pop(0)
+        n = np.array([-seed["u"][1], seed["u"][0]])
+        group, rest = [seed], []
+        for o in left:
+            gap = o["mid"] - seed["mid"]
+            same = (
+                abs(float(o["u"] @ seed["u"])) >= SAME_OPENING_COS
+                and abs(float(gap @ n)) <= SAME_OPENING_ACROSS_M
+                and abs(float(gap @ seed["u"])) <= max(0.3, 0.5 * min(o["width"], seed["width"]))
+            )
+            (group if same else rest).append(o)
+        left = rest
+        kinds = {o["kind"] for o in group}
+        clear = [o for o in group if o["through"] >= SURE_THROUGH and o["blocked"] < SURE_BLOCKED]
+        sure = bool(clear) and len(kinds) == 1
+        width = float(np.median([o["width"] for o in group]))
+        sill = float(np.median([o["sill"] for o in group]))
+        scans = sorted({o["scan"] for o in group})
+        kind = seed["kind"] if len(kinds) == 1 else "door or window"
+        size = f"{width:.2f} m wide" + (f", sill {sill:.2f} m" if kind == "window" else "")
+        seen = f"{len(scans)} scan{'s' if len(scans) > 1 else ''}"
+        if sure:
+            label = f"{kind} {size} ({seen})"
+        else:
+            why = "scans disagree on what it is" if len(kinds) > 1 else "nothing seen through it, may be a shadow"
+            label = f"possible {kind} {size}: check ({why})"
+        out.append(
+            {
+                "kind": kind,
+                "mid": np.mean([o["mid"] for o in group], axis=0),
+                "u": seed["u"],
+                "width": width,
+                "sill": sill,
+                "scans": scans,
+                "sure": sure,
+                "label": label,
+            }
+        )
+    return out
+
+
+def _opening_lines(o: dict) -> list[np.ndarray]:
+    """Plan symbol of an opening: a jamb across the wall face at each side, and for a window the glass as two lines
+    between them. No door swing: which way a door opens is not known."""
+    u, n = o["u"], np.array([-o["u"][1], o["u"][0]])
+    p, q = o["mid"] - u * o["width"] / 2, o["mid"] + u * o["width"] / 2
+    lines = [np.array([e - n * 0.15, e + n * 0.15]) for e in (p, q)]
+    if o["kind"] == "window":
+        lines += [np.array([p + n * s, q + n * s]) for s in (-0.03, 0.03)]
+    return lines
+
+
+def _one_side_marks(face: dict, step: float = 0.5, tick: float = 0.12) -> list[np.ndarray]:
+    """A face seen from one side only: a line along it with short ticks into the side no scan saw."""
+    a, b, away = face["a"], face["b"], -face["toward"]
+    length = float(np.linalg.norm(b - a))
+    lines = [np.array([a, b])]
+    for s in np.arange(step / 2, length, step):
+        p = a + (b - a) * (s / length)
+        lines.append(np.array([p, p + away * tick]))
+    return lines
+
+
 # --- the DXF file itself -------------------------------------------------------------------------------
 LAYERS = (
     ("PLAN_CUT", 7),
     ("WALLS", 7),
+    ("ONE_SIDED", 6),
+    ("OPENINGS", 1),
+    ("OPENINGS_UNSURE", -8),  # a negative colour writes the layer switched off
     ("FLOORS", 5),
     ("CEILINGS", 30),
     ("CLUTTER_LOW", 30),
@@ -461,7 +543,7 @@ LAYERS = (
 
 
 def dxf_text(cut: PlanCut, note: str = "") -> str:
-    """The DXF as text. Layers: PLAN_CUT (the traced outlines), SCAN_FOOTPRINTS, SCAN_NAMES, INFO."""
+    """The DXF as text, one layer per kind of thing (LAYERS); a layer with nothing on it is left out."""
     used = {"WALLS" if cut.split else "PLAN_CUT", "SCAN_FOOTPRINTS", "SCAN_NAMES", "LANDMARKS", "INFO"}
     used |= {name for name, outlines in cut.clutter.items() if outlines} | {"NOTES"}
     if cut.tapes:
@@ -469,6 +551,9 @@ def dxf_text(cut: PlanCut, note: str = "") -> str:
     used |= {layer for layer, _, _ in cut.flats}
     if cut.underlay:
         used.add("UNDERLAY")
+    one_sided = [f for f in cut.faces if not f["both_sides"]]
+    used |= {"ONE_SIDED"} if one_sided else set()
+    used |= {"OPENINGS" if o["sure"] else "OPENINGS_UNSURE" for o in cut.openings}
     dxf = DxfWriter([layer for layer in LAYERS if layer[0] in used])
     polyline = dxf.polyline
 
@@ -491,6 +576,16 @@ def dxf_text(cut: PlanCut, note: str = "") -> str:
     for layer, outline, label in cut.flats:  # each floor and ceiling piece, with its height in the label
         polyline(outline, layer, True)
         text(float(outline[:, 0].mean()), float(outline[:, 1].mean()), 0.15, label, layer)
+    for face in one_sided:
+        for line in _one_side_marks(face):
+            polyline(line, "ONE_SIDED", False)
+        mid = (face["a"] + face["b"]) / 2 - face["toward"] * 0.3
+        text(float(mid[0]), float(mid[1]), 0.1, "other side not scanned", "ONE_SIDED")
+    for o in cut.openings:
+        layer = "OPENINGS" if o["sure"] else "OPENINGS_UNSURE"
+        for line in _opening_lines(o):
+            polyline(line, layer, False)
+        text(float(o["mid"][0]), float(o["mid"][1]), 0.1, o["label"], layer)
     for x1, y1, x2, y2, label in cut.tapes:  # each site measurement, drawn between the two walls it was taken across
         polyline(np.array([[x1, y1], [x2, y2]]), "MEASUREMENTS", False)
         text((x1 + x2) / 2, (y1 + y2) / 2, 0.15, label, "MEASUREMENTS")
@@ -509,6 +604,10 @@ def dxf_text(cut: PlanCut, note: str = "") -> str:
     text(
         x0, y0 - 2.3, 0.15, "A gap in a wall line means that face was not scanned, not that there is no wall.", "NOTES"
     )
+    if one_sided:
+        text(x0, y0 - 2.6, 0.15, "ONE_SIDED: ticks point to the side of a wall no scan saw.", "NOTES")
+    if any(not o["sure"] for o in cut.openings):
+        text(x0, y0 - 2.9, 0.15, "OPENINGS_UNSURE is switched off: openings the scans could not confirm.", "NOTES")
     text(
         x0,
         y0 - 1.0,
@@ -561,6 +660,10 @@ def write_plan(cut: PlanCut, folder: str, note: str = "", stem: str = "plan_view
         "measurements": len(cut.tapes),
         "floors": sum(1 for layer, _, _ in cut.flats if layer == "FLOORS"),
         "ceilings": sum(1 for layer, _, _ in cut.flats if layer == "CEILINGS"),
+        "one_sided_faces": sum(1 for f in cut.faces if not f["both_sides"]),
+        "wall_faces": len(cut.faces),
+        "openings": sum(1 for o in cut.openings if o["sure"]),
+        "openings_unsure": sum(1 for o in cut.openings if not o["sure"]),
         "footprints": len(cut.footprints),
         "points_in_cut": cut.points_in_cut,
         "scans_used": cut.scans_used,

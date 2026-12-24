@@ -3,6 +3,11 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## 0.70.27 (2026-12-24)
+
+- Plan view: doors and windows drawn on an OPENINGS layer when a scan saw through them, and on OPENINGS_UNSURE
+  (switched off) when it did not; wall faces seen from one side only on ONE_SIDED, ticked on the unscanned side.
+
 ## 0.70.26 (2026-12-24)
 
 - Line up floors: each layer turned and shifted as one piece onto the layers already placed, from the full-height walls

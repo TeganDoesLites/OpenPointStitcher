@@ -491,13 +491,13 @@ def _doorway_rooms():
 
 
 def test_the_floor_shows_which_face_each_scan_saw_through_a_doorway_with_a_cabinet_behind_it():
-    from open_point_stitch.wall_checks import _face_from_points
+    from open_point_stitch.wall_checks import face_from_points
 
     rooms = _doorway_rooms()
     seg_a, pts_a = rooms["A"]
     seg_b, pts_b = rooms["B"]
-    assert _face_from_points(seg_a, pts_a, 0.0) == 1, "scan A (west, n points west) saw the west face"
-    assert _face_from_points(seg_b, pts_b, 0.0) == -1, "scan B (east) saw the east face"
+    assert face_from_points(seg_a, pts_a, 0.0) == 1, "scan A (west, n points west) saw the west face"
+    assert face_from_points(seg_b, pts_b, 0.0) == -1, "scan B (east) saw the east face"
     # The fixture bites: counting every height, as the workspace once did, the cabinet behind the doorway outvotes B's
     # own room.
     off = pts_b[:, :2] @ seg_b["n"] - seg_b["n"] @ seg_b["a"]

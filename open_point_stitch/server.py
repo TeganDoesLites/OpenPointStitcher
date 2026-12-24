@@ -60,6 +60,7 @@ from open_point_stitch.lib.poses import (
     ScanPose,
     carry_pose,
     common_motion,
+    levelled_points,
     pose_shift_m,
     rotation_angle_deg,
     tilt_of,
@@ -76,13 +77,14 @@ from open_point_stitch.export_plan import (
     UnderlaySettings,
     default_band,
     footprints_from_payloads,
+    merge_openings,
     plan_cut,
     underlays,
     write_plan,
     write_underlays,
 )
 from open_point_stitch.wall_checks import measure_walls, summarise as summarise_walls
-from open_point_stitch.exclusions import filter_scans, for_export, payload_without_excluded
+from open_point_stitch.exclusions import filter_scan, filter_scans, for_export, payload_without_excluded
 from open_point_stitch.align_points import seed_key
 from open_point_stitch.pair_filter import candidate_pairs
 from open_point_stitch import pair_filter
@@ -2249,6 +2251,42 @@ def _flats_for_drawing(app: App, loaded, payloads: dict, job_id: str) -> list:
         return []
 
 
+def _faces_and_openings_for_drawing(app: App, loaded, payloads: dict, scans: list, job_id: str) -> tuple[list, list]:
+    """(wall faces, openings) for the plan: each face the scans saw, whether its other side was seen too, and the
+    doors and windows found in each scan's walls at full resolution, merged across scans. ([], []) when they
+    cannot be found: a plan is never held up by this."""
+    try:
+        with open(_placement_path(app.out_dir)) as fh:
+            data = json.load(fh)
+        payloads = wall_checks.with_wall_edits(dict(payloads), wall_checks.edits_by_scan(data))
+        todo = [s for s in scans if s.name in loaded.placements and s.name in payloads]
+        floors, runs, found = {}, {}, []
+        for i, scan in enumerate(todo):
+            app.jobs.set_progress(job_id, "finding doors and windows", f"{i + 1}/{len(todo)}: {scan.name}")
+            pay, pose = payloads[scan.name], loaded.placements[scan.name].pose
+            s = filter_scan(scan, find_floors_ceilings.scan_exclusions(data, scan.name))
+            pts = levelled_points(s.points, pay["level_rotation"], pay["floor_z"])
+            floors[scan.name] = pose.place(pts[np.abs(pts[:, 2]) < 0.3])  # all group_walls reads a face from
+            runs[scan.name] = {"walls": find_walls.wall_runs(pts, pay.get("walls", []))}  # where the wall really is
+            front = functools.partial(wall_checks.face_from_points, pts=pts, floor_z=0.0)
+            for o in find_openings.row_openings(pts, pay.get("walls", []), front):
+                ends = pose.place(np.array([[*o["mid"], 0.0], [*(o["mid"] + o["u"]), 0.0]]))[:, :2]
+                found.append(
+                    {
+                        **o,
+                        "scan": scan.name,
+                        "mid": ends[0],
+                        "u": (ends[1] - ends[0]) / np.linalg.norm(ends[1] - ends[0]),
+                    }
+                )
+            del pts, s
+        app.jobs.set_progress(job_id, "checking which walls were seen from both sides", "")
+        return wall_checks.wall_faces(runs, loaded.placements, floors), merge_openings(found)
+    except Exception:  # noqa: BLE001
+        log.exception("one-sided walls and openings left out of the plan")
+        return [], []
+
+
 def _tape_lines_for_drawing(out_dir: str) -> list:
     """The project's site measurements as drawable lines; empty when there are none or they cannot be read."""
     try:
@@ -2378,6 +2416,7 @@ def _run_export_plan(app: App, job_id: str, params: dict) -> None:
     cut.tapes = _tape_lines_for_drawing(app.out_dir)
     app.jobs.set_progress(job_id, "finding floors and ceilings", "")
     cut.flats = _flats_for_drawing(app, loaded, payloads, job_id)
+    cut.faces, cut.openings = _faces_and_openings_for_drawing(app, loaded, payloads, scans, job_id)
     stem = os.path.basename(_export_path(app.out_dir, "plan_view", "dxf"))[: -len(".dxf")]
     pictures = _underlay_settings(app.out_dir)
     if pictures is not None:

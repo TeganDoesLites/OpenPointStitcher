@@ -19,7 +19,7 @@ export const RUN_KINDS = [
   ["export", "Export merged points (.pts)",
     "Writes every placed scan into one point file, full resolution and full colour."],
   ["plan_dxf", "Export plan view (DXF)",
-    "Cuts the placed scans at full resolution and draws the outlines as a DXF in metres."],
+    "Cuts the placed scans at full resolution and draws the outlines as a DXF in metres, with doors, windows and walls seen from one side marked."],
   ["surfaces_3d", "Export floors, ceilings and walls in 3D (DXF)",
     "Every floor, ceiling piece (flat, lowered or sloped) and wall as a 3D plane in metres, drawn once where scans overlap."],
   ["surfaces_obj", "Export surfaces (OBJ): low / mid",

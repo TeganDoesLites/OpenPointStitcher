@@ -22,6 +22,7 @@ def test_plan_view_export_from_the_export_menu_writes_a_dxf(page):
     text = page.locator("#out").input_value()
     assert "PLAN VIEW EXPORTED" in text, text
     assert "1.0 to 1.6 m above the typical floor" in text, "with no Z clip the default band should be said"
+    assert "doors and windows:" in text and "wall faces seen from one side only:" in text, text
     if PROJECT_DIR:
         # Exports go in exports/ with a time in the name; latest.json names the newest.
         exports = os.path.join(PROJECT_DIR, "exports")
