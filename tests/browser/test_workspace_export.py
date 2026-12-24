@@ -92,7 +92,9 @@ def test_surfaces_export_as_flat_polygons_from_the_export_menu(page):
                 obj = fh.read().splitlines()
             assert obj[0] == f"mtllib {name[:-4]}.mtl" and os.path.exists(os.path.join(exports, name[:-4] + ".mtl"))
             faces[level] = sum(1 for l in obj if l.startswith("f "))
-            assert any(l == "g WALLS" for l in obj) and any(l == "g FLOORS" for l in obj), f"{level}: no walls or floors"
+            assert any(l == "g WALLS" for l in obj) and any(l == "g FLOORS" for l in obj), (
+                f"{level}: no walls or floors"
+            )
             with open(os.path.join(exports, name[:-4] + ".dxf"), encoding="ascii") as fh:
                 assert fh.read().count("3DFACE") == faces[level], f"{level}: the DXF and the OBJ disagree"
         assert 0 < faces["low"] < faces["mid"], faces
