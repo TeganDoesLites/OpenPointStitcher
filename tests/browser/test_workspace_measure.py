@@ -518,7 +518,10 @@ def test_check_accuracy_button_writes_the_summary_and_moves_nothing(page):
         if (!btn) return {noButton: true};
         btn.click(); await tick();
         const line = document.querySelector('[data-accuracy-summary]');
-        return {text: line ? line.textContent : null, same: poses() === before};
+        const text = line ? line.textContent : null;
+        btn.parentElement.querySelector('.mc-help-link')?.click(); await tick();
+        const entry = document.getElementById('help-checkAccuracy');
+        return {text, same: poses() === before, help: !!(entry && entry.offsetParent) && entry.textContent};
       } finally { measurements = keepM; _vwCache = null; notifyUI(); }
     }""")
     assert "error" not in got, got
@@ -526,7 +529,9 @@ def test_check_accuracy_button_writes_the_summary_and_moves_nothing(page):
     assert got["same"], "the button moved a scan"
     # The page's own wording, either way: the numbers are checked on made-up scans above.
     assert got["text"] and got["text"].startswith(("as placed: median", "no measurement between two scans")), got
-    print("    " + got["text"])
+    assert got["help"] and "check accuracy" in got["help"], f"the button's '?' did not open Help at its entry: {got}"
+    page.keyboard.press("Escape")
+    print("    " + got["text"] + "; its '?' opens Help at Check accuracy")
 
 
 def test_a_measurement_is_fixed_by_dragging_an_end_retyping_the_distance_and_undo(page, project_file):
