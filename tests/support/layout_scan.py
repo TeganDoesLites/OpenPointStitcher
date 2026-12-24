@@ -56,6 +56,7 @@ KINDS = {
 # Scanner settings matched to real phone scans of venues (point spacing, wall fuzz, specks, colour spread); a
 # layout's "noise" entry overrides any of them by its synthetic_venue._Walk field name.
 NOISE = {"full_density_m": 1.0, "stray_share": 0.001, "texture": 0.09, "range_noise_m": (0.010, 0.008)}
+FLOOR_DENSITY = 0.35  # a phone is mostly aimed at walls and furniture: floors come out sparse and patchy
 PER_M2 = 9000.0  # candidate points per square metre a walk can reach, before distance and line of sight thin them
 
 
@@ -166,8 +167,10 @@ def build(layout: dict) -> dict:
         (x0, x1), (y0, y1) = r["x"], r["y"]
         floor = _finish(tuple(r.get("floor", (0.35, 0.33, 0.31))), r.get("floor_finish", "concrete"))
         surfaces += [
-            _floor(x0, x1, y0, y1, 0.0, floor),
-            _floor(x0, x1, y0, y1, r["ceiling"], tuple(r.get("ceiling_colour", BLACK))),
+            dataclasses.replace(_floor(x0, x1, y0, y1, 0.0, floor), density=FLOOR_DENSITY),
+            dataclasses.replace(
+                _floor(x0, x1, y0, y1, r["ceiling"], tuple(r.get("ceiling_colour", BLACK))), density=0.5
+            ),
         ]
     boxes = []
     for item in layout.get("furniture", ()):

@@ -43,6 +43,7 @@ class _Surface:
     cut_corner_m: float = 0.0  # the hall's floor and ceiling: nothing where x + y < this (the 45 degree corner)
     edgy: bool = False  # a narrow face whose edges are depth jumps: its edge points smear
     pattern: object = None  # optional: venue points (n x 3) -> their colours (n x 3), in place of colour
+    density: float = 1.0  # share of the scan's usual points per square metre this surface gets
 
 
 def _rect(o, e1, e2, colour, holes=(), cut=0.0, edgy=False) -> _Surface:
@@ -216,7 +217,7 @@ def _scan(surfaces, walk: _Walk, frame, n_target, rng, track=None) -> tuple[np.n
         track = track or phone_scanner.trajectory(walk, phone, rng)
     pts, cols = [], []
     for s, area in zip(surfaces, areas):
-        n = int(round(per_m2 * area))
+        n = int(round(per_m2 * area * s.density))
         ab = rng.random((n, 2))
         keep = np.ones(n, bool)
         for a0, a1, b0, b1 in s.holes:
