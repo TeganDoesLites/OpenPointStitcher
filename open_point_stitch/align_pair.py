@@ -1149,7 +1149,7 @@ def register_pair(
         res.best_candidate_score = best_value
         # `<=`, not `<`: when both score 0.0 the required margin is also 0.0,
         # and a strict comparison let "no improvement whatsoever" through as
-        # a reason to move. That is how a pair travelled 2.53m on nothing.
+        # a reason to move, so a pair could travel metres on nothing.
         if best_value <= seed_value + required or (cfg.seed_judge and best_value < 0.5):
             res.declined_no_improvement = True
             res.transform = init

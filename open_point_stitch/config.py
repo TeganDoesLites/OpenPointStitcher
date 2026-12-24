@@ -40,8 +40,8 @@ class PipelineConfig:
     ransac_confidence: float = 0.999
     ransac_edge_length_ratio: float = 0.9
     # RANSAC matches features on a copy of each scan thinned to this size (metres), when coarser than the search size.
-    # Feature matching, not the tries, is what costs: on TEST at 5 cm a pair spent 1-9 min in it whatever the try
-    # cap, at 15 cm seconds, and the start it finds is as close or closer. None matches at the search size.
+    # Feature matching, not the number of tries, is what costs, and a coarser copy still finds a good start.
+    # None matches at the search size.
     ransac_voxel_size: float | None = 0.15
 
     # --- Fine registration (ICP) ---------------------------------------

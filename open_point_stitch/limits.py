@@ -175,7 +175,7 @@ def _cuda_kernel_runs() -> tuple[bool, str]:
         return False, f"{type(exc).__name__}: {exc}"
 
 
-# Card room a seeded run needs; one on a 14-scan venue held about 1.6 GB.
+# Card room a seeded run needs.
 GPU_RUN_NEEDS_GB = 2.0
 # Below this much free memory mid-run, the card is shared beyond its size and every program on it crawls.
 GPU_FULL_FREE_GB = 0.75
