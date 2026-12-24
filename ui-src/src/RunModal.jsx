@@ -1,5 +1,6 @@
 import { Button, NativeSelect, Stack, Text } from "@mantine/core";
 import { MenuModal } from "./MenuControls.jsx";
+import { useWorkspaceChanges, workspaceReady } from "./bridge.js";
 
 // The top bar's Run opens this to pick the kind of run. Choosing one sets the hidden #runKind and presses the hidden
 // #bRun, so the page script's run code and disabled state are unchanged. keepMounted: the page script binds
@@ -18,7 +19,7 @@ export const RUN_KINDS = [
   ["export", "Export merged points (.pts)",
     "Writes every placed scan into one point file, full resolution and full colour."],
   ["plan_dxf", "Export plan view (DXF)",
-    "Cuts the placed scans at full resolution and draws the outlines as a DXF in metres."],
+    "Cuts the placed scans at full resolution and draws the outlines as a DXF in metres, with doors, windows and walls seen from one side marked."],
   ["surfaces_3d", "Export floors, ceilings and walls in 3D (DXF)",
     "Every floor, ceiling piece (flat, lowered or sloped) and wall as a 3D plane in metres, drawn once where scans overlap."],
   ["surfaces_obj", "Export surfaces (OBJ): low / mid",
@@ -28,6 +29,21 @@ export const RUN_KINDS = [
   ["revert", "Put everything back where I placed it",
     "Every scan returns to your own placement, undoing what runs moved."],
 ];
+
+// Which layer the exports draw, shown once the project has layers. The Run window and the Export menu each show one;
+// both set window.exportLayerChoice, which the page script's exportLayer() reads.
+export function ExportLayer({ id, ...props }) {
+  useWorkspaceChanges();
+  const names = workspaceReady() ? [DEFAULT_LAYER, ...scanLayers.map((l) => l.name)] : [];
+  return (
+    <NativeSelect id={id} size="xs" label="Exports draw" {...props}
+      style={{ display: names.length > 1 ? undefined : "none" }}
+      title="Which scans the merged points, plan view and 3D exports take in: one layer (one floor, say) or every layer together"
+      value={window.exportLayerChoice || ""}
+      onChange={(ev) => { window.exportLayerChoice = ev.currentTarget.value; window.dispatchEvent(new Event("workspace:changed")); }}
+      data={[{ value: "", label: "Every layer" }, ...names.map((n) => ({ value: n, label: `Only the layer ${n}` }))]} />
+  );
+}
 
 export default function RunModal({ opened, onClose }) {
   const start = (kind) => {
@@ -39,6 +55,7 @@ export default function RunModal({ opened, onClose }) {
   };
   return (
     <MenuModal opened={opened} onClose={onClose} title="What kind of run?" size="md" id="runModal" marker="runModal">
+      <ExportLayer id="exportLayer" mb={8} />
       <Stack gap={6}>
         {RUN_KINDS.map(([kind, label, help]) => (
           <Button key={kind} data-run-kind={kind} variant="default" fullWidth justify="flex-start" h="auto" py={6}

@@ -10,7 +10,7 @@ import { Item, MenuDivider, Tg, SliderRow, Heading, Pad, openHelpAt } from "./Me
 import { workspaceReady } from "./bridge.js";
 import SettingsModal from "./SettingsModal.jsx";
 import HelpModal from "./HelpModal.jsx";
-import RunModal from "./RunModal.jsx";
+import RunModal, { ExportLayer } from "./RunModal.jsx";
 
 // Top bar menus. React owns markup and open/close; the page script owns what most items do and binds to the ids
 // here. Popovers stay mounted (keepMounted) because the page script clicks menu items from code. Settings and Help
@@ -107,8 +107,9 @@ function RunMenu() {
 function ExportMenu() {
   return (
     <List>
-      <Item id="mExport" icon={IconFileExport} title="Writes every placed scan into one point file, full resolution and full colour">Merged points (.pts)</Item>
-      <Item id="mExportPlan" icon={IconVectorTriangle} title="Cuts the placed scans at full resolution and draws the outlines as a DXF in metres, plus a picture to check it by. Uses the band of your Z clip if it is on, otherwise 1.0 to 1.6 m above the typical floor. Saved in the project's exports folder with the date and time in its name, so an earlier drawing is never overwritten.">Plan view (DXF)</Item>
+      <ExportLayer id="exportLayerMenu" mx={8} mb={6} />
+      <Item id="mExport" icon={IconFileExport} title="Writes every placed scan (or every scan in the layer chosen above) into one point file, full resolution and full colour">Merged points (.pts)</Item>
+      <Item id="mExportPlan" icon={IconVectorTriangle} title="Cuts the placed scans at full resolution and draws the outlines as a DXF in metres, plus a picture to check it by. Doors and windows, and walls seen from one side only, are on layers of their own. Uses the band of your Z clip if it is on, otherwise 1.0 to 1.6 m above the typical floor. Saved in the project's exports folder with the date and time in its name, so an earlier drawing is never overwritten.">Plan view (DXF)</Item>
       <Item id="mExport3d" icon={IconCube} title="Every floor, ceiling piece (flat, lowered or sloped) and wall of the placed scans as a 3D plane, in one DXF in metres, plus a picture from above to check it by. Where several scans saw the same surface it is drawn once and its label says how closely they agreed. Saved in the project's exports folder with the date and time in its name.">Floors, ceilings and walls in 3D (DXF)</Item>
       <Item id="mExportSurfaces" icon={IconCube} title="Every flat surface the scans saw, walls, floors, ceilings and furniture faces, as flat polygons in metres: a low-detail OBJ with the big surfaces and simple outlines, and a mid-detail OBJ with every surface bigger than about 20 by 20 cm. Gaps in the scans stay open. Each also comes as a DXF of 3D faces and a picture to check it by, in the project's exports folder.">Surfaces (OBJ): low / mid</Item>
     </List>
@@ -134,6 +135,7 @@ function ViewMenu() {
       <Pad>
         <MenuTg id="cbCol" label="True colour" shortcut={k("cbCol")}
           title="On: each point in the colour the phone recorded. Off: each scan in its own flat colour, so you can tell the scans apart. Display only." />
+        <MenuTg id="cbLayerCol" label="Colour scans by layer" title="With True colour off, each scan draws in its layer's colour instead of its own, so you can tell the floors apart. Display only. Scans in no layer keep their own colour." />
         <MenuTg id="cbAdd" label="Glow where scans agree" defaultChecked shortcut={k("cbAdd")}
           title="Overlapping points add their light together, so where scans lie on top of each other the view glows brighter. Display only." />
         <MenuTg id="cbDepthCue" label="Depth cue (fade points farther from you)" title="Points farther from the viewer fade, so near and far are easier to tell apart in an angled view. Display only: nothing about the scans changes. With 'Glow where scans agree' on, heavily overlapped points still add up to white, so turn the glow off to see the fade fully." />

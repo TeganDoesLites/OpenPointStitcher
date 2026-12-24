@@ -194,6 +194,9 @@ export function MeasurementsList() {
                     {one ? <span data-measure-one-scan="1" style={{ color: "var(--warn)" }}
                       title="Both ends are on walls of one scan, so this checks only that scan, not how the scans were put together. Settle leaves it out. Measure it again between walls of two scans">
                       one scan: doesn't check placement</span> : `${shownScan(m.a.scan)} and ${shownScan(m.b.scan)}`}
+                    {r.crossLayer && <span data-measure-cross-layer="1"
+                      title="The two walls are in different layers (floors). That is fine when you meant it, such as a stair landing to the floor below; settle then pulls the two layers together">
+                      , across layers</span>}
                     {r.facesAway && <span title="A clicked wall was seen from the room behind it: a tape across the room meets its other face, a wall's thickness away"
                       data-faces-away="1">, a wall seen from behind</span>}
                     {r.copiesDisagree && <span data-copies-disagree="1" style={{ color: "var(--warn)" }}

@@ -22,6 +22,20 @@ It was built for lighting designers who survey venues, but works for any room-sc
 - Browser-based workspace with plan, side and isometric views: drag, spin and lift scans into place
 - Automatic alignment from your placement, using walls, floors, ceilings, corners and shared surfaces
 - Anchors: box the same feature in two or more scans and align from them
+- Layers, such as the floors of a building: **+ New layer** under the scan list, then drag scans onto a layer or
+  right-click a selection and pick **Move to layer**. A run only matches scans in the same layer, so the basement is
+  never lined up with the ground floor; an anchor drawn between two layers (a stairwell) is the one way across, and the
+  run's report marks it. Each layer has a name (double click), a colour (View > Colour scans by layer), an eye that hides
+  it in every view and a lock that holds it still while you place the others. Deleting a layer moves its scans to the
+  layer above. Site measurements join the copies of a wall only within one layer; one taken across two layers on purpose
+  is kept and marked. **Exports draw**, in the Export menu and the Run window, chooses whether the merged points, the
+  plan and the 3D exports take one layer or every layer (one layer's points stay full resolution and full colour). A
+  project with no layers works as before
+- **Line up floors**, under the scan list: each layer is turned and shifted as one piece until its full-height walls
+  sit over the walls of the layers already placed. Only walls that stand over each other count, so floors with
+  different outlines still line up. A layer is left where it is, with the reason, when too little wall agrees, when two
+  positions fit equally well, or when the move is smaller than the walls can tell. Heights are kept; the difference in
+  wall thickness between floors is measured, not assumed. Shows the move first, with Preview, Apply and Undo
 - Resizable panels: drag the edge of the scan list, the right panel or the links table, or click it and use the arrow keys
   (Shift for bigger steps). Double-click an edge for the usual size. Each project keeps its own sizes and which panels are shut
 - Start screen: full-window art with a neon title in one of three styles (Title style, at the bottom of the panel).
@@ -64,7 +78,10 @@ It was built for lighting designers who survey venues, but works for any room-sc
   - merged point cloud (`.pts`, lossless; `.ply`, `.pcd`, `.xyz` also supported)
   - plan view as DXF, in metres, ready to draw a plot over; floors, ceilings and walls on a WALLS layer, furniture and
     clutter on CLUTTER_LOW, CLUTTER_MID and CLUTTER_HIGH layers you can switch off (Settings > Exporting); your site
-    measurements as MEASUREMENTS lines, the floor and ceiling pieces (each labelled with its height) on FLOORS and CEILINGS, and a 1 m scale bar with a list of the scans on NOTES
+    measurements as MEASUREMENTS lines, the floor and ceiling pieces (each labelled with its height) on FLOORS and CEILINGS, and a 1 m scale bar with a list of the scans on NOTES;
+    doors and windows on OPENINGS when a scan saw through them, and on OPENINGS_UNSURE (switched off) when not; wall
+    faces no scan saw the back of on ONE_SIDED, ticked on the side nobody scanned. Vectorworks imports DXF layers as
+    classes; the file does not state its units, so check the import uses metres
   - soft colour pictures of the scans to trace over, written with the plan view (Settings > Exporting): two from
     above and one per wall face the scans saw, blurry on purpose so doors, windows and furniture read at a glance.
     Each plan picture has a world file (`.pgw`) placing it in metres, and the DXF's UNDERLAY layer has the frame it

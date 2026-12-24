@@ -550,10 +550,16 @@ def cache_path(cache_dir: str, name: str) -> str:
 
 
 def cached_pieces(
-    path: str, cache_dir: str, level_rotation, floor_z: float, exclusions: list[Exclusion] | None = None
-) -> list[dict]:
+    path: str,
+    cache_dir: str,
+    level_rotation,
+    floor_z: float,
+    exclusions: list[Exclusion] | None = None,
+    compute: bool = True,
+) -> list[dict] | None:
     """The scan's pieces as JSON rows, in its levelled frame (heights above its detected floor). Exclusions and
-    review removals are cut first. Reads the saved copy when nothing it depends on has changed."""
+    review removals are cut first. Reads the saved copy when nothing it depends on has changed; without one, finds
+    them, or returns None when compute is False."""
     name = os.path.splitext(os.path.basename(path))[0]
     key = _key(path, level_rotation, floor_z, exclusions)
     cpath = cache_path(cache_dir, name)
@@ -564,6 +570,8 @@ def cached_pieces(
             return saved["pieces"]
     except (OSError, ValueError):
         pass
+    if not compute:
+        return None
     pieces = [p.to_json() for p in find_floors_and_ceilings(levelled_scan(path, level_rotation, floor_z, exclusions))]
     write_json_atomic(cpath, {"_key": key, "pieces": pieces})
     return pieces
@@ -609,11 +617,15 @@ FLOOR_M = 0.005  # residuals under this all count the same (the least-absolute s
 ROUNDS = 30
 
 
-def pair_gaps(world: dict[str, np.ndarray], along_normal: bool = False) -> dict[tuple[str, str], tuple[int, float]]:
+def pair_gaps(
+    world: dict[str, np.ndarray], along_normal: bool = False, layer_of: dict[str, str] | None = None
+) -> dict[tuple[str, str], tuple[int, float]]:
     """{(a, b): (pairs, gap m)} for every scan pair sharing floors or ceilings; gap > 0 means b sits higher.
-    along_normal as in flat_height_gap."""
+    along_normal as in flat_height_gap. With layer_of, only scans in the same layer are compared."""
     out = {}
     for a, b in itertools.combinations(sorted(world), 2):
+        if layer_of and layer_of.get(a) != layer_of.get(b):
+            continue
         n, gap = flat_height_gap(world[b], world[a], along_normal=along_normal)
         if n >= MIN_PAIRS:
             out[(a, b)] = (n, gap)
@@ -688,11 +700,12 @@ def settle(
     marks: dict[str, list[float]] | None = None,
     pieces: dict[str, list[dict]] | None = None,
     along_normal: bool = False,
+    layer_of: dict[str, str] | None = None,
 ) -> tuple[dict[str, float], dict]:
     """(height change per movable scan, the gaps it was solved from). only, if given, limits which scans may move.
     marks holds per-scan floor and ceiling heights marked in review; those scans use only those. pieces holds each
     scan's found floor and ceiling pieces: an unmarked scan with some uses only points on them. along_normal as in
-    flat_height_gap."""
+    flat_height_gap; layer_of as in pair_gaps."""
     marks = marks or {}
     pieces = pieces or {}
 
@@ -703,6 +716,6 @@ def settle(
         return pieces_payload(pl, pieces[n]) if pieces.get(n) else pl
 
     world = {n: world_cloud_points_as_drawn(usable(n), p) for n, p in poses.items() if n in payloads}
-    gaps = pair_gaps(world, along_normal=along_normal)
+    gaps = pair_gaps(world, along_normal=along_normal, layer_of=layer_of)
     hold = set(fixed) | ({n for n in world if n not in only} if only is not None else set())
     return solve_heights(gaps, world, hold), gaps

@@ -9,7 +9,16 @@ from concurrent.futures import CancelledError
 
 import numpy as np
 
-from open_point_stitch.export_plan import default_band, dxf_text, plan_cut, trace_outlines, write_plan  # noqa: E402
+from open_point_stitch.export_plan import (
+    LAYERS,
+    default_band,
+    dxf_text,
+    merge_openings,
+    plan_cut,
+    trace_outlines,
+    write_plan,
+)  # noqa: E402
+from open_point_stitch.wall_checks import wall_faces  # noqa: E402
 from open_point_stitch.placement import Placement  # noqa: E402
 from open_point_stitch.lib.poses import yaw_matrix2  # noqa: E402
 from open_point_stitch.pts_file import Scan  # noqa: E402
@@ -18,6 +27,7 @@ from open_point_stitch.pts_file import Scan  # noqa: E402
 ROOM = (6.0, 4.0)  # metres, x by y, in the scan's own frame
 FLOOR_Z = -1.4  # where this scan's floor sits in its own levelled frame
 CEILING_GAP = 2.5  # floor to ceiling
+LAYER_NAMES = [name for name, _ in LAYERS]
 
 
 def _room_scan(seed: int = 0, name: str = "room") -> Scan:
@@ -238,3 +248,89 @@ def test_floor_and_ceiling_pieces_go_on_their_own_layers_with_their_heights():
     assert write_plan(cut, tempfile.mkdtemp())["floors"] == 1
     plain = {e["layer"] for e in _read_dxf(dxf_text(plan_cut([_room_scan()], {"room": _placement()}, [], 1.3, 1.9)))}
     assert not plain & {"FLOORS", "CEILINGS"}, "no pieces found means no empty layers"
+
+
+def _two_rooms():
+    """Rooms A (x -4 to 0) and B (x 0.12 to 4), y 0 to 4, sharing the wall between them; each scan sees its own four
+    walls. Payload rows in each scan's frame, its origin at the room's middle."""
+    rows, placements, floors = {}, {}, {}
+    for name, (x0, x1) in {"A": (-4.0, 0.0), "B": (0.12, 4.0)}.items():
+        cx = (x0 + x1) / 2
+        corners = [(x0, 0.0), (x1, 0.0), (x1, 4.0), (x0, 4.0)]
+        rows[name] = {
+            "walls": [
+                {"x1": p[0] - cx, "y1": p[1] - 2.0, "x2": q[0] - cx, "y2": q[1] - 2.0}
+                for p, q in zip(corners, corners[1:] + corners[:1], strict=True)
+            ]
+        }
+        placements[name] = Placement(name=name, tx=cx, ty=2.0)
+        fx, fy = np.meshgrid(np.arange(x0 + 0.02, x1, 0.03), np.arange(0.02, 4.0, 0.03))
+        floors[name] = np.column_stack([fx.ravel(), fy.ravel(), np.zeros(fx.size)])
+    return rows, placements, floors
+
+
+def _layer_colours(text: str) -> dict[str, int]:
+    lines = [line.strip() for line in text.splitlines()]
+    pairs = list(zip(lines[0::2], lines[1::2], strict=False))
+    out = {}
+    for k, (code, val) in enumerate(pairs):
+        if code == "0" and val == "LAYER":
+            entry = dict(pairs[k + 1 : k + 5])
+            out[entry["2"]] = int(entry["62"])
+    return out
+
+
+def _found(scan, y, through, blocked=0.0, kind="door", across=0.0, cohesion=0.9):
+    """One scan's opening in the shared wall (x = 0), as row_openings gives it once placed."""
+    return {
+        "scan": scan,
+        "kind": kind,
+        "mid": np.array([across, y]),
+        "u": np.array([0.0, 1.0]),
+        "width": 0.9,
+        "sill": 0.0,
+        "height": 2.1,
+        "cohesion": cohesion,
+        "through": through,
+        "blocked": blocked,
+    }
+
+
+def test_two_rooms_flag_only_the_walls_seen_from_one_side_and_mark_a_doorway_by_how_sure_it_is():
+    rows, placements, floors = _two_rooms()
+    faces = wall_faces(rows, placements, floors)
+    both = sorted(round(float(f["a"][0]), 2) for f in faces if f["both_sides"])
+    assert len(faces) == 8 and both == [0.0, 0.12], [(f["a"], f["b"], f["both_sides"]) for f in faces]
+    assert all(f["face_by"] == "points" for f in faces)
+    west = next(f for f in faces if abs(f["a"][0] + 4.0) < 0.01 and abs(f["b"][0] + 4.0) < 0.01)
+    assert np.allclose(west["toward"], [1.0, 0.0]), "the west wall was seen from inside room A"
+    openings = merge_openings(
+        [
+            _found("A", 2.0, through=0.9),
+            _found("B", 2.05, through=0.0, across=0.12),  # the same door from room B
+            _found("A", 3.4, through=0.0, blocked=0.9, kind="window"),  # a gap behind a wardrobe
+            _found("B", 1.0, through=0.9, cohesion=0.3),  # too ragged to draw at all
+        ]
+    )
+    assert [(o["kind"], o["sure"], o["scans"]) for o in openings] == [
+        ("door", True, ["A", "B"]),
+        ("window", False, ["A"]),
+    ], openings
+    assert openings[0]["label"] == "door 0.90 m wide (2 scans)" and openings[1]["label"].startswith("possible window")
+    cut = plan_cut([_room_scan()], {"room": _placement()}, [], 1.3, 1.9, split_clutter=True)
+    cut.faces, cut.openings = faces, openings
+    text = dxf_text(cut)
+    ents = _read_dxf(text)
+    count = {layer: sum(1 for e in ents if e["layer"] == layer and e["type"] == "POLYLINE") for layer in LAYER_NAMES}
+    ticks = sum(len(np.arange(0.25, float(np.linalg.norm(f["b"] - f["a"])), 0.5)) for f in faces if not f["both_sides"])
+    assert count["ONE_SIDED"] == 6 + ticks, count
+    assert count["OPENINGS"] == 2 and count["OPENINGS_UNSURE"] == 4, "a door is two jambs, a window adds its glass"
+    colours = _layer_colours(text)
+    assert colours["OPENINGS_UNSURE"] < 0 < colours["OPENINGS"] and colours["ONE_SIDED"] > 0, "unsure starts off"
+    door = [e["xy"][0] for e in ents if e["layer"] == "OPENINGS" and e["type"] == "VERTEX"]
+    assert sorted({round(y, 3) for _, y in door}) == [1.575, 2.475], "jambs 0.9 m apart round the merged middle"
+    info = write_plan(cut, tempfile.mkdtemp())
+    assert (info["one_sided_faces"], info["openings"], info["openings_unsure"]) == (6, 1, 1), info
+    plain = _layer_colours(dxf_text(plan_cut([_room_scan()], {"room": _placement()}, [], 1.3, 1.9)))
+    assert not set(plain) & {"ONE_SIDED", "OPENINGS", "OPENINGS_UNSURE"}, "nothing found, no empty layers"
+    print(f"    {len(faces)} faces, {info['one_sided_faces']} one-sided; layers {sorted(colours)}")

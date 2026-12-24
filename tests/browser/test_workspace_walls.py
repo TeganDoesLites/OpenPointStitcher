@@ -307,7 +307,7 @@ def test_joined_walls_keep_a_walls_two_faces_apart_and_sit_at_the_middle_copy(pa
 
 
 def test_the_floor_not_clutter_through_a_doorway_says_which_face_of_a_wall_a_scan_saw(page):
-    """wallFacing() reads only floor points, as wall_checks._face_from_points does. Two scans either side of a 12 cm
+    """wallFacing() reads only floor points, as wall_checks.face_from_points does. Two scans either side of a 12 cm
     wall along y, faces at x = 0 (west) and 0.12 (east). The east scan also sees, through a doorway, a tall cabinet
     and a little floor in the west room: counted at every height the cabinet would win. Signs stay right, the two faces
     stay two joined walls, a scan whose floor cannot tell and whose centre is near the wall is unsure (sign 0) and

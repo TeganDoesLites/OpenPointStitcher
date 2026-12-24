@@ -160,12 +160,12 @@ td{padding:4px 10px;border-bottom:1px solid var(--row)}
      font-weight:600;pointer-events:none}
 #measureForm{pointer-events:auto;font-size:11px;font-family:var(--sans);padding:4px 10px;border-radius:4px;
      background:var(--panel);border:1px solid #4dd0e1;color:var(--ink);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-#reviewNudge{pointer-events:auto;font-size:11px;font-family:var(--sans);padding:4px 10px;border-radius:4px;
+#reviewNudge,#layerPreview{pointer-events:auto;font-size:11px;font-family:var(--sans);padding:4px 10px;border-radius:4px;
      background:var(--panel);border:1px solid var(--line);color:var(--ink);display:flex;gap:8px;align-items:center}
 #connectNudge{pointer-events:auto;font-size:11px;font-family:var(--sans);padding:4px 10px;border-radius:4px;
      background:var(--panel);border:1px solid var(--warn);color:var(--ink);display:flex;gap:8px;align-items:center;
      flex-wrap:wrap;justify-content:center}
-#connectNudge button,#reviewNudge button{padding:2px 8px;font-size:11px;border-radius:4px;border:1px solid var(--accent);background:none;
+#connectNudge button,#reviewNudge button,#layerPreview button{padding:2px 8px;font-size:11px;border-radius:4px;border:1px solid var(--accent);background:none;
      color:var(--accent);cursor:pointer}
 /* The review toolbar, in the same flow as the notices. */
 #reviewBar{pointer-events:auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;
@@ -300,6 +300,19 @@ textarea{display:none}
     <div class="startOverlayBtns">
       <button class="act" id="tiltApply">Apply suggestion</button>
       <button class="act ghost" id="tiltCancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Lining layers (floors) up: how each layer would turn and shift as one piece, before anything moves. -->
+<div id="layerModal" class="startOverlay" style="display:none">
+  <div class="startOverlayBox" style="width:700px">
+    <h2>Line up floors</h2>
+    <div id="layerModalBody" class="note" style="margin-bottom:14px"></div>
+    <div class="startOverlayBtns">
+      <button class="act" id="layerApply">Apply</button>
+      <button class="act ghost" id="layerPreviewBtn" title="Shows the move on the views, with a bar to apply it or put it back">Preview</button>
+      <button class="act ghost" id="layerCancel">Cancel</button>
     </div>
   </div>
 </div>
@@ -439,6 +452,9 @@ textarea{display:none}
           <button type="button" id="reviewNudgeGo">Review the next one</button></div>
         <div id="jobNotice" style="display:none"></div>
         <div id="connectNudge" style="display:none"></div>
+        <div id="layerPreview" style="display:none"><span>Previewing the floor move.</span>
+          <button type="button" id="layerPreviewApply">Apply</button>
+          <button type="button" id="layerPreviewBack">Put back</button></div>
         <div id="staleWarn" style="display:none"></div>
         <div id="stateLine" title="What the current placement file actually is - read from the saved data, not remembered"></div>
         <!-- What the last run was seeded from; persists across reloads. -->
@@ -983,7 +999,7 @@ function glDrawPoints(mayReuse){
     pose[i*4]=cmp?s.humanX:s.x; pose[i*4+1]=cmp?s.humanY:s.y; pose[i*4+2]=cmp?s.humanYaw:s.yaw; pose[i*4+3]=s.dz;
     tiltPR[i*2]=s.pitch; tiltPR[i*2+1]=s.roll;
     vis[i]=s.vis?1:0;
-    col[i*3]=s.col[0]/255; col[i*3+1]=s.col[1]/255; col[i*3+2]=s.col[2]/255;
+    const c=scanColour(s); col[i*3]=c[0]/255; col[i*3+1]=c[1]/255; col[i*3+2]=c[2]/255;
   }
   const u={
     canvas:[cvgl.width,cvgl.height], cam:[cam.x,cam.y,cam.s,cam.z], azi:azi*D2R, ele:ele*D2R, sel,
@@ -1130,7 +1146,7 @@ function initScan(raw,i){
     name: raw.name, points: raw.points||0, ready: !!raw.ready, buildError: raw.error||null,
     // A display name only; never touches the file on disk. Empty means show the file name.
     alias: '',
-    i, x:0, y:0, yaw:0, vis:true, lock:false, deleted:false,
+    i, x:0, y:0, yaw:0, vis:true, lock:false, deleted:false, layer:'',
     // Hand tilt correction (Alt+arrow); alignment never writes these.
     pitch:0, roll:0,
     humanX:0, humanY:0, humanYaw:0, humanDz:0, humanPitch:0, humanRoll:0,
@@ -1446,6 +1462,8 @@ function applyAlgoPose(s,patch){ Object.assign(s,patch); }
 // anchors holds finished region groups (2+ scans); pendingAnchor is the one being built. Navigate is the default
 // tool.
 let sel=0, view='plan', tool='navigate', anchors=[], pendingAnchor=null, anchorIdCounter=1;
+// Layers (floors): {name, col:[r,g,b], open}. A scan's s.layer names one; '' is the default layer, DEFAULT_LAYER.
+let scanLayers=[];
 
 // A session for the link and exclude tools: clicking scans in the sidebar solos them; each box drawn advances the
 // active scan; Enter or switching tools commits everything staged; Esc discards it and restores the previous
@@ -1599,13 +1617,14 @@ function snapshotState(){
       // vis is in the snapshot so batch hide and remove-from-view undo cleanly. In review the others are only hidden
       // for the review, so the snapshot keeps their real visibility.
       vis:review?review.savedVis[s.i]:s.vis, deleted:!!s.deleted, reviewed:!!s.reviewed,
-      floor_h_m:s.floor_h_m??null, ceiling_h_m:s.ceiling_h_m??null, wall_edits:s.wall_edits||[]})),
+      floor_h_m:s.floor_h_m??null, ceiling_h_m:s.ceiling_h_m??null, wall_edits:s.wall_edits||[], layer:s.layer})),
     anchors: anchors,
     exclusions: exclusions,
     stairs: stairs,
     landmarks: landmarks,
     labels: labels,
     measurements: measurements,
+    scanLayers,
   });
 }
 function restoreState(snap){
@@ -1616,6 +1635,7 @@ function restoreState(snap){
     Object.assign(s,rec);
   }
   anchors=data.anchors;
+  scanLayers=data.scanLayers||[];
   exclusions=data.exclusions||[]; // ||[]: a snapshot taken before this feature existed
   stairs=data.stairs||[];
   landmarks=data.landmarks||[];
@@ -1671,6 +1691,7 @@ function pushUndo(){
 function undo(){
   // restoreState() writes straight into the pose fields, bypassing setPose()'s guard, so check here too.
   if(viewAsImported)return;
+  if(layerPreviewBack()){ pendingLayers=null; setStatus('put back the floor move being previewed.'); return; }
   if(measureEdit){ closeMeasureForm(); return; }   // an open measurement edit is put back first, nothing else
   if(handMove) handMoveFlush();        // the gesture being undone is logged first, then the undo
   const handPrev=handPosesNow();
@@ -2328,7 +2349,7 @@ function draw(fromFrame){
   for(const idx of drawOrder){
     const s=S[idx];
     if(!s.vis)continue;
-    const isSel=s.i===sel, inSel=selection.has(s.i), base=s.col;
+    const isSel=s.i===sel, inSel=selection.has(s.i), base=scanColour(s);
     const globalOp=+$('opacity').value/100;
     const line=`rgba(${base[0]},${base[1]},${base[2]},${globalOp*(isSel?1:.6)})`;
 
@@ -3075,7 +3096,7 @@ function drawLandmarks(){
 // export_3d._join_walls.
 let measurements=[], measurePending=null, measureHover=null;
 const VW_TILT_DEG=3, VW_OFFSET_M=0.07, VW_GAP_M=0.30, MEASURE_PARALLEL_DEG=5, MEASURE_HIT_PX=8;
-// Which face of each of a scan's walls the scan saw, as wall_checks._face_from_points does: +1 if its own FLOOR
+// Which face of each of a scan's walls the scan saw, as wall_checks.face_from_points does: +1 if its own FLOOR
 // points (within FACE_FLOOR_M of its floor) sit on the left of x1,y1 -> x2,y2 (normal [-dy, dx]), -1 if on the
 // right, 0 when they do not say (fewer than FACE_MIN_POINTS, or not FACE_RATIO times the other side). Floor only:
 // through a doorway or over a half wall a scan sees things behind a wall, but not the floor right behind it.
@@ -3124,11 +3145,12 @@ function wallFace(s){
   return s._face;
 }
 let _vwCache=null;
-// frozen: an earlier wallGrouping(). The walls keep that membership and only their positions follow the poses now;
-// nothing is cached, so a settle can move scans without the copies being regrouped under it.
+// Copies are joined only within one layer (floor). frozen: an earlier wallGrouping(). The walls keep that membership
+// and only their positions follow the poses now; nothing is cached, so a settle can move scans without the copies
+// being regrouped under it.
 function venueWalls(frozen){
   const cmp=compareOriginal();
-  const sig=JSON.stringify([cmp,S.map(s=>s.ready&&!s.deleted?[s.x,s.y,s.yaw,s.humanX,s.humanY,s.humanYaw,s.walls&&s.walls.length,s.wall_edits]:0)]);
+  const sig=JSON.stringify([cmp,S.map(s=>s.ready&&!s.deleted?[s.x,s.y,s.yaw,s.humanX,s.humanY,s.humanYaw,s.walls&&s.walls.length,s.wall_edits,s.layer]:0)]);
   if(!frozen&&_vwCache&&_vwCache.sig===sig) return _vwCache;
   const items=[];
   for(const s of S){
@@ -3148,7 +3170,7 @@ function venueWalls(frozen){
     if(it.sure) continue;
     const t0=Math.min(tOn(it,it.a),tOn(it,it.b)), t1=Math.max(tOn(it,it.a),tOn(it,it.b));
     it.alone=items.some(o=>{
-      if(!o.sure||o.s===it.s&&o.k===it.k||it.n[0]*o.n[0]+it.n[1]*o.n[1]>-Math.cos(VW_TILT_DEG*D2R)) return false;
+      if(!o.sure||o.s.layer!==it.s.layer||o.s===it.s&&o.k===it.k||it.n[0]*o.n[0]+it.n[1]*o.n[1]>-Math.cos(VW_TILT_DEG*D2R)) return false;
       const gap=Math.abs(it.n[0]*(o.a[0]+o.b[0])/2+it.n[1]*(o.a[1]+o.b[1])/2-it.off);
       const u0=Math.min(tOn(it,o.a),tOn(it,o.b)), u1=Math.max(tOn(it,o.a),tOn(it,o.b));
       return gap<=VW_THICK_M+VW_OFFSET_M&&Math.min(t1,u1)-Math.max(t0,u0)>0;
@@ -3170,7 +3192,7 @@ function venueWalls(frozen){
     const offs=group.map(along).sort((x,y)=>x-y), mid=offs.length>>1;
     const off=offs.length%2?offs[mid]:(offs[mid-1]+offs[mid])/2;
     const base=[n[0]*off,n[1]*off], bt=tOf(base), end=t=>[base[0]+al[0]*(t-bt),base[1]+al[1]*(t-bt)];
-    const vw={i:walls.length,n,off,a:end(lo),b:end(hi),members:group.map(g=>({scan:g.s.name,k:g.k,a:g.a,b:g.b,faceSure:g.sure})),
+    const vw={i:walls.length,n,off,a:end(lo),b:end(hi),layer:seed.s.layer,members:group.map(g=>({scan:g.s.name,k:g.k,a:g.a,b:g.b,faceSure:g.sure})),
       scans:new Set(group.map(g=>g.s.name)),spread:Math.max(...offs)-Math.min(...offs)};
     walls.push(vw);
     for(const g of group) byMember.set(g.s.name+'#'+g.k,vw);
@@ -3195,7 +3217,7 @@ function venueWalls(frozen){
       const so=group.map(g=>seed.n[0]*(g.a[0]+g.b[0])/2+seed.n[1]*(g.a[1]+g.b[1])/2).sort((x,y)=>x-y);
       const med=so.length%2?so[so.length>>1]:(so[so.length/2-1]+so[so.length/2])/2;
       items.forEach((it,j)=>{
-        if(used[j]||it.alone||it.kind!==seed.kind||seed.n[0]*it.n[0]+seed.n[1]*it.n[1]<cosTilt) return;
+        if(used[j]||it.alone||it.kind!==seed.kind||it.s.layer!==seed.s.layer||seed.n[0]*it.n[0]+seed.n[1]*it.n[1]<cosTilt) return;
         if(Math.abs(seed.n[0]*(it.a[0]+it.b[0])/2+seed.n[1]*(it.a[1]+it.b[1])/2-med)>VW_OFFSET_M) return;
         const t0=Math.min(tOf(it.a),tOf(it.b)), t1=Math.max(tOf(it.a),tOf(it.b));
         if(Math.max(0,t0-hi,lo-t1)>VW_GAP_M) return;
@@ -3248,7 +3270,7 @@ function measureReading(m){
   const spread=Math.max(A.vw.spread,B.vw.spread), d=Math.abs(c.d);
   return {layout_m:d, diff_m:d-m.site_m, angle:c.angle, parallel:c.angle<=MEASURE_PARALLEL_DEG,
     joined_m:Math.abs(B.vw.n[0]*A.p[0]+B.vw.n[1]*A.p[1]-B.vw.off), spread_m:spread, copiesDisagree:spread>SETTLE_DROP_M,
-    facesAway, sameWall:A.vw===B.vw, oneScan:[...A.vw.scans].some(n=>B.vw.scans.has(n)),
+    facesAway, sameWall:A.vw===B.vw, crossLayer:A.vw.layer!==B.vw.layer, oneScan:[...A.vw.scans].some(n=>B.vw.scans.has(n)),
     from:c.pA, to:[c.pA[0]-c.nb[0]*c.d,c.pA[1]-c.nb[1]*c.d], scansA:[...A.vw.scans], scansB:[...B.vw.scans]};
 }
 // Settle to measurements: move scans in plan (turn and x, y) so the site measurements read as taped, while copies
@@ -3416,15 +3438,20 @@ function segPx(mx,my,a,b){
 // A measurement checks how the scans were put together, so the second end may pin only to a copy from a scan other
 // than the first end's. Copies whose face is sure come first; of those, the one nearest the mouse. Tab steps through
 // the copies (measurePin) in a fixed order: sure ones, then by scan. member is null when no copy is allowed.
+// Walls of hidden scans are skipped. For the second end, a wall in the first end's layer wins over one in another
+// layer that is within MEASURE_HIT_PX nearer, so crossing floors takes a deliberate click.
 let measurePin=null, measureMouse=null;
+const measureWallShown=vw=>vw.members.some(m=>{ const s=S.find(x=>x.name===m.scan); return s&&s.vis; });
 function measureHit(mx,my){
-  let best=null, bd=MEASURE_HIT_PX;
+  const first=measureEdit?measureEditOther().scan:measurePending&&!measurePending.b?measurePending.a.scan:null;
+  const fs=first&&S.find(x=>x.name===first), away=vw=>fs&&vw.layer!==fs.layer?MEASURE_HIT_PX:0;
+  let best=null, bd=Infinity;
   for(const vw of venueWalls().walls){
-    const d=segPx(mx,my,w2s(vw.a),w2s(vw.b));
-    if(d<bd){ bd=d; best=vw; }
+    if(!measureWallShown(vw)) continue;
+    const px=segPx(mx,my,w2s(vw.a),w2s(vw.b));
+    if(px<MEASURE_HIT_PX&&px+away(vw)<bd){ bd=px+away(vw); best=vw; }
   }
   if(!best) return null;
-  const first=measureEdit?measureEditOther().scan:measurePending&&!measurePending.b?measurePending.a.scan:null;
   const choices=best.members.filter(m=>m.scan!==first)
     .sort((p,q)=>(q.faceSure?1:0)-(p.faceSure?1:0)||shownScan(p.scan).localeCompare(shownScan(q.scan))||p.k-q.k);
   let member=null, md=Infinity;
@@ -3687,6 +3714,7 @@ function drawMeasurements(){
   cx.save();
   if(tool==='measure'){
     for(const vw of venueWalls().walls){
+      if(!measureWallShown(vw)) continue;
       const a=w2s(vw.a), b=w2s(vw.b), on=measureHover&&measureHover.vw===vw;
       cx.strokeStyle=on?'#4dd0e1':'rgba(77,208,225,.55)'; cx.lineWidth=on?4:2;
       cx.beginPath(); cx.moveTo(a[0],a[1]); cx.lineTo(b[0],b[1]); cx.stroke();
@@ -5160,6 +5188,55 @@ function isolateSelection(){
   glRebuildPoints();
   renderAll();
 }
+// Layers (floors): named sets of scans meant to line up. Runs only match scans within one layer, unless a link
+// joins two. The eye and lock on a layer set every scan in it at once, so they undo and save like the scan's own.
+const DEFAULT_LAYER='Main';
+const LAYER_PAL=[[90,170,255],[255,170,60],[120,220,120],[230,110,200],[240,220,90],[150,130,255]];
+const layerMembers=name=>S.filter(s=>!s.deleted&&s.layer===name);   // '' is the default layer
+function scanColour(s){
+  const l=$('cbLayerCol')&&$('cbLayerCol').checked&&scanLayers.find(x=>x.name===s.layer);
+  return l?l.col:s.col;
+}
+function newLayer(scans=[]){
+  let k=scanLayers.length+1; while(scanLayers.some(l=>l.name==='Layer '+k)) k++;
+  pushUndo();
+  scanLayers.push({name:'Layer '+k, col:LAYER_PAL[scanLayers.length%LAYER_PAL.length], open:true});
+  scans.forEach(s=>{ s.layer='Layer '+k; });
+  renderAll();
+}
+function moveToLayer(scans,name){ pushUndo(); scans.forEach(s=>{ s.layer=name; }); renderAll(); }
+function renameLayer(old,name){
+  name=(name||'').trim();
+  if(!name||name===old) return;
+  if(name===DEFAULT_LAYER||scanLayers.some(l=>l.name===name)){ setStatus(`there is already a layer called "${name}".`); return; }
+  pushUndo();
+  scanLayers.find(l=>l.name===old).name=name;
+  S.forEach(s=>{ if(s.layer===old) s.layer=name; });
+  if(window.exportLayerChoice===old) window.exportLayerChoice=name;
+  renderAll();
+}
+function deleteLayer(name){   // its scans move to the layer above it in the list (the first layer's to the default)
+  const k=scanLayers.findIndex(l=>l.name===name), above=k>0?scanLayers[k-1].name:'';
+  pushUndo();
+  scanLayers=scanLayers.filter(l=>l.name!==name);
+  S.forEach(s=>{ if(s.layer===name) s.layer=above; });
+  renderAll();
+}
+function setLayerColour(name,col){ pushUndo(); scanLayers.find(l=>l.name===name).col=col; renderAll(); }
+// Hides (or locks) every scan in the layer when any is shown (unlocked), else shows (unlocks) them all.
+function toggleLayer(name,key){
+  const scans=layerMembers(name); if(!scans.length) return;
+  pushUndo();
+  const on=key==='vis'?!scans.some(s=>s.vis):!scans.every(s=>s.lock);
+  scans.forEach(s=>{ s[key]=on; });
+  if(key==='vis') glRebuildPoints();
+  renderAll();
+}
+function selectLayer(name){
+  const scans=layerMembers(name); if(!scans.length) return;
+  selection=new Set(scans.map(s=>s.i)); sel=scans[0].i; selAnchor=sel;
+  renderAll();
+}
 // Rename by dispatching a real dblclick on the row's [data-rename] span, so the same code runs.
 function startRenameFromMenu(i){
   const el=document.querySelector(`[data-rename="${i}"]`);
@@ -5205,6 +5282,11 @@ function openScanContextMenu(i,clientX,clientY){
   actions.push({label:'Exclude regions…', run:()=>{
     const t=document.querySelector('[data-tool="exclude"]'); if(t)t.click();
   }});
+  actions.push(null);
+  const chosen=selectedScansList();
+  for(const name of ['',...scanLayers.map(l=>l.name)])
+    if(!chosen.every(s=>s.layer===name)) actions.push({label:`Move to layer: ${name||DEFAULT_LAYER}`, run:()=>moveToLayer(chosen,name)});
+  actions.push({label:'Move to a new layer', run:()=>newLayer(chosen)});
   actions.push(null);
   // Disabled while the as-imported view is showing: these all end in setPose(), which refuses then.
   actions.push({label:'Reset rotation (0°)', run:resetRotationSelected, disabled:viewAsImported});
@@ -5297,7 +5379,7 @@ addEventListener('keydown',e=>{
   if(ctrl && e.key.toLowerCase()==='a'){ e.preventDefault(); $('mSelectAll').click(); return; }
   if((ctrl && e.key.toLowerCase()==='d') || e.key==='Escape'){ e.preventDefault(); $('mDeselect').click(); return; }
 });
-['cbCol','cbDepthCue','cbWall','cbWallAll','cbFloorsCeil','cbFloorsCeilAll','cbLandmarks','cbLink','cbGrid','cbAdd',
+['cbCol','cbLayerCol','cbDepthCue','cbWall','cbWallAll','cbFloorsCeil','cbFloorsCeilAll','cbLandmarks','cbLink','cbGrid','cbAdd',
  'cbOrigin','cbBoxes'].forEach(id=>$(id).onchange=draw);
 // Turning compare on while the as-imported view is showing turns that view off first: both use the same pose
 // fields.
@@ -5567,7 +5649,10 @@ function buildPlacementPayload(){
       ...((s.reprocessed_with||[]).length?{reprocessed_with:s.reprocessed_with}:{}),
       // False-colour display only; never read by merge or export.
       display_color:s.col,
+      // The layer (floor) it belongs to; left out for the default layer, so older files stay as they were.
+      ...(s.layer?{layer:s.layer}:{}),
       locked:s.lock}); }),
+    ...(scanLayers.length?{layers:scanLayers.map(l=>({name:l.name, color:l.col}))}:{}),
     // Links are region groups (2+ scans, arrays of raw-frame points). id and label round-trip unchanged.
     anchors:anchors.map(a=>({id:a.id, label:a.label||"",
       members:a.members.map(m=>({scan:m.scan, points:m.points,
@@ -5610,6 +5695,8 @@ function applyPlacementResponse(data,{isLoad}={isLoad:false}){
   projectHasRun=!!(data.last_run||data.align_stamp||(data.last_align_pairs||[]).length);
   if(data.last_run) handLastRun=`${data.last_run.kind} at ${data.last_run.at}`;   // names the run a hand move corrects
   asImported=data.as_imported||{}; // name -> as-imported pose, written once by the server, only read here
+  if(isLoad) scanLayers=(data.layers||[]).filter(l=>l&&l.name&&l.name!==DEFAULT_LAYER)
+    .map((l,k)=>({name:l.name, col:Array.isArray(l.color)&&l.color.length===3?l.color:LAYER_PAL[k%LAYER_PAL.length], open:true}));
   if(isLoad && data.reference_scan){             // the saved reference goes back to the top of the list
     const ref=S.findIndex(x=>x.name===data.reference_scan);
     if(ref>=0){ drawOrder=drawOrder.filter(i=>i!==ref); drawOrder.unshift(ref); referenceChosen=true; }
@@ -5648,6 +5735,7 @@ function applyPlacementResponse(data,{isLoad}={isLoad:false}){
     // Older files without tilt load at zero.
     s.pitch=(sc.pitch_deg||0)*Math.PI/180; s.roll=(sc.roll_deg||0)*Math.PI/180;
     s.lock=!!sc.locked;
+    s.layer=scanLayers.some(l=>l.name===sc.layer)?sc.layer:'';   // a layer the file lacks reads as the default
     s.alias=sc.alias||''; // round-trips through save, load and align jobs untouched
     s.reviewed=!!sc.reviewed;
     s.keep_scanner_level=!!sc.keep_scanner_level;
@@ -5723,9 +5811,9 @@ function comparablePlacementJSON(){
   return JSON.stringify({
     scans: p.scans.map(s=>({name:s.name, yaw_deg:s.yaw_deg, pitch_deg:s.pitch_deg, roll_deg:s.roll_deg,
       x_m:s.x_m, y_m:s.y_m, z_m:s.z_m, alias:s.alias, display_color:s.display_color, locked:s.locked,
-      reviewed:s.reviewed, floor_h_m:s.floor_h_m, ceiling_h_m:s.ceiling_h_m, wall_edits:s.wall_edits})),
+      reviewed:s.reviewed, floor_h_m:s.floor_h_m, ceiling_h_m:s.ceiling_h_m, wall_edits:s.wall_edits, layer:s.layer})),
     anchors: p.anchors, exclusions: p.exclusions, stairs: p.stairs, landmarks: p.landmarks, labels: p.labels,
-    measurements: p.measurements,
+    measurements: p.measurements, layers: p.layers,
   });
 }
 // Call after every successful `/api/placement` POST (Save, Clear-links, and
@@ -5769,6 +5857,7 @@ async function api(path,body,method){
   return j;
 }
 async function savePlacement(){
+  if(layerPreviewBack()) pendingLayers=null;   // a preview is never saved
   const j=await api('/api/placement',buildPlacementPayload());
   markPlacementSaved();
   return j;
@@ -5864,6 +5953,83 @@ $('tiltApply').onclick=()=>{
   setStatus(`applied the suggested tilt and height to ${n} scan(s). Ctrl+Z undoes it. Save placement to keep it.`);
   for(const line of describePoseChanges(before)) appendStatus(line);
 };
+
+// Lining layers (floors) up: the server works out how each layer turns and shifts as one piece onto the layers already
+// placed. Nothing moves until Apply, and Ctrl+Z undoes it; Preview shows the move until Apply or Put back.
+let pendingLayers=null, layerPreviewSnap=null;
+async function runLineUpFloors(){
+  if(viewAsImported){ setStatus('turn off "show as imported" first - it is a read-only view.'); return; }
+  if(jobRunning){ setStatus('a job is running; wait for it to finish before lining up floors.'); return; }
+  layerPreviewBack();
+  setStatus('comparing the walls of each layer with the layers already placed...');
+  let j;
+  try{ j=await api('/api/layer-stacking',buildPlacementPayload()); }
+  catch(err){ setStatus('LINE UP FLOORS FAILED: '+err.message); return; }
+  if(!j.ready){ setStatus(j.reason); return; }
+  showLayerModal(j);
+}
+function showLayerModal(j){
+  pendingLayers=j;
+  const m=v=>v==null?'-':v.toFixed(2)+' m';
+  const rows=j.layers.map(r=>{
+    const move=r.status==='moved'?`${Math.round(r.move_m*100)} cm, turn ${deg(r.turn_deg)}`+(r.lift_m?`, ${cm(r.lift_m)} up`:''):'no move';
+    const height=[r.ceiling_h!=null?`floor to ceiling ${m(r.ceiling_h)}`:'',
+      r.gap_below_m!=null?`floor to floor ${m(r.gap_below_m)} above ${escHtml(r.below)}`:'',
+      r.slab_m!=null?`${m(r.slab_m)} between the ceiling below and this floor`:''].filter(Boolean).join(', ');
+    const inset=r.inset_m!=null&&Math.abs(r.inset_m)>=0.005?` Walls here sit ${Math.abs(r.inset_m*100).toFixed(1)} cm ${r.inset_m<0?'further out':'further in'} than the matching walls below (a different wall thickness), measured, not assumed.`:'';
+    return `<tr data-layer-row="${escHtml(r.layer)}" data-layer-status="${r.status}"><td><b>${escHtml(r.layer)}</b></td><td>${move}</td><td>${r.wall_m?r.wall_m.toFixed(1)+' m':'-'}</td><td>${height||'-'}</td></tr>`+
+      `<tr><td></td><td colspan="3" class="mini">${escHtml(r.reason)}${inset}</td></tr>`;
+  }).join('');
+  $('layerModalBody').innerHTML=j.layers.length?
+    `<p>Each layer is turned and shifted as one piece, so its scans never move against each other, until its full-height walls sit over the walls of the layers already placed. Only walls that stand over each other count, so floors with different outlines still line up on the walls they share. A layer is left where it is when too little wall agrees, when the walls agree in only one direction, or when two positions fit about equally well.</p>`+
+    `<table style="width:100%;font-size:11px;margin:6px 0"><thead><tr><th align="left">layer</th><th align="left">move</th><th align="left">wall agreeing</th><th align="left">heights</th></tr></thead><tbody>${rows}</tbody></table>`+
+    `<p>Heights are never changed from the walls: each layer keeps your height unless a link drawn across two layers says otherwise.</p>`+
+    `<p>Nothing changes until you press Apply, and Ctrl+Z undoes it. Preview shows the move on the views first.</p>`
+    :`<p>${escHtml(j.summary)}</p>`;
+  $('layerApply').disabled=$('layerPreviewBtn').disabled=!(j.poses||[]).length;
+  $('layerModal').style.display='flex';
+  setStatus(`${j.summary} Review it and press Apply, Preview or Cancel.`);
+}
+function applyLayerPoses(j){
+  const byName={}; S.forEach(s=>byName[s.name]=s);
+  let n=0;
+  for(const p of j.poses){
+    const s=byName[p.name]; if(!s||s.lock)continue;
+    applyAlgoPose(s,{x:p.x_m,y:p.y_m,dz:p.z_m,yaw:p.yaw_deg*Math.PI/180}); n++;
+  }
+  invalidateHeatmap();
+  renderAll();
+  return n;
+}
+function applyLayerMove(j){
+  if(!j||jobRunning||viewAsImported)return;
+  pushUndo();
+  const before=snapshotPoses(), n=applyLayerPoses(j);
+  const layers=j.layers.filter(r=>r.status==='moved').map(r=>r.layer).join(', ');
+  setStatus(`lined up ${layers}: ${n} scan(s) moved together. Ctrl+Z undoes it. Save placement to keep it.`);
+  for(const line of describePoseChanges(before)) appendStatus(line);
+}
+// Puts the scans back where they were before Preview; a no-op when nothing is being previewed.
+function layerPreviewBack(){
+  if(layerPreviewSnap===null)return false;
+  restoreState(layerPreviewSnap);
+  layerPreviewSnap=null;
+  $('layerPreview').style.display='none';
+  return true;
+}
+function closeLayerModal(){ $('layerModal').style.display='none'; }
+$('layerCancel').onclick=()=>{ closeLayerModal(); pendingLayers=null; setStatus('lining up floors cancelled; nothing moved.'); };
+$('layerApply').onclick=()=>{ const j=pendingLayers; closeLayerModal(); pendingLayers=null; applyLayerMove(j); };
+$('layerPreviewBtn').onclick=()=>{
+  const j=pendingLayers; closeLayerModal();
+  if(!j||jobRunning||viewAsImported)return;
+  layerPreviewSnap=snapshotState();
+  applyLayerPoses(j);
+  $('layerPreview').style.display='flex';
+  setStatus('previewing the floor move: Apply keeps it, Put back returns every scan to where it was.');
+};
+$('layerPreviewApply').onclick=()=>{ const j=pendingLayers; layerPreviewBack(); pendingLayers=null; applyLayerMove(j); };
+$('layerPreviewBack').onclick=()=>{ layerPreviewBack(); pendingLayers=null; setStatus('put back; nothing moved.'); };
 
 // Saved versions: every save keeps a timestamped copy of what it overwrote (server.py's _backup_placement).
 function closeBackupsModal(){ $('backupsModal').style.display='none'; _resetTidy(); }
@@ -6242,11 +6408,12 @@ function runExport(){
   try{
     const job=await saveAndRunJob({kind:'export', threads:+$('threads').value, gpu:$('cbGpu').checked,
                                    remove_strays:!!$('strayRemoval').value, stray_std_ratio:+$('strayRemoval').value||2.0,
-                                   refine:$('cbExportRefine').checked},
+                                   refine:$('cbExportRefine').checked, layer:exportLayer()},
                                   'starting export (full resolution, this can take a while)...');
     if(!job) return;
 
-    appendStatus(`EXPORTED: ${job.result.points.toLocaleString()} points -> ${job.result.output_path}`);
+    appendStatus(`EXPORTED: ${job.result.points.toLocaleString()} points -> ${job.result.output_path}`+
+      (job.result.layer?` (only the layer ${job.result.layer}; ${job.result.other_layers.length} scan(s) in other layers left out)`:''));
     for(const r of job.result.refine_log||[])
       appendStatus(`  tightened with anchors: ${r.scan?displayName(S.find(x=>x.name===r.scan)||{name:r.scan}):r.anchor} `+
         (r.applied?`moved (fit ${r.icp_fitness}, points moved ${r.shift_mean_m} m on average)`:`kept where placed${r.reason?': '+r.reason:''}`));
@@ -6283,6 +6450,11 @@ function runWallReport(){
   }catch(err){ appendStatus('WALL CHECK FAILED: '+err.message); }
 })()); }
 
+// The layer the Export menu's choice names, or '' for every layer.
+function exportLayer(){
+  const v=window.exportLayerChoice||'';
+  return v===DEFAULT_LAYER||scanLayers.some(l=>l.name===v)?v:'';
+}
 // Plan-view DXF of the cut on screen: the Z clip's band is the height range and the X and Y clips crop it; with no
 // clip it is 1.0 to 1.6 m above the typical floor.
 function runExportPlan(){
@@ -6290,7 +6462,7 @@ function runExportPlan(){
   return lockResourcesFor((async()=>{
   setStatus('saving current placement before exporting the plan view...');
   try{
-    const params={kind:'export_plan', threads:+$('threads').value};
+    const params={kind:'export_plan', threads:+$('threads').value, layer:exportLayer()};
     if(clipAxisActive('z')){ params.z_lo=clip.z.lo/100; params.z_hi=clip.z.hi/100; }
     const crop={};
     for(const ax of ['x','y']) if(clipAxisActive(ax)){ crop[ax+'_lo']=clip[ax].lo/100; crop[ax+'_hi']=clip[ax].hi/100; }
@@ -6303,6 +6475,7 @@ function runExportPlan(){
     appendStatus(`PLAN VIEW EXPORTED: ${j.outlines} outlines from ${j.points_in_cut.toLocaleString()} points, cut ${j.z_lo} to ${j.z_hi} m, units metres`);
     appendStatus(`  drawing: ${j.dxf_path}`);
     if(j.png_path) appendStatus(`  picture to check it by: ${j.png_path}`);
+    if(j.wall_faces!=null) appendStatus(`  doors and windows: ${j.openings} drawn, ${j.openings_unsure} to check on site (OPENINGS_UNSURE, switched off); wall faces seen from one side only: ${j.one_sided_faces} of ${j.wall_faces}`);
     if((j.plan_underlays||[]).length) appendStatus(`  colour pictures to trace over (blurry on purpose, not for measuring): `+
       `${j.plan_underlays.length} from above and ${j.wall_underlays} wall face(s), ${j.underlay_seconds} s; each lands on the UNDERLAY frame in the drawing`);
   }catch(err){ appendStatus('PLAN EXPORT FAILED: '+err.message); }
@@ -6314,7 +6487,7 @@ function runExport3d(){
   return lockResourcesFor((async()=>{
   setStatus('saving current placement before exporting floors, ceilings and walls in 3D...');
   try{
-    const job=await saveAndRunJob({kind:'export_3d', threads:+$('threads').value});
+    const job=await saveAndRunJob({kind:'export_3d', threads:+$('threads').value, layer:exportLayer()});
     if(!job) return;
     const j=job.result;
     appendStatus(`3D EXPORTED: ${j.n_floor} floor(s), ${j.n_ceiling} ceiling piece(s) (${j.n_sloped} sloped), `+

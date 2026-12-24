@@ -292,7 +292,7 @@ THICK_MIN_M, THICK_MAX_M = 0.05, 0.30  # two opposite faces this far apart, over
 THICK_DEFAULT_M = (0.08, 0.14)  # used when the project has no measured wall
 
 
-def _face_from_points(s: dict, pts: np.ndarray, floor_z: float) -> int:
+def face_from_points(s: dict, pts: np.ndarray, floor_z: float) -> int:
     """+1 or -1: the side of the detection (along its own n) its scan's FLOOR points sit on; 0 when they do not say.
     Floor only: through a window a scan sees things behind a wall, but not the floor right behind it."""
     off = pts[:, :2] @ s["n"] - s["n"] @ s["a"]
@@ -317,7 +317,7 @@ def group_walls(
         s["side"] = 1 if s["n"] @ (np.array([p.tx, p.ty]) - s["a"]) >= 0 else -1
         s["face_by"] = "origin"
         if world is not None and s["scan"] in world:
-            f = _face_from_points(s, world[s["scan"]], p.tz)
+            f = face_from_points(s, world[s["scan"]], p.tz)
             if f:
                 s["side"], s["face_by"] = f, "points"
     left = sorted(segments, key=lambda s: -s["length"])
@@ -344,9 +344,11 @@ def wall_thicknesses(groups: list[list[dict]]) -> list[float]:
     return [gap for _, _, gap in _face_pairs(groups)]
 
 
-def _face_pairs(groups: list[list[dict]]) -> list[tuple[int, int, float]]:
+def _face_pairs(
+    groups: list[list[dict]], gap_m: tuple[float, float] = (THICK_MIN_M, THICK_MAX_M)
+) -> list[tuple[int, int, float]]:
     """(group i, group j, metres apart) for each two groups that are the two faces of one wall: parallel, overlapping,
-    facing away from each other and THICK_MIN_M to THICK_MAX_M apart, measured between their longest detections."""
+    facing away from each other and gap_m apart, measured between their longest detections."""
     seeds = [max(g, key=lambda s: s["length"]) for g in groups]
     out = []
     for i, a in enumerate(seeds):
@@ -361,8 +363,37 @@ def _face_pairs(groups: list[list[dict]]) -> list[tuple[int, int, float]]:
             gap = float((ma - mb) @ fa)  # positive when b sits behind a's face
             t = sorted([(b["a"] - ma) @ a["u"], (b["b"] - ma) @ a["u"]])
             half = a["length"] / 2
-            if THICK_MIN_M <= gap <= THICK_MAX_M and min(t[1], half) - max(t[0], -half) > 0.3:
+            if gap_m[0] <= gap <= gap_m[1] and min(t[1], half) - max(t[0], -half) > 0.3:
                 out.append((i, j, gap))
+    return out
+
+
+OTHER_SIDE_M = (-0.10, 0.60)  # an opposite face this far behind (a little in front: placement error) is the other side
+
+
+def wall_faces(
+    payloads: dict[str, dict], placements: dict[str, Placement], world: dict[str, np.ndarray] | None = None
+) -> list[dict]:
+    """Each wall face the scans found, as a plan line in the world frame: {"a", "b", "toward" (unit normal pointing
+    to the side it was seen from), "scans", "both_sides" (the wall's other face was seen too, up to OTHER_SIDE_M
+    behind), "face_by" ("points" when any scan's floor points said which side, else "origin")}. world as group_walls."""
+    groups = group_walls(_segments(payloads, placements), placements, world)
+    paired = {k for i, j, _ in _face_pairs(groups, OTHER_SIDE_M) for k in (i, j)}
+    out = []
+    for k, group in enumerate(groups):
+        origin, u, n, (s0, s1) = _consensus(group)
+        s0, s1 = s0 - END_MARGIN_M, s1 + END_MARGIN_M  # the whole detected run, not the measuring span
+        seed = max(group, key=lambda s: s["length"])
+        out.append(
+            {
+                "a": origin + u * s0,
+                "b": origin + u * s1,
+                "toward": n if (seed["n"] * seed["side"]) @ n >= 0 else -n,
+                "scans": sorted({s["scan"] for s in group}),
+                "both_sides": k in paired,
+                "face_by": "points" if any(s["face_by"] == "points" for s in group) else "origin",
+            }
+        )
     return out
 
 
@@ -405,7 +436,7 @@ def wall_model(reports: list[WallReport]) -> dict:
 
 def surface_faces(surfaces: list, points: np.ndarray) -> None:
     """Set each upright find_surfaces.Surface's face (+1 or -1 along its normal, 0 when unclear) from the scan's own
-    floor points, as _face_from_points reads it. points are the scan's in the frame the surfaces were found in, which
+    floor points, as face_from_points reads it. points are the scan's in the frame the surfaces were found in, which
     is level; the floor is taken as the lowest 1 percent of them."""
     floor_z = float(np.percentile(points[:, 2], 1))
     floor = points[np.abs(points[:, 2] - floor_z) < FACE_FLOOR_M]
@@ -419,7 +450,7 @@ def surface_faces(surfaces: list, points: np.ndarray) -> None:
         half = (s.extent_u if axis is s.u_axis else s.extent_v) / 2
         mid = np.asarray(s.centroid[:2], float)
         seg = {"a": mid - u * half, "b": mid + u * half, "u": u, "n": n}
-        s.face = _face_from_points(seg, floor, floor_z)
+        s.face = face_from_points(seg, floor, floor_z)
 
 
 @dataclass

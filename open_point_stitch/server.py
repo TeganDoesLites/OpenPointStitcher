@@ -60,6 +60,7 @@ from open_point_stitch.lib.poses import (
     ScanPose,
     carry_pose,
     common_motion,
+    levelled_points,
     pose_shift_m,
     rotation_angle_deg,
     tilt_of,
@@ -76,16 +77,19 @@ from open_point_stitch.export_plan import (
     UnderlaySettings,
     default_band,
     footprints_from_payloads,
+    merge_openings,
     plan_cut,
     underlays,
     write_plan,
     write_underlays,
 )
 from open_point_stitch.wall_checks import measure_walls, summarise as summarise_walls
-from open_point_stitch.exclusions import filter_scans, for_export, payload_without_excluded
+from open_point_stitch.exclusions import filter_scan, filter_scans, for_export, payload_without_excluded
 from open_point_stitch.align_points import seed_key
 from open_point_stitch.pair_filter import candidate_pairs
 from open_point_stitch import pair_filter
+from open_point_stitch import layers
+from open_point_stitch import align_layers
 from open_point_stitch import find_corners, find_openings, find_landmarks
 from open_point_stitch.pipeline import run_pairwise, screen_candidate_pairs
 from open_point_stitch.align_graph import build_and_optimize
@@ -432,6 +436,46 @@ def _compute_tilt_suggestion(app: App, body: dict) -> dict:
             "per_scan": {n: [round(near_before[n], 4), round(near_after[n], 4)] for n in near_before},
         },
     }
+
+
+LAYER_PLAN_KEYS = ("scans", "layers", "anchors", "landmarks", "measurements", "reference_scan")
+
+
+def _compute_layer_stacking(app: App, body: dict) -> dict:
+    """How lining the layers (floors) up would turn and shift each one, from the placement the page holds now (body)
+    or else the saved one, with the poses it would give the moved scans. Writes a report; moves nothing (the page
+    applies the poses, undoably)."""
+    saved = _read_placement(app.out_dir) or {}
+    data = {**saved, **{k: body[k] for k in LAYER_PLAN_KEYS if k in body}} if body.get("scans") else saved
+    if "reference_scan" not in body and body.get("scans"):
+        data.pop("reference_scan", None)
+    names = [s["name"] for s in data.get("scans", []) if not s.get("deleted")]
+    with app._lock:
+        payloads = {n: app.payloads[n] for n in names if n in app.payloads}
+        waiting = [n for n in names if n not in payloads and n not in app.build_errors]
+    if waiting:
+        return {"ready": False, "reason": f"{len(waiting)} scan preview(s) are still building; try again in a moment"}
+    pieces = {}
+    for n, p in payloads.items():  # heights only from pieces already found: this never waits on a full scan read
+        if n in app._paths:
+            pieces[n] = find_floors_ceilings.cached_pieces(
+                app._paths[n],
+                app._cache_dir,
+                p["level_rotation"],
+                p["floor_z"],
+                find_floors_ceilings.scan_exclusions(data, n),
+                compute=False,
+            )
+    result = align_layers.stack_layers(
+        data, payloads, _anchors_from_placement(data), {n: v for n, v in pieces.items() if v}
+    )
+    after = copy.deepcopy(data)
+    moved = set(align_layers.apply_layer_moves(after, result))
+    result["poses"] = [
+        {k: s[k] for k in ("name", "x_m", "y_m", "z_m", "yaw_deg")} for s in after["scans"] if s["name"] in moved
+    ]
+    result["path"] = _write_timestamped_report(app.out_dir, "line_up_layers", result)
+    return {"ready": True, **result}
 
 
 # One module-level lock serialises every placement writer, so _write_placement stays a plain function.
@@ -1520,7 +1564,11 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
             app.jobs.finish_cancelled(job_id, result)
             return
         with _cap():
-            all_pairs = candidate_pairs(prepared, cfg)
+            # Scans in different layers are only tried together when a drawn link joins them.
+            drawn = _anchors_from_placement(data)
+            all_pairs, cross_layer = layers.same_layer_pairs(
+                candidate_pairs(prepared, cfg), scan_names, layers.scan_layers(data), layers.linked_scan_pairs(drawn)
+            )
             # "Run from my alignment": bounded local refinement only.
             seed_from_placement = bool(params.get("seed_from_placement", False))
             # With use_anchors, a second stage runs align_from_anchors on this result (see below).
@@ -1968,6 +2016,7 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
                 marks=floor_marks,
                 pieces=settle_pieces,
                 along_normal=bool(params.get("settle_along_normal", True)),
+                layer_of=layers.scan_layers(data),
             )
             for name, d in settle_dz.items():
                 pose_updates[name]["z_m"] = round(settle_poses[name].z_m + d, 5)
@@ -2096,7 +2145,8 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
         )
 
         result = {
-            "pairs": [r.as_row() for r in results],
+            "pairs": layers.mark_cross_layer([r.as_row() for r in results], layers.scan_layers(data)),
+            "layers": layers.layer_report(data, drawn, len(cross_layer)),
             "poses": pose_rows,
             "measurement_hold": measurement_hold,  # None when off or the project has no usable measurement
             "n_odometry_edges": global_result.n_odometry_edges,
@@ -2201,6 +2251,42 @@ def _flats_for_drawing(app: App, loaded, payloads: dict, job_id: str) -> list:
         return []
 
 
+def _faces_and_openings_for_drawing(app: App, loaded, payloads: dict, scans: list, job_id: str) -> tuple[list, list]:
+    """(wall faces, openings) for the plan: each face the scans saw, whether its other side was seen too, and the
+    doors and windows found in each scan's walls at full resolution, merged across scans. ([], []) when they
+    cannot be found: a plan is never held up by this."""
+    try:
+        with open(_placement_path(app.out_dir)) as fh:
+            data = json.load(fh)
+        payloads = wall_checks.with_wall_edits(dict(payloads), wall_checks.edits_by_scan(data))
+        todo = [s for s in scans if s.name in loaded.placements and s.name in payloads]
+        floors, runs, found = {}, {}, []
+        for i, scan in enumerate(todo):
+            app.jobs.set_progress(job_id, "finding doors and windows", f"{i + 1}/{len(todo)}: {scan.name}")
+            pay, pose = payloads[scan.name], loaded.placements[scan.name].pose
+            s = filter_scan(scan, find_floors_ceilings.scan_exclusions(data, scan.name))
+            pts = levelled_points(s.points, pay["level_rotation"], pay["floor_z"])
+            floors[scan.name] = pose.place(pts[np.abs(pts[:, 2]) < 0.3])  # all group_walls reads a face from
+            runs[scan.name] = {"walls": find_walls.wall_runs(pts, pay.get("walls", []))}  # where the wall really is
+            front = functools.partial(wall_checks.face_from_points, pts=pts, floor_z=0.0)
+            for o in find_openings.row_openings(pts, pay.get("walls", []), front):
+                ends = pose.place(np.array([[*o["mid"], 0.0], [*(o["mid"] + o["u"]), 0.0]]))[:, :2]
+                found.append(
+                    {
+                        **o,
+                        "scan": scan.name,
+                        "mid": ends[0],
+                        "u": (ends[1] - ends[0]) / np.linalg.norm(ends[1] - ends[0]),
+                    }
+                )
+            del pts, s
+        app.jobs.set_progress(job_id, "checking which walls were seen from both sides", "")
+        return wall_checks.wall_faces(runs, loaded.placements, floors), merge_openings(found)
+    except Exception:  # noqa: BLE001
+        log.exception("one-sided walls and openings left out of the plan")
+        return [], []
+
+
 def _tape_lines_for_drawing(out_dir: str) -> list:
     """The project's site measurements as drawable lines; empty when there are none or they cannot be read."""
     try:
@@ -2247,6 +2333,7 @@ def _run_export(app: App, job_id: str, params: dict) -> None:
                 progress_cb=progress_cb,
                 should_cancel=lambda: app.jobs.is_cancel_requested(job_id),
                 keep_excluded=_export_keeps_excluded(app.out_dir),
+                layer=params.get("layer") or None,
             )
     except concurrent.futures.CancelledError as exc:
         # Nothing has been written yet: place_merge writes output_path only after merging finishes, and
@@ -2275,6 +2362,8 @@ def _run_export(app: App, job_id: str, params: dict) -> None:
             "output_path": output_path,
             "points": outcome.merged.n_points,
             "skipped_no_placement": outcome.skipped_no_placement,
+            "layer": params.get("layer") or None,
+            "other_layers": outcome.other_layers,
             "refine_log": outcome.refine_log,
         },
     )
@@ -2287,6 +2376,7 @@ def _run_export_plan(app: App, job_id: str, params: dict) -> None:
     above the typical floor."""
     placement_path = _placement_path(app.out_dir)
     loaded = load_placements(placement_path)
+    loaded.placements = layers.only_layer(loaded.placements, _read_placement(app.out_dir), params.get("layer"))
     z_lo, z_hi = default_band(loaded.placements)
     if params.get("z_lo") is not None and params.get("z_hi") is not None:
         z_lo, z_hi = float(params["z_lo"]), float(params["z_hi"])
@@ -2326,6 +2416,7 @@ def _run_export_plan(app: App, job_id: str, params: dict) -> None:
     cut.tapes = _tape_lines_for_drawing(app.out_dir)
     app.jobs.set_progress(job_id, "finding floors and ceilings", "")
     cut.flats = _flats_for_drawing(app, loaded, payloads, job_id)
+    cut.faces, cut.openings = _faces_and_openings_for_drawing(app, loaded, payloads, scans, job_id)
     stem = os.path.basename(_export_path(app.out_dir, "plan_view", "dxf"))[: -len(".dxf")]
     pictures = _underlay_settings(app.out_dir)
     if pictures is not None:
@@ -2364,6 +2455,7 @@ def _run_export_3d(app: App, job_id: str, params: dict) -> None:
     loaded = load_placements(placement_path)
     with open(placement_path) as fh:
         data = json.load(fh)
+    loaded.placements = layers.only_layer(loaded.placements, data, params.get("layer"))
     app.wait_for_all()
     with app._lock:
         payloads = wall_checks.with_wall_edits(dict(app.payloads), wall_checks.edits_by_scan(data))
@@ -3448,6 +3540,11 @@ def make_handler(session: Session):
                     if app is None:
                         return
                     self._json(200, _compute_tilt_suggestion(app, self._body()))
+                elif path == "/api/layer-stacking":
+                    app = self._open_app()
+                    if app is None:
+                        return
+                    self._json(200, _compute_layer_stacking(app, self._body()))
                 elif path == "/api/hand-moves":
                     # Append-only log of finished hand moves.
                     app = self._open_app()

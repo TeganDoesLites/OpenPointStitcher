@@ -12,6 +12,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
+from .layers import scan_layers
 from .wall_checks import FACE_FLOOR_M, FACE_MIN_POINTS, FACE_NEAR_M, FACE_FAR_M, FACE_RATIO, apply_wall_edits, find_wall
 
 ACCURACY_TARGET_M = 0.00635  # a quarter inch
@@ -27,6 +28,7 @@ class Scan:
     walls: list[dict]  # the scan's walls with hand corrections applied, in its own plan frame
     faces: list[int | None]  # per wall: +1/-1 from the scan's floor points, None when they do not say
     locked: bool = False
+    layer: str = ""  # copies of a wall are joined only within one layer
 
     def place(self, p) -> tuple[float, float]:
         c, s = math.cos(self.yaw), math.sin(self.yaw)
@@ -70,6 +72,7 @@ def floor_faces(walls: list[dict], xy, h) -> list[int | None]:
 def layout_from_project(placement: dict, payloads: dict[str, dict]) -> Layout:
     """A project's saved placement plus each scan's preview payload (its walls, floor points and heights)."""
     scans = {}
+    layer_of = scan_layers(placement)
     for s in placement.get("scans", []):
         payload = payloads.get(s["name"])
         if payload is None or s.get("deleted"):
@@ -83,6 +86,7 @@ def layout_from_project(placement: dict, payloads: dict[str, dict]) -> Layout:
             walls=walls,
             faces=floor_faces(walls, payload.get("xy"), payload.get("h")),
             locked=bool(s.get("locked", False)),
+            layer=layer_of[s["name"]],
         )
     reference = placement.get("reference_scan")
     return Layout(scans, list(placement.get("measurements") or []), reference if reference in scans else None)
@@ -91,7 +95,7 @@ def layout_from_project(placement: dict, payloads: dict[str, dict]) -> Layout:
 FACE_CENTRE_M = 0.5  # a scan's centre this far from a wall says which face it saw, when its floor points do not
 
 
-def _face(scan: Scan, k: int) -> tuple[int, bool]:
+def face_side(scan: Scan, k: int) -> tuple[int, bool]:
     """(side, sure): the floor's answer when it gives one, else the side the scan's centre is on when that is far enough
     from the wall, else unsure."""
     if scan.faces[k]:
@@ -129,8 +133,8 @@ VW_TILT_DEG, VW_OFFSET_M, VW_GAP_M, VW_THICK_M = 3.0, 0.07, 0.30, 0.14  # the wa
 
 
 def venue_walls(layout: Layout, frozen: list[list[str]] | None = None) -> tuple[list[VenueWall], dict]:
-    """The walls of the venue: each scan's copies of a wall, facing the same way and close, joined into one. frozen is an
-    earlier grouping (lists of "scan#k"): those walls keep their members and only follow the poses."""
+    """The walls of the venue: each scan's copies of a wall, facing the same way and close, joined into one, within one
+    layer. frozen is an earlier grouping (lists of "scan#k"): those walls keep their members and only follow the poses."""
     items: list[_Copy] = []
     for s in layout.scans.values():
         for k, w in enumerate(s.walls):
@@ -138,7 +142,7 @@ def venue_walls(layout: Layout, frozen: list[list[str]] | None = None) -> tuple[
             length = math.hypot(b[0] - a[0], b[1] - a[1])
             if length < MIN_WALL_M:
                 continue
-            f, sure = _face(s, k)
+            f, sure = face_side(s, k)
             n = (-f * (b[1] - a[1]) / length, f * (b[0] - a[0]) / length)
             off = n[0] * (a[0] + b[0]) / 2 + n[1] * (a[1] + b[1]) / 2
             items.append(
@@ -155,7 +159,12 @@ def venue_walls(layout: Layout, frozen: list[list[str]] | None = None) -> tuple[
         t0, t1 = sorted([t_on(it, it.a), t_on(it, it.b)])
 
         def other_face(o, it=it, t0=t0, t1=t1):
-            if not o.sure or (o.scan is it.scan and o.k == it.k) or it.n[0] * o.n[0] + it.n[1] * o.n[1] > -cos_tilt:
+            if (
+                not o.sure
+                or o.scan.layer != it.scan.layer
+                or (o.scan is it.scan and o.k == it.k)
+                or it.n[0] * o.n[0] + it.n[1] * o.n[1] > -cos_tilt
+            ):
                 return False
             gap = abs(it.n[0] * (o.a[0] + o.b[0]) / 2 + it.n[1] * (o.a[1] + o.b[1]) / 2 - it.off)
             u0, u1 = sorted([t_on(it, o.a), t_on(it, o.b)])
@@ -218,7 +227,9 @@ def venue_walls(layout: Layout, frozen: list[list[str]] | None = None) -> tuple[
             grew = False
             med = _median([_along(seed.n, g) for g in group])
             for j, it in enumerate(items):
-                if used[j] or it.alone or it.kind != seed.kind or seed.n[0] * it.n[0] + seed.n[1] * it.n[1] < cos_tilt:
+                if used[j] or it.alone or it.kind != seed.kind or it.scan.layer != seed.scan.layer:
+                    continue
+                if seed.n[0] * it.n[0] + seed.n[1] * it.n[1] < cos_tilt:
                     continue
                 if abs(_along(seed.n, it) - med) > VW_OFFSET_M:
                     continue
