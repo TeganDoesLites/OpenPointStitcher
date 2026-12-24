@@ -1289,8 +1289,8 @@ def _choice_clues(move_report, placements, final, prepared, features, results, c
                 inv = np.linalg.inv(final[other].matrix())
                 got = pose_clues(by[name], by[other], [inv @ p.matrix() for p in poses], cfg, feat[name], feat[other])
                 rows[other] = [c.tolist() for c in got]
-            pose = lambda p: {"x_m": p.tx, "y_m": p.ty, "z_m": p.tz, "yaw_deg": p.yaw_deg}  # noqa: E731
-            out[name] = {"kind": kind, "t": grid, "start": pose(poses[0]), "end": pose(poses[-1]), "nbrs": rows}
+            ends = [{"x_m": p.tx, "y_m": p.ty, "z_m": p.tz, "yaw_deg": p.yaw_deg} for p in (poses[0], poses[-1])]
+            out[name] = {"kind": kind, "t": grid, "start": ends[0], "end": ends[1], "nbrs": rows}
         return {"at": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "scans": out}
     except Exception:  # noqa: BLE001 - without clues an answer is still recorded, it just cannot teach
         log.warning("clues for learning from choices failed", exc_info=True)
