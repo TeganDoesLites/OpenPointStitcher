@@ -518,7 +518,10 @@ def test_check_accuracy_button_writes_the_summary_and_moves_nothing(page):
         if (!btn) return {noButton: true};
         btn.click(); await tick();
         const line = document.querySelector('[data-accuracy-summary]');
-        return {text: line ? line.textContent : null, same: poses() === before};
+        const text = line ? line.textContent : null;
+        btn.parentElement.querySelector('.mc-help-link')?.click(); await tick();
+        const entry = document.getElementById('help-checkAccuracy');
+        return {text, same: poses() === before, help: !!(entry && entry.offsetParent) && entry.textContent};
       } finally { measurements = keepM; _vwCache = null; notifyUI(); }
     }""")
     assert "error" not in got, got
@@ -526,7 +529,9 @@ def test_check_accuracy_button_writes_the_summary_and_moves_nothing(page):
     assert got["same"], "the button moved a scan"
     # The page's own wording, either way: the numbers are checked on made-up scans above.
     assert got["text"] and got["text"].startswith(("as placed: median", "no measurement between two scans")), got
-    print("    " + got["text"])
+    assert got["help"] and "check accuracy" in got["help"], f"the button's '?' did not open Help at its entry: {got}"
+    page.keyboard.press("Escape")
+    print("    " + got["text"] + "; its '?' opens Help at Check accuracy")
 
 
 def test_a_measurement_is_fixed_by_dragging_an_end_retyping_the_distance_and_undo(page, project_file):
@@ -684,4 +689,91 @@ def test_an_edit_that_breaks_a_rule_is_refused_and_a_kept_edit_marks_the_settle_
     assert got["settledC"] > 0.008 and abs(got["editedC"]) < 0.002, got
     print(
         f"    refused: middle wall and the other end's wall; c settles {got['settledC'] * 1000:.1f} mm, after the edit {got['editedC'] * 1000:.1f} mm"
+    )
+
+
+def test_an_end_on_the_next_rooms_side_of_a_shared_wall_moves_to_this_rooms_side(page):
+    """Two made-up rooms: a 4 m living room (x 0 to 4) and a bedroom (x 4.12 to 7) behind a 12 cm wall with a doorway
+    near its north end, a sofa and a cabinet in the living room. The names mislead: 'bedroom' and 'kitchen' stand in the
+    living room, 'living' and 'den' in the bedroom. A tape from the living room's west wall clicked on the shared
+    wall's bedroom side moves to its living-room side (kitchen's copy) and reads 4.00 m; from the bedroom's east wall
+    clicked on the living-room side it moves to den's copy and reads 2.88 m, so the two differ from the 7 m by the
+    wall's thickness. With no other scan on that side the end stays where it was clicked. Editing an end moves it too."""
+    _goto(page)
+    page.locator('[data-view="plan"]').click()
+    page.evaluate("() => fitAll()")
+    got = page.evaluate(
+        """() => {"""
+        + _MADE_UP_SCAN_JS
+        + """
+      const keep = {S, measurements, tool, view, draw, appendStatus, notifyUI, renderAll};
+      const grid = (x0, x1, y0, y1, nx, ny) => { const p = []; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++)
+        p.push([x0 + (x1 - x0) * (i + 0.5) / nx, y0 + (y1 - y0) * (j + 0.5) / ny]); return p; };
+      const sofa = p => p[0] > 1 && p[0] < 2.5 && p[1] > 0.2 && p[1] < 1;
+      // Living-room floor (none under the sofa), the sofa's seat at 45 cm, and bedroom floor seen through the doorway.
+      const living = grid(0.05, 3.95, 0.05, 2.95, 60, 45).filter(p => !sofa(p));
+      const seat = grid(1, 2.5, 0.2, 1, 15, 8), door = grid(4.2, 5, 2.05, 2.9, 8, 8);
+      const bed = grid(4.17, 6.95, 0.05, 2.95, 45, 45);
+      const pts = (...sets) => sets.flat(), hs = (...sets) => sets.flatMap(([s, z]) => new Array(s.length).fill(z));
+      const seg = (x1, y1, x2, y2) => ({x1, y1, x2, y2, kind: 'full'});
+      const inLiving = (name, walls) => madeUpScan(name, pts(living, seat, door), hs([living, 0], [seat, 0.45], [door, 0]), walls);
+      const inBed = (name, walls) => madeUpScan(name, bed, new Array(bed.length).fill(0), walls);
+      S = [inLiving('bedroom', [seg(0, 0, 0, 3), seg(4, 0, 4, 2), seg(0, 0, 4, 0)]),
+           inLiving('kitchen', [seg(4, 0, 4, 2), seg(0, 3, 4, 3), seg(3.75, 0.2, 3.75, 1.2)]),
+           inBed('living', [seg(7, 0, 7, 3), seg(4.12, 0, 4.12, 2), seg(4.12, 0, 7, 0)]),
+           inBed('den', [seg(4.12, 0, 4.12, 2), seg(4.12, 3, 7, 3)])];
+      _vwCache = null; measurements = []; measurePending = null; measurePin = null; measureHover = null;
+      tool = 'measure'; view = 'plan';
+      const said = []; draw = () => {}; appendStatus = t => said.push(t); notifyUI = () => {}; renderAll = () => {};
+      const at = (x, y) => w2s([x, y]);
+      const tape = (x0, y0, x1, y1) => {
+        measurePending = null; said.length = 0;
+        measureClick(...at(x0, y0)); measureClick(...at(x1, y1));
+        const p = measurePending, m = p && p.b ? {id: 't', a: p.a, b: p.b, site_m: 1} : null;
+        closeMeasureForm();
+        if (!m) return {picked: false, said: said.join(' | ')};
+        const r = measureReading(m);
+        return {a: m.a.scan, b: m.b.scan, bx: m.b.wall[0], read: r.layout_m, away: r.facesAway, said: said.join(' | ')};
+      };
+      try {
+        const faces = S.map(s => wallFace(s).map(f => f.by));
+        const r = {faces};
+        r.fromLiving = tape(0, 1, 4.16, 1);           // second click lands on the bedroom side of the shared wall
+        r.fromBedroom = tape(7, 1, 3.96, 1.5);        // second click lands on the living-room side
+        S[3].walls = [seg(4.12, 3, 7, 3)]; _vwCache = null;   // now only 'living' saw the bedroom side
+        r.unseen = tape(7, 1, 3.96, 1.5);
+        S[3].walls = [seg(4.12, 0, 4.12, 2), seg(4.12, 3, 7, 3)]; _vwCache = null;
+        // Edit: a saved measurement whose second end is moved by a click on the shared wall's bedroom side.
+        measurements = [{id: 'e', a: {scan: 'bedroom', wall: [0, 0, 0, 3], at: [0, 1]}, b: {scan: 'kitchen', wall: [0, 3, 4, 3], at: [2, 3]},
+                         site_m: 4, entered: '4 m', unit: 'm', note: ''}];
+        startMeasureEdit('e'); measureEdit.end = 'b'; said.length = 0;
+        measureEditDown(...at(4.16, 0.5));
+        const eb = measurements[0].b;
+        r.edit = {b: eb.scan, bx: eb.wall[0], read: measureReading(measurements[0]).layout_m, said: said.join(' | ')};
+        keepMeasureEdit();
+        return r;
+      } finally {
+        if (measureEdit) closeMeasureForm();
+        ({S, measurements, tool, view, draw, appendStatus, notifyUI, renderAll} = keep);
+        measurePending = null; measurePin = null; measureHover = null; _vwCache = null;
+        document.getElementById('measureTip').style.display = 'none';
+        document.getElementById('measureForm').style.display = 'none';
+      }
+    }"""
+    )
+    assert all(by == "floor" for f in got["faces"] for by in f[:2]), (
+        f"the fixture's faces should come from the floor: {got}"
+    )
+    fl, fb, un, ed = got["fromLiving"], got["fromBedroom"], got["unseen"], got["edit"]
+    assert fl["a"] == "bedroom" and fl["b"] == "kitchen" and fl["bx"] == 4 and abs(fl["read"] - 4.0) < 1e-6, fl
+    assert not fl["away"] and "far side of its wall" in fl["said"] and "KITCHEN scan" in fl["said"], fl
+    assert fb["a"] == "living" and fb["b"] == "den" and fb["bx"] == 4.12 and abs(fb["read"] - 2.88) < 1e-6, fb
+    assert abs(7 - fl["read"] - fb["read"] - 0.12) < 1e-6, f"the two sides should differ by the wall's 12 cm: {got}"
+    assert un["b"] == "bedroom" and un["bx"] == 4 and un["away"] and "far side" not in un["said"], (
+        f"with no other scan on that side the end should stay where it was clicked: {un}"
+    )
+    assert ed["b"] == "kitchen" and ed["bx"] == 4 and abs(ed["read"] - 4.0) < 1e-6 and "far side" in ed["said"], ed
+    print(
+        f"    shared wall from the living room {fl['read']:.3f} m, from the bedroom {fb['read']:.3f} m; "
+        "far-side clicks moved to this room's side, by what the scans saw, not their names"
     )

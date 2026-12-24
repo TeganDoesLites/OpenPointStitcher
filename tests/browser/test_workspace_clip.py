@@ -138,7 +138,7 @@ def test_clip_range_reaches_below_zero_on_the_real_venue(page):
 
 
 def test_clip_vertical_thumbs_cannot_cross(page):
-    """Dragging the lower thumb past the upper one clamps instead of crossing."""
+    """Shift-dragging the lower edge past the upper one clamps instead of crossing, and leaves the upper edge put."""
     _goto(page)
     page.wait_for_function(
         "() => document.querySelectorAll('#rc-clip-y-root [role=slider]').length === 2", timeout=LOAD_TIMEOUT_MS
@@ -150,14 +150,16 @@ def test_clip_vertical_thumbs_cannot_cross(page):
     page.wait_for_timeout(150)  # the slider re-reads the state on the next frame
 
     thumbs = page.locator("#rc-clip-y-root [role=slider]")
-    track_box = thumbs.first.locator("xpath=..").bounding_box()
+    track_box = page.locator("#rc-clip-y-root .clipTrack").bounding_box()
     lower = thumbs.first.bounding_box()
     assert lower and track_box, "could not find Y's own slider thumbs"
     cx = lower["x"] + lower["width"] / 2
     page.mouse.move(cx, lower["y"] + lower["height"] / 2)
     page.mouse.down()
-    page.mouse.move(cx, track_box["y"] + 2, steps=10)  # all the way to the TOP, far past the upper thumb
+    page.keyboard.down("Shift")
+    page.mouse.move(cx, track_box["y"] + 2, steps=10)  # all the way to the TOP, far past the upper edge
     page.mouse.up()
+    page.keyboard.up("Shift")
     lo, hi = page.evaluate("() => [clip.y.lo, clip.y.hi]")
     assert lo <= hi, f"dragging the lower edge past the upper one crossed the band: lo={lo} hi={hi}"
     assert hi == mid + 600, f"the upper edge moved when only the lower one was dragged: hi={hi}"
@@ -171,7 +173,7 @@ def test_clip_sliders_are_long_keep_a_thin_slice_and_step_like_a_ct_scan(page):
     page.wait_for_function("() => clip.y.rangeMin != null && clip.x.rangeMin != null", timeout=LOAD_TIMEOUT_MS)
     stage = page.locator("#stage").bounding_box()
     for axis, edge in (("x", stage["width"]), ("y", stage["height"]), ("z", stage["height"])):
-        track = page.locator(f"#rc-clip-{axis}-root [role=slider]").first.locator("xpath=..").bounding_box()
+        track = page.locator(f"#rc-clip-{axis}-root .clipTrack").bounding_box()
         along = track["width"] if axis == "x" else track["height"]
         assert along >= 0.5 * edge, f"the {axis.upper()} slider is {along:.0f} px along a {edge:.0f} px edge"
 
@@ -205,13 +207,123 @@ def test_clip_sliders_are_long_keep_a_thin_slice_and_step_like_a_ct_scan(page):
 
     scan_i = _select_scan_row(page, 0)
     before = _pose(page, scan_i)
-    page.locator("#rc-clip-y-root [role=slider]").first.locator("xpath=..").focus()
+    page.locator("#rc-clip-y-root .clipTrack").focus()
     page.keyboard.press("ArrowUp")
     lo3, hi3 = page.evaluate("() => [clip.y.lo, clip.y.hi]")
     assert (lo3, hi3) == (lo2 + 200, hi2 + 200), f"one arrow press should step one slice: {lo2}..{hi2} -> {lo3}..{hi3}"
     assert _pose(page, scan_i) == before, "the arrow key also moved the selected scan"
     page.evaluate("() => { clip.y.on = false; draw(); }")
     print(f"    sliders >= half their edge; thinnest slice 5 cm; band drag {lo2}..{hi2}; one arrow step {lo3}..{hi3}")
+
+
+def _cursor_at(page, x, y):
+    return page.evaluate("([x, y]) => getComputedStyle(document.elementFromPoint(x, y)).cursor", [x, y])
+
+
+def test_thin_slice_bar_moves_and_resizes_by_mouse_at_the_thinnest_setting(page):
+    """At the thinnest setting (0.5 cm) the Z slice bar is still grabbable by mouse: each edge grows and shrinks the
+    slice around the same centre, Shift moves one end, the middle moves it at its thickness and the view cuts while
+    dragging, no press jumps the slice, and the cursor over each zone says what it does."""
+    _goto(page)
+    page.wait_for_function("() => clip.z.rangeMin != null && clip.x.rangeMin != null", timeout=LOAD_TIMEOUT_MS)
+    master_before = page.evaluate("() => clipMasterOn")
+    page.evaluate("() => { const s = $('clipMinGap'); s.value = '0.5'; s.dispatchEvent(new Event('change')); }")
+    assert page.evaluate("() => window.clipMinGapCm") == 0.5, "Settings did not offer a 0.5 cm thinnest slice"
+    rmin, rmax = page.evaluate("() => [clip.z.rangeMin, clip.z.rangeMax]")
+    mid = (rmin + rmax) // 2
+    page.evaluate(
+        f"() => {{ clip.z.lo = {mid - 10}; clip.z.hi = {mid + 10}; clip.z.on = true; clipMasterOn = true; draw(); }}"
+    )
+    page.wait_for_function(
+        f"() => +document.querySelectorAll('#rc-clip-z-root [role=slider]')[1].getAttribute('aria-valuenow') === {mid + 10}"
+    )
+    track = page.locator("#rc-clip-z-root .clipTrack").bounding_box()
+    cm_per_px = (rmax - rmin) / (track["height"] - 40)
+    edges = page.locator("#rc-clip-z-root [role=slider]")
+
+    def z():
+        return page.evaluate("() => [clip.z.lo, clip.z.hi]")
+
+    def drag(locator, dy, shift=False):
+        b = locator.bounding_box()
+        x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+        before = z()
+        page.mouse.move(x, y)
+        page.mouse.down()
+        assert z() == before, f"pressing jumped the slice: {before} -> {z()}"
+        if shift:
+            page.keyboard.down("Shift")
+        page.mouse.move(x, y + dy, steps=max(2, abs(dy) // 2))
+        page.mouse.up()
+        if shift:
+            page.keyboard.up("Shift")
+        page.wait_for_timeout(100)  # the bar re-reads the slice on the next frame
+        return before, z()
+
+    # The upper edge dragged far down thins the slice to the setting, around its centre.
+    _, (lo, hi) = drag(edges.nth(1), 300)
+    assert hi - lo == 0.5, f"the slice came down to {hi - lo} cm, the thinnest setting is 0.5 cm"
+    assert abs((lo + hi) / 2 - mid) <= 0.5, f"thinning moved the slice's centre from {mid} to {(lo + hi) / 2}"
+    bar = page.locator("#rc-clip-z-root .clipBand").bounding_box()
+    assert bar["height"] >= 40, f"a 0.5 cm slice is drawn {bar['height']:.0f} px long, too short to grab"
+    bx = bar["x"] + bar["width"] / 2
+    cursors = [
+        _cursor_at(page, bx, bar["y"] + 4),
+        _cursor_at(page, bx, bar["y"] + bar["height"] / 2),
+        _cursor_at(page, bx, bar["y"] + bar["height"] - 4),
+    ]
+    assert cursors == ["ns-resize", "move", "ns-resize"], f"cursors top, middle, bottom of the bar: {cursors}"
+
+    # Each edge, dragged out then back, grows and shrinks the slice around the same centre.
+    steps = []
+    for which, out in ((0, 15), (1, -15)):
+        (lo0, hi0), (lo1, hi1) = drag(edges.nth(which), out)
+        grown = (hi1 - lo1) - (hi0 - lo0)
+        assert grown >= 15 * cm_per_px, f"edge {which} dragged out 15 px grew the slice by only {grown} cm"
+        assert abs((lo1 + hi1) - (lo0 + hi0)) <= 1, f"edge {which} moved the centre: {lo0}..{hi0} -> {lo1}..{hi1}"
+        _, (lo2, hi2) = drag(edges.nth(which), -out)
+        assert hi2 - lo2 <= 1, f"edge {which} dragged back left the slice {hi2 - lo2} cm thick"
+        assert abs((lo2 + hi2) - (lo0 + hi0)) <= 1, f"edge {which} moved the centre: {lo0}..{hi0} -> {lo2}..{hi2}"
+        steps.append(f"{hi0 - lo0}->{hi1 - lo1}->{hi2 - lo2}")
+
+    # Shift-drag moves the upper end only.
+    (lo0, hi0), (lo1, hi1) = drag(edges.nth(1), -10, shift=True)
+    assert lo1 == lo0 and hi1 > hi0, f"Shift-dragging the upper edge: {lo0}..{hi0} -> {lo1}..{hi1}"
+
+    # The middle moves a 0.5 cm slice at its thickness, and the view cuts while the mouse is still down.
+    page.evaluate(f"() => {{ clip.z.lo = {mid}; clip.z.hi = {mid} + 0.5; draw(); }}")
+    page.wait_for_function(
+        f"() => +document.querySelectorAll('#rc-clip-z-root [role=slider]')[0].getAttribute('aria-valuenow') === {mid} && +document.querySelectorAll('#rc-clip-z-root [role=slider]')[1].getAttribute('aria-valuenow') === {mid} + 0.5"
+    )
+    bar = page.locator("#rc-clip-z-root .clipBand").bounding_box()
+    x, y = bar["x"] + bar["width"] / 2, bar["y"] + bar["height"] / 2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    shots, slices = [], []
+    for k in (1, 2):
+        page.mouse.move(x, y - 30 * k, steps=10)
+        page.wait_for_timeout(150)
+        slices.append(z())
+        shots.append(page.locator("#cv").screenshot())
+    page.mouse.up()
+    assert all(b - a == 0.5 for a, b in slices), f"dragging the middle changed the thickness: {slices}"
+    assert slices[0][0] > mid and slices[1][0] > slices[0][0], (
+        f"dragging the middle up did not move the slice: {slices}"
+    )
+    assert shots[0] != shots[1], "the points drawn did not change while the slice was dragged"
+
+    # A horizontal slider's edges get the left-right cursor.
+    xbar = page.locator("#rc-clip-x-root .clipBand").bounding_box()
+    xc = _cursor_at(page, xbar["x"] + 4, xbar["y"] + xbar["height"] / 2)
+    assert xc == "ew-resize", f"cursor on the X bar's edge: {xc}"
+
+    page.evaluate(f"() => {{ clip.z.on = false; clipMasterOn = {str(master_before).lower()}; draw(); }}")
+    page.evaluate("() => { const s = $('clipMinGap'); s.value = '5'; s.dispatchEvent(new Event('change')); }")
+    page.wait_for_timeout(700)  # the setting is saved with the project half a second after a change
+    print(
+        f"    thinnest 0.5 cm reached by mouse ({cm_per_px:.2f} cm/px); edges out and back {steps}; "
+        f"Shift {lo0}..{hi0} -> {lo1}..{hi1}; middle drag {slices}, view redrawn mid-drag"
+    )
 
 
 def test_clip_bounded_region_works_outside_plan_view(page):

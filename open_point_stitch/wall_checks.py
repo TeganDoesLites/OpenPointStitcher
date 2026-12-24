@@ -50,6 +50,7 @@ class WallReport:
     scans: list[ScanOnWall] = field(default_factory=list)
     surface_scatter_in: float = 0.0  # scatter of every scan's points about its own surface, pooled; all of
     # thickness_in when one scan saw the face
+    body_pair: int | None = None  # the two faces whose body_in this is carry the same number
 
 
 def _structure(levelled: np.ndarray) -> np.ndarray:
@@ -243,13 +244,14 @@ def measure_walls(
         faces[k] = (report, origin + n * centre)
     # The wall's body: two face groups that are the two sides of one wall (as wall_thicknesses pairs them), measured
     # between where their points put each face. A face paired more than once keeps the nearest.
-    for i, j, _ in _face_pairs(groups):
+    for pair, (i, j, _) in enumerate(_face_pairs(groups)):
         if i in faces and j in faces:
             (ri, pi), (rj, pj) = faces[i], faces[j]
             ni = groups[i][0]["n"]
             body = round(abs(float((pi - pj) @ ni)) / INCH_M, 2)
             for r in (ri, rj):
-                r.body_in = body if r.body_in is None else min(r.body_in, body)
+                if r.body_in is None or body < r.body_in:
+                    r.body_in, r.body_pair = body, pair
     return sorted(reports, key=lambda r: -r.thickness_in)
 
 
@@ -371,6 +373,53 @@ def thickness_range(measured: list[float]) -> tuple[float, float]:
     if measured:
         lo, hi = min(lo, min(measured) - 0.02), max(hi, max(measured) + 0.02)
     return max(THICK_MIN_M, lo), hi
+
+
+THICK_AGREE_IN = 1.0  # a face whose scans agree this well (thickness_in) can calibrate the project's wall thickness
+
+
+def wall_model(reports: list[WallReport]) -> dict:
+    """The project's wall thickness, which the settle and the from-placement solve keep two faces of a wall apart by:
+    the median body_in over walls whose two faces were each measured as one thin sheet, otherwise the middle of
+    THICK_DEFAULT_M. Saved in the wall report and the project file."""
+    bodies: dict[int, list[WallReport]] = {}
+    for r in reports:
+        if r.body_pair is not None:
+            bodies.setdefault(r.body_pair, []).append(r)
+    measured = sorted(
+        rs[0].body_in * INCH_M
+        for rs in bodies.values()
+        if len(rs) == 2
+        and all(r.thickness_in <= THICK_AGREE_IN for r in rs)
+        and THICK_MIN_M <= rs[0].body_in * INCH_M <= THICK_MAX_M
+    )
+    t = float(np.median(measured)) if measured else sum(THICK_DEFAULT_M) / 2
+    lo, hi = thickness_range(measured)
+    return {
+        "thickness_m": round(t, 4),
+        "walls_used": len(measured),
+        "measured_m": [round(m, 4) for m in measured],
+        "band_m": [round(lo, 4), round(hi, 4)],
+    }
+
+
+def surface_faces(surfaces: list, points: np.ndarray) -> None:
+    """Set each upright find_surfaces.Surface's face (+1 or -1 along its normal, 0 when unclear) from the scan's own
+    floor points, as _face_from_points reads it. points are the scan's in the frame the surfaces were found in, which
+    is level; the floor is taken as the lowest 1 percent of them."""
+    floor_z = float(np.percentile(points[:, 2], 1))
+    floor = points[np.abs(points[:, 2] - floor_z) < FACE_FLOOR_M]
+    for s in surfaces:
+        h = np.asarray(s.normal[:2], float)
+        if abs(float(s.normal[2])) >= 0.3 or np.linalg.norm(h) < 1e-6:
+            continue
+        n = h / np.linalg.norm(h)
+        u = np.array([-n[1], n[0]])
+        axis = s.u_axis if abs(float(s.u_axis[:2] @ u)) >= abs(float(s.v_axis[:2] @ u)) else s.v_axis
+        half = (s.extent_u if axis is s.u_axis else s.extent_v) / 2
+        mid = np.asarray(s.centroid[:2], float)
+        seg = {"a": mid - u * half, "b": mid + u * half, "u": u, "n": n}
+        s.face = _face_from_points(seg, floor, floor_z)
 
 
 @dataclass

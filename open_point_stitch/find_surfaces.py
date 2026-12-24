@@ -39,6 +39,7 @@ class Surface:
     v_axis: np.ndarray = field(default_factory=lambda: np.array([0.0, 1.0, 0.0]))
     index: int = -1
     neighbors: list = field(default_factory=list)  # filled by build_neighbor_graph
+    face: int = 0  # upright only: +1/-1, the side of the plane (along normal) the scan saw; 0 unknown
 
     @property
     def aspect(self) -> float:

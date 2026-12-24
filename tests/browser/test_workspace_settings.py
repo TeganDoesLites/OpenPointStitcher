@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import html
+import re
 
+import check_help
 from helpers import _open_settings, _reload, WORKSPACE_URL, _goto, _saved_settings, call
 
 
@@ -103,6 +106,33 @@ def test_settings_help_link_opens_help_at_that_settings_own_entry(page):
         f"Help opened at the right entry but did not actually scroll it into view: y={box}"
     )
     print("    Detector voting's '?' (Aligning tab) opened Help on Settings-explained, scrolled to its own entry")
+
+
+def test_every_help_entry_is_shown_and_a_menus_help_link_opens_its_entry(page):
+    """Help shows every entry helpText.js has (heading and text), and the "?" beside a View menu switch and a Run menu
+    command opens Help at that entry's own text."""
+    _goto(page)
+    entries, settings = check_help.help_entries()
+    page.locator('.menubtn[data-menu="menuHelp"]').click()
+    shown = " ".join(page.locator('[data-menu-modal="menuHelp"]').text_content().split())
+    plain = lambda h: " ".join(html.unescape(re.sub(r"<[^>]+>", "", h)).split())[:60]  # noqa: E731
+    wanted = [(name, plain(e["html"])) for name, e in entries.items()]
+    wanted += [(s["heading"], plain(s["html"])) for s in settings]
+    missing = [name for name, text in wanted if plain(name) not in shown or text not in shown]
+    assert not missing, f"Help does not show these entries from helpText.js: {missing}"
+    page.keyboard.press("Escape")
+
+    for menu, anchor, words in (("menuView", "cbLiveFit", "Live fit"), ("menuRun", "heldBack", "held-back")):
+        page.locator(f'.menubtn[data-menu="{menu}"]').click()
+        page.locator(f'[data-setting="{anchor}"] .mc-help-link').click()
+        entry = page.locator(f"#help-{anchor}")
+        assert page.locator('[data-menu-modal="menuHelp"]').is_visible(), f"the '?' in {menu} did not open Help"
+        assert entry.is_visible() and words.lower() in entry.inner_text().lower(), (
+            f"the '?' in {menu} opened Help, but not at its {anchor} entry"
+        )
+        assert not page.locator(f"#{menu}").is_visible(), f"{menu} stayed open over Help"
+        page.keyboard.press("Escape")
+    print(f"    Help shows all {len(wanted)} entries; the View and Run menus' '?' open their own entries")
 
 
 def test_exclusions_and_removals_list_apart_and_the_export_setting_saves_with_its_help(page, project_file):

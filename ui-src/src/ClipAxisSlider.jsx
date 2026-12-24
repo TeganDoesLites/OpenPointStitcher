@@ -67,7 +67,7 @@ export default function ClipAxisSlider({ axis, orientation, style = {} }) {
     if (typeof draw === "function") draw();
   };
 
-  const toMetres = (cm) => (cm / 100).toFixed(2);
+  const toMetres = (cm) => (cm / 100).toFixed(cm % 1 ? 3 : 2);  // a half-centimetre end shows its third decimal
 
   return (
     <div style={{ position: "absolute", zIndex: 6, ...style }}>

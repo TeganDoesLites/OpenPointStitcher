@@ -523,7 +523,7 @@ def _write_placement_merged(out_dir: str, apply, backup_first: bool = True) -> d
     return fresh
 
 
-_SERVER_OWNED_KEYS = ("settings", "last_run", "excluded_pairs")  # the page never sends these
+_SERVER_OWNED_KEYS = ("settings", "last_run", "excluded_pairs", "wall_model")  # the page never sends these
 
 
 # How far a link may move a scan (Links button, and links as a run's second stage) unless the page says.
@@ -1471,6 +1471,8 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
             cfg_kwargs["proposals"] = {k: v["transform"] for k, v in loaded.items()}
             cfg_kwargs["proposal_agree"] = {k: int(v.get("agree", 0)) for k, v in loaded.items()}
         cfg_kwargs["excluded_pairs"] = _project_excluded_pairs(data)
+        if (data.get("wall_model") or {}).get("thickness_m"):  # measured by the wall report
+            cfg_kwargs["wall_thickness_m"] = float(data["wall_model"]["thickness_m"])
         # The reference scan (top of the page's list) is the one the solve holds still and the result is pinned to.
         reference_scan = params.get("reference_scan") or data.get("reference_scan")
         scan_names = [sc.name for sc in scans]
@@ -2423,15 +2425,22 @@ def _run_wall_report(app: App, job_id: str, params: dict) -> None:
         _finish_cancelled(app, job_id, "wall report", exc)
         return
     rows = [dataclasses.asdict(r) for r in reports]
+    model = wall_checks.wall_model(reports)
     app.jobs.set_progress(job_id, "checking for bent scans", "")
     bent = _bent_scan_report(scans, loaded.placements, payloads)
     app.jobs.commit(job_id)  # writing results from here; Cancel waits
     path = os.path.join(project_mod.reports_dir(app.out_dir), "wall_thickness.json")
-    write_json_atomic(path, {"summary": summarise_walls(reports), "walls": rows, "bent_scans": bent}, indent=1)
+    write_json_atomic(
+        path,
+        {"summary": summarise_walls(reports), "wall_model": model, "walls": rows, "bent_scans": bent},
+        indent=1,
+    )
+    _write_placement_merged(app.out_dir, lambda fresh: fresh.update(wall_model=model), backup_first=False)
     app.jobs.finish(
         job_id,
         {
             "summary": summarise_walls(reports),
+            "wall_model": model,
             "walls": rows[:40],
             "total_walls": len(rows),
             "bent_scans": bent,
@@ -3039,15 +3048,15 @@ def make_handler(session: Session):
                             "running_job": running,
                         },
                     )
-                elif path == "/splash.png":
-                    # Start-screen brand image; a file swap replaces it, no code change.
-                    splash_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "splash.png")
-                    if not os.path.isfile(splash_path):
-                        self._json(404, {"error": "no splash.png shipped"})
+                elif path in ("/start-bg.webp", "/start-title-1.webp", "/start-title-2.webp", "/start-title-3.webp"):
+                    # Start-screen art; a file swap replaces it, no code change.
+                    art_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", path[1:])
+                    if not os.path.isfile(art_path):
+                        self._json(404, {"error": f"no {path[1:]} shipped"})
                         return
-                    with open(splash_path, "rb") as fh:
+                    with open(art_path, "rb") as fh:
                         body = fh.read()
-                    self._reply(200, body, "image/png")
+                    self._reply(200, body, "image/webp")
                 elif path.startswith("/api/projects/") and path.endswith("/" + THUMBNAIL_FILENAME):
                     # Per-project preview for the Open-existing modal; 404 if none yet.
                     name = urllib.parse.unquote(path[len("/api/projects/") : -len("/" + THUMBNAIL_FILENAME)])

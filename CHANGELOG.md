@@ -3,6 +3,35 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## 0.70.20 (2026-12-23)
+
+- Walls seen from both sides: settle keeps the two sides one wall's thickness apart instead of pulling them together,
+  and a run from your placement scores them the same way. Check wall thickness saves the project's own thickness.
+
+## 0.70.19 (2026-12-23)
+
+- Measure: an end clicked on the side of a wall facing the next room moves to that wall's other side, the side facing
+  the other end, when a scan saw that side. The status line says so.
+
+## 0.70.18 (2026-12-23)
+
+- Help shows every entry it has, in a new Tools, explained tab; tools in the Measure, Run and View menus and the
+  Measurements tab get a "?" to it, and every menu and Settings control has hover text. The levelling, wall search
+  and furniture settings now say correctly that Rebuild previews keeps previews already built.
+
+## 0.70.17 (2026-12-23)
+
+- Start screen: full-window art with a neon title, in one of three styles you pick at the bottom of the panel.
+
+## 0.70.16 (2026-12-23)
+
+- New start screen art: one of two point-cloud pictures, picked each time the page loads.
+
+## 0.70.15 (2026-12-23)
+
+- Slice sliders are bars: drag the middle to move a slice, an end to thicken or thin it around its middle (Shift: one
+  end). A slice can be made as thin as the Thinnest slice setting, now down to 0.5 cm, and stays grabbable.
+
 ## Unreleased
 
 - Learn from my choices: the held-back panel asks A, B, a blend or No difference, and after 20 answers the tool tunes
