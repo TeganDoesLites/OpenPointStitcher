@@ -87,7 +87,7 @@ def test_job_running_confirm_modal_stops_and_opens(page):
     page.goto(WORKSPACE_URL, wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
     page.wait_for_function("() => getComputedStyle($('projectGate')).display !== 'none'", timeout=LOAD_TIMEOUT_MS)
     page.locator("#startContinue").click()
-    page.wait_for_function("() => getComputedStyle($('jobRunningModal')).display !== 'none'", timeout=10_000)
+    page.wait_for_function("() => $('jobRunningModal').checkVisibility()", timeout=10_000)
     body_text = page.locator("#jobRunningModalBody").inner_text()
     assert "Automatic align" in body_text, f"modal does not name the running job kind: {body_text!r}"
     assert "elapsed" in body_text, f"modal does not mention elapsed time: {body_text!r}"

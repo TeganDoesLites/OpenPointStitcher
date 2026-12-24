@@ -11,6 +11,7 @@ import Toolbar from "./Toolbar.jsx";
 import ScanList from "./ScanList.jsx";
 import MenuBar, { TopBarRight } from "./MenuBar.jsx";
 import { RightSidebar, SelBar, BottomPanel } from "./Panels.jsx";
+import StartScreen from "./StartScreen.jsx";
 
 // The look, mirrored from workspace.html's :root variables (graphite neutrals, one blue accent, square
 // corners, the OS UI font). Those variables are the source of truth; change both together.
@@ -49,6 +50,7 @@ function mount(id, Component, props = {}) {
 }
 
 // Static chrome first (the app script binds to these at load) ...
+mount("projectGate", StartScreen);
 mount("rc-menubar", MenuBar);
 mount("tools", Toolbar);
 mount("rc-topbar-right", TopBarRight);

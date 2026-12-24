@@ -99,17 +99,28 @@ def test_start_screen_no_silent_resume_and_actions_present(page):
 
 
 def test_start_new_project_overlay_opens_and_cancels(page):
-    """Start a new project opens the overlay; Cancel closes it without creating anything."""
+    """Start a new project opens the overlay; an empty name is refused inside it; Cancel and Escape close it without
+    creating anything."""
     page.goto(WORKSPACE_URL, wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
     page.wait_for_function("() => getComputedStyle($('projectGate')).display !== 'none'", timeout=LOAD_TIMEOUT_MS)
+    before = len(call(f"{WORKSPACE_URL}/api/projects", "GET", timeout=10)["projects"])
     page.locator("#startNewProject").click()
     overlay = page.locator("#newProjectOverlay")
-    page.wait_for_function("() => getComputedStyle($('newProjectOverlay')).display !== 'none'")
+    page.wait_for_function("() => $('newProjectOverlay').checkVisibility()")
     assert overlay.locator("#gateNewName").count() == 1
     assert overlay.locator("#gateNewCreate").count() == 1
+    page.locator("#gateNewCreate").click()
+    assert overlay.get_by_text("give the project a name first").is_visible(), (
+        "an empty name was not refused in the dialog"
+    )
     page.locator("#newProjectCancel").click()
-    page.wait_for_function("() => getComputedStyle($('newProjectOverlay')).display === 'none'")
-    print("    Start a new project: overlay opened with a real name box, Cancel closed it")
+    page.wait_for_function("() => !$('newProjectOverlay').checkVisibility()")
+    page.locator("#startNewProject").click()
+    page.wait_for_function("() => $('newProjectOverlay').checkVisibility()")
+    page.keyboard.press("Escape")
+    page.wait_for_function("() => !$('newProjectOverlay').checkVisibility()")
+    assert len(call(f"{WORKSPACE_URL}/api/projects", "GET", timeout=10)["projects"]) == before, "a project was created"
+    print("    Start a new project: overlay opened, an empty name was refused, Cancel and Escape closed it")
 
 
 def _small_room_pts(path: str, seed: int, n: int = 20000) -> None:
@@ -130,8 +141,8 @@ def _small_room_pts(path: str, seed: int, n: int = 20000) -> None:
 @pytest.mark.timeout(240)
 def test_scans_from_anywhere_import_into_a_new_project_and_an_open_one(page):
     """Scans from outside any scans folder go in by the file picker and by drag and drop; a duplicate is refused and can
-    be kept under a new name; a broken file is named; File > Import scans adds more to an open project. Makes its own
-    project next to the QA one and removes it."""
+    be kept under a new name; a broken file is named; File > Import scans adds more to an open project and puts back a
+    removed scan. Makes its own project next to the QA one and removes it."""
     if not PROJECT_DIR:
         print("SKIP: PROJECT_DIR not set - this check needs the projects folder to clean up after itself")
         return
@@ -150,7 +161,7 @@ def test_scans_from_anywhere_import_into_a_new_project_and_an_open_one(page):
         page.locator("#startNewProject").click()
         page.locator("#gateNewName").fill(name)
         page.locator("#gateNewCreate").click()
-        page.wait_for_function("() => getComputedStyle($('gateImportPane')).display !== 'none'")
+        page.wait_for_function("() => $('gateImportPane').checkVisibility()")
         page.locator("#gateImportList input:checked").evaluate_all("els => els.forEach(e => e.checked = false)")
 
         with page.expect_file_chooser() as fc:
@@ -195,7 +206,7 @@ def test_scans_from_anywhere_import_into_a_new_project_and_an_open_one(page):
 
         page.locator('.menubtn[data-menu="menuFile"]').click()
         page.locator("#mImportScans").click()
-        page.wait_for_function("() => getComputedStyle($('gateImportPane')).display !== 'none'")
+        page.wait_for_function("() => $('gateImportPane').checkVisibility()")
         with page.expect_file_chooser() as fc:
             page.locator("#importPick").click()
         fc.value.set_files([os.path.join(src, "Bar.pts")])
@@ -208,9 +219,32 @@ def test_scans_from_anywhere_import_into_a_new_project_and_an_open_one(page):
             "() => document.querySelectorAll('#scanlist .scan').length === 4", timeout=LOAD_TIMEOUT_MS
         )
 
+        # Take Bar out again, then put it back from the same dialog: Cancel reloads the project with it in.
+        bar = page.evaluate("() => S.map(s => s.name).find(n => n.startsWith('Bar'))")
+        call(WORKSPACE_URL, "POST", f"/api/scans/{urllib.parse.quote(bar)}/remove", {}, timeout=60)
+        page.reload()
+        page.wait_for_function(
+            "() => document.querySelectorAll('#scanlist .scan').length === 3", timeout=LOAD_TIMEOUT_MS
+        )
+        page.locator('.menubtn[data-menu="menuFile"]').click()
+        page.locator("#mImportScans").click()
+        back = page.locator("#importRemovedList .importRow", has_text="Bar")
+        back.locator("button", has_text="Put back").click()
+        page.wait_for_function(
+            "() => /back in the project/.test(document.querySelector('#importRemovedList .importRow .st').textContent)",
+            timeout=30000,
+        )
+        with page.expect_navigation(timeout=LOAD_TIMEOUT_MS):
+            page.locator("#gateImportCancel").click()
+        page.wait_for_function(
+            "() => document.querySelectorAll('#scanlist .scan').length === 4", timeout=LOAD_TIMEOUT_MS
+        )
+
         after = {f: os.path.getmtime(os.path.join(src, f)) for f in os.listdir(src)}
         assert after == before, "an original file was changed, moved or added to"
-        print(f"    new project from files elsewhere: {raw}, broken file named, then File > Import added Bar: 4 scans")
+        print(
+            f"    new project from files elsewhere: {raw}, broken file named, File > Import added Bar, Put back restored it"
+        )
     finally:
         shutil.rmtree(src, ignore_errors=True)
         shutil.rmtree(pdir, ignore_errors=True)
@@ -221,7 +255,7 @@ def test_open_existing_modal_opens_a_project(page):
     page.goto(WORKSPACE_URL, wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
     page.wait_for_function("() => getComputedStyle($('projectGate')).display !== 'none'", timeout=LOAD_TIMEOUT_MS)
     page.locator("#startOpenExisting").click()
-    page.wait_for_function("() => getComputedStyle($('openExistingModal')).display !== 'none'")
+    page.wait_for_function("() => $('openExistingModal').checkVisibility()")
     rows = page.locator("#openExistingList .modalRow")
     assert rows.count() >= 1, "the Open-existing modal has no project rows"
     target = rows.filter(has_text=WORKSPACE_PROJECT)

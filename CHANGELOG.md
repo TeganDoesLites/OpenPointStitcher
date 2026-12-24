@@ -3,6 +3,11 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## Unreleased
+
+- The start screen and its New project, Open, Import existing work and Import scans dialogs use the same controls as
+  the rest of the workspace. Escape closes a dialog, and a missing project name is now said inside the dialog.
+
 ## 0.70.21 (2026-12-23)
 
 - Learn from my choices: the held-back panel asks A, B, a blend or No difference, and after 20 answers the tool tunes
