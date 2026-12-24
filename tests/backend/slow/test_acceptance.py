@@ -8,6 +8,7 @@ import os
 import tempfile
 
 import numpy as np
+import pytest
 from acceptance_scans import FIXTURE_DIR, _fixture_files, _validate_output
 from folders import FIXTURES
 
@@ -164,12 +165,10 @@ def test_confirmed_pair_direct_overlap_matches_the_stated_band():
     """Direct overlap at the confirmed transform stays in its expected band."""
     amp_path, bar_path = _find_ampbar(REGRESSION_SCANS_DIR)
     if not amp_path or not bar_path:
-        print(
-            f"SKIP: {REGRESSION_SCANS_DIR} does not have both the real AMP room "
-            f"and small bar scans - this machine's local scans-regression/ folder "
-            f"only, never committed to the repo (too large)."
+        pytest.skip(
+            f"{REGRESSION_SCANS_DIR} does not have both the real AMP room and small bar scans "
+            f"(a local folder, too large for the repository)"
         )
-        return
 
     from open_point_stitch.overlap import direct_overlap
     from open_point_stitch.pts_file import read_pts

@@ -3,6 +3,12 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## Unreleased
+
+- A stitch where one pair of scans hits an error records that pair as not linked, with the error, and carries on, so
+  the report is always written. QA counts a skipped test as skipped, not passed, and says PARTIAL instead of SAFE
+  when a real-scan test skips or the venue canaries are missing.
+
 ## 0.70.32 (2026-12-24)
 
 - The workspace server is split into modules by job; QA now fails a package file over 1,500 lines and holds each

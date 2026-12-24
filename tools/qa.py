@@ -82,15 +82,17 @@ class Check:
         self.ok = False
         self.detail = ""
         self.seconds = 0.0
+        self.skipped: list[str] = []  # "SKIP ..." lines: a skip is not a failure, but a slow-layer skip is PARTIAL
 
 
 def result_lines(out: str) -> list[str]:
-    """The "PASS test_x" / "FAIL test_x: why" lines tests/conftest.py prints.
+    """The "PASS test_x" / "FAIL test_x: why" / "SKIP test_x: why" lines tests/conftest.py prints.
 
     A colour code counts as a line break: Open3D's warnings end in one with no newline, and the next PASS line
     then lands on the end of the warning's line."""
     out = re.sub(r"\x1b\[[0-9;]*m", "\n", out)
-    return [ln for ln in (line.strip() for line in out.splitlines()) if ln.startswith(("PASS test_", "FAIL test_"))]
+    prefixes = ("PASS test_", "FAIL test_", "SKIP test_")
+    return [ln for ln in (line.strip() for line in out.splitlines()) if ln.startswith(prefixes)]
 
 
 def result_name(line: str) -> str:
@@ -122,7 +124,8 @@ def run_python_test_file(path: str, layer: str, tests: list[dict], stream: bool 
     c.ok = rc == 0
     first_fail = next((ln.strip() for ln in out.splitlines() if ln.strip().startswith("FAIL")), "")
     lines = result_lines(out)
-    c.detail = first_fail or (lines[-1] if lines else _last_meaningful_line(out))
+    c.skipped = [ln for ln in lines if ln.startswith("SKIP ")]
+    c.detail = first_fail or (c.skipped or lines or [_last_meaningful_line(out)])[-1]
     declared = len(tests)
     reported = len({result_name(ln) for ln in lines} & {t["name"] for t in tests})
     if reported < declared:
@@ -406,7 +409,8 @@ def run_browser_shard(args, files: list[str], k: int, n: int, port: int, results
         checks = []
         for line in result_lines(out):
             c = Check(result_name(line), "medium")
-            c.ok = line.startswith("PASS ")
+            c.ok = not line.startswith("FAIL ")
+            c.skipped = [line] if line.startswith("SKIP ") else []
             c.detail = line
             try:
                 c.seconds = float(line.rsplit(" ", 1)[1].rstrip("s"))
@@ -467,13 +471,16 @@ def run_browser_layer(args, files: dict[str, list[dict]]) -> tuple[list[Check], 
 
 
 def run_canaries(args) -> list[Check]:
-    """Both venues: one run each on a copy, alarms past a stated band. Skipped with a FAILING check when the venue
-    projects are not mounted, so a slow pass can never claim canaries it did not run."""
+    """Both venues: one run each on a copy, alarms past a stated band. A FAILING check when the venue projects are not
+    mounted and a skipped one (PARTIAL) when the script is absent, so a slow pass never claims canaries it did not run."""
     script = os.path.join(HERE, "tools", "qa_canary.py")
-    if not os.path.exists(script):
-        print("venue canaries: not part of this checkout (they need the developer's venue data); skipped", flush=True)
-        return []
     c = Check("venue canaries (both venues)", "slow")
+    if not os.path.exists(script):
+        c.ok = True
+        c.detail = "SKIP venue canaries: tools/qa_canary.py is not in this checkout (it needs the venue data)"
+        c.skipped = [c.detail]
+        print(c.detail, flush=True)
+        return [c]
     if not os.path.isdir(args.venues):
         c.detail = f"no venue projects mounted at {args.venues}; the canaries did not run"
         return [c]
@@ -505,14 +512,20 @@ def verdict(checks: list[Check], ran: dict, partial_reasons: list[str], elapsed:
     names = {"quick": "quick (pure checks)", "medium": "medium (browser)", "slow": "slow (real scans)"}
     lines = ["=" * 70, "VERDICT", "=" * 70]
     failed = [c for c in checks if not c.ok]
+    skips = [s for c in checks if c.layer == "slow" and c.ok for s in c.skipped]
+    if skips:
+        partial_reasons = partial_reasons + [f"the slow layer skipped: {'; '.join(skips)}"]
     for layer in ("quick", "medium", "slow"):
         mine = [c for c in checks if c.layer == layer]
         if not ran.get(layer):
             lines.append(f"  {names[layer]}: NOT RUN")
         else:
             bad = [c for c in mine if not c.ok]
+            n_skip = sum(len(c.skipped) for c in mine if c.ok)
             lines.append(
-                f"  {names[layer]}: {len(mine) - len(bad)} of {len(mine)} passed, "
+                f"  {names[layer]}: {len(mine) - len(bad)} of {len(mine)} passed"
+                + (f" ({n_skip} test(s) skipped)" if n_skip else "")
+                + ", "
                 f"{sum(c.seconds for c in mine if c.seconds):.0f}s of work"
             )
     lines.append(f"  wall clock {elapsed:.0f}s")
@@ -678,7 +691,7 @@ def main() -> int:
     print("=" * 70 + "\nQA SUMMARY\n" + "=" * 70)
     for c in checks:
         first_line = c.detail.splitlines()[0] if c.detail else ""
-        print(f"  [{'PASS' if c.ok else 'FAIL'}] {c.name}  {first_line}")
+        print(f"  [{'FAIL' if not c.ok else 'SKIP' if c.skipped else 'PASS'}] {c.name}  {first_line}")
     n_fail = sum(1 for c in checks if not c.ok)
     print("-" * 70)
     print(f"{len(checks) - n_fail}/{len(checks)} checks passed, {elapsed:.1f}s total")

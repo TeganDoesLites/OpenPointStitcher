@@ -9,6 +9,7 @@ import json
 import os
 
 import numpy as np
+import pytest
 from folders import FIXTURES
 
 
@@ -37,8 +38,7 @@ def _find_scans(folder: str) -> tuple[str, str]:
 def main() -> int:
     folder = os.environ.get("OPENPOINT_TEST_SCANS")
     if not folder:
-        print("SKIP: set OPENPOINT_TEST_SCANS to a folder holding the full resolution AMP room and small bar scans.")
-        return 0
+        pytest.skip("set OPENPOINT_TEST_SCANS to a folder holding the full resolution AMP room and small bar scans")
     if not os.path.isdir(folder):
         # The variable is set, so this test was meant to run: a wrong path must fail, not skip.
         print(f"FAIL: OPENPOINT_TEST_SCANS points at {folder}, which does not exist.")
@@ -48,8 +48,7 @@ def main() -> int:
     if not glob.glob(os.path.join(folder, "*.pts")):
         # The image always points the variable at its own, empty, mount point: with no scans there, skip.
         # tests/backend/slow/test_regression_synth.py covers the same checks without real scans.
-        print(f"SKIP: {folder} holds no scans (nothing is mounted there).")
-        return 0
+        pytest.skip(f"{folder} holds no scans (nothing is mounted there)")
     if not src_path or not tgt_path:
         # A folder of other scans missing the pair is a failure, not a skip.
         print(
@@ -79,13 +78,12 @@ def main() -> int:
     # once already: thinning changed the answer by nearly three metres.
     for scan, expected_n, label in ((src, truth["source_points"], "source"), (tgt, truth["target_points"], "target")):
         if scan.n_points < expected_n * 0.9:
-            print(
-                f"SKIP: the {label} scan has {scan.n_points:,} points but the "
+            pytest.skip(
+                f"the {label} scan has {scan.n_points:,} points but the "
                 f"confirmed answer was measured on {expected_n:,}. This looks "
                 f"like a thinned copy. Thinning changes the answer on this "
                 f"pair, so the test would be meaningless. Use the originals."
             )
-            return 0
 
     # In-process repeats are bit identical; cross-process checks need separate invocations.
     repeats = int(os.environ.get("OPENPOINT_TEST_REPEATS", "1"))

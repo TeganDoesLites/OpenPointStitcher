@@ -22,6 +22,7 @@ from .prepare import Prepared, preprocess_all
 from .pts_file import Scan, load_folder
 from .report import build_report, write_report, write_pair_csv
 from .limits import apply_seed
+from . import explain as _why
 
 log = logging.getLogger(__name__)
 
@@ -46,6 +47,22 @@ def _invert(result: PairResult) -> PairResult:
     return result
 
 
+def _failed_pair(a: Prepared, b: Prepared, exc: Exception) -> PairResult:
+    """A rejected result for a pair whose registration raised, so the rest of the run and its report carry on."""
+    log.exception("pair %s <-> %s failed; recorded as rejected", a.name, b.name)
+    error = f"{type(exc).__name__}: {exc}"
+    return PairResult(
+        source=a.index,
+        target=b.index,
+        source_name=a.name,
+        target_name=b.name,
+        transform=np.eye(4),
+        information=np.eye(6),
+        reason=f"registration failed: {error}",
+        why=_why.rejected(f"the registration stopped with an error ({error})"),
+    )
+
+
 def run_pairwise(
     prepared: list[Prepared],
     pairs: list[tuple[int, int]],
@@ -57,9 +74,11 @@ def run_pairwise(
     seeded_local_only: bool = False,
     prepared_gpu: list | None = None,
     features: list | None = None,
+    reject_on_error: bool = False,
 ) -> list[PairResult]:
     """Register every planned pair; all keyword arguments are optional. progress_cb runs per pair and should_cancel
-    between pairs; a pair's current stage (RANSAC, wall matching, corners, ...) is folded into desc as it runs."""
+    between pairs; a pair's current stage (RANSAC, wall matching, corners, ...) is folded into desc as it runs.
+    reject_on_error records a pair whose registration raises as rejected, with the error, instead of raising."""
     seeds = seeds or {}
     reset_gpu_stop()
     use_gpu_pipeline = cfg.use_gpu_pipeline and prepared_gpu is not None
@@ -91,7 +110,12 @@ def run_pairwise(
 
     def work(pair: tuple[int, int]) -> PairResult:
         t_pair = time.time()
-        result = _work(pair)
+        try:
+            result = _work(pair)
+        except Exception as exc:
+            if not reject_on_error:
+                raise
+            result = _failed_pair(prepared[pair[0]], prepared[pair[1]], exc)
         took = time.time() - t_pair
         result.elapsed_s = round(took, 1)  # the per-pair time report reads this
         if budget_s > 0 and took > budget_s:
@@ -320,7 +344,7 @@ def stitch_folder(
         prepared_gpu = prepare_all_gpu(prepared, cfg)
         log.info("prepared %d scan(s) on the GPU for the unseeded path", len(prepared_gpu))
 
-    results = run_pairwise(prepared, pairs, cfg, seeds, scans=scans, prepared_gpu=prepared_gpu)
+    results = run_pairwise(prepared, pairs, cfg, seeds, scans=scans, prepared_gpu=prepared_gpu, reject_on_error=True)
 
     global_result: GlobalResult | None = None
     merged: MergeResult | None = None
