@@ -339,8 +339,9 @@ textarea{display:none}
       </div>
     </div>
     <div class="startRight">
-      <!-- One fixed image shipped with the app; onerror hides it if splash.png is missing. -->
-      <img id="startSplash" src="/splash.png" alt="" onerror="this.style.display='none'">
+      <!-- One of two shipped pictures, picked on each load; onerror hides it if the file is missing. -->
+      <img id="startSplash" alt="" onerror="this.style.display='none'">
+      <script>document.getElementById('startSplash').src='/splash-'+(1+Math.floor(Math.random()*2))+'.webp';</script>
     </div>
   </div>
 

@@ -2897,15 +2897,15 @@ def make_handler(session: Session):
                             "running_job": running,
                         },
                     )
-                elif path == "/splash.png":
-                    # Start-screen brand image; a file swap replaces it, no code change.
-                    splash_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "splash.png")
+                elif path in ("/splash-1.webp", "/splash-2.webp"):
+                    # Start-screen art; a file swap replaces it, no code change.
+                    splash_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", path[1:])
                     if not os.path.isfile(splash_path):
-                        self._json(404, {"error": "no splash.png shipped"})
+                        self._json(404, {"error": f"no {path[1:]} shipped"})
                         return
                     with open(splash_path, "rb") as fh:
                         body = fh.read()
-                    self._reply(200, body, "image/png")
+                    self._reply(200, body, "image/webp")
                 elif path.startswith("/api/projects/") and path.endswith("/" + THUMBNAIL_FILENAME):
                     # Per-project preview for the Open-existing modal; 404 if none yet.
                     name = urllib.parse.unquote(path[len("/api/projects/") : -len("/" + THUMBNAIL_FILENAME)])

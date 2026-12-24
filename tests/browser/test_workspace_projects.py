@@ -84,7 +84,7 @@ def test_start_screen_no_silent_resume_and_actions_present(page):
     )
     assert page.locator("#startOpenExisting").is_visible()
     assert page.locator("#startNewProject").is_visible()
-    assert page.locator("#startSplash").count() == 1, "the splash <img> is missing from the start screen"
+    page.wait_for_function("document.getElementById('startSplash').naturalWidth > 0", timeout=10_000)
 
     real_errors = [e for e in errors if not e.startswith("Failed to load resource")]
     assert not real_errors, f"console error(s) on the start screen: {real_errors}"
