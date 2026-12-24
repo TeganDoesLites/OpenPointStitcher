@@ -14,6 +14,7 @@ from .overlap import direct_overlap
 from .prepare import Prepared, aabb, surface_sample
 from .pts_file import Scan
 from .find_surfaces import ScanFeatures, extract_scan_features, feature_pair_score
+from .wall_checks import surface_faces
 
 log = logging.getLogger(__name__)
 
@@ -142,6 +143,7 @@ def feature_surface_pairs(
             progress_cb(f"finding walls: {i + 1}/{n}: {scan.name}")
         pcd = as_cloud(scan.points)
         features[i] = extract_scan_features(pcd)
+        surface_faces(features[i].surfaces, scan.points)  # the plane vote keeps two faces of a wall apart
 
     raw_pairs, raw_fractions = surface_pairs(scans, prepared, placements, cfg)
     raw_pairs_set = set(raw_pairs)

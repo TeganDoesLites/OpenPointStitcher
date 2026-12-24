@@ -16,7 +16,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:13px;overflow:hidden}
 /* The top bar, full width above everything else. */
 /* Hidden until a project is open; #projectGate is shown first. */
-#app{display:none;grid-template-columns:210px 1fr 250px;grid-template-rows:minmax(42px,auto) 1fr 150px;height:100vh}
+#app{display:none;grid-template-columns:210px 1fr 250px;grid-template-rows:minmax(42px,auto) 1fr 150px auto;height:100vh}
 #app.open{display:grid}
 #topbar{grid-column:1/4;grid-row:1;background:var(--panel);border-bottom:1px solid var(--line);
         display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px;position:relative;min-height:42px}
@@ -29,6 +29,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font
 #right{grid-column:3;grid-row:2/4;background:var(--panel);border-left:1px solid var(--line);
        overflow-y:auto;overflow-x:hidden;position:relative}
 #bottom{grid-column:2;grid-row:3;background:var(--panel);border-top:1px solid var(--line);overflow-y:auto}
+/* The status bar, full width under everything (React: StatusBar.jsx). */
+#statusbar{grid-column:1/4;grid-row:4;min-width:0}
 canvas{display:block;cursor:default}
 /* Resize handles on each sidebar's inner edge, and a collapse tab that stays clickable at zero width: both are siblings
    of the sidebar, not inside it, so its scrollbar and clipping never cover them. */
@@ -89,20 +91,19 @@ input[type=range]{width:100%;accent-color:var(--accent)}
    the thumb), so both handles drag independently. */
 /* Start screen: full-screen overlay shown before #app. */
 #projectGate{position:fixed;inset:0;background:var(--bg);z-index:50}
-.startScreen{display:flex;height:100%}
-.startLeft{width:400px;flex:none;padding:34px 30px;overflow-y:auto;
-  display:flex;flex-direction:column;border-right:1px solid var(--line)}
-.startRight{flex:1;position:relative;background:var(--canvas);overflow:hidden;
-  display:flex;align-items:center;justify-content:center}
-.startRight img{width:100%;height:100%;object-fit:cover;display:block}
-/* Narrow viewport (or the image failing to load): the art is a nice-to-
-   have, the actions are not - collapse to one column rather than let the
-   art crowd out the only thing that actually matters. */
-@media (max-width:760px){.startScreen{flex-direction:column}
-  .startLeft{width:auto;border-right:none;border-bottom:1px solid var(--line)}
-  .startRight{min-height:160px}}
+/* The art fills the window; the neon title and the project buttons float over it. */
+.startScreen{position:relative;display:flex;flex-direction:column;align-items:center;height:100%;background:#0b0b1e}
+.startArt{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+/* screen blend: the title picture is neon on black, so only its light shows. */
+.startTitle{position:relative;flex:none;width:min(1200px,96%);max-height:30vh;object-fit:contain;mix-blend-mode:screen}
+.startLeft{position:relative;width:400px;max-width:calc(100% - 24px);min-height:0;overflow-y:auto;margin:auto 0 24px;
+  padding:20px 24px;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;
+  background:color-mix(in srgb,var(--bg) 86%,transparent)}
+.startStyle{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;font-size:11px;
+  color:var(--dim)}
+.startStyle select{background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:4px;
+  font:11px var(--sans);padding:3px 6px}
 .startBrand{margin-bottom:20px}
-.startName{font-size:15px;font-weight:600}
 .startVersion{font-size:10.5px;color:var(--dim);font-family:var(--mono);margin-top:2px}
 .startActions{margin-bottom:8px}
 .startActions .act{margin-bottom:8px;text-align:left;padding:10px 12px}
@@ -316,9 +317,10 @@ textarea{display:none}
 <!-- The start screen, shown before #app whenever the URL has no ?project=. See boot() for how the two trade places. -->
 <div id="projectGate" style="display:none">
   <div class="startScreen">
+    <img class="startArt" id="startSplash" src="/start-bg.webp" alt="" onerror="this.style.display='none'">
+    <img class="startTitle" id="startTitle" alt="OpenPointStitcher">
     <div class="startLeft">
       <div class="startBrand">
-        <div class="startName">OpenPointStitcher</div>
         <div class="startVersion" id="startVersion">&nbsp;</div>
       </div>
       <div id="gateError" class="gateErr" style="display:none"></div>
@@ -337,11 +339,24 @@ textarea{display:none}
         <h2>Recent projects</h2>
         <div id="startRecentList"><div class="gateEmpty">loading&hellip;</div></div>
       </div>
+      <label class="startStyle" title="How the neon title on this screen is coloured. Remembered in this browser.">
+        Title style
+        <select id="startTitleStyle">
+          <option value="1">Side to side</option>
+          <option value="2">Top to bottom</option>
+          <option value="3">Stacked</option>
+        </select>
+      </label>
+    <script>(function(){
+      const pick=document.getElementById('startTitleStyle'), art=document.getElementById('startTitle');
+      let v='1'; try{ v=localStorage.getItem('openpoint_start_title')||'1'; }catch(e){}
+      pick.value=v; if(!pick.value) pick.value='1';
+      const show=()=>{ art.src='/start-title-'+pick.value+'.webp'; };
+      pick.onchange=()=>{ try{ localStorage.setItem('openpoint_start_title',pick.value); }catch(e){} show(); };
+      show();
+    })();</script>
     </div>
-    <div class="startRight">
-      <!-- One fixed image shipped with the app; onerror hides it if splash.png is missing. -->
-      <img id="startSplash" src="/splash.png" alt="" onerror="this.style.display='none'">
-    </div>
+
   </div>
 
   <div id="newProjectOverlay" class="startOverlay" style="display:none">
@@ -624,6 +639,7 @@ textarea{display:none}
        title="Drag to make this panel wider or narrower, or focus and use the left and right arrows. Double-click for the usual width."></div>
 
   <div id="bottom"></div>
+  <div id="statusbar"></div>
 </div>
 <script>
 // Carry viewer settings saved under the project's old name (before 0.50.0) over to the new keys.
@@ -1971,7 +1987,7 @@ function applySidebarWidths(){
     const h=$(id); h.style.display=(id==='leftResize'?leftCollapsed:rightCollapsed)?'none':''; h.setAttribute('aria-valuenow',w); h.setAttribute('aria-valuemin',MIN_SIDE); h.setAttribute('aria-valuemax',maxSide());
   }
   bottomH=Math.round(Math.max(MIN_BOTTOM, Math.min(maxBottom(), bottomH)));
-  appEl.style.gridTemplateRows=`minmax(42px,auto) 1fr ${bottomCollapsed?0:bottomH}px`;
+  appEl.style.gridTemplateRows=`minmax(42px,auto) 1fr ${bottomCollapsed?0:bottomH}px auto`;
   const br=$('bottomResize');
   br.setAttribute('aria-valuenow', bottomH); br.setAttribute('aria-valuemin', MIN_BOTTOM);
   br.setAttribute('aria-valuemax', maxBottom());
@@ -2338,11 +2354,13 @@ function heldBackClose(){
   requestDraw();
 }
 // What to do with the move on show: 'accept' moves the scan to the pose at the slider (one undoable step through
-// setPose), 'keep' leaves it at A. Either way it drops out of the list. Every answer the panel gives comes here.
+// setPose), 'keep' and 'tie' (No difference) leave it at A. Either way it drops out of the list and the answer is
+// sent to /api/choice for Learn from my choices. Every answer the panel gives comes here.
 function heldBackDecide(choice){
   const r=heldBack[heldBackAt], sc=r&&_hbScan(r); if(!sc) return;
   const t=hbT;
   _hbStopFlip(); _hbPose(sc,heldBackOrig); heldBackOrig=null;     // back to where it was, then one real, undoable move
+  learnChoice(r, choice==='tie'?'tie':choice!=='accept'||t<=0?'A':t>=1?'B':Math.round(t*1000)/1000);
   if(choice==='accept' && t>0){
     if(sc.lock){ appendStatus(`${displayName(sc)} is locked: unlock it to accept the suggested move.`); heldBackClose(); return; }
     const p=heldBackBlend(r.kept,r.suggested,t);
@@ -2384,7 +2402,7 @@ function heldBackShow(i, offer){
       <label style="display:flex;align-items:center;gap:4px;color:var(--dim)"><input type="checkbox" id="hbFlip">flip A/B every second</label></div>
     <div style="font-size:12px;margin-top:6px">Fit at this pose, now:</div><div id="hbFits" style="font-size:12px"></div>
     <div id="hbAdvice" style="display:none;margin-top:6px;padding:6px 8px;border:1px solid var(--bad);border-radius:5px;font-size:12px"></div>
-    <div class="hbRow"><button id="hbAccept" title="Move the scan to this pose. Undo brings it back">Accept this</button><button id="hbKeep" title="Leave it at A">Keep A</button>
+    <div class="hbRow"><button id="hbAccept" title="Move the scan to this pose. Undo brings it back">Accept this</button><button id="hbKeep" title="Leave it at A">Keep A</button><button id="hbSame" title="Neither looks better. Leaves it at A">No difference</button>
       <button id="hbPrev">◀</button><button id="hbNext">▶</button><button id="hbClose">Close</button></div>
     <div style="color:var(--dim);font-size:12px;margin-top:6px">Keys: A / B or Space to flip, Esc to close. Green outline: the scan it fits better at B; red: the one it fits worse. Green fit rows are better than at A, red ones worse.</div>`;
   document.body.appendChild(el);
@@ -2403,6 +2421,7 @@ function heldBackShow(i, offer){
   $('hbPrev').onclick=()=>heldBackShow(heldBackAt-1); $('hbNext').onclick=()=>heldBackShow(heldBackAt+1);
   $('hbClose').onclick=heldBackClose;
   $('hbKeep').onclick=()=>heldBackDecide('keep');
+  $('hbSame').onclick=()=>heldBackDecide('tie');
   $('hbAccept').onclick=()=>heldBackDecide('accept');
   sel=s.i; selection=new Set([s.i]);
   hbFit={nbrs:_hbNeighbours(row), atA:{}};
@@ -3208,6 +3227,9 @@ const VW_TILT_DEG=3, VW_OFFSET_M=0.07, VW_GAP_M=0.30, MEASURE_PARALLEL_DEG=5, ME
 // through a doorway or over a half wall a scan sees things behind a wall, but not the floor right behind it.
 const FACE_NEAR_M=0.10, FACE_FAR_M=0.80, FACE_RATIO=3, FACE_MIN_POINTS=100, FACE_FLOOR_M=0.12;
 const FACE_CENTRE_M=0.5, VW_THICK_M=0.14;   // centre fallback distance; thickest wall the two faces of are kept apart
+// How far apart settle keeps a wall's two faces: the project's measured wall (the wall report's wall_model), else
+// the middle of wall_checks.THICK_DEFAULT_M.
+let wallThicknessM=0.11;
 function wallFacing(s){
   const ws=effectiveWalls(s);
   if(s._facingFor===ws) return s._facing;
@@ -3378,11 +3400,11 @@ function measureReading(m){
 }
 // Settle to measurements: move scans in plan (turn and x, y) so the site measurements read as taped, while copies
 // of one wall face seen by different scans stay together as alignment found them. A least-squares solve over
-// three pulls: same-face copies within SETTLE_FACE_M of each other, each measurement within SETTLE_MEASURE_M of the
-// tape (whole-inch entries are up to 12.7 mm off), and every scan near where it is now. The reference scan and
-// locked scans stay still. A measurement whose two clicked walls are in one scan cannot be helped by moving scans
-// (that error is inside the scan) and pulls nothing; nor does one whose wall was seen from behind (the tape met the
-// wall's other face, and the page knows no measured thickness to add). One undo step; nothing is saved until Save.
+// three pulls: same-face copies within SETTLE_FACE_M of each other (a wall's two faces wallThicknessM apart), each
+// measurement within SETTLE_MEASURE_M of the tape (whole-inch entries are up to 12.7 mm off), and every scan near
+// where it is now. The reference scan and locked scans stay still. A measurement whose two clicked walls are in one
+// scan cannot be helped by moving scans (that error is inside the scan) and pulls nothing; nor does one whose wall was
+// seen from behind (the tape met the wall's other face). One undo step; nothing is saved until Save.
 // Each round re-weighs every pair of copies by how far apart they are now (Cauchy, SETTLE_ROBUST_M), so one wrong
 // copy (clutter, the wrong face) stops pulling. A pair more than SETTLE_DROP_M apart pulls nothing, and a copy that far
 // from every other scan's copy of its wall at the end is reported as ignored.
@@ -3399,16 +3421,25 @@ function _solveDense(A,g){
   return M.map((row,i)=>row[i]?row[n]/row[i]:0);
 }
 // Every pair of copies, from two scans, of one joined wall at the poses now: the two copies' middles P, Q (with
-// their scans), the gap r between their faces along the wall's normal and the pair's base weight.
+// their scans), the gap r between their faces along the wall's normal and the pair's base weight. A copy of one face
+// and a copy of that wall's other face (otherFace) pair too, with r the gap less wallThicknessM, so they settle a
+// wall's thickness apart, never onto each other.
 function settleFacePairs(frozen){
-  const out=[];
-  for(const W of venueWalls(frozen).walls){
-    if(W.members.length<2) continue;
-    const mids=W.members.map(m=>{ const s=S.find(x=>x.name===m.scan), p=[(m.a[0]+m.b[0])/2,(m.a[1]+m.b[1])/2];
-      return {s,k:m.k,p,o:W.n[0]*p[0]+W.n[1]*p[1]}; });
-    const w=1/SETTLE_FACE_M**2/(mids.length-1);
-    for(let i=0;i<mids.length;i++) for(let j=i+1;j<mids.length;j++)
-      if(mids[i].s!==mids[j].s) out.push({W,P:mids[i],Q:mids[j],r:mids[i].o-mids[j].o,w});
+  const out=[], walls=venueWalls(frozen).walls, mids=(W,n)=>W.members.map(m=>{ const s=S.find(x=>x.name===m.scan),
+    p=[(m.a[0]+m.b[0])/2,(m.a[1]+m.b[1])/2]; return {s,k:m.k,p,o:n[0]*p[0]+n[1]*p[1]}; });
+  const sides=new Set();
+  for(const W of walls){
+    const ms=mids(W,W.n);
+    if(ms.length>=2){
+      const w=1/SETTLE_FACE_M**2/(ms.length-1);
+      for(let i=0;i<ms.length;i++) for(let j=i+1;j<ms.length;j++)
+        if(ms[i].s!==ms[j].s) out.push({W,P:ms[i],Q:ms[j],r:ms[i].o-ms[j].o,w});
+    }
+    const mid=[(W.a[0]+W.b[0])/2,(W.a[1]+W.b[1])/2], B=otherFace(W,[mid[0]-W.n[0],mid[1]-W.n[1]],walls);
+    if(!B||sides.has(B.i+'|'+W.i)) continue;
+    sides.add(W.i+'|'+B.i);
+    const qs=mids(B,W.n), w=1/SETTLE_FACE_M**2/(ms.length+qs.length-1);
+    for(const P of ms) for(const Q of qs) if(P.s!==Q.s) out.push({W,P,Q,r:P.o-Q.o-wallThicknessM,w,across:true});
   }
   return out;
 }
@@ -3592,6 +3623,39 @@ function measureEndAt(h,mx,my){
   const t=Math.max(0,Math.min(v.len,(q[0]-v.x)*v.ux+(q[1]-v.y)*v.uy));
   return {scan:s.name, wall:wallAt(w), at:[+(v.x+v.ux*t).toFixed(3),+(v.y+v.uy*t).toFixed(3)]};
 }
+// The other face of vw's wall, as seen from p's side: a joined wall facing the opposite way, at most a wall's
+// thickness (VW_THICK_M + VW_OFFSET_M) behind vw along a stretch they share, with p in front of it. Of those within
+// VW_OFFSET_M of the nearest, the one the most scans saw. null when no scan saw that side.
+function otherFace(vw,p,walls=venueWalls().walls){
+  const cos=Math.cos(VW_TILT_DEG*D2R), tOn=q=>-vw.n[1]*q[0]+vw.n[0]*q[1];
+  const t0=Math.min(tOn(vw.a),tOn(vw.b)), t1=Math.max(tOn(vw.a),tOn(vw.b)), found=[];
+  for(const w of walls){
+    if(w===vw||vw.n[0]*w.n[0]+vw.n[1]*w.n[1]>-cos||w.n[0]*p[0]+w.n[1]*p[1]<=w.off) continue;
+    const gap=vw.off-(vw.n[0]*(w.a[0]+w.b[0])/2+vw.n[1]*(w.a[1]+w.b[1])/2);
+    const u0=Math.min(tOn(w.a),tOn(w.b)), u1=Math.max(tOn(w.a),tOn(w.b));
+    if(gap>0&&gap<=VW_THICK_M+VW_OFFSET_M&&Math.min(t1,u1)-Math.max(t0,u0)>0) found.push({w,gap});
+  }
+  if(!found.length) return null;
+  const near=Math.min(...found.map(f=>f.gap));
+  return found.filter(f=>f.gap<=near+VW_OFFSET_M).sort((x,y)=>y.w.scans.size-x.w.scans.size||x.gap-y.gap)[0].w;
+}
+// A tape runs between two faces of one room. When end e of m sits on a face that looks away from the other end, it
+// moves to the same spot on that wall's other face, pinned to a copy whose face is sure and whose scan is not the
+// other end's. Returns the scan it moved to, or null (face already toward the other end, or that side unseen).
+function measureRoomSide(m,e){
+  const o=e==='a'?'b':'a', E=measureEnd(m[e]), O=measureEnd(m[o]);
+  if(!E||!O||(O.p[0]-E.p[0])*E.vw.n[0]+(O.p[1]-E.p[1])*E.vw.n[1]>=0) return null;
+  const w=otherFace(E.vw,O.p), ms=w?w.members.filter(x=>x.faceSure&&x.scan!==m[o].scan):[];
+  if(!ms.length) return null;
+  const d=w.n[0]*E.p[0]+w.n[1]*E.p[1]-w.off, q=[E.p[0]-w.n[0]*d,E.p[1]-w.n[1]*d], px=w2s(q);
+  const pick=ms.reduce((b,x)=>segPx(px[0],px[1],w2s(x.a),w2s(x.b))<segPx(px[0],px[1],w2s(b.a),w2s(b.b))?x:b);
+  m[e]=measureEndAt({member:pick},px[0],px[1]);
+  return pick.scan;
+}
+function sayRoomSide(m,ends){
+  for(const e of ends){ const to=measureRoomSide(m,e); if(to) appendStatus(`the ${e==='a'?'first':'second'} end was on the far side of its wall, `+
+    `the side facing the next room. It now sits on the side facing the other end, as ${shownScan(to)} saw it.`); }
+}
 function measureClick(mx,my){
   if(view!=='plan'){ appendStatus('measuring works from above: switch to the Plan view.'); return true; }
   const h=measureHit(mx,my); if(!h) return false;
@@ -3606,6 +3670,7 @@ function measureClick(mx,my){
       'it has to be a wall another scan saw, so the measurement checks how the scans fit together. Tab picks another scan\'s copy.');
   } else {
     measurePending.b=measureEndAt(h,mx,my);
+    sayRoomSide(measurePending,['b','a']);
     openMeasureForm();
   }
   measurePin=null; measureHover=measureMouse?measureHit(measureMouse[0],measureMouse[1]):null; showMeasureTip();
@@ -3714,6 +3779,7 @@ function measureEditPick(mx,my,final){
     :!h.member?`that wall is only seen by ${shownScan(h.first)}, the scan the other end is pinned to. The two ends must come from two different scans, so the measurement checks how the scans fit together.`:null;
   if(why){ if(final) appendStatus(`that end can't go there: ${why}`); return true; }
   m[measureEdit.end]=measureEndAt(h,mx,my);
+  if(final) sayRoomSide(m,[measureEdit.end]); else measureRoomSide(m,measureEdit.end);
   fillMeasureEnds(); notifyUI(true); requestDraw();
   return true;
 }
@@ -5141,6 +5207,7 @@ $('mSave').onclick=()=>{closeAllMenus();$('bSave').click();};
 $('mExport').onclick=()=>{closeAllMenus();$('runKind').value='export';runExport();};
 $('mExportPlan').onclick=()=>{closeAllMenus();$('runKind').value='plan_dxf';runExportPlan();};
 $('mExport3d').onclick=()=>{closeAllMenus();$('runKind').value='surfaces_3d';runExport3d();};
+$('mExportSurfaces').onclick=()=>{closeAllMenus();$('runKind').value='surfaces_obj';runExportSurfaces();};
 $('mWallReport').onclick=()=>{closeAllMenus();$('runKind').value='wall_report';runWallReport();};
 $('mUndo').onclick=()=>{closeAllMenus();undo();};
 $('mRedo').onclick=()=>{closeAllMenus();redo();};
@@ -5778,6 +5845,7 @@ function applyPlacementResponse(data,{isLoad}={isLoad:false}){
     for(const line of describeBentScans(lr.bent_scans)) appendStatus(line);
   }
   bentScanFlags=(data.last_run&&data.last_run.bent_scans)||[];   // the links panel reads this
+  wallThicknessM=(data.wall_model&&data.wall_model.thickness_m)||0.11;
   // Runs on a fresh load and when a job's landing re-applies the placement; a run of a different kind clears it.
   if(data.last_run && data.last_run.kind==='align_auto' && 'n_pairs_before_filter' in data.last_run){
     lastRunSummaryText=formatSeedSummary(
@@ -5926,21 +5994,27 @@ async function saveAndRunJob(params,startLine){
   const started=await api('/api/jobs',params);
   currentJobId=started.id;                  // #bCancelJob's onclick reads this
   $('bCancelJob').disabled=false;           // every job kind checks for Cancel between units of work
-  const job=await pollJob(started.id,p=>appendStatus(`  ${p.phase}: ${p.detail}`));
+  const job=await pollJob(started.id,p=>appendStatus(`  ${p.phase}: ${p.detail}`),!!params.gpu);
   if(job.state==='cancelled'){ $('bCancelJob').disabled=true; reportCancelled(job); return null; }
   if(job.state==='error') throw new Error(job.error);
   return job;
 }
-async function pollJob(id,onProgress){
-  while(true){
-    const r=await fetch('/api/jobs/'+id);
-    const job=await r.json();
-    if(job.progress) onProgress(job.progress);
-    if(job.state==='running'&&job.cancel_requested&&job.committing)      // say why it has not stopped
-      showJobNotice(`Cancelling... "${job.progress.phase}" is saving its results now, which cannot be stopped; a moment.`);
-    if(job.state!=='running') return job;
-    await new Promise(res=>setTimeout(res,600));
-  }
+// The job the status bar shows: its phase and detail, when this page started following it, whether it asked for the
+// GPU, and the stall watchdog's record (job.stalled). null when no job is being followed. The bar polls it.
+let jobStatus=null;
+async function pollJob(id,onProgress,gpu=false){
+  jobStatus={id,gpu,t0:Date.now(),phase:'starting',detail:'',stalled:null};
+  try{
+    while(true){
+      const r=await fetch('/api/jobs/'+id);
+      const job=await r.json();
+      if(job.progress){ onProgress(job.progress); Object.assign(jobStatus,job.progress,{stalled:job.stalled||null}); }
+      if(job.state==='running'&&job.cancel_requested&&job.committing)      // say why it has not stopped
+        showJobNotice(`Cancelling... "${job.progress.phase}" is saving its results now, which cannot be stopped; a moment.`);
+      if(job.state!=='running') return job;
+      await new Promise(res=>setTimeout(res,600));
+    }
+  }finally{ jobStatus=null; }
 }
 
 function runRevertAll(){
@@ -6416,6 +6490,9 @@ function runWallReport(){
         (w.body_in!==null?` (its two faces are ${w.body_in} in apart, which includes the wall itself)`:'')+` - scans: ${who}`);
     }
     for(const line of describeBentScans((j.bent_scans||{}).flags)) appendStatus(line);
+    if(j.wall_model){ wallThicknessM=j.wall_model.thickness_m;
+      appendStatus(`  settle keeps the two sides of a wall ${(wallThicknessM/0.0254).toFixed(1)} in apart: `+(j.wall_model.walls_used?
+        `the typical of ${j.wall_model.walls_used} wall(s) measured from both sides.`:'no wall was measured from both sides, so a typical interior wall.')); }
     appendStatus(`  the full list is in ${j.path}`);
   }catch(err){ appendStatus('WALL CHECK FAILED: '+err.message); }
 })()); }
@@ -6468,9 +6545,27 @@ function runExport3d(){
   }catch(err){ appendStatus('3D EXPORT FAILED: '+err.message); }
 })()); }
 
+// Every flat surface as polygons, low and mid detail, as OBJ (and DXF) files.
+function runExportSurfaces(){
+  if(viewAsImported){ setStatus('turn off "show as imported" before exporting - it is a read-only view.'); return Promise.resolve(); }
+  return lockResourcesFor((async()=>{
+  setStatus('saving current placement before exporting the surfaces as flat polygons...');
+  try{
+    const job=await saveAndRunJob({kind:'export_surfaces', threads:+$('threads').value});
+    if(!job) return;
+    const j=job.result, f=j.found;
+    appendStatus(`SURFACES EXPORTED: ${j.n_low} polygons in low detail, ${j.n_mid} in mid detail, from `+
+      `${f.points.toLocaleString()} points (${f.stray_points.toLocaleString()} stray points left out), units metres`);
+    appendStatus(`  low detail: ${j.low_obj}`);
+    appendStatus(`  mid detail: ${j.mid_obj}`);
+    appendStatus(`  each also as a DXF of 3D faces and a picture to check it by, in the same folder`);
+  }catch(err){ appendStatus('SURFACES EXPORT FAILED: '+err.message); }
+})()); }
+
 const RUN_KINDS={align:runAlignLinks, align_auto:runAlignAuto,
   align_auto_seeded:()=>runAlignAuto(true), align_auto_seeded_anchors:()=>runAlignAuto(true,true),
-  export:runExport, plan_dxf:runExportPlan, surfaces_3d:runExport3d, wall_report:runWallReport, revert:runRevertAll,
+  export:runExport, plan_dxf:runExportPlan, surfaces_3d:runExport3d, surfaces_obj:runExportSurfaces,
+  wall_report:runWallReport, revert:runRevertAll,
   tilt:runTiltSuggest};
 $('bRun').onclick=async()=>{
   const kind=$('runKind').value, fn=RUN_KINDS[kind];
@@ -6544,10 +6639,11 @@ setInterval(checkBuildDrift, 30000);
 
 // The GPU checkbox reflects whether the GPU is actually reachable. Checked once at load.
 let gpuChoiceFromProject=false; // set once a project's settings say whether to use the card
+let gpuStatus=null;             // /api/gpu-status as read at load, for the status bar
 async function checkGpuStatus(){
   const note=$('gpuStatusNote'), box=$('cbGpu');
   try{
-    const st=await (await fetch('/api/gpu-status')).json();
+    const st=gpuStatus=await (await fetch('/api/gpu-status')).json();
     if(st.gpu_usable){
       box.disabled=false;
       if(!gpuChoiceFromProject) box.checked=true; // on by default when the card works; a saved project choice wins
@@ -6975,6 +7071,21 @@ function saveSettingsDebounced(){
     api('/api/settings',body).catch(()=>{});
   },500);
 }
+// Learn from my choices (Settings): one switch, a status line and Forget, kept by the server for every project.
+function learnShow(st){ if(!st) return; const cb=$('cbLearnChoices'), el=$('learnStatus');
+  if(cb) cb.checked=!!st.learn; if(el) el.textContent=st.text||''; }
+function learnChoice(row,answer){
+  const cb=$('cbLearnChoices'); if(cb&&!cb.checked) return;
+  api('/api/choice',{scan:row.scan, answer, kept:row.kept, suggested:row.suggested}).then(learnShow).catch(()=>{});
+}
+function learnWire(){
+  fetch('/api/choices').then(r=>r.json()).then(learnShow).catch(()=>{});
+  $('cbLearnChoices').onchange=e=>api('/api/choices',{learn:e.target.checked}).then(learnShow).catch(()=>{});
+  $('btnForgetChoices').onclick=()=>{
+    if(!confirm("Forget every answer it learned from (the shared answers and this project's) and go back to the built-in judge?")) return;
+    api('/api/choices',{forget:true}).then(st=>{ learnShow(st); setStatus('Forgot what it learned from your choices.'); }).catch(()=>{});
+  };
+}
 async function loadSettingsAndWireSave(){
   try{
     const s=await (await fetch('/api/settings')).json();
@@ -6993,7 +7104,8 @@ async function loadSettingsAndWireSave(){
   // The clip sliders read these when used (ClipRangeTrack.jsx).
   const applySlicing=()=>{ window.clipMinGapCm=+$('clipMinGap').value||5; window.clipStepCm=$('clipStep').value||'slice'; };
   applySlicing(); ['clipMinGap','clipStep'].forEach(id=>$(id).addEventListener('change',applySlicing));
-  $('levelTilt').addEventListener('change',()=>{ setStatus('levelling limit set to '+$('levelTilt').value+' degrees. It takes effect when previews are rebuilt (File > Rebuild previews).'); });
+  learnWire();
+  $('levelTilt').addEventListener('change',()=>{ setStatus('levelling limit set to '+$('levelTilt').value+' degrees. Previews already built keep their levelling until this project is opened after another project, or the workspace is restarted; File > Rebuild previews alone does not apply it.'); });
 }
 
 function enterOpenedProject(name){

@@ -4,9 +4,10 @@ import SettingSlider from "./SettingSlider.jsx";
 // Small building blocks shared by every menu and tab body (the top bar's popover menus, Settings and Help modals).
 
 // A menu command: icon, label, and its keyboard shortcut at the right. The page script binds most of these by id
-// and may rewrite the label, so the label sits in its own [data-item-label] span.
-export function Item({ id, title, icon: Icon, shortcut, children, ...rest }) {
-  return (
+// and may rewrite the label, so the label sits in its own [data-item-label] span. helpAnchor adds a "?" beside it
+// (not inside: a button cannot hold another button).
+export function Item({ id, title, icon: Icon, shortcut, helpAnchor, children, ...rest }) {
+  const item = (
     <Button id={id} title={title} variant="subtle" color="gray" fullWidth size="xs" h={28} px={8} radius={0}
       justify="flex-start" c={rest.disabled ? "var(--dim)" : "var(--ink)"} fw={400}
       leftSection={Icon ? <Icon size={16} stroke={1.6} /> : <span style={{ width: 16 }} />}
@@ -16,6 +17,14 @@ export function Item({ id, title, icon: Icon, shortcut, children, ...rest }) {
       <span data-item-label>{children}</span>
     </Button>
   );
+  if (!helpAnchor) return item;
+  return <Group gap={2} wrap="nowrap" pr={6} data-setting={helpAnchor}>{item}<HelpLink anchor={helpAnchor} onHelp={openHelpAt} /></Group>;
+}
+
+// Opens Help at one entry from anywhere (menus, panels). Help lives in MenuBar's root, so this goes by window events.
+export function openHelpAt(anchor) {
+  window.dispatchEvent(new Event("workspace:closemenus"));
+  window.dispatchEvent(new CustomEvent("workspace:openHelp", { detail: { anchor } }));
 }
 
 export const MenuDivider = () => <Divider my={4} color="var(--line)" />;
@@ -114,15 +123,15 @@ export function MenuModal({ marker, flush = false, size = "lg", children, ...mod
 
 export const Pad = ({ children }) => <div style={{ padding: "0 12px 10px" }}>{children}</div>;
 
-// A "?" beside a setting, in the Settings modal only (onHelp is set there), opening its Help entry.
+// A "?" beside a control, opening its Help entry. Drawn only where onHelp is given.
 export function HelpLink({ anchor, onHelp }) {
   if (!onHelp) return null;
   return (
     <button
       type="button"
       className="mc-help-link"
-      title="More about this setting"
-      aria-label="More about this setting"
+      title="More about this in Help"
+      aria-label="More about this in Help"
       onClick={(e) => { e.preventDefault(); e.stopPropagation(); onHelp(anchor); }}
     >
       ?
