@@ -222,6 +222,13 @@ def _open_settings(page, tab=None):
         page.locator(f'button[role="tab"]:has-text("{tab}")').click()
 
 
+def _menu_item(page, item_id):
+    """Open whichever top-bar menu holds #item_id and click the item, the way a person does."""
+    menu = page.locator(f"#{item_id}").evaluate("el => el.closest('[data-menu-panel]').id")
+    page.locator(f'.menubtn[data-menu="{menu}"]').click()
+    page.locator(f"#{item_id}").click()
+
+
 def _run_then_cancel(page, kind="align_auto_seeded") -> dict:
     """Start a run of `kind`, check the resource controls lock, then cancel it once it has started. Returns the
     request the page sent."""

@@ -7,6 +7,7 @@ import pytest
 
 from helpers import (
     _goto,
+    _menu_item,
     _pick_run,
     _press_run,
     _select_scan_row,
@@ -84,8 +85,7 @@ def test_keep_the_iphones_level_rebuilds_that_scan_saves_it_and_unticking_levels
     with no levelling turn; unticking levels it to its floor again. Restores the file."""
     _goto(page)
     scan_i = _select_scan_row(page, 0)
-    page.locator('.menubtn[data-menu="menuEdit"]').click()
-    page.locator("#mReviewScan").click()
+    _menu_item(page, "mReviewScan")
     assert not page.locator("#rvKeepLevel").is_checked(), "a scan should be levelled to its floor by default"
     page.locator("#rvKeepLevel").check()
     page.wait_for_function("() => /keeps the iPhone's level|could not/.test($('rvInfo').textContent)", timeout=240_000)

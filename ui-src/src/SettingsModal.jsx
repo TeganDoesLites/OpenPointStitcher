@@ -95,8 +95,8 @@ export default function SettingsModal({ opened, onClose, onHelp }) {
             <Tg id="cbCollateralGuard" mt={10} defaultChecked label="Keep back a move that makes a good match worse"
               helpAnchor="cbCollateralGuard" onHelp={onHelp}
               title="On by default. After a run, a scan whose new position makes a good match with another scan worse is put back where it was, and its move is listed as a suggestion with what it would have done." />
-            <Choice id="linksMaxShift" mt={10} label="Largest move a link may make" onHelp={onHelp} defaultValue="1.5"
-              title="Links button, and links used by a run: a link whose answer fits well and stays level is still refused if it would move a scan further than this."
+            <Choice id="linksMaxShift" mt={10} label="Largest move an anchor may make" onHelp={onHelp} defaultValue="1.5"
+              title="Align from my anchors only, and anchors used by a run: an anchor whose answer fits well and stays level is still refused if it would move a scan further than this."
               options={[["1.5", "1.5 m"], ["1", "1 m (strict)"], ["3", "3 m"], ["8", "8 m (wide)"]]} />
           </Pad>
         </Tabs.Panel>
@@ -111,9 +111,9 @@ export default function SettingsModal({ opened, onClose, onHelp }) {
             <Tg id="cbExportKeepsExcluded" mt={12} defaultChecked label="Keep exclude-region points in the export"
               helpAnchor="cbExportKeepsExcluded" onHelp={onHelp}
               title="On: points inside your exclude regions are left out of alignment only and still exported. Off: they are left out of the export too. Points removed in review are never exported." />
-            <Tg id="cbExportRefine" mt={12} label="Tighten the export with my links"
+            <Tg id="cbExportRefine" mt={12} label="Tighten the export with my anchors"
               helpAnchor="cbExportRefine" onHelp={onHelp}
-              title="Off by default: the export puts every scan exactly where the layout has it. On: before merging, each scan in a link is fine-tuned against the first scan of that link, and kept only if that moves its points less than 50 cm. The export is still every point; your saved layout is not changed." />
+              title="Off by default: the export puts every scan exactly where the layout has it. On: before merging, each scan in an anchor is fine-tuned against the first scan of that anchor, and kept only if that moves its points less than 50 cm. The export is still every point; your saved layout is not changed." />
             <Tg id="cbLandmarksInDrawings" mt={12} defaultChecked label="Named landmarks in the drawings"
               helpAnchor="cbLandmarksInDrawings" onHelp={onHelp}
               title="On: the features you named in review (windows, doorways, columns...) are drawn with their names on a LANDMARKS layer in the plan view and the 3D drawing. Off: left out of both." />

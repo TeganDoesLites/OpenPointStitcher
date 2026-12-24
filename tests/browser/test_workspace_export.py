@@ -1,4 +1,4 @@
-"""Browser tests: Exporting from the File menu and the run window."""
+"""Browser tests: Exporting from the Export menu and the run window."""
 
 from __future__ import annotations
 
@@ -6,19 +6,18 @@ import json
 import os
 import pytest
 
-from helpers import _open_settings, PROJECT_DIR, _goto, _pick_run, _press_run, _saved_settings
+from helpers import _open_settings, PROJECT_DIR, _goto, _menu_item, _pick_run, _press_run, _saved_settings
 
 
 @pytest.mark.timeout(320)
-def test_plan_view_export_from_the_file_menu_writes_a_dxf(page):
-    """File > Export plan view (DXF) cuts the placed scans and writes a DXF and a picture into the project. The band is
+def test_plan_view_export_from_the_export_menu_writes_a_dxf(page):
+    """Export > Plan view (DXF) cuts the placed scans and writes a DXF and a picture into the project. The band is
     the Z clip when it is on."""
     _goto(page)
-    assert "not built yet" not in page.locator("#menuFile").inner_text(), (
-        "the File menu still says the export is not built"
+    assert "not built yet" not in page.locator("#menuExport").inner_text(), (
+        "the Export menu still says the export is not built"
     )
-    page.locator('.menubtn[data-menu="menuFile"]').click()
-    page.locator("#mExportPlan").click()
+    _menu_item(page, "mExportPlan")
     page.wait_for_function("() => /PLAN VIEW EXPORTED|PLAN EXPORT FAILED/.test($('out').value)", timeout=280_000)
     text = page.locator("#out").input_value()
     assert "PLAN VIEW EXPORTED" in text, text
@@ -70,8 +69,8 @@ def test_floors_ceilings_and_walls_export_in_3d_from_the_run_window(page):
     print("    " + line.strip())
 
 
-def test_export_from_the_file_menu_saves_then_starts_the_export_and_reports_it(page):
-    """File > Export merged .pts saves, requests an export with the page's settings, and reports the finished file. The
+def test_export_from_the_export_menu_saves_then_starts_the_export_and_reports_it(page):
+    """Export > Merged points (.pts) saves, requests an export with the page's settings, and reports the finished file. The
     server's answer is faked; tests/backend/quick/test_export_job.py runs the real job."""
     _goto(page)
     sent = []
@@ -98,7 +97,7 @@ def test_export_from_the_file_menu_saves_then_starts_the_export_and_reports_it(p
             }
         ),
     )
-    page.locator('.menubtn[data-menu="menuFile"]').click()
+    page.locator('.menubtn[data-menu="menuExport"]').click()
     with page.expect_response(lambda r: r.url.endswith("/api/placement") and r.request.method == "POST"):
         page.locator("#mExport").click()
     page.wait_for_function("() => /EXPORTED|EXPORT FAILED/.test($('out').value)", timeout=30_000)
@@ -110,9 +109,9 @@ def test_export_from_the_file_menu_saves_then_starts_the_export_and_reports_it(p
     print(f"    saved, asked for {sent[0]}, reported the file")
 
 
-def test_export_tightened_with_links_is_off_by_default_and_reaches_the_export(page):
-    """Settings > Exporting > Tighten the export with my links: off by default, saved, and sent as refine with File >
-    Export; the export's per-link lines are reported. The server's answer is faked."""
+def test_export_tightened_with_anchors_is_off_by_default_and_reaches_the_export(page):
+    """Settings > Exporting > Tighten the export with my anchors: off by default, saved, and sent as refine with Export >
+    Merged points; the export's per-anchor lines are reported. The server's answer is faked."""
     _goto(page)
     sent = []
     page.route(
@@ -149,11 +148,10 @@ def test_export_tightened_with_links_is_off_by_default_and_reaches_the_export(pa
             "ticking did not reach the server"
         )
         page.keyboard.press("Escape")
-        page.locator('.menubtn[data-menu="menuFile"]').click()
-        page.locator("#mExport").click()
+        _menu_item(page, "mExport")
         page.wait_for_function("() => /EXPORTED|EXPORT FAILED/.test($('out').value)", timeout=30_000)
         assert sent and sent[-1].get("refine") is True, f"the export was not told to tighten with links: {sent}"
-        assert "tightened with links: nowhere moved (fit 0.42" in page.locator("#out").input_value()
+        assert "tightened with anchors: nowhere moved (fit 0.42" in page.locator("#out").input_value()
     finally:
         page.unroute("**/api/jobs")
         page.unroute("**/api/jobs/fakeexport")

@@ -30,7 +30,7 @@ def test_note_toggles_hide_explanations_by_default_and_remember_state(page):
 
 def test_settings_explanations_moved_to_hover_and_the_help_menu(page):
     """Settings explanations are hover titles on their controls, with one Help entry per setting under "Settings,
-    explained". Mouse snapping lives in the View popover and has only its hover title."""
+    explained"."""
     _goto(page)
     page.locator('.menubtn[data-menu="menuSettings"]').click()
     settings_text = page.locator('[data-menu-modal="menuSettings"]').text_content()
@@ -52,13 +52,6 @@ def test_settings_explanations_moved_to_hover_and_the_help_menu(page):
     # Settings is a modal with a full-page overlay: close it first or the overlay takes the click below.
     page.keyboard.press("Escape")
     assert not page.locator('[data-menu-modal="menuSettings"]').is_visible(), "Escape did not close the Settings modal"
-    # Mouse snapping lives in the View popover and keeps its own hover title.
-    page.locator('.menubtn[data-menu="menuView"]').click()
-    mouse_title = page.locator("#cbMouseAssist").locator("xpath=ancestor::*[@title][1]").get_attribute("title")
-    assert mouse_title and "Reserved for later" in mouse_title, (
-        f"Mouse snapping's explanation did not stay on a hover title: {mouse_title!r}"
-    )
-
     page.locator('.menubtn[data-menu="menuHelp"]').click()
     help_text = page.locator('[data-menu-modal="menuHelp"]').text_content()
     # text_content() returns the raw heading text, not the CSS-uppercased version.

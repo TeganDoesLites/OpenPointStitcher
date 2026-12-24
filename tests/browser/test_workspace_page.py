@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+import re
+
 import pytest
 
 from helpers import (
@@ -14,6 +16,7 @@ from helpers import (
     _pose,
     _scan_point_screen_pos,
     _select_scan_row,
+    _menu_item,
     _show_bottom_tab,
     _to_viewport,
     call,
@@ -298,10 +301,10 @@ def test_canvas_draws_something(page):
 
 
 def test_menu_bar_opens_and_closes(page):
-    """File, Edit and View each open their own panel with real content and close on an outside click. Settings and Help
+    """Each top-bar menu opens its own panel with real content and close on an outside click. Settings and Help
     are modals, found by their [data-menu-modal] marker."""
     _goto(page)
-    popovers = ["menuFile", "menuEdit", "menuView"]
+    popovers = ["menuFile", "menuEdit", "menuScan", "menuMeasure", "menuRun", "menuExport", "menuView"]
     for menu_id in popovers:
         page.locator(f'.menubtn[data-menu="{menu_id}"]').click()
         panel = page.locator(f"#{menu_id}")
@@ -330,6 +333,70 @@ def test_menu_bar_opens_and_closes(page):
         page.mouse.click(5, 5)
         assert not panel.is_visible(), f"{menu_id} modal did not close on an outside click"
     print("    Settings and Help modals open individually, show real content, and close")
+
+
+def test_every_menu_item_the_page_binds_is_in_a_menu_and_shortcuts_are_real(page):
+    """Every menu item id the page script binds is in the DOM, inside a top-bar menu. Each shortcut shown beside an item
+    is one the page really has: letters come from its HOTKEYS table, and the Ctrl chords work. The items React drives
+    itself (Measure, Run) do what they say."""
+    _goto(page)
+    script = page.evaluate("() => [...document.scripts].map(s => s.text).join('\\n')")
+    bound = sorted(
+        set(re.findall(r"\$\('(m[A-Z]\w*)'\)", script) + re.findall(r"batchMenuItem\('(m[A-Z]\w*)'", script))
+    )
+    assert len(bound) >= 15, f"found too few bound menu ids to trust the scan: {bound}"
+    outside = page.evaluate(
+        "(ids) => ids.filter(id => { const el = document.getElementById(id); return !el || !el.closest('[data-menu-panel]'); })",
+        bound,
+    )
+    assert not outside, f"menu items the page script binds but no menu holds: {outside}"
+    assert page.locator("#cbMouseAssist").count() == 0, "the unused mouse snapping switch is back"
+
+    # Shortcuts are read from HOTKEYS when a menu opens, once the page is ready.
+    page.locator('.menubtn[data-menu="menuView"]').click()
+    letters = page.evaluate("""() => [...document.querySelectorAll('[data-menu-panel] [data-setting] [data-shortcut]')]
+        .map(s => { const id = s.closest('[data-setting]').querySelector('input').id, k = s.textContent.trim().toLowerCase();
+                    return [id, k, HOTKEYS[k] ? HOTKEYS[k].el : null]; })""")
+    assert len(letters) >= 6, f"View menu shows too few letter shortcuts: {letters}"
+    wrong = [row for row in letters if row[2] != "#" + row[0]]
+    assert not wrong, f"a shown shortcut is not that control's HOTKEYS entry: {wrong}"
+    chords = page.evaluate("""() => Object.fromEntries([...document.querySelectorAll('[data-menu-panel] button[id] [data-shortcut]')]
+        .map(s => [s.closest('button').id, s.textContent.trim()]))""")
+    assert chords == {"mUndo": "Ctrl+Z", "mRedo": "Ctrl+Shift+Z", "mSelectAll": "Ctrl+A", "mDeselect": "Ctrl+D"}, chords
+    page.locator('h2:has-text("Selected")').click()
+    page.keyboard.press("Control+a")
+    assert page.evaluate("() => selection.size === S.filter(s => !s.deleted).length"), (
+        "Ctrl+A did not select every scan"
+    )
+    page.keyboard.press("Control+d")
+    assert page.evaluate("() => selection.size") == 1, "Ctrl+D did not collapse the selection"
+
+    _menu_item(page, "mMeasureTool")
+    assert page.evaluate("() => tool") == "measure", "Measure > Measure tool did not pick the Measure tool"
+    page.locator('[data-tool="navigate"]').click()
+    _show_bottom_tab(page, "links")
+    _menu_item(page, "mMeasureList")
+    assert page.locator("#bottomTabs-tab-measurements").get_attribute("aria-selected") == "true", (
+        "Measure > Show measurements list did not bring the Measurements tab forward"
+    )
+    page.evaluate(
+        "() => { window._settled = 0; window._realSettle = settleToMeasurements; settleToMeasurements = () => { window._settled++; }; }"
+    )
+    try:
+        _menu_item(page, "mSettle")
+        assert page.evaluate("() => window._settled") == 1, "Measure > Settle to measurements did not settle"
+    finally:
+        page.evaluate("() => { settleToMeasurements = window._realSettle; }")
+    _menu_item(page, "mRun")
+    assert page.locator('[data-menu-modal="runModal"]').is_visible(), "Run > Run... did not open the run window"
+    page.keyboard.press("Escape")
+    page.locator('.menubtn[data-menu="menuRun"]').click()
+    assert page.locator("#mCancelRun").is_disabled(), "Run > Cancel run is live with nothing running"
+    held = page.locator("#mHeldBack")
+    assert "Review held-back moves" in held.inner_text() and held.locator("svg").count() == 1, (
+        "the page's held-back label rewrite lost the item's icon or text"
+    )
+    print(f"    {len(bound)} bound menu ids all in a menu; {len(letters)} letter and {len(chords)} Ctrl shortcuts real")
 
 
 @pytest.mark.isolated

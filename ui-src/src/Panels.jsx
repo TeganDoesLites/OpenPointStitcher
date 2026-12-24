@@ -144,12 +144,18 @@ export function BottomPanel() {
   useEffect(() => { if (building) setTab("anchors"); }, [building]);
   const measuring = ready && tool === "measure";
   useEffect(() => { if (measuring) setTab("measurements"); }, [measuring]);
+  // A menu asks for a tab by name ("workspace:showtab", detail = the tab's value).
+  useEffect(() => {
+    const show = (e) => setTab(e.detail);
+    window.addEventListener("workspace:showtab", show);
+    return () => window.removeEventListener("workspace:showtab", show);
+  }, []);
   const nOf = (removals) => (ready ? exclusions.filter((e) => (e.source === "review") === removals).length : 0);
   return (
     <Tabs id="bottomTabs" value={tab} onChange={setTab} keepMounted>
       <Tabs.List px="sm">
         <Tabs.Tab value="links" title="What each run found between pairs of scans">Links from runs</Tabs.Tab>
-        <Tabs.Tab value="anchors" title="Links you drew yourself with the anchor tool">Anchors ({ready ? anchors.length : 0})</Tabs.Tab>
+        <Tabs.Tab value="anchors" title="Boxes you drew on the same feature in two or more scans, with the Anchor tool">Anchors ({ready ? anchors.length : 0})</Tabs.Tab>
         <Tabs.Tab value="exclusions" title="Mostly right but flawed areas kept out of alignment">Exclusions ({nOf(false)})</Tabs.Tab>
         <Tabs.Tab value="removals" title="People, drift and other junk removed in review">Removed in review ({nOf(true)})</Tabs.Tab>
         <Tabs.Tab value="landmarks" title="Features you named in review; the same name in two scans links them">

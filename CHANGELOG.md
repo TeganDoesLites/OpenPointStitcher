@@ -8,6 +8,11 @@ patch for fixes. One line per change.
 - Learn from my choices: the held-back panel asks A, B, a blend or No difference, and after 20 answers the tool tunes
   its judge to them on this computer, only when that agrees with you more often. Settings shows how often; Forget resets it.
 
+## 0.70.14 (2026-12-23)
+
+- Menus grouped by task (File, Edit, Scan, Measure, Run, Export, View), with icons and each item's keyboard shortcut
+  shown. The boxes you draw between scans are called anchors everywhere; the unused mouse snapping switch is gone.
+
 ## 0.70.13 (2026-12-23)
 
 - Plan view: soft colour pictures of the scans to trace over (from above, and one per wall face seen), placed by a

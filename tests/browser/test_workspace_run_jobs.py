@@ -11,6 +11,7 @@ from helpers import (
     LOAD_TIMEOUT_MS,
     _draw_anchor_boxes,
     _goto,
+    _menu_item,
     _pick_run,
     _pose,
     _press_run,
@@ -178,8 +179,7 @@ def test_a_re_check_where_no_link_held_says_so_and_moves_nothing(page, project_f
         "**/api/jobs/fakejob",
         lambda route: route.fulfill(json={"id": "fakejob", "state": "done", "progress": None, "result": result}),
     )
-    page.locator('.menubtn[data-menu="menuEdit"]').click()
-    page.locator("#mReviewScan").click()
+    _menu_item(page, "mReviewScan")
     page.locator("#rvRecheck").click()
     page.wait_for_function("() => /held up, so nothing moved/.test($('out').value)", timeout=30_000)
     out = page.locator("#out").input_value()
@@ -221,8 +221,7 @@ def test_reprocess_a_scan_says_what_changed_and_rechecks_only_its_links(page, pr
         scan_i = _select_scan_row(page, 0)
         name = page.evaluate("(i) => S[i].name", scan_i)
         page.locator('[data-view="plan"]').click()
-        page.locator('.menubtn[data-menu="menuEdit"]').click()
-        page.locator("#mReviewScan").click()
+        _menu_item(page, "mReviewScan")
         full_before = page.evaluate("(i) => S[i].points", scan_i)
         rect = page.locator("#cv").bounding_box()
         cx0, cy0 = rect["x"] + rect["width"] / 2, rect["y"] + rect["height"] / 2
@@ -244,8 +243,7 @@ def test_reprocess_a_scan_says_what_changed_and_rechecks_only_its_links(page, pr
         _goto(page)
         assert page.evaluate("(i) => S[i].points", scan_i) == full_after, "a reload went back to the plain scan"
 
-        page.locator('.menubtn[data-menu="menuEdit"]').click()
-        page.locator("#mReviewScan").click()
+        _menu_item(page, "mReviewScan")
         with page.expect_response(lambda r: r.url.endswith("/api/jobs") and r.request.method == "POST") as started:
             page.locator("#rvRecheck").click()
         job_id = started.value.json()["id"]
@@ -277,7 +275,7 @@ def test_reprocess_a_scan_says_what_changed_and_rechecks_only_its_links(page, pr
 
 @pytest.mark.timeout(320)
 def test_align_from_links_says_what_each_scan_was_matched_on(page):
-    """Align from links matches the points inside the boxes, and the status log says so per scan (or why it fell back
+    """Align from my anchors only matches the points inside the boxes, and the status log says so per scan (or why it fell back
     to the whole scan). Builds a real two-scan link by mouse, presses Run, and reads the log. Align writes poses."""
     _goto(page)
     _draw_anchor_boxes(page)
