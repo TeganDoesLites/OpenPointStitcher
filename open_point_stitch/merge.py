@@ -4,6 +4,7 @@ with no search, optionally refined between linked scans."""
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 from concurrent.futures import CancelledError
@@ -15,6 +16,7 @@ import open3d as o3d
 
 from .config import PipelineConfig
 from .exclusions import filter_scan, for_export
+from .layers import only_layer
 from .lib.clouds import as_cloud
 from .placement import Anchor, load_placements
 from .pts_file import Scan, find_scans, read_pts, write_pts
@@ -166,6 +168,7 @@ class PlaceMergeOutcome:
     refine_log: list[dict] = field(default_factory=list)
     merged: MergeResult | None = None
     skipped_no_placement: list[str] = field(default_factory=list)
+    other_layers: list[str] = field(default_factory=list)  # placed scans left out because they are in another layer
 
 
 def _load_named_scans(
@@ -322,11 +325,12 @@ def place_merge(
     progress_cb=None,
     should_cancel: Callable[[], bool] | None = None,
     keep_excluded: bool = True,
+    layer: str | None = None,
 ) -> PlaceMergeOutcome:
     """progress_cb(phase, detail), if given, runs at coarse checkpoints (the server polls it). should_cancel, if given,
     is checked between scan loads and between refine links, where a large export spends its time.
     keep_excluded: exclude-region points stay in the output (review removals never do); the refine step sees
-    neither."""
+    neither. layer, if given, merges only the scans in that layer."""
 
     def tick(phase, detail=""):
         if progress_cb:
@@ -334,9 +338,16 @@ def place_merge(
 
     loaded = load_placements(placements_path)
     placements = loaded.placements
+    if layer:
+        with open(placements_path) as fh:
+            placements = only_layer(placements, json.load(fh), layer)
+        if not placements:
+            raise ValueError(f"no placed scan is in the layer {layer!r}, so there is nothing to merge")
+    other_layers = [n for n in loaded.placements if n not in placements]
     names = list(placements.keys())
     tick("loading", f"reading {len(names)} full-resolution scan(s)")
     all_scans, skipped = _load_named_scans(scans_folder, names, pattern, should_cancel=should_cancel)
+    skipped = [n for n in skipped if n not in other_layers]
 
     if skipped:
         log.warning(
@@ -390,4 +401,5 @@ def place_merge(
         refine_log=refine_log,
         merged=merged,
         skipped_no_placement=skipped,
+        other_layers=other_layers,
     )

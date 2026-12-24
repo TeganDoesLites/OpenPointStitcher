@@ -96,6 +96,29 @@ def test_openings_are_also_placed_in_the_scans_raw_frame():
     assert abs(o.cohesion - o.clear_fraction * o.bounded) < 1e-9
 
 
+def _block(x, y0, y1, z0, z1, step=0.04):
+    """A flat sheet of points at this x facing the wall: something standing in front of it, or beyond it."""
+    y, z = np.meshgrid(np.arange(y0, y1, step), np.arange(z0, z1, step))
+    return np.column_stack([np.full(y.size, x), y.ravel(), z.ravel()])
+
+
+ROW = [{"x1": 0.0, "y1": 0.0, "x2": 0.0, "y2": 6.0}]  # the wall x = 0 as a payload row; its n points to -x
+
+
+def test_a_door_seen_through_reads_through_and_a_shadow_behind_furniture_reads_blocked():
+    room_beyond = _block(3.0, 0.0, 6.0, 0.0, 3.0)  # the next room's far wall, seen through the door
+    door = find_openings.row_openings(np.vstack([_wall_points(holes=[DOOR]), room_beyond]), ROW, lambda seg: 1)
+    assert [o["kind"] for o in door] == ["door"], door
+    assert door[0]["through"] > 0.8 and door[0]["blocked"] < 0.05, door[0]
+    assert abs(door[0]["mid"][1] - 2.95) < 0.12 and abs(abs(door[0]["u"][1]) - 1.0) < 1e-9, door[0]
+    wardrobe = _block(-0.6, 2.5, 3.4, 0.0, 2.1)  # stands in front, so the scan never saw the wall behind it
+    shadow = find_openings.row_openings(np.vstack([_wall_points(holes=[DOOR]), wardrobe]), ROW, lambda seg: 1)
+    assert len(shadow) == 1 and shadow[0]["through"] < 0.05 and shadow[0]["blocked"] > 0.8, shadow
+    unknown = find_openings.row_openings(_wall_points(holes=[DOOR]), ROW, lambda seg: 0)
+    assert np.isnan(unknown[0]["through"]), "no side, no evidence"
+    print(f"    door through {door[0]['through']:.2f}; shadow blocked {shadow[0]['blocked']:.2f}")
+
+
 def test_another_kind_of_feature_can_be_registered_without_touching_anything_else():
     def alcoves(points, wall, floor_z):
         return [

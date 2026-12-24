@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button, Group, Stack, Table, Text, UnstyledButton } from "@mantine/core";
 import { useWorkspaceChanges, workspaceReady } from "./bridge.js";
+import { HelpLink, openHelpAt } from "./MenuControls.jsx";
 
 // The small dynamic lists in the right sidebar.
 
@@ -142,6 +143,7 @@ export function MeasurementsList() {
         <Button size="compact-xs" variant="default" data-settle-measurements onClick={() => settleToMeasurements()}
           title="Move scans (turn and x, y) so these measurements read as taped, keeping each wall's copies from different scans together. The reference scan and locked scans stay still. Undo puts them back; nothing is saved until Save">
           settle to measurements</Button>
+        <HelpLink anchor="settle" onHelp={openHelpAt} />
         {settleStale() && <Text size="xs" c="var(--dim)" data-settle-stale
           title="A measurement changed since the last settle, so the scans are settled to the old figures">
           last settle: stale - rerun</Text>}
@@ -151,6 +153,7 @@ export function MeasurementsList() {
           title="How close the layout is to your tape measurements, judged fairly: each measurement is also read after settling to all the others, so one the settle fitted cannot mark its own work. Moves nothing.">
           check accuracy
         </Button>
+        <HelpLink anchor="checkAccuracy" onHelp={openHelpAt} />
         {accuracy && <Text size="xs" c="dimmed" data-accuracy-summary>{accuracyLine(accuracy.a)}</Text>}
       </Group>
       <Text size="xs" c="dimmed" data-measure-summary>
@@ -191,6 +194,9 @@ export function MeasurementsList() {
                     {one ? <span data-measure-one-scan="1" style={{ color: "var(--warn)" }}
                       title="Both ends are on walls of one scan, so this checks only that scan, not how the scans were put together. Settle leaves it out. Measure it again between walls of two scans">
                       one scan: doesn't check placement</span> : `${shownScan(m.a.scan)} and ${shownScan(m.b.scan)}`}
+                    {r.crossLayer && <span data-measure-cross-layer="1"
+                      title="The two walls are in different layers (floors). That is fine when you meant it, such as a stair landing to the floor below; settle then pulls the two layers together">
+                      , across layers</span>}
                     {r.facesAway && <span title="A clicked wall was seen from the room behind it: a tape across the room meets its other face, a wall's thickness away"
                       data-faces-away="1">, a wall seen from behind</span>}
                     {r.copiesDisagree && <span data-copies-disagree="1" style={{ color: "var(--warn)" }}

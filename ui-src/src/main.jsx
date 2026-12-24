@@ -11,6 +11,8 @@ import Toolbar from "./Toolbar.jsx";
 import ScanList from "./ScanList.jsx";
 import MenuBar, { TopBarRight } from "./MenuBar.jsx";
 import { RightSidebar, SelBar, BottomPanel } from "./Panels.jsx";
+import StartScreen from "./StartScreen.jsx";
+import StatusBar from "./StatusBar.jsx";
 
 // The look, mirrored from workspace.html's :root variables (graphite neutrals, one blue accent, square
 // corners, the OS UI font). Those variables are the source of truth; change both together.
@@ -49,6 +51,7 @@ function mount(id, Component, props = {}) {
 }
 
 // Static chrome first (the app script binds to these at load) ...
+mount("projectGate", StartScreen);
 mount("rc-menubar", MenuBar);
 mount("tools", Toolbar);
 mount("rc-topbar-right", TopBarRight);
@@ -59,6 +62,7 @@ mount("bottom", BottomPanel);
 mount("scanlist", ScanList);
 mount("rc-scalebar-root", ScaleBar);
 mount("rc-zoomslider-root", ZoomSlider);
+mount("statusbar", StatusBar);
 
 // X along the bottom edge (horizontal), Y along the left edge and Z along the right (vertical), 22 px in so each
 // edge's panel collapse tab sits outside them.

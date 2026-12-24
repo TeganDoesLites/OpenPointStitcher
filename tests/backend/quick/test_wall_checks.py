@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from concurrent.futures import CancelledError
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -20,6 +21,8 @@ from open_point_stitch.wall_checks import (  # noqa: E402
     group_walls,
     measure_walls,
     summarise,
+    surface_faces,
+    wall_model,
     with_wall_edits,
 )
 
@@ -181,7 +184,7 @@ def test_scans_on_opposite_sides_report_each_face_and_the_wall_body_not_a_thick_
         assert r.body_in is not None and abs(r.body_in - 0.15 / INCH) < 0.5, r.body_in
 
 
-def _partition(thick=0.12, b_started_in_a=False):
+def _partition(thick=0.12, b_started_in_a=False, noise=0.004):
     """A partition `thick` metres thick along x, room A on its -y side (face at y = 0) and room B on its +y side.
     Scan A saw room A, scan B saw room B. With b_started_in_a, scan B STARTED in room A and walked through the door,
     so where it started says the wrong face; its floor points say the right one."""
@@ -192,7 +195,7 @@ def _partition(thick=0.12, b_started_in_a=False):
         ("B", thick, (thick, 3.0 + thick), -1.0 if b_started_in_a else 2.0),
     ):
         wall = np.column_stack(
-            [rng.uniform(0, 8, 30000), face + rng.normal(0, 0.004, 30000), rng.uniform(0, 2.6, 30000)]
+            [rng.uniform(0, 8, 30000), face + rng.normal(0, noise, 30000), rng.uniform(0, 2.6, 30000)]
         )
         floor = np.column_stack([rng.uniform(0, 8, 20000), rng.uniform(*floor_y, 20000), rng.normal(0, 0.003, 20000)])
         pts = np.vstack([wall, floor]) - [0.0, stand, 0.0]
@@ -214,6 +217,53 @@ def test_a_partition_seen_from_both_rooms_is_two_thin_faces_and_a_body():
             assert r.body_in is not None and abs(r.body_in - 0.12 / INCH) < 0.3, (started_in_a, r.body_in)
         assert {r.scans[0].side for r in reports} == {-1, 1}, "the two scans saw opposite faces"
         assert summarise(reports)["over_2_in"] == 0
+
+
+def test_the_wall_model_recovers_a_partitions_thickness_from_both_faces_with_1_cm_noise():
+    for thick in (0.09, 0.115, 0.16):
+        reports = _partition(thick=thick, noise=0.01)
+        model = wall_model(reports)
+        assert model["walls_used"] == 1, model
+        assert abs(model["thickness_m"] - thick) <= 0.005, (thick, model)
+        assert model["band_m"][0] <= thick <= model["band_m"][1], model
+
+
+def test_the_wall_model_falls_back_to_the_default_with_no_wall_seen_from_both_sides():
+    scans, placements, payloads = _scene([("A", 0.0, -1), ("B", 0.0, -1)])
+    model = wall_model(measure_walls(scans, placements, payloads))
+    assert model == {"thickness_m": 0.11, "walls_used": 0, "measured_m": [], "band_m": [0.08, 0.14]}, model
+
+
+def test_a_face_whose_scans_disagree_does_not_calibrate_the_thickness():
+    reports = _partition(thick=0.12)
+    for r in reports[:1]:
+        r.thickness_in = 3.0  # as if two scans of that face sat 3 in apart
+    assert wall_model(reports)["walls_used"] == 0
+
+
+def test_surface_faces_reads_which_side_of_each_wall_plane_the_scan_saw():
+    # Room on the -y side of a wall at y = 0, scan origin in the room; one plane's normal points into the room
+    # (face +1), the other's away from it (face -1). A floor-like plane is left alone.
+    rng = np.random.default_rng(2)
+    floor = np.column_stack([rng.uniform(0, 8, 20000), rng.uniform(-3, 0, 20000), rng.normal(0, 0.003, 20000)])
+    wall = np.column_stack([rng.uniform(0, 8, 20000), rng.normal(0, 0.004, 20000), rng.uniform(0, 2.6, 20000)])
+    pts = np.vstack([floor, wall])
+
+    def plane(normal):
+        n = np.array(normal, float)
+        return SimpleNamespace(
+            normal=n,
+            centroid=np.array([4.0, 0.0, 1.3]),
+            u_axis=np.array([1.0, 0, 0]),
+            v_axis=np.array([0, 0, 1.0]),
+            extent_u=8.0,
+            extent_v=2.6,
+            face=0,
+        )
+
+    into, away, flat = plane([0, -1, 0]), plane([0, 1, 0]), plane([0, 0, 1])
+    surface_faces([into, away, flat], pts)
+    assert (into.face, away.face, flat.face) == (1, -1, 0)
 
 
 def test_a_wall_across_the_first_is_a_different_wall():
@@ -441,13 +491,13 @@ def _doorway_rooms():
 
 
 def test_the_floor_shows_which_face_each_scan_saw_through_a_doorway_with_a_cabinet_behind_it():
-    from open_point_stitch.wall_checks import _face_from_points
+    from open_point_stitch.wall_checks import face_from_points
 
     rooms = _doorway_rooms()
     seg_a, pts_a = rooms["A"]
     seg_b, pts_b = rooms["B"]
-    assert _face_from_points(seg_a, pts_a, 0.0) == 1, "scan A (west, n points west) saw the west face"
-    assert _face_from_points(seg_b, pts_b, 0.0) == -1, "scan B (east) saw the east face"
+    assert face_from_points(seg_a, pts_a, 0.0) == 1, "scan A (west, n points west) saw the west face"
+    assert face_from_points(seg_b, pts_b, 0.0) == -1, "scan B (east) saw the east face"
     # The fixture bites: counting every height, as the workspace once did, the cabinet behind the doorway outvotes B's
     # own room.
     off = pts_b[:, :2] @ seg_b["n"] - seg_b["n"] @ seg_b["a"]

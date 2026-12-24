@@ -60,11 +60,13 @@ from open_point_stitch.lib.poses import (
     ScanPose,
     carry_pose,
     common_motion,
+    levelled_points,
     pose_shift_m,
     rotation_angle_deg,
     tilt_of,
     world_cloud_points,
     world_cloud_points_as_drawn,
+    wrap_deg,
     yaw_gap_deg,
     yaw_matrix2,
     yaw_matrix3,
@@ -75,16 +77,19 @@ from open_point_stitch.export_plan import (
     UnderlaySettings,
     default_band,
     footprints_from_payloads,
+    merge_openings,
     plan_cut,
     underlays,
     write_plan,
     write_underlays,
 )
 from open_point_stitch.wall_checks import measure_walls, summarise as summarise_walls
-from open_point_stitch.exclusions import filter_scans, for_export, payload_without_excluded
+from open_point_stitch.exclusions import filter_scan, filter_scans, for_export, payload_without_excluded
 from open_point_stitch.align_points import seed_key
 from open_point_stitch.pair_filter import candidate_pairs
 from open_point_stitch import pair_filter
+from open_point_stitch import layers
+from open_point_stitch import align_layers
 from open_point_stitch import find_corners, find_openings, find_landmarks
 from open_point_stitch.pipeline import run_pairwise, screen_candidate_pairs
 from open_point_stitch.align_graph import build_and_optimize
@@ -93,8 +98,9 @@ from open_point_stitch.pts_file import load_folder, quick_point_count
 from open_point_stitch import align_gravity, limits
 from open_point_stitch import project as project_mod
 from open_point_stitch import find_floors_ceilings
-from open_point_stitch import export_3d, find_walls
+from open_point_stitch import export_3d, export_polygons, find_walls
 from open_point_stitch import explain
+from open_point_stitch import learn_choices
 from open_point_stitch import wall_checks
 from open_point_stitch import measurement_accuracy
 from open_point_stitch import point_trust
@@ -432,6 +438,46 @@ def _compute_tilt_suggestion(app: App, body: dict) -> dict:
     }
 
 
+LAYER_PLAN_KEYS = ("scans", "layers", "anchors", "landmarks", "measurements", "reference_scan")
+
+
+def _compute_layer_stacking(app: App, body: dict) -> dict:
+    """How lining the layers (floors) up would turn and shift each one, from the placement the page holds now (body)
+    or else the saved one, with the poses it would give the moved scans. Writes a report; moves nothing (the page
+    applies the poses, undoably)."""
+    saved = _read_placement(app.out_dir) or {}
+    data = {**saved, **{k: body[k] for k in LAYER_PLAN_KEYS if k in body}} if body.get("scans") else saved
+    if "reference_scan" not in body and body.get("scans"):
+        data.pop("reference_scan", None)
+    names = [s["name"] for s in data.get("scans", []) if not s.get("deleted")]
+    with app._lock:
+        payloads = {n: app.payloads[n] for n in names if n in app.payloads}
+        waiting = [n for n in names if n not in payloads and n not in app.build_errors]
+    if waiting:
+        return {"ready": False, "reason": f"{len(waiting)} scan preview(s) are still building; try again in a moment"}
+    pieces = {}
+    for n, p in payloads.items():  # heights only from pieces already found: this never waits on a full scan read
+        if n in app._paths:
+            pieces[n] = find_floors_ceilings.cached_pieces(
+                app._paths[n],
+                app._cache_dir,
+                p["level_rotation"],
+                p["floor_z"],
+                find_floors_ceilings.scan_exclusions(data, n),
+                compute=False,
+            )
+    result = align_layers.stack_layers(
+        data, payloads, _anchors_from_placement(data), {n: v for n, v in pieces.items() if v}
+    )
+    after = copy.deepcopy(data)
+    moved = set(align_layers.apply_layer_moves(after, result))
+    result["poses"] = [
+        {k: s[k] for k in ("name", "x_m", "y_m", "z_m", "yaw_deg")} for s in after["scans"] if s["name"] in moved
+    ]
+    result["path"] = _write_timestamped_report(app.out_dir, "line_up_layers", result)
+    return {"ready": True, **result}
+
+
 # One module-level lock serialises every placement writer, so _write_placement stays a plain function.
 _placement_write_lock = threading.Lock()
 
@@ -521,7 +567,7 @@ def _write_placement_merged(out_dir: str, apply, backup_first: bool = True) -> d
     return fresh
 
 
-_SERVER_OWNED_KEYS = ("settings", "last_run", "excluded_pairs")  # the page never sends these
+_SERVER_OWNED_KEYS = ("settings", "last_run", "excluded_pairs", "wall_model")  # the page never sends these
 
 
 # How far a link may move a scan (Links button, and links as a run's second stage) unless the page says.
@@ -1240,6 +1286,127 @@ def _held_back_rows(move_report: dict, by_name: dict, sigma: dict | None = None)
     return rows
 
 
+def _choice_clues(move_report, placements, final, prepared, features, results, cfg, moved: bool) -> dict:
+    """The judge's clues for every held-back scan between its kept and suggested pose (learn_choices.T_GRID), and with
+    moved set, for every scan the run moved, at its start and its end; each against its neighbours where they ended.
+    Saved per run as learn_choices.RUN_CLUES_FILE so an answer can be learned from. {} on any error."""
+    try:
+        from open_point_stitch.align_pair import pose_clues
+
+        by = {pr.name: pr for pr in prepared}
+        feat = {pr.name: (features[pr.index] if features is not None else None) for pr in prepared}
+        links: dict = {}
+        for r in results:
+            if r.accepted:
+                links.setdefault(r.source_name, set()).add(r.target_name)
+                links.setdefault(r.target_name, set()).add(r.source_name)
+        why = {m["scan"]: m for m in move_report["moves"]}
+        jobs = {}
+        for name, sug in move_report["suggestions"].items():
+            m = why.get(name, {})
+            nbrs = {o[0] for o in m.get("helped", []) + m.get("hurt", [])}
+            start = placements[name]
+            poses = [
+                dataclasses.replace(
+                    start,
+                    tx=start.tx + (sug["x_m"] - start.tx) * t,
+                    ty=start.ty + (sug["y_m"] - start.ty) * t,
+                    tz=start.tz + (sug["z_m"] - start.tz) * t,
+                    yaw_deg=start.yaw_deg + wrap_deg(sug["yaw_deg"] - start.yaw_deg) * t,
+                )
+                for t in learn_choices.T_GRID
+            ]
+            jobs[name] = ("held_back", list(learn_choices.T_GRID), poses, nbrs)
+        if moved:
+            for name, end in final.items():
+                start = placements[name]
+                if name in jobs or (
+                    math.dist((start.tx, start.ty, start.tz), (end.tx, end.ty, end.tz)) < learn_choices.SAME_POSE_M
+                    and yaw_gap_deg(start.yaw_deg, end.yaw_deg) < learn_choices.SAME_POSE_DEG
+                ):
+                    continue
+                jobs[name] = ("moved", [0.0, 1.0], [start, end], links.get(name, set()))
+        out = {}
+        for name, (kind, grid, poses, nbrs) in jobs.items():
+            rows = {}
+            for other in sorted(n for n in nbrs if n in by and n in final):
+                inv = np.linalg.inv(final[other].matrix())
+                got = pose_clues(by[name], by[other], [inv @ p.matrix() for p in poses], cfg, feat[name], feat[other])
+                rows[other] = [c.tolist() for c in got]
+            ends = [{"x_m": p.tx, "y_m": p.ty, "z_m": p.tz, "yaw_deg": p.yaw_deg} for p in (poses[0], poses[-1])]
+            out[name] = {"kind": kind, "t": grid, "start": ends[0], "end": ends[1], "nbrs": rows}
+        return {"at": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "scans": out}
+    except Exception:  # noqa: BLE001 - without clues an answer is still recorded, it just cannot teach
+        log.warning("clues for learning from choices failed", exc_info=True)
+        return {}
+
+
+def _measured_at(out_dir: str, scan: str, entry: dict | None) -> dict | None:
+    """How far the site measurements touching scan read from the tape (summed, m) with it at A and at B, or None when
+    none touch it or they cannot be read."""
+    if not entry:
+        return None
+    try:
+        layout, _ = project_layout(out_dir)
+        mine = [m for m in layout.measurements if scan in (m["a"]["scan"], m["b"]["scan"])]
+        me = layout.scans.get(scan)
+        if not mine or me is None:
+            return None
+        out = {"n": len(mine), "target_m": measurement_accuracy.ACCURACY_TARGET_M}
+        for side, p in (("A", entry["start"]), ("B", entry["end"])):
+            me.x, me.y, me.yaw = p["x_m"], p["y_m"], math.radians(p["yaw_deg"])
+            got = [measurement_accuracy.reading(layout, m) for m in mine]
+            got = [abs(r["diff_m"]) for r in got if not r["gone"]]
+            out[side] = sum(got) if got else None
+        return out
+    except Exception:  # noqa: BLE001 - an answer is kept without it
+        log.warning("site measurements for a choice could not be read", exc_info=True)
+        return None
+
+
+def _run_clues(out_dir: str) -> dict | None:
+    try:
+        with open(os.path.join(out_dir, learn_choices.RUN_CLUES_FILE)) as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return None
+
+
+def _record_choice(app: App, body: dict) -> dict:
+    """One answer from the held-back panel: written with the run's clues for that scan, then the model refitted."""
+    scan, answer = body.get("scan"), body.get("answer")
+    if not isinstance(scan, str) or learn_choices.label(answer) is None:
+        raise ValueError("a choice needs a scan and an answer: A, B, tie or a number from 0 to 1")
+    if not learn_choices.learning_on(learn_choices.user_dir(app.out_dir)):
+        return {**learn_choices.status(app.out_dir), "recorded": False}
+    entry = ((_run_clues(app.out_dir) or {}).get("scans") or {}).get(scan)
+    entry = entry if entry and entry.get("kind") == "held_back" else None
+    if entry and not all(
+        learn_choices.same_pose(entry[k], body.get(w)) for k, w in (("start", "kept"), ("end", "suggested"))
+    ):
+        entry = None  # the clues are from another run than the panel's row
+    project = os.path.basename(os.path.abspath(app.out_dir))
+    line = learn_choices.choice_line(project, scan, answer, entry, _measured_at(app.out_dir, scan, entry))
+    learn_choices.record(app.out_dir, line)
+    learn_choices.retrain(app.out_dir)
+    return {**learn_choices.status(app.out_dir), "recorded": True, "with_clues": bool(entry)}
+
+
+def _learn_from_hand_moves(app: App, moves: list) -> int:
+    """Hand moves that take back a recent run's move, recorded as weak answers. Returns how many."""
+    udir = learn_choices.user_dir(app.out_dir)
+    if not learn_choices.learning_on(udir):
+        return 0
+    clean = [m for m in (project_mod.clean_hand_move(x) for x in (moves if isinstance(moves, list) else [])) if m]
+    project = os.path.basename(os.path.abspath(app.out_dir))
+    lines = learn_choices.undone_runs(project, _run_clues(app.out_dir), clean)
+    for line in lines:
+        learn_choices.record(app.out_dir, line)
+    if lines:
+        learn_choices.retrain(app.out_dir)
+    return len(lines)
+
+
 def _run_align_auto(app: App, job_id: str, params: dict) -> None:
     """Automatic align: solve from full-resolution geometry with the same registration as the stitch CLI, then
     carry the result so the root scan keeps its placed pose. With use_anchors set, a second stage runs
@@ -1300,6 +1467,7 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
         cfg_kwargs["midair_trust"] = bool(params.get("midair_trust", False))
         cfg_kwargs["learned_trust"] = bool(params.get("learned_trust", False))
         cfg_kwargs["seed_judge"] = bool(params.get("seed_judge", False))
+        cfg_kwargs["judge_correction"] = learn_choices.correction(app.out_dir)
         gpu_wanted = bool(params.get("gpu", False)) and limits.resolve_use_gpu(True)
         # The weighted step's search runs on the GPU whenever the run has the GPU on.
         cfg_kwargs["trust_search_on_gpu"] = gpu_wanted
@@ -1347,6 +1515,8 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
             cfg_kwargs["proposals"] = {k: v["transform"] for k, v in loaded.items()}
             cfg_kwargs["proposal_agree"] = {k: int(v.get("agree", 0)) for k, v in loaded.items()}
         cfg_kwargs["excluded_pairs"] = _project_excluded_pairs(data)
+        if (data.get("wall_model") or {}).get("thickness_m"):  # measured by the wall report
+            cfg_kwargs["wall_thickness_m"] = float(data["wall_model"]["thickness_m"])
         # The reference scan (top of the page's list) is the one the solve holds still and the result is pinned to.
         reference_scan = params.get("reference_scan") or data.get("reference_scan")
         scan_names = [sc.name for sc in scans]
@@ -1394,7 +1564,11 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
             app.jobs.finish_cancelled(job_id, result)
             return
         with _cap():
-            all_pairs = candidate_pairs(prepared, cfg)
+            # Scans in different layers are only tried together when a drawn link joins them.
+            drawn = _anchors_from_placement(data)
+            all_pairs, cross_layer = layers.same_layer_pairs(
+                candidate_pairs(prepared, cfg), scan_names, layers.scan_layers(data), layers.linked_scan_pairs(drawn)
+            )
             # "Run from my alignment": bounded local refinement only.
             seed_from_placement = bool(params.get("seed_from_placement", False))
             # With use_anchors, a second stage runs align_from_anchors on this result (see below).
@@ -1842,6 +2016,7 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
                 marks=floor_marks,
                 pieces=settle_pieces,
                 along_normal=bool(params.get("settle_along_normal", True)),
+                layer_of=layers.scan_layers(data),
             )
             for name, d in settle_dz.items():
                 pose_updates[name]["z_m"] = round(settle_poses[name].z_m + d, 5)
@@ -1874,6 +2049,20 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
             if move_report["kept_back"]
             else {}
         )
+        # Clues for learning from the user's answers (and hand moves that undo this run), when learning is on.
+        choice_clues = {}
+        if learn_choices.learning_on(learn_choices.user_dir(app.out_dir)):
+            app.jobs.set_progress(job_id, "noting what each move looked like", "")
+            moved_too = bool((data.get("settings") or {}).get("hand_log", True))
+            final_now = _final_placements(placements, pose_updates)
+            choice_clues = _choice_clues(
+                move_report, placements, final_now, prepared, features, results, cfg, moved_too
+            )
+        clue_path = os.path.join(app.out_dir, learn_choices.RUN_CLUES_FILE)
+        if choice_clues:
+            write_json_atomic(clue_path, choice_clues)
+        elif os.path.exists(clue_path):
+            os.remove(clue_path)  # an older run's clues must never be read as this run's
 
         # What this run used, saved in last_run and returned in the result alike.
         run_settings = {
@@ -1934,7 +2123,11 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
                     ],
                     # Moves the guard kept back, so the workspace can show them A/B after a reload: where the scan stayed,
                     # where the run wanted it, and the fits (other scan, before, after) the move helped and hurt.
-                    "held_back": _held_back_rows(move_report, by_name, held_sigma),
+                    "held_back": learn_choices.least_sure_first(
+                        _held_back_rows(move_report, by_name, held_sigma),
+                        choice_clues,
+                        cfg.judge_correction,
+                    ),
                 },
             )
 
@@ -1952,7 +2145,8 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
         )
 
         result = {
-            "pairs": [r.as_row() for r in results],
+            "pairs": layers.mark_cross_layer([r.as_row() for r in results], layers.scan_layers(data)),
+            "layers": layers.layer_report(data, drawn, len(cross_layer)),
             "poses": pose_rows,
             "measurement_hold": measurement_hold,  # None when off or the project has no usable measurement
             "n_odometry_edges": global_result.n_odometry_edges,
@@ -2057,6 +2251,42 @@ def _flats_for_drawing(app: App, loaded, payloads: dict, job_id: str) -> list:
         return []
 
 
+def _faces_and_openings_for_drawing(app: App, loaded, payloads: dict, scans: list, job_id: str) -> tuple[list, list]:
+    """(wall faces, openings) for the plan: each face the scans saw, whether its other side was seen too, and the
+    doors and windows found in each scan's walls at full resolution, merged across scans. ([], []) when they
+    cannot be found: a plan is never held up by this."""
+    try:
+        with open(_placement_path(app.out_dir)) as fh:
+            data = json.load(fh)
+        payloads = wall_checks.with_wall_edits(dict(payloads), wall_checks.edits_by_scan(data))
+        todo = [s for s in scans if s.name in loaded.placements and s.name in payloads]
+        floors, runs, found = {}, {}, []
+        for i, scan in enumerate(todo):
+            app.jobs.set_progress(job_id, "finding doors and windows", f"{i + 1}/{len(todo)}: {scan.name}")
+            pay, pose = payloads[scan.name], loaded.placements[scan.name].pose
+            s = filter_scan(scan, find_floors_ceilings.scan_exclusions(data, scan.name))
+            pts = levelled_points(s.points, pay["level_rotation"], pay["floor_z"])
+            floors[scan.name] = pose.place(pts[np.abs(pts[:, 2]) < 0.3])  # all group_walls reads a face from
+            runs[scan.name] = {"walls": find_walls.wall_runs(pts, pay.get("walls", []))}  # where the wall really is
+            front = functools.partial(wall_checks.face_from_points, pts=pts, floor_z=0.0)
+            for o in find_openings.row_openings(pts, pay.get("walls", []), front):
+                ends = pose.place(np.array([[*o["mid"], 0.0], [*(o["mid"] + o["u"]), 0.0]]))[:, :2]
+                found.append(
+                    {
+                        **o,
+                        "scan": scan.name,
+                        "mid": ends[0],
+                        "u": (ends[1] - ends[0]) / np.linalg.norm(ends[1] - ends[0]),
+                    }
+                )
+            del pts, s
+        app.jobs.set_progress(job_id, "checking which walls were seen from both sides", "")
+        return wall_checks.wall_faces(runs, loaded.placements, floors), merge_openings(found)
+    except Exception:  # noqa: BLE001
+        log.exception("one-sided walls and openings left out of the plan")
+        return [], []
+
+
 def _tape_lines_for_drawing(out_dir: str) -> list:
     """The project's site measurements as drawable lines; empty when there are none or they cannot be read."""
     try:
@@ -2103,6 +2333,7 @@ def _run_export(app: App, job_id: str, params: dict) -> None:
                 progress_cb=progress_cb,
                 should_cancel=lambda: app.jobs.is_cancel_requested(job_id),
                 keep_excluded=_export_keeps_excluded(app.out_dir),
+                layer=params.get("layer") or None,
             )
     except concurrent.futures.CancelledError as exc:
         # Nothing has been written yet: place_merge writes output_path only after merging finishes, and
@@ -2131,6 +2362,8 @@ def _run_export(app: App, job_id: str, params: dict) -> None:
             "output_path": output_path,
             "points": outcome.merged.n_points,
             "skipped_no_placement": outcome.skipped_no_placement,
+            "layer": params.get("layer") or None,
+            "other_layers": outcome.other_layers,
             "refine_log": outcome.refine_log,
         },
     )
@@ -2143,6 +2376,7 @@ def _run_export_plan(app: App, job_id: str, params: dict) -> None:
     above the typical floor."""
     placement_path = _placement_path(app.out_dir)
     loaded = load_placements(placement_path)
+    loaded.placements = layers.only_layer(loaded.placements, _read_placement(app.out_dir), params.get("layer"))
     z_lo, z_hi = default_band(loaded.placements)
     if params.get("z_lo") is not None and params.get("z_hi") is not None:
         z_lo, z_hi = float(params["z_lo"]), float(params["z_hi"])
@@ -2182,6 +2416,7 @@ def _run_export_plan(app: App, job_id: str, params: dict) -> None:
     cut.tapes = _tape_lines_for_drawing(app.out_dir)
     app.jobs.set_progress(job_id, "finding floors and ceilings", "")
     cut.flats = _flats_for_drawing(app, loaded, payloads, job_id)
+    cut.faces, cut.openings = _faces_and_openings_for_drawing(app, loaded, payloads, scans, job_id)
     stem = os.path.basename(_export_path(app.out_dir, "plan_view", "dxf"))[: -len(".dxf")]
     pictures = _underlay_settings(app.out_dir)
     if pictures is not None:
@@ -2220,6 +2455,7 @@ def _run_export_3d(app: App, job_id: str, params: dict) -> None:
     loaded = load_placements(placement_path)
     with open(placement_path) as fh:
         data = json.load(fh)
+    loaded.placements = layers.only_layer(loaded.placements, data, params.get("layer"))
     app.wait_for_all()
     with app._lock:
         payloads = wall_checks.with_wall_edits(dict(app.payloads), wall_checks.edits_by_scan(data))
@@ -2256,6 +2492,36 @@ def _run_export_3d(app: App, job_id: str, params: dict) -> None:
     app.jobs.finish(job_id, {**info, "scans_used": len(names), "scans_with_pieces": len(pieces)})
 
 
+@_job("surfaces export failed", needs="exporting")
+def _run_export_surfaces(app: App, job_id: str, params: dict) -> None:
+    """Every flat surface of the placed scans as polygons, low and mid detail, as OBJ and DXF in the exports folder."""
+    loaded = load_placements(_placement_path(app.out_dir))
+    app.jobs.set_progress(job_id, "loading scans", "full resolution")
+    app.wait_for_all()
+    scans = load_folder(app.scans_dir)
+    tick = lambda phase, detail: app.jobs.set_progress(job_id, phase, detail)  # noqa: E731
+    cancel = lambda: app.jobs.is_cancel_requested(job_id)  # noqa: E731
+    try:
+        with _thread_cap(params):
+            keep = for_export(loaded.exclusions, _export_keeps_excluded(app.out_dir))
+            parts, floors = export_polygons.venue_parts(scans, loaded.placements, keep, tick, cancel)
+            del scans
+            patches, found = export_polygons.find_patches(parts, floors=floors, progress=tick, should_cancel=cancel)
+            del parts
+            tick("outlining", "low and mid detail")
+            levels = {
+                d.name: export_polygons.polygons(patches, d)[0] for d in (export_polygons.LOW, export_polygons.MID)
+            }
+    except concurrent.futures.CancelledError as exc:
+        _finish_cancelled(app, job_id, "surfaces export", exc)
+        return
+    stem = os.path.basename(_export_path(app.out_dir, "surfaces", "obj"))[: -len(".obj")]
+    app.jobs.commit(job_id)  # writing results from here; Cancel waits
+    info = export_polygons.write_surfaces(levels, found, project_mod.exports_dir(app.out_dir), stem)
+    _note_latest_export(app.out_dir, surfaces_low_obj=info["low_obj"], surfaces_mid_obj=info["mid_obj"])
+    app.jobs.finish(job_id, info)
+
+
 @_job("wall thickness report failed", needs="measuring walls")
 def _run_wall_report(app: App, job_id: str, params: dict) -> None:
     """How thick each wall reads on the placed scans, in inches, and which scan is off by how much."""
@@ -2281,15 +2547,22 @@ def _run_wall_report(app: App, job_id: str, params: dict) -> None:
         _finish_cancelled(app, job_id, "wall report", exc)
         return
     rows = [dataclasses.asdict(r) for r in reports]
+    model = wall_checks.wall_model(reports)
     app.jobs.set_progress(job_id, "checking for bent scans", "")
     bent = _bent_scan_report(scans, loaded.placements, payloads)
     app.jobs.commit(job_id)  # writing results from here; Cancel waits
     path = os.path.join(project_mod.reports_dir(app.out_dir), "wall_thickness.json")
-    write_json_atomic(path, {"summary": summarise_walls(reports), "walls": rows, "bent_scans": bent}, indent=1)
+    write_json_atomic(
+        path,
+        {"summary": summarise_walls(reports), "wall_model": model, "walls": rows, "bent_scans": bent},
+        indent=1,
+    )
+    _write_placement_merged(app.out_dir, lambda fresh: fresh.update(wall_model=model), backup_first=False)
     app.jobs.finish(
         job_id,
         {
             "summary": summarise_walls(reports),
+            "wall_model": model,
             "walls": rows[:40],
             "total_walls": len(rows),
             "bent_scans": bent,
@@ -3026,6 +3299,11 @@ def make_handler(session: Session):
                         return
                     with open(backup_path) as fh:
                         self._json(200, json.load(fh))
+                elif path == "/api/choices":
+                    app = self._open_app()
+                    if app is None:
+                        return
+                    self._json(200, learn_choices.status(app.out_dir))
                 elif path == "/api/settings":
                     # Per-project settings, stored in the project file; {} when none have been changed.
                     app = self._open_app()
@@ -3262,13 +3540,39 @@ def make_handler(session: Session):
                     if app is None:
                         return
                     self._json(200, _compute_tilt_suggestion(app, self._body()))
+                elif path == "/api/layer-stacking":
+                    app = self._open_app()
+                    if app is None:
+                        return
+                    self._json(200, _compute_layer_stacking(app, self._body()))
                 elif path == "/api/hand-moves":
                     # Append-only log of finished hand moves.
                     app = self._open_app()
                     if app is None:
                         return
-                    written = project_mod.append_hand_moves(app.out_dir, self._body().get("moves", []))
-                    self._json(200, {"written": written, "file": project_mod.HAND_MOVES_FILE})
+                    moves = self._body().get("moves", [])
+                    written = project_mod.append_hand_moves(app.out_dir, moves)
+                    learned = _learn_from_hand_moves(app, moves)
+                    self._json(200, {"written": written, "file": project_mod.HAND_MOVES_FILE, "learned": learned})
+                elif path == "/api/choice":
+                    app = self._open_app()
+                    if app is None:
+                        return
+                    try:
+                        self._json(200, _record_choice(app, self._body()))
+                    except ValueError as exc:
+                        self._json(400, {"error": str(exc)})
+                elif path == "/api/choices":
+                    # {"learn": bool} turns learning on or off; {"forget": true} removes what it was taught.
+                    app = self._open_app()
+                    if app is None:
+                        return
+                    body = self._body()
+                    if "learn" in body:
+                        learn_choices.set_learning(learn_choices.user_dir(app.out_dir), bool(body["learn"]))
+                    if body.get("forget"):
+                        learn_choices.forget(app.out_dir)
+                    self._json(200, learn_choices.status(app.out_dir))
                 elif path == "/api/settings":
                     app = self._open_app()
                     if app is None:
@@ -3287,7 +3591,15 @@ def make_handler(session: Session):
                         return
                     body = self._body()
                     kind = body.get("kind")
-                    if kind not in ("align", "align_auto", "export", "export_plan", "export_3d", "wall_report"):
+                    if kind not in (
+                        "align",
+                        "align_auto",
+                        "export",
+                        "export_plan",
+                        "export_3d",
+                        "export_surfaces",
+                        "wall_report",
+                    ):
                         self._json(
                             400,
                             {"error": "kind must be 'align', 'align_auto', 'export', 'export_plan' or 'wall_report'"},
@@ -3304,6 +3616,7 @@ def make_handler(session: Session):
                         "export": _run_export,
                         "export_plan": _run_export_plan,
                         "export_3d": _run_export_3d,
+                        "export_surfaces": _run_export_surfaces,
                         "wall_report": _run_wall_report,
                     }[kind]
                     try:

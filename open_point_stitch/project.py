@@ -14,7 +14,7 @@ import shutil
 import time
 from collections.abc import Callable
 
-from open_point_stitch.lib.files import write_json_atomic
+from open_point_stitch.lib.files import append_jsonl, read_jsonl, write_json_atomic
 from open_point_stitch.placement import SCHEMA
 
 SCANS_RAW_DIRNAME = "scans-raw"
@@ -755,23 +755,10 @@ def append_hand_moves(pdir: str, moves: list) -> int:
     path = os.path.join(pdir, HAND_MOVES_FILE)
     if os.path.exists(path) and os.path.getsize(path) >= HAND_MOVES_MAX_BYTES:
         os.replace(path, os.path.join(pdir, HAND_MOVES_OLD_FILE))
-    with open(path, "a", encoding="utf-8") as fh:
-        for line in lines:
-            fh.write(json.dumps(line) + "\n")
+    append_jsonl(path, lines)
     return len(lines)
 
 
 def read_hand_moves(pdir: str) -> list[dict]:
     """Every line, oldest first (the rolled-over file, then the current one); unreadable lines are skipped."""
-    out = []
-    for name in (HAND_MOVES_OLD_FILE, HAND_MOVES_FILE):
-        path = os.path.join(pdir, name)
-        if not os.path.exists(path):
-            continue
-        with open(path, encoding="utf-8") as fh:
-            for raw in fh:
-                try:
-                    out.append(json.loads(raw))
-                except ValueError:
-                    continue
-    return out
+    return [m for name in (HAND_MOVES_OLD_FILE, HAND_MOVES_FILE) for m in read_jsonl(os.path.join(pdir, name))]

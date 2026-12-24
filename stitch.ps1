@@ -12,6 +12,7 @@
     .\stitch.ps1 qa-medium        the browser suite on the working tree
     .\stitch.ps1 qa-slow          the real scans and both venue canaries on the working tree
     .\stitch.ps1 stitch
+    .\stitch.ps1 place-merge       merge using a saved placement, no alignment
     .\stitch.ps1 hunt --runs 40
     .\stitch.ps1 workspace
     .\stitch.ps1 workspace -Dev
@@ -261,7 +262,9 @@ if ($Command -in @('qa-quick', 'qa-medium', 'qa-slow') -or ($suite -and -not $fr
            '-v', "$(Join-Path $root 'tests'):/app/tests:ro", '-v', "$(Join-Path $root 'ui-src/src'):/app/ui-src/src:ro",
            '-v', "$(Join-Path $root 'pyproject.toml'):/app/pyproject.toml:ro",
            '-v', "$(Join-Path $root 'workspace.html'):/app/workspace.html:ro",
-           '-v', "$(Join-Path $root 'stitch.ps1'):/app/stitch.ps1:ro")
+           '-v', "$(Join-Path $root 'stitch.ps1'):/app/stitch.ps1:ro", '-v', "$(Join-Path $root 'stitch.sh'):/app/stitch.sh:ro",
+           '-v', "$(Join-Path $root 'docker-entrypoint.sh'):/app/docker-entrypoint.sh:ro",
+           '-v', "$(Join-Path $root 'README.md'):/app/README.md:ro")
   # The outer @() matters: a one-item result would otherwise be a string, splatted letter by letter.
   $qaArgs = @(if ($suite) { '--suite'; $suite } else { "--$speed" }) + $extra
   if ($Rest -contains '-Changed') {

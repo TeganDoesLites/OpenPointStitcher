@@ -597,9 +597,29 @@ def _dump_candidate(src: Prepared, tgt: Prepared, origin: str, status: str, verd
         fh.write(json.dumps(row, default=float) + "\n")
 
 
-def _judge_p(verdict, facts: dict) -> float:
+def _judge_p(verdict, facts: dict, cfg: PipelineConfig) -> float:
     """The seed judge's probability that this candidate is right, from its verdict and its seed facts."""
-    return float(_verify.predict(_verify.load_model(), _verify.clues({**vars(verdict), **facts}))[0])
+    x = _verify.clues({**vars(verdict), **facts})
+    return float(_verify.predict(_verify.load_model(), x, cfg.judge_correction)[0])
+
+
+def pose_clues(
+    src: Prepared, tgt: Prepared, transforms: list, cfg: PipelineConfig, src_features=None, tgt_features=None
+):
+    """The judge's clues for src placed at each of transforms against tgt, read as candidates from transforms[0]
+    (its move and fit gain are measured from there). Scored as the candidate loop scores them."""
+    nns = _verify.build_target_index(tgt.down)
+    judge_w = {"src_w": _weights(src, cfg), "tgt_w": _weights(tgt, cfg)} if cfg.learned_trust else {}
+    use_vote = bool(cfg.detector_vote_enabled and src_features is not None and tgt_features is not None)
+    out, start_fit = [], None
+    for t in transforms:
+        v = _verify.score_candidate_fast(src.down, tgt.down, nns, t, cfg, **judge_w)
+        if use_vote:
+            _apply_vote(v, t, src_features, tgt_features, cfg)
+        start_fit = v.surface_fit if start_fit is None else start_fit
+        d_m, d_deg = _pose_delta(transforms[0], t)
+        out.append(_verify.clues({**vars(v), "move_m": d_m, "move_deg": d_deg, "fit_gain": v.surface_fit - start_fit}))
+    return out
 
 
 def _pose_delta(seed: np.ndarray, other: np.ndarray) -> tuple[float, float]:
@@ -944,7 +964,7 @@ def register_pair(
         if use_vote:
             _apply_vote(seed_baseline, init, src_features, tgt_features, cfg, progress_cb=progress_cb)
         if cfg.seed_judge:
-            seed_baseline.vote_score = _judge_p(seed_baseline, {"move_m": 0.0, "move_deg": 0.0, "fit_gain": 0.0})
+            seed_baseline.vote_score = _judge_p(seed_baseline, {"move_m": 0.0, "move_deg": 0.0, "fit_gain": 0.0}, cfg)
 
     def _seed_facts(origin, transform, verdict) -> dict:
         """What a candidate looks like from a rough start: how far it moves the placement, whether BUFFER-X
@@ -985,7 +1005,7 @@ def register_pair(
                 return "vote", None, verdict
         _dump_candidate(src, tgt, origin, "ok", verdict, seed_facts)
         if cfg.seed_judge and local_only:
-            verdict.vote_score = _judge_p(verdict, seed_facts)
+            verdict.vote_score = _judge_p(verdict, seed_facts, cfg)
         return "ok", (origin, transform, fitness, rmse, ncorr, tilt), verdict
 
     refusals = {"tilt": 0, "bound": 0, "vote": 0}

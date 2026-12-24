@@ -204,6 +204,7 @@ def build_parser() -> argparse.ArgumentParser:
         "position instead (default 0.5 m)",
     )
     pm.add_argument("--precision", type=int, default=6, help="Decimal places for XYZ in .pts output (default 6)")
+    pm.add_argument("--layer", default=None, help="Merge only the scans in this layer (default: every layer)")
 
     return parser
 
@@ -444,6 +445,7 @@ def main(argv: list[str] | None = None) -> int:
             pattern=args.pattern,
             refine=args.refine,
             refine_max_shift_m=args.refine_max_shift,
+            layer=args.layer,
         )
         elapsed = time.time() - t0
 
@@ -451,6 +453,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"placed and merged {len(outcome.names)} scan(s): {outcome.merged.n_points:,} points")
         if outcome.skipped_no_placement:
             print(f"skipped (no placement entry): {outcome.skipped_no_placement}")
+        if outcome.other_layers:
+            print(f"left out (not in layer {args.layer!r}): {outcome.other_layers}")
         if args.refine:
             for row in outcome.refine_log:
                 mark = "applied" if row["applied"] else "KEPT PLACEMENT"
@@ -469,6 +473,8 @@ def main(argv: list[str] | None = None) -> int:
         report = {
             "scans": outcome.names,
             "skipped_no_placement": outcome.skipped_no_placement,
+            "layer": args.layer,
+            "other_layers": outcome.other_layers,
             "refine_enabled": args.refine,
             "refine_log": outcome.refine_log,
             "merged_points": outcome.merged.n_points,

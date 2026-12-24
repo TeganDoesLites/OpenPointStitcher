@@ -183,6 +183,70 @@ def scan_openings(
     return found
 
 
+THROUGH_M = (0.25, 8.0)  # points this far behind a wall, inside an opening's outline, were seen through it
+FRONT_M = (0.25, 1.50)  # ... and points this far in front of it may be what hid the wall there
+EVIDENCE_CELL_M = 0.10
+SPAN_MARGIN_M = 0.30  # a wall row's points are taken this far past its ends
+
+
+def _covered(along: np.ndarray, up: np.ndarray, a: tuple[float, float], h: tuple[float, float]) -> float:
+    """Share of EVIDENCE_CELL_M cells of the (along, up) window a x h holding at least one point."""
+    na = max(int((a[1] - a[0]) / EVIDENCE_CELL_M), 1)
+    nh = max(int((h[1] - h[0]) / EVIDENCE_CELL_M), 1)
+    sel = (along >= a[0]) & (along < a[1]) & (up >= h[0]) & (up < h[1])
+    ia = np.minimum(((along[sel] - a[0]) / EVIDENCE_CELL_M).astype(int), na - 1)
+    ih = np.minimum(((up[sel] - h[0]) / EVIDENCE_CELL_M).astype(int), nh - 1)
+    return len(np.unique(ia * nh + ih)) / (na * nh)
+
+
+def row_openings(points_levelled: np.ndarray, rows: list[dict], front: Callable[[dict], int]) -> list[dict]:
+    """Doors and windows in a scan's wall rows (payload walls: x1, y1, x2, y2), points levelled with the floor at 0.
+    front(seg) is the side (+1/-1 along seg["n"], 0 unknown) the scan saw the wall from. Each opening carries its
+    evidence: "through", the share of its outline with points seen beyond the wall, and "blocked", the share with
+    something standing in front of it (where a shadow behind furniture would come from)."""
+    xy, z = points_levelled[:, :2], points_levelled[:, 2]
+    out = []
+    for i, row in enumerate(rows):
+        a, b = np.array([row["x1"], row["y1"]], float), np.array([row["x2"], row["y2"]], float)
+        length = float(np.linalg.norm(b - a))
+        if length < 0.5:
+            continue
+        u = (b - a) / length
+        n = np.array([-u[1], u[0]])
+        t = (xy - a) @ u
+        d = (xy - a) @ n
+        span = (t > -SPAN_MARGIN_M) & (t < length + SPAN_MARGIN_M)
+        wall = Wall(
+            normal=n, offset=float(n @ a), support=0, length=length, height=0.0, centroid=np.r_[a, 0.0], index=i
+        )
+        found = find_wall_openings(points_levelled[span & (np.abs(d) < 0.25)], wall, 0.0)
+        if not found:
+            continue
+        side = front({"a": a, "b": b, "u": u, "n": n})
+        far = d[span] * side
+        for o in found:
+            mid = float((o.centre[:2] - a) @ u)
+            along = (mid - o.width / 2 + 0.05, mid + o.width / 2 - 0.05)
+            up = (o.sill + 0.10, o.sill + o.height - 0.10)
+            seen = {}
+            for key, (lo, hi) in (("through", (-THROUGH_M[1], -THROUGH_M[0])), ("blocked", FRONT_M)):
+                sel = (far > lo) & (far < hi)
+                seen[key] = _covered(t[span][sel], z[span][sel], along, up) if side else float("nan")
+            out.append(
+                {
+                    "kind": o.kind,
+                    "mid": a + u * mid,
+                    "u": u,
+                    "width": o.width,
+                    "sill": o.sill,
+                    "height": o.height,
+                    "cohesion": o.clear_fraction * o.bounded,
+                    **seen,
+                }
+            )
+    return out
+
+
 def build_scan_openings(features, points_raw: np.ndarray, down, level_rotation: np.ndarray, floor_z: float) -> None:
     """Fill features.openings for one scan. down is its voxel-downsampled cloud (walls are found on that, openings on
     every raw point). Never raises: a scan whose openings cannot be found just has none."""

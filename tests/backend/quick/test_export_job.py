@@ -85,6 +85,28 @@ def test_export_job_follows_the_projects_setting_to_leave_exclude_regions_out():
         print(f"    setting off: {inside:,} points in the exclude region left out, {total - inside:,} written")
 
 
+def test_export_job_of_one_layer_writes_only_that_layer_and_says_what_it_left_out():
+    with tempfile.TemporaryDirectory() as tmp:
+        app, _total, _inside = _project(tmp, None)
+        path = os.path.join(app.out_dir, "placement.json")
+        with open(path) as fh:
+            data = json.load(fh)
+        data["layers"] = [{"name": "Basement"}]
+        data["scans"][0]["layer"] = "Basement"
+        with open(path, "w") as fh:
+            json.dump(data, fh)
+        first = data["scans"][0]["name"]
+        job = _export(app, {"threads": 2, "gpu": False, "layer": "Basement"})
+        assert job["state"] == "done", job.get("error")
+        expected = read_pts(os.path.join(FIXTURE_DIR, first + ".pts")).n_points
+        problems = _validate_output(job["result"]["output_path"], expected)
+        assert not problems, problems
+        assert job["result"]["layer"] == "Basement"
+        assert job["result"]["other_layers"] == [s["name"] for s in data["scans"][1:]]
+        assert job["result"]["skipped_no_placement"] == []
+        print(f"    layer Basement: {expected:,} points of {first}, every one, the other layers' scans left out")
+
+
 def test_export_job_with_no_saved_placement_fails_in_plain_words():
     with tempfile.TemporaryDirectory() as tmp:
         app = SimpleNamespace(out_dir=tmp, scans_dir=FIXTURE_DIR, jobs=JobStore())

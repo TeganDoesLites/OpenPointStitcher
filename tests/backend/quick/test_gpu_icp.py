@@ -332,3 +332,14 @@ def test_a_real_visible_card_passes_the_kernel_check():
         print("    SKIP: no CUDA device visible here")
         return
     assert st["cuda_kernel_runs"] is True and st["gpu_usable"] is True, st
+
+
+def test_gpu_status_names_the_card_only_when_one_is_visible():
+    from open_point_stitch.limits import _nvml, gpu_status
+
+    st = gpu_status()
+    if st["cuda_device_available"] and _nvml() is not None:
+        assert isinstance(st["device_name"], str) and st["device_name"].strip(), st
+    elif not st["cuda_device_available"]:
+        assert st["device_name"] is None, st
+    print(f"    device_name: {st['device_name']!r}")
