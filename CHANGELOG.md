@@ -3,6 +3,11 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## 0.70.21 (2026-12-23)
+
+- Learn from my choices: the held-back panel asks A, B, a blend or No difference, and after 20 answers the tool tunes
+  its judge to them on this computer, only when that agrees with you more often. Settings shows how often; Forget resets it.
+
 ## 0.70.20 (2026-12-23)
 
 - Walls seen from both sides: settle keeps the two sides one wall's thickness apart instead of pulling them together,
@@ -31,11 +36,6 @@ patch for fixes. One line per change.
 
 - Slice sliders are bars: drag the middle to move a slice, an end to thicken or thin it around its middle (Shift: one
   end). A slice can be made as thin as the Thinnest slice setting, now down to 0.5 cm, and stays grabbable.
-
-## Unreleased
-
-- Learn from my choices: the held-back panel asks A, B, a blend or No difference, and after 20 answers the tool tunes
-  its judge to them on this computer, only when that agrees with you more often. Settings shows how often; Forget resets it.
 
 ## 0.70.14 (2026-12-23)
 
