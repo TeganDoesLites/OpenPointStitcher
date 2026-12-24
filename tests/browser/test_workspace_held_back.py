@@ -117,25 +117,19 @@ def test_no_difference_is_learned_and_settings_can_forget_it_and_switch_learning
         print("    no unlocked scan in the QA project: skipped")
         return
     clue_path = os.path.join(PROJECT_DIR, "choice-clues.json")
-    ends = {"x_m": 0.0, "y_m": 0.0, "z_m": 0.0, "yaw_deg": 0.0}
-    entry = {
-        "kind": "held_back",
-        "t": [0, 0.25, 0.5, 0.75, 1],
-        "start": ends,
-        "end": ends,
-        "nbrs": {"x": [[0.1] * 24] * 5},
-    }
-    with open(clue_path, "w") as fh:
-        json.dump({"at": "2026-12-23T10:00:00Z", "scans": {name: entry}}, fh)
     show = """() => {
       const s = S.find(x => x.ready && !x.deleted && !x.lock);
       const kept = {x_m: s.x, y_m: s.y, z_m: s.dz || 0, yaw_deg: s.yaw * 180 / Math.PI};
       heldBack = [{scan: s.name, kept, suggested: {...kept, x_m: kept.x_m + 0.1}, moved_m: 0.1, turned_deg: 0, helped: [], hurt: []}];
       heldBackShow(0); $('hbB').click();
-      return kept.x_m;
+      return heldBack[0];
     }"""
     try:
-        x0 = page.evaluate(show)
+        row = page.evaluate(show)
+        x0 = row["kept"]["x_m"]
+        entry = {"kind": "held_back", "t": [0, 0.25, 0.5, 0.75, 1], "start": row["kept"], "end": row["suggested"]}
+        with open(clue_path, "w") as fh:
+            json.dump({"at": "2026-12-23T10:00:00Z", "scans": {name: {**entry, "nbrs": {"x": [[0.1] * 24] * 5}}}}, fh)
         with page.expect_response(lambda r: r.url.endswith("/api/choice")) as resp:
             page.locator("#hbSame").click()
         st = resp.value.json()
@@ -165,6 +159,7 @@ def test_no_difference_is_learned_and_settings_can_forget_it_and_switch_learning
         assert not sent and not os.path.exists(os.path.join(PROJECT_DIR, "choices.jsonl")), sent
     finally:
         page.evaluate("() => api('/api/choices', {learn: true, forget: true})")
-        os.remove(clue_path)
+        if os.path.exists(clue_path):
+            os.remove(clue_path)
     assert not [e for e in errors if "favicon" not in e], errors
     print(f"    No difference recorded as a tie with clues for {name}; Forget cleared it; switched off, nothing sent")

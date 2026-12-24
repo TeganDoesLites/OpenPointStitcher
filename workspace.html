@@ -2204,7 +2204,7 @@ function heldBackDecide(choice){
   const r=heldBack[heldBackAt], sc=r&&_hbScan(r); if(!sc) return;
   const t=hbT;
   _hbStopFlip(); _hbPose(sc,heldBackOrig); heldBackOrig=null;     // back to where it was, then one real, undoable move
-  learnChoice(sc.name, choice==='tie'?'tie':choice!=='accept'||t<=0?'A':t>=1?'B':Math.round(t*1000)/1000);
+  learnChoice(r, choice==='tie'?'tie':choice!=='accept'||t<=0?'A':t>=1?'B':Math.round(t*1000)/1000);
   if(choice==='accept' && t>0){
     if(sc.lock){ appendStatus(`${displayName(sc)} is locked: unlock it to accept the suggested move.`); heldBackClose(); return; }
     const p=heldBackBlend(r.kept,r.suggested,t);
@@ -6768,15 +6768,15 @@ function saveSettingsDebounced(){
 // Learn from my choices (Settings): one switch, a status line and Forget, kept by the server for every project.
 function learnShow(st){ if(!st) return; const cb=$('cbLearnChoices'), el=$('learnStatus');
   if(cb) cb.checked=!!st.learn; if(el) el.textContent=st.text||''; }
-function learnChoice(scan,answer){
+function learnChoice(row,answer){
   const cb=$('cbLearnChoices'); if(cb&&!cb.checked) return;
-  api('/api/choice',{scan,answer}).then(learnShow).catch(()=>{});
+  api('/api/choice',{scan:row.scan, answer, kept:row.kept, suggested:row.suggested}).then(learnShow).catch(()=>{});
 }
 function learnWire(){
   fetch('/api/choices').then(r=>r.json()).then(learnShow).catch(()=>{});
   $('cbLearnChoices').onchange=e=>api('/api/choices',{learn:e.target.checked}).then(learnShow).catch(()=>{});
   $('btnForgetChoices').onclick=()=>{
-    if(!confirm('Forget every answer it learned from (the shared answers and this project's) and go back to the built-in judge?')) return;
+    if(!confirm("Forget every answer it learned from (the shared answers and this project's) and go back to the built-in judge?")) return;
     api('/api/choices',{forget:true}).then(st=>{ learnShow(st); setStatus('Forgot what it learned from your choices.'); }).catch(()=>{});
   };
 }

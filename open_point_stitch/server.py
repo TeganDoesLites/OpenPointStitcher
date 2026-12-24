@@ -1337,6 +1337,10 @@ def _record_choice(app: App, body: dict) -> dict:
         return {**learn_choices.status(app.out_dir), "recorded": False}
     entry = ((_run_clues(app.out_dir) or {}).get("scans") or {}).get(scan)
     entry = entry if entry and entry.get("kind") == "held_back" else None
+    if entry and not all(
+        learn_choices.same_pose(entry[k], body.get(w)) for k, w in (("start", "kept"), ("end", "suggested"))
+    ):
+        entry = None  # the clues are from another run than the panel's row
     project = os.path.basename(os.path.abspath(app.out_dir))
     line = learn_choices.choice_line(project, scan, answer, entry, _measured_at(app.out_dir, scan, entry))
     learn_choices.record(app.out_dir, line)
@@ -2003,8 +2007,11 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
             choice_clues = _choice_clues(
                 move_report, placements, final_now, prepared, features, results, cfg, moved_too
             )
-            if choice_clues:
-                write_json_atomic(os.path.join(app.out_dir, learn_choices.RUN_CLUES_FILE), choice_clues)
+        clue_path = os.path.join(app.out_dir, learn_choices.RUN_CLUES_FILE)
+        if choice_clues:
+            write_json_atomic(clue_path, choice_clues)
+        elif os.path.exists(clue_path):
+            os.remove(clue_path)  # an older run's clues must never be read as this run's
 
         # What this run used, saved in last_run and returned in the result alike.
         run_settings = {

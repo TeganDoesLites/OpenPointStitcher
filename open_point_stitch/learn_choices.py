@@ -129,6 +129,14 @@ def _pose_gap(a: dict, b: dict) -> float:
     return d + DEG_AS_M * yaw_gap_deg(a["yaw"], b["yaw"])
 
 
+def same_pose(a: dict, b) -> bool:
+    """Two placement poses (x_m, y_m, z_m, yaw_deg) within SAME_POSE_M and SAME_POSE_DEG of each other."""
+    if not isinstance(b, dict) or not all(isinstance(b.get(k), (int, float)) for k in ("x_m", "y_m", "z_m", "yaw_deg")):
+        return False
+    near = math.dist((a["x_m"], a["y_m"], a["z_m"]), (b["x_m"], b["y_m"], b["z_m"])) <= SAME_POSE_M
+    return near and yaw_gap_deg(a["yaw_deg"], b["yaw_deg"]) <= SAME_POSE_DEG
+
+
 def _as_hand(p: dict) -> dict:
     return {"x": p["x_m"], "y": p["y_m"], "z": p["z_m"], "yaw": p["yaw_deg"]}
 
@@ -329,6 +337,8 @@ def status(pdir: str) -> dict:
         got = {"n": 0, "kept": False}
     n = got.get("n", 0)
     many = f"{n} choice" + ("" if n == 1 else "s")
+    hand = got.get("n_hand", 0)
+    many += f" and {hand} hand move" + ("" if hand == 1 else "s") if hand else ""
     if not learning_on(udir):
         text = f"Off. {many} kept; nothing is learned or used."
     elif n < MIN_DECISIONS:

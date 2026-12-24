@@ -122,11 +122,14 @@ def test_store_retrain_status_and_forget_round_trip(tmp_path, monkeypatch):
     with open(pdir / lc.RUN_CLUES_FILE, "w") as fh:
         json.dump({"at": "2026-12-23T10:00:00Z", "scans": {"a": _entry(rng)}}, fh)
     app = SimpleNamespace(out_dir=str(pdir))
+    row = {"scan": "a", "kept": _entry(rng)["start"], "suggested": _entry(rng)["end"]}
     for answer in ("A", "B", "tie", 0.3):
-        got = _record_choice(app, {"scan": "a", "answer": answer})
+        got = _record_choice(app, {**row, "answer": answer})
         assert got["recorded"] and got["with_clues"]
+    other_run = {**row, "suggested": {**row["suggested"], "x_m": 0.6}, "answer": "B"}
+    assert not _record_choice(app, other_run)["with_clues"]  # kept, but never taught with another run's clues
     lines = [json.loads(x) for x in open(pdir / lc.CHOICES_FILE)]
-    assert [x["answer"] for x in lines] == ["A", "B", "tie", 0.3]
+    assert [x["answer"] for x in lines] == ["A", "B", "tie", 0.3, "B"] and lines[4]["clues"] == {}
     assert "t" in lines[3]["clues"]["b"] and "t" not in lines[0]["clues"]["b"]
     assert open(udir / lc.CHOICES_FILE).read() == open(pdir / lc.CHOICES_FILE).read()
     st = lc.status(str(pdir))
