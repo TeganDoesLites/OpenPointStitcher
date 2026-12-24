@@ -67,6 +67,9 @@ It was built for lighting designers who survey venues, but works for any room-sc
     fills; the wall pictures also come as a 3D `.obj` with each picture in place and a `.json` of corners. A picture
     is reference, not a measurement source
   - 3D surfaces as DXF: floors, ceilings (flat, dropped and sloped) and walls as real planes
+  - surfaces as flat polygons (Export > Surfaces (OBJ): low / mid): every flat surface the scans saw, walls,
+    floors, ceilings and furniture faces, as an OBJ in two levels of detail (plus a DXF of 3D faces on WALLS, FLOORS,
+    CEILINGS and OBJECTS). Gaps in the scans stay open and no polygon passes through another
   - a full report of every alignment, with quality numbers for each pair of scans
 - Optional NVIDIA GPU acceleration; a setting (Settings > Resources, off by default) repeats the graphics card's
   best answers on the processor as a double check

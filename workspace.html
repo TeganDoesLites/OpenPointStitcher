@@ -5193,6 +5193,7 @@ $('mSave').onclick=()=>{closeAllMenus();$('bSave').click();};
 $('mExport').onclick=()=>{closeAllMenus();$('runKind').value='export';runExport();};
 $('mExportPlan').onclick=()=>{closeAllMenus();$('runKind').value='plan_dxf';runExportPlan();};
 $('mExport3d').onclick=()=>{closeAllMenus();$('runKind').value='surfaces_3d';runExport3d();};
+$('mExportSurfaces').onclick=()=>{closeAllMenus();$('runKind').value='surfaces_obj';runExportSurfaces();};
 $('mWallReport').onclick=()=>{closeAllMenus();$('runKind').value='wall_report';runWallReport();};
 $('mUndo').onclick=()=>{closeAllMenus();undo();};
 $('mRedo').onclick=()=>{closeAllMenus();redo();};
@@ -6458,9 +6459,27 @@ function runExport3d(){
   }catch(err){ appendStatus('3D EXPORT FAILED: '+err.message); }
 })()); }
 
+// Every flat surface as polygons, low and mid detail, as OBJ (and DXF) files.
+function runExportSurfaces(){
+  if(viewAsImported){ setStatus('turn off "show as imported" before exporting - it is a read-only view.'); return Promise.resolve(); }
+  return lockResourcesFor((async()=>{
+  setStatus('saving current placement before exporting the surfaces as flat polygons...');
+  try{
+    const job=await saveAndRunJob({kind:'export_surfaces', threads:+$('threads').value});
+    if(!job) return;
+    const j=job.result, f=j.found;
+    appendStatus(`SURFACES EXPORTED: ${j.n_low} polygons in low detail, ${j.n_mid} in mid detail, from `+
+      `${f.points.toLocaleString()} points (${f.stray_points.toLocaleString()} stray points left out), units metres`);
+    appendStatus(`  low detail: ${j.low_obj}`);
+    appendStatus(`  mid detail: ${j.mid_obj}`);
+    appendStatus(`  each also as a DXF of 3D faces and a picture to check it by, in the same folder`);
+  }catch(err){ appendStatus('SURFACES EXPORT FAILED: '+err.message); }
+})()); }
+
 const RUN_KINDS={align:runAlignLinks, align_auto:runAlignAuto,
   align_auto_seeded:()=>runAlignAuto(true), align_auto_seeded_anchors:()=>runAlignAuto(true,true),
-  export:runExport, plan_dxf:runExportPlan, surfaces_3d:runExport3d, wall_report:runWallReport, revert:runRevertAll,
+  export:runExport, plan_dxf:runExportPlan, surfaces_3d:runExport3d, surfaces_obj:runExportSurfaces,
+  wall_report:runWallReport, revert:runRevertAll,
   tilt:runTiltSuggest};
 $('bRun').onclick=async()=>{
   const kind=$('runKind').value, fn=RUN_KINDS[kind];

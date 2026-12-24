@@ -69,6 +69,39 @@ def test_floors_ceilings_and_walls_export_in_3d_from_the_run_window(page):
     print("    " + line.strip())
 
 
+@pytest.mark.timeout(320)
+def test_surfaces_export_as_flat_polygons_from_the_export_menu(page):
+    """Export > Surfaces (OBJ): low / mid writes a low and a mid OBJ (each with its .mtl, a DXF of 3D faces and a
+    picture) and a .json into exports/, and the log names both. Read from the files written."""
+    _goto(page)
+    page.locator('.menubtn[data-menu="menuExport"]').click()
+    page.locator("#mExportSurfaces").click()
+    page.wait_for_function("() => /SURFACES EXPORTED|SURFACES EXPORT FAILED/.test($('out').value)", timeout=280_000)
+    text = page.locator("#out").input_value()
+    assert "SURFACES EXPORTED" in text, text[-600:]
+    line = [l for l in text.splitlines() if "SURFACES EXPORTED" in l][-1]
+    if PROJECT_DIR:
+        exports = os.path.join(PROJECT_DIR, "exports")
+        with open(os.path.join(exports, "latest.json")) as fh:
+            latest = json.load(fh)
+        faces = {}
+        for level in ("low", "mid"):
+            name = latest[f"surfaces_{level}_obj"]
+            assert name.startswith("surfaces-") and name.endswith(f"_{level}.obj"), latest
+            with open(os.path.join(exports, name)) as fh:
+                obj = fh.read().splitlines()
+            assert obj[0] == f"mtllib {name[:-4]}.mtl" and os.path.exists(os.path.join(exports, name[:-4] + ".mtl"))
+            faces[level] = sum(1 for l in obj if l.startswith("f "))
+            assert any(l == "g WALLS" for l in obj) and any(l == "g FLOORS" for l in obj), f"{level}: no walls or floors"
+            with open(os.path.join(exports, name[:-4] + ".dxf"), encoding="ascii") as fh:
+                assert fh.read().count("3DFACE") == faces[level], f"{level}: the DXF and the OBJ disagree"
+        assert 0 < faces["low"] < faces["mid"], faces
+        with open(os.path.join(exports, latest["surfaces_low_obj"][: -len("_low.obj")] + ".json")) as fh:
+            listed = json.load(fh)
+        assert listed["found"]["points"] > 0 and len(listed["polygons"]["mid"]) > len(listed["polygons"]["low"])
+    print("    " + line.strip())
+
+
 def test_export_from_the_export_menu_saves_then_starts_the_export_and_reports_it(page):
     """Export > Merged points (.pts) saves, requests an export with the page's settings, and reports the finished file. The
     server's answer is faked; tests/backend/quick/test_export_job.py runs the real job."""

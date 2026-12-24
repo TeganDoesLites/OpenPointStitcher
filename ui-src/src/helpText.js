@@ -54,6 +54,10 @@ export const HELP = {
   "attrs": "",
   "anchor": "cbWallSnap",
   "html": "View &gt; Magnetic wall snapping (off by default). While you drag a scan in the Plan view, a wall of it that comes within 15 cm and 3 degrees of another scan's wall, and runs alongside it for at least 30 cm, is pulled flush to it; a second wall at an angle to the first then locks the other direction too. While you spin a scan, the turn snaps to line a wall up with a nearby wall of another scan, within 3 degrees. A dashed line shows what it snapped to. Hold Alt to move freely. It only helps you place scans by hand: nothing moves on its own."
+  },
+ "Surfaces as flat polygons (OBJ)": {
+  "attrs": "",
+  "html": "<b>Export &gt; Surfaces (OBJ): low / mid</b> (also in the Run window) finds every flat surface the placed scans saw, walls, floors, ceilings and the faces of furniture, and writes each one as a flat polygon in metres, in the same place as the plan view. Stray points are left out, nothing is sealed shut, and nothing is made up: where the scans have no points (a doorway, a window, the floor under a sofa) the polygon has a gap, and a wall seen from one side is one polygon facing that side. Where two surfaces meet, each stops at the other, so no polygon passes through another. Two files come from the same surfaces: <i>surfaces-..._low.obj</i> keeps the big surfaces with simple outlines, and <i>surfaces-..._mid.obj</i> keeps every surface bigger than about 20 by 20 cm with finer outlines. Each polygon has the average colour of its points (similar colours share one material in the <i>.mtl</i> file), and each level also comes as a DXF of 3D faces on WALLS, FLOORS, CEILINGS and OBJECTS layers and a picture to check it by. <i>surfaces-....json</i> lists every polygon with its layer, area, how flat its points are and which scans saw it. Curved things (a sofa, a plant) come out as a few flat faces or not at all: use the merged point export for those. In Vectorworks use <b>File &gt; Import &gt; Import OBJ (3D only)</b> and set <b>Model Space Units</b> to metres, since an OBJ file does not say its units. Height is up in the file, as in Vectorworks."
  }
 };
 

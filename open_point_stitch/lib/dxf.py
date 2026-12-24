@@ -92,6 +92,16 @@ class DxfWriter:
         add(0, "SEQEND")
         add(8, layer)
 
+    def face3d(self, points: np.ndarray, layer: str) -> None:
+        """A 3DFACE from 3 or 4 corners; a triangle repeats its last corner, as the format asks."""
+        pts = list(points) + [points[-1]] * (4 - len(points))
+        self.add(0, "3DFACE")
+        self.add(8, layer)
+        for k, (x, y, z) in enumerate(pts):
+            self.add(10 + k, f"{x:.4f}")
+            self.add(20 + k, f"{y:.4f}")
+            self.add(30 + k, f"{z:.4f}")
+
     def label(self, x: float, y: float, z, height: float, value: str, layer: str) -> None:
         """A text entity; z is written as given ("0.0" on a plan)."""
         add = self.add

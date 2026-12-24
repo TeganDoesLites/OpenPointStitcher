@@ -3,6 +3,11 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## Unreleased
+
+- Export surfaces (OBJ): every flat surface the scans saw as a flat polygon, low and mid detail, with gaps left open and
+  no polygon passing through another; also as a DXF of 3D faces. Export > Surfaces (OBJ): low / mid.
+
 ## 0.70.21 (2026-12-23)
 
 - Learn from my choices: the held-back panel asks A, B, a blend or No difference, and after 20 answers the tool tunes
