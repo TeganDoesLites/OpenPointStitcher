@@ -98,8 +98,7 @@ def _estimate_level(
         log.warning("almost no horizontal surfaces found; leaving cloud unlevelled")
         return LevelInfo(np.eye(3), 0.0, float(np.percentile(pts[:, 2], 1)), 0, False)
 
-    # See the note in walls.extract_walls: the deterministic fitter is written
-    # and tested but deliberately not wired in yet.
+    # Open3D's plane search, not find_walls.fit_plane(): do not swap them (see find_walls.extract_walls).
     work = work_src.select_by_index(horiz_idx)
 
     best = None

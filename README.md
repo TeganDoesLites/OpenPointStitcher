@@ -295,7 +295,7 @@ The `fast` suite (so every other suite that starts with it) also holds the code 
 saying what to do.
 
 - **Lint:** `ruff check .` with ruff's default rules plus `B` and `UP`, set in `pyproject.toml` (the undefined-name check
-  is ruff's F821). `ruff format` is set up there too but not enforced, because it would rewrite almost every file.
+  is ruff's F821). `ruff format --check .` must pass too: run `ruff format .` before you commit.
 - **Near-copies may not go up.** `tools/dupscan.py` blanks names and numbers and counts code that sits in a run of six
   lines found twice or more, per area (package, page, ui-src, tests, tools). `tools/quality_baseline.json` holds today's
   percentages and QA fails if any area is higher. When your change lowers one, run
@@ -305,6 +305,8 @@ saying what to do.
   fails QA unless it is in the `repeated_function_names` list in `tools/quality_baseline.json`, with the modules and a
   one-line reason. Reuse the existing function or pick a name that says what yours does. The list may only shrink;
   an entry that no longer applies fails too. `python tools/dupscan.py --names` lists every repeat.
+- **How much is comment:** `python tools/dupscan.py --volume` prints raw, code, comment, docstring and blank lines
+  per area and per file, and the share that is not code. It is a report only; QA does not check it.
 - **Memory per test:** a test that uses more than 3 GB fails, unless it is marked
   `@pytest.mark.memory_heavy(reason="why it needs this much")`. Docker has 15 GB and QA runs at most five test processes
   side by side. Each QA summary lists the heaviest ten tests. The figure is the test process's own peak; a server or child

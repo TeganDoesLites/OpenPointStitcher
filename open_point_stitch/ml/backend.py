@@ -8,8 +8,8 @@ For each model name the order is:
   3. Nothing. The caller falls back to its classical geometric path (plane fits, RANSAC + ICP) and says so.
 
 The models folder is OPENPOINT_MODELS if set, else the package folder. Nothing is ever downloaded: a model is used
-only if its file is already on disk. tools/export_tflite.py turns a JSON network into a quantized .tflite on a
-machine that has TensorFlow; the image does not need TensorFlow to run one, only a TFLite runtime, and does not need
+only if its file is already on disk. A .tflite is made from a JSON network on a machine that has TensorFlow (the
+repo ships no converter); the image does not need TensorFlow to run one, only a TFLite runtime, and does not need
 that either."""
 
 from __future__ import annotations

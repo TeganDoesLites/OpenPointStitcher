@@ -1432,7 +1432,7 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
         # The exclusion list the workspace draws, parsed the same way as load_placements.
         exclusions = [Exclusion.from_dict(e) for e in data.get("exclusions", [])]
 
-        # For the "moved from where you put it" diagnostic only - see below.
+        # Previews feed the moved-by readouts, the movement limits, links and the height settle below.
         app.jobs.set_progress(job_id, "waiting for scan previews", "")
         app.wait_for_all()
 
@@ -1484,7 +1484,7 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
         cfg_kwargs["use_landmarks"] = bool(params.get("use_landmarks", PipelineConfig.use_landmarks))
         cfg_kwargs["use_keypoint_solver"] = bool(params.get("use_keypoint_solver", PipelineConfig.use_keypoint_solver))
         cfg_kwargs["use_grid_aligner"] = bool(params.get("use_grid_aligner", PipelineConfig.use_grid_aligner))
-        # Pairs per scan to try (OPS-09): the request's value, else the project's saved setting, else the default.
+        # Pairs per scan to try: the request's value, else the project's saved setting, else the default.
         screen_k = params.get("pair_screen_k", (data.get("settings") or {}).get("pair_screen_k"))
         if screen_k is not None:
             cfg_kwargs["pair_screen_k"] = max(0, int(screen_k))
@@ -1637,7 +1637,7 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
                     len(pairs),
                     padding_m,
                 )
-                # Unseeded pairs take minutes each: try only each scan's best few partners (OPS-09).
+                # Unseeded pairs take minutes each: try only each scan's best few partners.
                 if not focus_scan:
                     pairs, pair_screen_info = screen_candidate_pairs(
                         prepared,
@@ -1716,7 +1716,7 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
                 "n_placement_seeds": len(seeds),
                 "adjacency_method": adjacency_method,
                 "adjacency_padding_m": padding_m,
-                # Record whether the detector vote was on for this run.
+                # Which GPU paths and whether the detector vote were on for this run.
                 "use_gpu_pipeline": cfg.use_gpu_pipeline,
                 "use_gpu_ladder": cfg.use_gpu_ladder,
                 "gpu_cpu_check": cfg.gpu_cpu_check,
@@ -2580,7 +2580,7 @@ def _build_page_html() -> bytes:
     """Build the workspace page once at startup (nothing in it is project-specific)."""
     with open(build_workspace.TEMPLATE, encoding="utf-8") as fh:
         template = fh.read()
-    # count=1: the marker text also appears in a JS comment further down the template.
+    # count=1: only the first marker, in the page head, is filled in.
     template = template.replace(
         "<!--BUILD_INFO-->",
         "<script>window.BUILD_INFO=" + json.dumps(build_info()) + ";</script>",

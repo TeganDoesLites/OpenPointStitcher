@@ -3,6 +3,11 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## Unreleased
+
+- `python tools/dupscan.py --volume` reports comment, docstring and code lines per file; stale code comments
+  corrected.
+
 ## 0.70.29 (2026-12-24)
 
 - QA fails when a function name is defined in two modules without a listed reason (`python tools/dupscan.py --names`).

@@ -73,7 +73,7 @@ def prepare_on_device(
     t = o3d.t.geometry.PointCloud.from_legacy(pcd_legacy, dtype=o3d.core.float32, device=device)
     t = t.voxel_down_sample(cfg.voxel_size)
 
-    # Hybrid search on both counts. See the module docstring.
+    # Hybrid search (radius and neighbour cap), as prepare.py's CPU normals use.
     t.estimate_normals(
         max_nn=cfg.normal_max_nn,
         radius=cfg.voxel_size * cfg.normal_radius_mult,

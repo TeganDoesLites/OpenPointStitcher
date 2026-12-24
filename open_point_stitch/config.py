@@ -153,7 +153,7 @@ class PipelineConfig:
     search_thin_floor_n: int = 3
 
     # --- Pose graph ------------------------------------------------------
-    # Edges between consecutive scans are treated as odometry (uncertain=False),
+    # Edges between consecutive scans (or the trusted pairs, when given) are treated as odometry (uncertain=False),
     # everything else as loop closure candidates that the optimizer may reject.
     posegraph_max_correspondence_distance_mult: float = 1.5
     posegraph_edge_prune_threshold: float = 0.25

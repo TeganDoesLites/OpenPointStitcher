@@ -108,7 +108,7 @@ def gpu_status() -> dict:
 
     status["gpu_usable"] = bool(status["cuda_build"] and status["cuda_device_available"] and status["cuda_kernel_runs"])
 
-    # 3. what this version can actually run on the GPU, checked by looking for
+    # 4. what this version can actually run on the GPU, checked by looking for
     #    the functions rather than by assuming.
     treg = getattr(getattr(o3d, "t", None), "pipelines", None)
     treg = getattr(treg, "registration", None) if treg else None

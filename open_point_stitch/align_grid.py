@@ -230,7 +230,7 @@ def grid_candidates(src_down, tgt_down, top_k: int = 3, seed: int = 0) -> list[n
     return [_compose(sl, tl, g.yaw, np.array([g.shift[0], g.shift[1], 0.0])) for g in guesses]
 
 
-# --- Pair screen (OPS-09): which pairs are worth a full registration ----------------------------------------------
+# --- Pair screen: which pairs are worth a full registration ----------------------------------------------
 # Registering one pair takes minutes; this takes a second or two. The coarse search's best few guesses are refined at
 # finer boxes and the best refined score is the pair's score. Coarse scores alone barely rank pairs: at 40 cm boxes,
 # with every turn and shift tried, two unrelated rooms line up about as well as two halves of one room. At 5 cm a
