@@ -169,7 +169,7 @@ def _moved(xy: np.ndarray, pivot: np.ndarray, turn: float, shift: np.ndarray) ->
     return (xy - pivot) @ rot2(turn).T + pivot + shift
 
 
-def _coarse(moving: Faces, base: Faces, pivot: np.ndarray):
+def _wall_grid_scores(moving: Faces, base: Faces, pivot: np.ndarray):
     """Agreeing wall length (m) over a grid of turns and shifts: (scores [turn, sx, sy], turns in radians, shifts)."""
     n_bins = int(round(360 / FACING_BIN_DEG))
     k = int(round(SEARCH_M / CELL_M))
@@ -556,7 +556,7 @@ def _shared_wall(layout: Layout, mine: set[str], theirs: set[str]) -> float:
     moving, base = layer_faces(layout, mine), layer_faces(layout, theirs)
     if not len(moving.xy) or not len(base.xy):
         return 0.0
-    return float(np.round(_coarse(moving, base, moving.xy.mean(axis=0))[0].max()))
+    return float(np.round(_wall_grid_scores(moving, base, moving.xy.mean(axis=0))[0].max()))
 
 
 def _shift_layout(layout: Layout, names: list[str], mv: LayerMove) -> None:
@@ -590,7 +590,7 @@ def _line_up(mv: LayerMove, layout: Layout, by_layer, settled: set[str], anchors
     tie = False
     if len(moving.xy) and len(base.xy):
         mv.wall_m_before = _agreeing(moving, base, pivot, 0.0, np.zeros(2), 0.0)[0]
-        scores, turns, shifts = _coarse(moving, base, pivot)
+        scores, turns, shifts = _wall_grid_scores(moving, base, pivot)
         reason = (
             f"only {scores.max():.1f} m of wall lines up with the layers already placed (needs {MIN_AGREE_M:.0f} m)"
         )
