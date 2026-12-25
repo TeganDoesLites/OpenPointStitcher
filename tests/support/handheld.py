@@ -77,6 +77,7 @@ class Handheld:
     stray_share: float = 0.004
     exposure_walk: float = 0.03  # per-second colour drift of auto exposure
     texture: float = 0.06
+    flat_keep: float = 0.5  # floors and ceilings keep at least this share of pixels at any range up to max_range_m
     tall_room_m: float = 3.5  # above this the operator looks up at the ceiling on purpose
     look_up_share: float = 0.25  # about this share of the time, in sweeps of a few seconds
     drift_luck_sigma: float = 0.7  # each scan's drift scaled by a log-normal factor of this spread (median 1)
@@ -86,9 +87,9 @@ class Handheld:
 # Settings matched to real Nomad scans of two kinds of venue (tools/sim_realism.py on both, December 2026): a theatre
 # (sparser, noisier, more far-off specks, more drift) and a mix of that theatre and a small flat, for offices.
 PRESETS = {
-    "theatre": {"noise_m": (0.003, 0.0025), "stray_share": 0.01, "far_keep": 0.2, "far_drop_m": 3.0,
+    "theatre": {"noise_m": (0.003, 0.0025), "stray_share": 0.01, "far_keep": 0.3, "far_drop_m": 3.5,
                 "position_walk_m_per_sqrt_s": 0.025},
-    "office": {"noise_m": (0.0025, 0.002), "stray_share": 0.007, "far_keep": 0.08},
+    "office": {"noise_m": (0.0025, 0.002), "stray_share": 0.007, "far_keep": 0.2, "far_drop_m": 3.0},
 }
 
 
@@ -161,7 +162,7 @@ def corner_motion(corner, into, hh: Handheld, rng, clear=None) -> Motion:
     dt = 1.0 / hh.frame_hz
     into = np.asarray(into, float) / np.linalg.norm(into)
     stand = np.asarray(corner, float) + into * rng.uniform(1.3, 2.2)
-    n = int(rng.uniform(45.0, 90.0) / dt)
+    n = int(rng.uniform(70.0, 140.0) / dt)
     shuffle = np.cumsum(rng.normal(0.0, 0.02, (n, 2)), axis=0)
     shuffle -= np.linspace(0, 1, n)[:, None] * shuffle[-1]  # wanders, comes back about where it started
     xy = stand + _smooth_cols(shuffle, int(1.0 / dt))
@@ -180,7 +181,7 @@ def corner_to_corner_motion(a, b, inward, hh: Handheld, rng, clear=None) -> Moti
     off = inward * rng.uniform(1.2, 2.0)
     start, end = a + d * rng.uniform(0.5, 1.0) + off, b - d * rng.uniform(0.5, 1.0) + off
     xy = _route([start, end], hh, rng, dt)
-    hold = int(rng.uniform(3.0, 5.0) / dt)  # a look into each corner at either end
+    hold = int(rng.uniform(8.0, 15.0) / dt)  # a long look into each corner at either end
     xy = np.concatenate([np.repeat(xy[:1], hold, axis=0), xy, np.repeat(xy[-1:], hold, axis=0)])
     if clear is not None:
         xy = clear(xy)
@@ -191,6 +192,11 @@ def corner_to_corner_motion(a, b, inward, hh: Handheld, rng, clear=None) -> Moti
     yaw[:hold] = face + _wrap(to_a - face) * 0.8
     yaw[-hold:] = face + _wrap(to_b - face) * 0.8
     return _finish(xy, yaw, hh, rng, dt, "corner_to_corner")
+
+
+def mid_loop(x0, x1, y0, y1, inset):
+    return np.array([[x0 + inset, y0 + inset], [x1 - inset, y0 + inset], [x1 - inset, y1 - inset],
+                     [x0 + inset, y1 - inset], [x0 + inset, y0 + inset]])  # fmt: skip
 
 
 def room_motion(x, y, hh: Handheld, rng, clear=None) -> Motion:
@@ -212,6 +218,9 @@ def room_motion(x, y, hh: Handheld, rng, clear=None) -> Motion:
     if rng.random() < 0.5:
         loop = loop[::-1]
     loop = np.concatenate([loop, loop[:1]])
+    inner = min(inset + 1.5, (x1 - x0) / 2.5, (y1 - y0) / 2.5)
+    if inner > inset + 0.5:  # a big room gets a second, tighter lap for the middle and the far walls
+        loop = np.concatenate([loop, mid_loop(x0, x1, y0, y1, inner)[::1 if rng.random() < 0.5 else -1]])
     walk_xy = _route(np.concatenate([centre[None, :], loop]), hh, rng, dt)
     if clear is not None:
         walk_xy = clear(walk_xy)
@@ -399,25 +408,35 @@ class _Scene:
         return tk, np.where(hit, idx[k], -1), np.where(hit, a[rows, k], 0.0), np.where(hit, b[rows, k], 0.0)
 
 
+def _lattice(q: np.ndarray, cell: float, salt: int) -> np.ndarray:
+    """Smooth value noise in 0..1: hashed random values on a cubic lattice, blended trilinearly."""
+    g = q / cell
+    i0 = np.floor(g).astype(np.int64)
+    f = g - i0
+    f = f * f * (3 - 2 * f)
+    out = np.zeros(len(q))
+    for corner in range(8):
+        o = np.array([(corner >> k) & 1 for k in range(3)])
+        h = ((i0 + o) * np.array([73856093, 19349663, 83492791])).sum(axis=1) ^ salt
+        h = (h * 2654435761) & 0xFFFFFFFF
+        w = np.prod(np.where(o, f, 1 - f), axis=1)
+        out += w * (h / 2.0**32)
+    return out
+
+
 def _patchy(q: np.ndarray, share: float) -> np.ndarray:
-    """Which world points (n x 3) sit in a patch that rarely returns: a fixed smooth field of 0.5-2 m blobs, the
-    same for every scan of a venue, above its (1 - share) quantile (about)."""
+    """Which world points (n x 3) sit in a patch that rarely returns: irregular 0.3-1.5 m blobs from two octaves of
+    value noise, the same for every scan of a venue, covering about share of the area."""
     if share <= 0:
         return np.zeros(len(q), bool)
-    f = (np.sin(q[:, 0] * 3.1 + q[:, 1] * 0.7 + 1.3) + np.sin(q[:, 1] * 2.3 - q[:, 2] * 2.9 + 0.4)
-         + np.sin(q[:, 2] * 3.7 + q[:, 0] * 1.9 + 2.2) + np.sin((q[:, 0] - q[:, 1]) * 4.3 + q[:, 2] * 1.1))  # fmt: skip
-    return f > 2.0 * math.sqrt(2) * _NORMAL_QUANTILE(1 - share) / 2.0
+    f = 0.65 * _lattice(q, 1.1, 0x5EED) + 0.35 * _lattice(q, 0.4, 0xC0FFEE)
+    return f > np.interp(1 - share, *_PATCHY_CDF)
 
 
-def _NORMAL_QUANTILE(p: float) -> float:
-    return math.sqrt(2) * _erfinv(2 * p - 1)
-
-
-def _erfinv(y: float) -> float:
-    a = 0.147
-    ln = math.log(1 - y * y)
-    t = 2 / (math.pi * a) + ln / 2
-    return math.copysign(math.sqrt(math.sqrt(t * t - ln / a) - t), y)
+_PATCHY_CDF = (lambda v: (np.linspace(0, 1, 101), np.quantile(v, np.linspace(0, 1, 101))))(
+    0.65 * _lattice(np.random.default_rng(0).uniform(0, 50, (20000, 3)), 1.1, 0x5EED)
+    + 0.35 * _lattice(np.random.default_rng(1).uniform(0, 50, (20000, 3)), 0.4, 0xC0FFEE)
+)  # the field's own quantiles, so share is an area share
 
 
 def _rays(yaw, pitch, roll, hh: Handheld, ax=None, au=None):
@@ -489,7 +508,10 @@ def capture(surfaces, motion: Motion, hh: Handheld, rng, err=None, phone=None, e
         p_keep *= np.where(lum[safe] < hh.dark_lum, hh.dark_keep, 1.0)
         if turn[i] > hh.blur_deg_s:
             p_keep *= hh.blur_deg_s / turn[i]
-        p_keep *= np.where(_patchy(c + d * np.where(np.isfinite(t), t, 0.0)[:, None], hh.patchy_share), hh.patchy_keep, 1.0)
+        flat = np.abs(scene.n[safe, 2]) > 0.7  # floors and ceilings read as continuous surfaces, without patches
+        patch = _patchy(c + d * np.where(np.isfinite(t), t, 0.0)[:, None], hh.patchy_share) & ~flat
+        p_keep *= np.where(patch, hh.patchy_keep, 1.0)
+        p_keep = np.where(flat, np.maximum(p_keep, np.minimum(1.0, hh.flat_keep * (t < hh.max_range_m))), p_keep)
         keep &= rng.random(len(d)) < p_keep
         t = np.where(np.isfinite(t), t, 0.0)
         sd = hh.noise_m[0] + hh.noise_m[1] * np.minimum(t, hh.range_m) ** 2
