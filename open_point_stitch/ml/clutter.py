@@ -91,10 +91,10 @@ def structure_mask(
     feats = pl.features(
         np.asarray(levelled)[keep], None if colors is None else np.asarray(colors)[keep], np.asarray(raw)[keep]
     )
-    prob = model.predict(feats)
+    prob, classes = pl.as_furniture(model.predict(feats), model.classes)
     best = prob.argmax(axis=1)
     sure = prob.max(axis=1) >= min_confidence
-    is_struct = np.array([c in STRUCTURE_CLASSES for c in model.classes])[best]
+    is_struct = np.array([c in STRUCTURE_CLASSES for c in classes])[best]
     learned = is_struct[owner]
     trusted = sure[owner]
     out = np.where(trusted, learned, geo)

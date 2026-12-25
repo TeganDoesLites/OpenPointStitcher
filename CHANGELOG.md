@@ -5,6 +5,12 @@ patch for fixes. One line per change.
 
 ## Unreleased
 
+- More things to label in review: fridge, oven, dishwasher, washer, counter top, bed, bookshelf, sofa, table and chair.
+  The list is grouped into the building, what usually stays put, and what can move between scans; "furniture" now reads
+  "other furniture". Labels already drawn are unchanged.
+- Training counts a kind of furniture with too few labelled points as furniture instead of leaving it out, and "Leave
+  furniture out of the walls" treats every kind as furniture.
+
 ## 0.70.36
 
 - Right panel in a small window: Move step keeps the room its controls need, Selected gets the rest and scrolls with a

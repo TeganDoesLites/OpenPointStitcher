@@ -1246,7 +1246,15 @@ You never need to label anything to use the tool.\r
 \r
 **show labels** colours labelled points by their label.\r
 \r
-The kinds are: wall; half wall; hanging wall, beam or duct; door; window; curtain or blind; furniture; floor; ceiling; doorway (the opening); cabinet; sink; tub or shower; toilet; person; pet or other animal.\r
+The kinds come in three groups:\r
+\r
+- **The building:** wall; half wall; hanging wall, beam or duct; floor; ceiling; door; doorway (the opening); window; curtain or blind.\r
+- **Usually stays put:** cabinet; counter top; sink; tub or shower; toilet; fridge or freezer; oven or stove; dishwasher; washer or dryer; bed; bookshelf.\r
+- **Can move between scans:** sofa; table or desk; chair or stool; other furniture; person; pet or other animal.\r
+\r
+The groups are only there to help you choose. The ones that stay put are the most useful to label. To line up two scans on something that stays put, such as a fridge, give it the same name in both as a landmark: see [Named landmarks](help:landmarks).\r
+\r
+A kind needs a fair number of labelled points before the tool learns it by itself. Until then a fridge, a bed or a chair is learned as plain furniture, so nothing you label is wasted.\r
 \r
 ## The Labels tab\r
 \r
@@ -9264,10 +9272,18 @@ function drawMeasurements(){
 let labels=[];
 const LABEL_CLASSES=[['wall','wall',[255,214,0]],['half wall','half wall',[90,230,90]],
   ['hanging','hanging wall, beam or duct',[255,120,220]],['door','door',[60,220,230]],['window','window',[140,190,255]],
-  ['curtain','curtain or blind',[170,110,255]],['furniture','furniture',[255,150,60]],['floor','floor',[70,120,255]],
+  ['curtain','curtain or blind',[170,110,255]],['furniture','other furniture',[255,150,60]],['floor','floor',[70,120,255]],
   ['ceiling','ceiling',[200,140,90]],['doorway','doorway (the opening)',[0,255,170]],['cabinet','cabinet',[205,170,125]],
   ['sink','sink',[120,240,255]],['tub','tub or shower',[80,160,200]],['toilet','toilet',[245,245,200]],
-  ['person','person',[255,40,40]],['animal','pet or other animal',[190,255,0]]];
+  ['person','person',[255,40,40]],['animal','pet or other animal',[190,255,0]],
+  ['fridge','fridge or freezer',[150,170,200]],['oven','oven or stove',[200,60,90]],
+  ['dishwasher','dishwasher',[0,150,150]],['washer','washer or dryer',[110,110,220]],
+  ['counter top','counter top',[230,190,230]],['bed','bed',[150,60,170]],['bookshelf','bookshelf',[150,110,50]],
+  ['sofa','sofa',[120,150,60]],['table','table or desk',[255,190,130]],['chair','chair or stool',[255,110,110]]];
+// How the picker groups them. A label's group changes nothing else.
+const LABEL_GROUPS=[['The building',['wall','half wall','hanging','floor','ceiling','door','doorway','window','curtain']],
+  ['Usually stays put',['cabinet','counter top','sink','tub','toilet','fridge','oven','dishwasher','washer','bed','bookshelf']],
+  ['Can move between scans',['sofa','table','chair','furniture','person','animal']]];
 function labelSelection(cls){
   if(!review||!review.sel.n){ appendStatus('select the points first (slice off the ceiling to see the room from above), then pick a label.'); return; }
   const s=S[review.i], n=review.sel.n;
@@ -9724,8 +9740,9 @@ $('rvFloorSel').onclick=()=>markFromSelection('floor_h_m');
 $('rvStairs').onclick=markSelectionAsStairs;
 $('rvStairsClear').onclick=clearStairsOfReviewScan;
 $('rvLandmark').onclick=openLandmarkForm;
-$('rvLabelPick').innerHTML=LABEL_CLASSES.map(([k,name,c])=>
-  `<option value="${k}" style="color:rgb(${c})">${name}</option>`).join('');
+$('rvLabelPick').innerHTML=LABEL_GROUPS.map(([title,kinds])=>`<optgroup label="${title}">`+kinds.map(kind=>{
+  const [k,name,c]=LABEL_CLASSES.find(x=>x[0]===kind);
+  return `<option value="${k}" style="color:rgb(${c})">${name}</option>`; }).join('')+'</optgroup>').join('');
 $('rvLabelApply').onclick=()=>labelSelection($('rvLabelPick').value);
 $('rvHideCeiling').onclick=sliceOffCeiling;
 $('rvLabelOpen').onclick=()=>{ const t=$('rvLabelTools'), open=t.style.display==='none';

@@ -570,7 +570,8 @@ def test_labels_given_in_review_colour_the_points_list_on_their_tab_and_survive_
     page.locator("#rvHideCeiling").click()
     assert page.evaluate("() => clip.z.on && clip.z.lo < clip.z.hi"), "slicing off the ceiling set no Z slice"
     kinds = page.locator("#rvLabelPick option").evaluate_all("os => os.map(o => o.value)")
-    assert len(kinds) == 16 and {"doorway", "cabinet", "sink", "tub", "toilet", "person", "animal"} <= set(kinds), kinds
+    assert sorted(kinds) == sorted(page.evaluate("() => LABEL_CLASSES.map(c => c[0])")), kinds
+    assert {"wall", "cabinet", "person", "fridge", "counter top", "bed", "chair"} <= set(kinds), kinds
     rect = page.locator("#cv").bounding_box()
     cx0, cy0 = rect["x"] + rect["width"] / 2, rect["y"] + rect["height"] / 2
     page.evaluate("() => { clip.z.on = false; draw(); }")  # the middle of the view may be empty once sliced
