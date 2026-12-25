@@ -11,7 +11,7 @@ import urllib.parse
 from functools import partial
 
 import pytest
-from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+from playwright.sync_api import Error as PlaywrightError, TimeoutError as PlaywrightTimeoutError
 
 from helpers import WORKSPACE_PROJECT, WORKSPACE_URL, LOAD_TIMEOUT_MS, PROJECT_DIR, _goto, _wait_previews, call
 
@@ -323,15 +323,20 @@ def test_open_existing_modal_opens_a_project(page):
     page.on("request", lambda r: opens.append(r.url) if r.method == "POST" and r.url.endswith("/open") else None)
     target.first.click()
     # Impatient repeat clicks are ignored, and the row says it is opening.
-    shown = page.evaluate(
-        """(name) => {
-        const row = [...document.querySelectorAll('#openExistingList [data-open]')].find(el => el.dataset.open === name);
-        if (!row || !row.isConnected) return 'navigated';
-        row.click(); row.click();
-        return row.querySelector('.pmeta').textContent;
-    }""",
-        WORKSPACE_PROJECT,
-    )
+    try:
+        shown = page.evaluate(
+            """(name) => {
+            const row = [...document.querySelectorAll('#openExistingList [data-open]')].find(el => el.dataset.open === name);
+            if (!row || !row.isConnected) return 'navigated';
+            row.click(); row.click();
+            return row.querySelector('.pmeta').textContent;
+        }""",
+            WORKSPACE_PROJECT,
+        )
+    except PlaywrightError as exc:  # the page left while the clicks were being sent: the same as 'navigated'
+        if "Execution context was destroyed" not in str(exc):
+            raise
+        shown = "navigated"
     assert shown in ("Opening...", "navigated"), f"the clicked row reads {shown!r}, not Opening..."
     page.wait_for_function(  # the click navigates: the new page's script may not have defined $ yet
         "() => typeof $ === 'function' && $('app') && $('app').classList.contains('open')", timeout=LOAD_TIMEOUT_MS
