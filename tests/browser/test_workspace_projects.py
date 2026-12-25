@@ -27,8 +27,15 @@ def test_bookmarked_project_url_opens_that_project(page):
     _wait_previews(page)
     gate_visible = page.evaluate("() => getComputedStyle($('projectGate')).display !== 'none'")
     assert not gate_visible, "the picker is still showing - the bookmark URL did not open the workspace"
-    title = page.locator("#topbarTitle").inner_text()
-    assert active in title, f"topbar shows {title!r}, expected it to name the opened project {active!r}"
+    assert page.title() == f"{active} · OpenPointStitcher", f"tab title {page.title()!r} does not name {active!r}"
+    corner = page.locator("#topbarTitle")
+    assert corner.inner_text() == "OpenPointStitcher", (
+        f"top-left corner reads {corner.inner_text()!r}, not the app name"
+    )
+    one_line = page.evaluate(
+        "() => { const e = $('topbarTitle'); return e.getClientRects().length === 1 && e.getBoundingClientRect().height < 2 * parseFloat(getComputedStyle(e).fontSize); }"
+    )
+    assert one_line, "the app name in the top-left corner wraps onto more than one line"
     real_errors = [e for e in errors if not e.startswith("Failed to load resource")]
     assert not real_errors, f"console error(s) loading a bookmarked project URL: {real_errors}"
     print(f"    /?project={active!r} opened the workspace directly, no picker, no console errors")
@@ -57,6 +64,7 @@ def test_bookmarked_url_for_missing_project_shows_readable_message(page):
     )
     gate_visible = page.evaluate("() => getComputedStyle($('projectGate')).display !== 'none'")
     assert gate_visible, "the picker should be showing after a failed bookmark, and is not"
+    assert page.title() == "OpenPointStitcher", f"with no project open the tab title is {page.title()!r}"
     real_errors = [e for e in errors if not e.startswith("Failed to load resource")]
     assert not real_errors, f"console error(s) on a missing-project bookmark URL: {real_errors}"
     print("    /?project=<missing> landed on the picker with a readable message, not raw JSON")
@@ -293,8 +301,7 @@ def test_open_existing_modal_opens_a_project(page):
     assert f"project={urllib.parse.quote(WORKSPACE_PROJECT)}" in page.url or WORKSPACE_PROJECT in page.url, (
         f"opening {WORKSPACE_PROJECT!r} from the modal did not put it in the URL: {page.url}"
     )
-    title = page.locator("#topbarTitle").inner_text()
-    assert WORKSPACE_PROJECT in title, f"topbar reads {title!r} after opening from the modal"
+    assert WORKSPACE_PROJECT in page.title(), f"tab title reads {page.title()!r} after opening from the modal"
     print(f"    Open-existing modal: listed {rows.count()} project(s), opened {WORKSPACE_PROJECT!r} from a row click")
 
 

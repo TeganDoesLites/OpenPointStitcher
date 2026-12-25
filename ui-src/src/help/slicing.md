@@ -10,11 +10,10 @@ Three slice bars sit on the edges of the view: **X** along the bottom, **Y** on 
 ## Moving and sizing the slice
 
 - **Drag the middle of the bar** to move the slice. The view cuts as you drag.
-- **Drag either end** to make the slice thicker or thinner around its middle.
-- **Hold Shift while dragging an end** to move only that end.
+- **Drag either end** to move just that end. The other end stays where it is, so you can close in on one wall, floor or ceiling at a time.
 - **Click the bar and use the arrow keys** to step the whole slice along, keeping its thickness. **Shift with an arrow** always moves 1 cm.
 
-However thin the slice, the bar stays long enough to grab, and its bright centre shows the slice's true thickness. The readout beside the bar gives both ends in metres.
+However thin the slice, both ends and the middle stay separate and easy to grab. The bright part of the bar shows the slice's true thickness, and the ends can never pass each other. The readout beside the bar gives both ends in metres.
 
 How thin a slice can go (down to 0.5 cm) and how far an arrow key moves it are set under Appearance in Settings. See [Appearance settings](help:settings-appearance).
 

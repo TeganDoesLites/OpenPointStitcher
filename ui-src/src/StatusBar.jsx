@@ -26,24 +26,26 @@ function Part({ children, color, onClick, title, shrink = false, ...rest }) {
 }
 const Sep = () => <span style={{ color: "var(--line)" }}>|</span>;
 
-// A running job: the progress window. Otherwise the Messages box in the right panel, opening what hides it.
+// A running job: the progress window. Otherwise the Messages tab at the bottom, opening the panel if it is shut.
+function showTab(name) {
+  if (panelShut("bottom")) document.getElementById("bottomCollapseTab")?.click();
+  window.dispatchEvent(new CustomEvent("workspace:showtab", { detail: name }));
+}
 function openLog() {
   if (jobStatus) { window.dispatchEvent(new Event("workspace:showprogress")); return; }
-  if (rightCollapsed) document.getElementById("rightCollapseTab")?.click();
-  if (document.getElementById("zoneB")?.hasAttribute("data-hidden")) document.getElementById("zoneBToggle")?.click();
+  showTab("messages");
   const out = document.getElementById("out");
-  if (out) { out.style.display = "block"; out.scrollIntoView({ block: "nearest" }); out.focus(); } // hidden until a first message
+  if (out) { out.style.display = "block"; out.scrollTop = out.scrollHeight; } // hidden until a first message
 }
-function openMeasurements() {
-  if (bottomCollapsed) document.getElementById("bottomCollapseTab")?.click();
-  window.dispatchEvent(new CustomEvent("workspace:showtab", { detail: "measurements" }));
-}
+const openMeasurements = () => showTab("measurements");
+const newestLine = () => (document.getElementById("out")?.value || "").trimEnd().split("\n").pop().trim();
 
 export default function StatusBar() {
   useWorkspaceChanges();
   const [job, setJob] = useQuietState(null);
   const [gpu, setGpu] = useQuietState(null);
   const [acc, setAcc] = useQuietState(null);
+  const [msg, setMsg] = useQuietState("");
   const dirty = useRef(true);
   useEffect(() => {
     const mark = () => { dirty.current = true; };
@@ -54,6 +56,7 @@ export default function StatusBar() {
       setJob(j ? { phase: j.phase, detail: j.detail, s: Math.floor((Date.now() - j.t0) / 1000), stalled: !!j.stalled, gpu: j.gpu } : null);
       setGpu(gpuStatus ? { usable: !!gpuStatus.gpu_usable, name: gpuStatus.device_name || "", notes: gpuStatus.notes || "",
         on: !!document.getElementById("cbGpu")?.checked } : null);
+      setMsg(newestLine());
       if (!dirty.current) return;
       dirty.current = false;
       const a = measurements.length ? accuracyReport() : null;
@@ -75,6 +78,9 @@ export default function StatusBar() {
       title={`How long the running job has been going, and what it is doing: ${job.phase}${job.detail ? `: ${job.detail}` : ""}. Click to see its messages`}>
       {clock(job.s)} {job.stalled ? "Stuck? " : ""}{job.phase}{job.detail ? `: ${job.detail}` : ""}
     </Part>);
+  else if (msg) parts.push(
+    <Part key="msg" data-status-message shrink color="var(--dim)" onClick={openLog}
+      title={`The newest message: ${msg}. Click for the Messages tab`}>{msg}</Part>);
   if (gpu) parts.push(
     <Part key="gpu" data-status-gpu color={gpu.usable && job && job.gpu ? "var(--accent)" : undefined}
       title={gpu.usable ? "Whether jobs use the graphics card (Settings, Resources)" : `No usable graphics card: ${gpu.notes}`}>

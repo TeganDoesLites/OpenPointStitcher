@@ -147,6 +147,23 @@ def test_a_scan_that_did_not_connect_is_pointed_at_review(page):
     assert page.evaluate("() => review && review.i") == i, "the button did not open review on that scan"
     assert not note.is_visible(), "the notice stayed up"
     page.locator("#rvDone").click()
+    names = page.evaluate("() => S.slice(0, 5).map(s => s.name)")
+    page.evaluate("(n) => showConnectNudge(n)", names)
+    h = note.bounding_box()["height"]
+    assert h <= 40 and note.locator("button", has_text="Review").count() == 1, (
+        f"five scans: not one compact line ({h} px)"
+    )
+    note.locator("[data-connect-pick]").click()
+    items = page.locator("[role=menuitem]")
+    assert items.count() == 5, f"the list offers {items.count()} scans, not 5"
+    items.nth(1).click()
+    assert page.evaluate("() => review && review.i") == page.evaluate("() => S[1].i"), (
+        "picking a scan did not review it"
+    )
+    page.locator("#rvDone").click()
+    page.evaluate("(n) => showConnectNudge(n)", names)
+    note.get_by_label("Close this notice").click()
+    assert not note.is_visible(), "the notice did not close"
     src = page.evaluate("() => runAlignAuto.toString()")
     assert "showConnectNudge(job.result.unregistered)" in src, "the end of a run no longer points at review"
     print(f"    {shown}: notice shown, Review it opened review on it")

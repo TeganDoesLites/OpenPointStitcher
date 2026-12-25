@@ -72,7 +72,7 @@ function Labelled({ label, labId, labInitial }) {
 }
 
 // ---- right sidebar ----------------------------------------------------------
-// Two zones, A (the selected scan) and B (move steps and messages), each resizable against the other with #zoneSplit
+// Two zones, A (the selected scan) and B (move step), each resizable against the other with #zoneSplit
 // and each hideable with its title bar button. The page script owns their size and hidden state (applyZones).
 function ZoneHead({ zone, title }) {
   return (
@@ -94,9 +94,9 @@ export function RightSidebar() {
         </div>
       </div>
       <div id="zoneSplit" role="separator" aria-orientation="horizontal" tabIndex={0}
-        title="Drag to share the right panel between Selected and Steps and messages, or focus and use the up and down arrows. Double-click for the usual split." />
+        title="Drag to share the right panel between Selected and Move step, or focus and use the up and down arrows. Double-click for the usual split." />
       <div id="zoneB" className="side-zone">
-        <ZoneHead zone="zoneB" title="Steps and messages" />
+        <ZoneHead zone="zoneB" title="Move step" />
         <div className="side-zone-body">
           <ZoneBSections />
         </div>
@@ -136,12 +136,6 @@ function ZoneBSections() {
           on purpose, so a turn can be repeated exactly. Drives the yaw nudge buttons below, and
           Ctrl+Left/Right (yaw) and Alt+arrows (pitch/roll) on the keyboard.
         </Note>
-      </Section>
-
-      <Section title="Messages">
-        {/* Run, Cancel and Save are on the top bar. The page script reads and writes this textarea's .value and
-            .style.display. */}
-        <Textarea id="out" readOnly rows={8} styles={{ input: { fontFamily: "var(--mono)", fontSize: 10 } }} />
       </Section>
     </>
   );
@@ -188,6 +182,7 @@ export function BottomPanel() {
     <Tabs id="bottomTabs" value={tab} onChange={setTab} keepMounted>
       <Tabs.List px="sm">
         <Tabs.Tab value="links" title="What each run found between pairs of scans">Links from runs</Tabs.Tab>
+        <Tabs.Tab value="messages" title="Everything the tool has said this session: runs, saves, exports. The newest line is also on the status bar">Messages</Tabs.Tab>
         <Tabs.Tab value="anchors" title="Boxes you drew on the same feature in two or more scans, with the Anchor tool">Anchors ({ready ? anchors.length : 0})</Tabs.Tab>
         <Tabs.Tab value="exclusions" title="Mostly right but flawed areas kept out of alignment">Exclusions ({nOf(false)})</Tabs.Tab>
         <Tabs.Tab value="removals" title="People, drift and other junk removed in review">Removed in review ({nOf(true)})</Tabs.Tab>
@@ -198,6 +193,11 @@ export function BottomPanel() {
         <Tabs.Tab value="measurements" title="Distances you measured on site, against what the layout reads">
           Measurements ({ready ? measurements.length : 0})</Tabs.Tab>
       </Tabs.List>
+      <Tabs.Panel value="messages" px="sm" pb={6}>
+        {/* The page script appends to this textarea's .value (appendStatus); the progress window shows its tail. */}
+        <Textarea id="out" readOnly rows={6}
+          styles={{ input: { fontFamily: "var(--mono)", fontSize: 11 } }} aria-label="Messages" />
+      </Tabs.Panel>
       <Tabs.Panel value="links">
       {/* Scans the last automatic run found may be bent. Text comes from the page's describeBentScans. */}
       {ready && bentScanFlags.length > 0 && (

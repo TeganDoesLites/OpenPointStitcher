@@ -6,7 +6,7 @@ Each scan's walls are found when its preview is built. They are the walls you se
 
 1. Open the scan in review. See [Reviewing and cleaning up a scan](help:review-scan).
 2. Switch to the **Plan** view: walls are edited from above.
-3. Pick the **Walls** tool in the review bar.
+3. Pick the **Walls** tool in the review panel.
 4. Then:
    - **Click a wall** to pick it.
    - **Drag a picked wall** in or out to move it.

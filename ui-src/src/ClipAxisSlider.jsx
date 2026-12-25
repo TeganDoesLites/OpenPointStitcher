@@ -3,13 +3,17 @@ import { Checkbox, Text } from "@mantine/core";
 import ClipRangeTrack from "./ClipRangeTrack.jsx";
 import { useEveryFrame, useQuietState } from "./bridge.js";
 
-// About two thirds of the view's edge, less room for the box and the readout.
-const EDGE_SHARE = 0.66, CHROME_PX = 90, MIN_LENGTH = 120;
+// About two thirds of the view's edge, less room for the box and the readout. A short view keeps the vertical bars
+// END_CLEAR px from its top and bottom, clear of the zoom slider above and the X bar below, shortening them to as
+// little as MIN_VERTICAL.
+const EDGE_SHARE = 0.66, CHROME_PX = 90, MIN_LENGTH = 120, MIN_VERTICAL = 40, END_CLEAR = 70;
 function useEdgeLength(vertical) {
   const measure = () => {
     const st = document.getElementById("stage");
     const edge = st ? (vertical ? st.clientHeight : st.clientWidth) : 0;
-    return Math.max(MIN_LENGTH, Math.round(edge * EDGE_SHARE) - CHROME_PX);
+    const fit = vertical ? edge - 2 * END_CLEAR - CHROME_PX : Infinity;
+    const long = Math.max(MIN_LENGTH, Math.round(edge * EDGE_SHARE) - CHROME_PX);
+    return Math.max(vertical ? MIN_VERTICAL : MIN_LENGTH, Math.min(long, fit));
   };
   const [len, setLen] = useState(measure);
   useEffect(() => {
