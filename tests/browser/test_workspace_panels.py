@@ -87,7 +87,10 @@ def test_a_panel_may_take_forty_percent_of_the_window_and_a_smaller_window_pulls
         wide = _size(page, "#left")
         assert abs(wide - width * 0.4) <= 4, f"the widest scan list is {wide} px of {width}"
         page.set_viewport_size({"width": 900, "height": page.viewport_size["height"]})
-        page.wait_for_timeout(300)
+        try:
+            page.wait_for_function("() => document.getElementById('left').getBoundingClientRect().width <= 362", timeout=5000)
+        except Exception:
+            pass  # the assert below reports the width
         narrow = _size(page, "#left")
         assert narrow <= 900 * 0.4 + 2, f"after the window shrank the scan list is still {narrow} px"
         page.set_viewport_size({"width": width, "height": page.viewport_size["height"]})
