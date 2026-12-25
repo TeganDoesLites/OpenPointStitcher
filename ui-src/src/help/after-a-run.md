@@ -29,7 +29,9 @@ After a run it lists:
 
 ## The Links from runs tab
 
-One row per pair of scans the run looked at:
+By default the tab lists only the links runs are using: **matched**, **kept placement**, **kept, fine-tuned**, and **stale - rerun**. Pairs a run rejected, pairs you unlinked and pairs no run has tried are hidden, so the list stays short. Tick **Show all pairs** at the top of the tab to see them too; the number beside it says how many are hidden, and the choice is remembered in this browser. A row you unlink stays in the list until you reopen the project, so Undo and **link** are still in reach. Scans that did not connect to anything are still named in the run's messages and notices.
+
+Each row is one pair of scans the run looked at:
 
 | column | what it means |
 |---|---|

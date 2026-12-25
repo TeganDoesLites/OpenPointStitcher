@@ -1,5 +1,5 @@
 import { Fragment, createContext, useContext, useEffect, useState } from "react";
-import { ActionIcon, Box, Button, ColorSwatch, Group, Stack, Table, Tabs, Text, Textarea } from "@mantine/core";
+import { ActionIcon, Box, Button, Checkbox, ColorSwatch, Group, Stack, Table, Tabs, Text, Textarea } from "@mantine/core";
 import { useWorkspaceChanges, workspaceReady } from "./bridge.js";
 import PropsPanel from "./PropsPanel.jsx";
 import SettingSlider from "./SettingSlider.jsx";
@@ -171,14 +171,29 @@ const STATE_COLOR = { ok: "var(--good)", weak: "var(--warn)", declined: "var(--a
 // The hover text is shared with the Edit menu's items of the same name.
 export const UNLINK_SELECTED_TIP = "Forget every match a run made that involves a selected scan (a scan highlighted in the "
   + "scan list or the view), so the next run tries those pairs again from scratch. No scan moves. Undo brings the matches back";
-export const UNLINK_ALL_TIP = "Forget every match in this table, so the next run tries every pair again from scratch. "
+export const UNLINK_ALL_TIP = "Forget every match in this table, hidden rows included, so the next run tries every pair again from scratch. "
   + "No scan moves. Undo brings the matches back";
 
-function UnlinkButtons({ ready }) {
+// Shown by default: links a run is using (matched, kept placement, fine-tuned) and stale ones that want a rerun, plus
+// rows unlinked in this session, so Undo and "link" stay in reach. Hidden: rejected, not linked and not run.
+const IN_USE = new Set(["ok", "declined", "refined", "stale"]);
+const linkInUse = (L) => (L.on && IN_USE.has(L.state)) || !!L.recent;
+const SHOW_ALL_KEY = "openpoint_links_show_all";
+
+function UnlinkButtons({ ready, showAll, setShowAll }) {
   const nSel = ready ? linkedRowsTouching(selectedScansList()).length : 0;
   const nAll = ready ? linkedRowsTouching(null).length : 0;
+  const nHidden = ready ? LINKS.filter((L) => !linkInUse(L)).length : 0;
+  const toggle = (e) => {
+    const on = e.currentTarget.checked;
+    setShowAll(on);
+    try { localStorage.setItem(SHOW_ALL_KEY, on ? "1" : "0"); } catch (err) { /* private window: just do not persist */ }
+  };
   return (
     <Group gap={6} px="sm" pt={6} pb={4} wrap="nowrap">
+      <Checkbox id="cbLinksShowAll" size="xs" checked={showAll} onChange={toggle} mr={6}
+        label={`Show all pairs (${nHidden} ${showAll ? "not in use" : "hidden"})`}
+        title="Off: only the links runs are using (matched, kept placement, fine-tuned, or stale and waiting for a rerun). On: also the pairs a run rejected, unlinked pairs and pairs no run has tried. Remembered in this browser" />
       <Button id="bUnlinkSelected" variant="default" size="compact-xs" disabled={!nSel} title={UNLINK_SELECTED_TIP}
         onClick={() => unlinkSelected()}>Unlink selected{nSel ? ` (${nSel})` : ""}</Button>
       <Button id="bUnlinkAll" variant="default" size="compact-xs" disabled={!nAll} title={UNLINK_ALL_TIP}
@@ -192,6 +207,9 @@ export function BottomPanel() {
   useWorkspaceChanges();
   const ready = workspaceReady();
   const [tab, setTab] = useState("links");
+  const [showAll, setShowAll] = useState(() => {
+    try { return localStorage.getItem(SHOW_ALL_KEY) === "1"; } catch (e) { return false; }
+  });
   const building = ready && !!pendingAnchor;
   useEffect(() => { if (building) setTab("anchors"); }, [building]);
   const measuring = ready && tool === "measure";
@@ -218,7 +236,7 @@ export function BottomPanel() {
           Measurements ({ready ? measurements.length : 0})</Tabs.Tab>
       </Tabs.List>
       <Tabs.Panel value="links">
-      <UnlinkButtons ready={ready} />
+      <UnlinkButtons ready={ready} showAll={showAll} setShowAll={setShowAll} />
       {/* Scans the last automatic run found may be bent. Text comes from the page's describeBentScans. */}
       {ready && bentScanFlags.length > 0 && (
         <Stack id="bentScans" gap={2} px="sm" pb={4}>
@@ -236,6 +254,7 @@ export function BottomPanel() {
         </Table.Thead>
         <Table.Tbody id="links">
           {ready && LINKS.map((L, k) => {
+            if (!showAll && !linkInUse(L)) return null;
             const c = STATE_COLOR[L.state] || "var(--dim)";
             return (
               <Fragment key={`l${k}`}>

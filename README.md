@@ -24,7 +24,8 @@ It was built for lighting designers who survey venues, but works for any room-sc
 - Anchors: box the same feature in two or more scans and align from them
 - Unlink: **unlink** on a row of the Links from runs tab, **Unlink selected** (every match involving a selected scan) and
   **Unlink all**, also in the Edit menu. The match is forgotten so the next run tries those scans again from where they
-  are; no scan moves, and Undo brings the matches back
+  are; no scan moves, and Undo brings the matches back. The tab lists only links in use (matched, kept placement,
+  fine-tuned, stale) unless **Show all pairs** is ticked
 - Layers, such as the floors of a building: **+ New layer** under the scan list, then drag scans onto a layer or
   right-click a selection and pick **Move to layer**. A run only matches scans in the same layer, so the basement is
   never lined up with the ground floor; an anchor drawn between two layers (a stairwell) is the one way across, and the

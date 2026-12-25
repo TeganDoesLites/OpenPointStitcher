@@ -11,6 +11,8 @@ patch for fixes. One line per change.
   the next run tries those scans again, and no scan moves. Unlinking, one row or many, can now be undone.
 - Saving no longer empties the Links from runs table: the last run's results, and the pairs you unlinked, are still
   there after a reload. Linking a row again brings its result back.
+- The Links from runs tab lists only links in use (matched, kept placement, fine-tuned, stale); rejected, unlinked and
+  untried pairs show with **Show all pairs**, which is remembered.
 
 ## 0.70.33 (2026-12-24)
 
