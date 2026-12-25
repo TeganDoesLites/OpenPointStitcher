@@ -79,7 +79,8 @@ class Handheld:
     texture: float = 0.06
     flat_keep: float = 0.5  # floors and ceilings keep at least this share of pixels at any range up to max_range_m
     tall_room_m: float = 3.5  # above this the operator looks up at the ceiling on purpose
-    look_up_share: float = 0.25  # about this share of the time, in sweeps of a few seconds
+    look_up_share: float = 0.6  # how often, in sweeps of a few seconds (real scans keep far more points up high)
+    look_round_share: float = 0.3  # corner and wall scans: share of aims turned 60-180 degrees away, across the room
     drift_luck_sigma: float = 0.7  # each scan's drift scaled by a log-normal factor of this spread (median 1)
     seed_salt: int = field(default=0, repr=False)
 
@@ -163,7 +164,8 @@ def _finish(xy, yaw, hh: Handheld, rng, dt: float, kind: str, pitch_mid=-0.05) -
 
 
 def corner_motion(corner, into, hh: Handheld, rng, clear=None) -> Motion:
-    """Stand 1.3-2.2 m off one corner, shuffle a little and sweep the two walls that meet there."""
+    """Stand 1.3-2.2 m off one corner, shuffle a little and sweep the two walls that meet there, glancing back across
+    the room now and then."""
     dt = 1.0 / hh.frame_hz
     into = np.asarray(into, float) / np.linalg.norm(into)
     stand = np.asarray(corner, float) + into * rng.uniform(1.3, 2.2)
@@ -174,12 +176,15 @@ def corner_motion(corner, into, hh: Handheld, rng, clear=None) -> Motion:
     if clear is not None:
         xy = clear(xy)
     base = math.atan2(-into[1], -into[0])
-    yaw = base + _glances(n, dt, rng, math.radians(rng.uniform(25, 40)))
+    yaw = base + _glances(
+        n, dt, rng, math.radians(rng.uniform(25, 40)), away=hh.look_round_share, turn_deg_s=hh.spin_deg_s[1]
+    )
     return _finish(xy, yaw, hh, rng, dt, "corner")
 
 
 def corner_to_corner_motion(a, b, inward, hh: Handheld, rng, clear=None) -> Motion:
-    """Walk along one wall from near corner a to near corner b, 1.2-2 m off it, facing it, sweeping either way."""
+    """Walk along one wall from near corner a to near corner b, 1.2-2 m off it, facing it, sweeping either way and
+    glancing back across the room now and then."""
     dt = 1.0 / hh.frame_hz
     a, b, inward = (np.asarray(v, float) for v in (a, b, inward))
     d = (b - a) / np.linalg.norm(b - a)
@@ -192,7 +197,9 @@ def corner_to_corner_motion(a, b, inward, hh: Handheld, rng, clear=None) -> Moti
         xy = clear(xy)
     n = len(xy)
     face = math.atan2(-inward[1], -inward[0])
-    yaw = face + _glances(n, dt, rng, math.radians(rng.uniform(20, 30)))
+    yaw = face + _glances(
+        n, dt, rng, math.radians(rng.uniform(20, 30)), away=hh.look_round_share, turn_deg_s=hh.spin_deg_s[1]
+    )
     to_a, to_b = math.atan2(a[1] - xy[0, 1], a[0] - xy[0, 0]), math.atan2(b[1] - xy[-1, 1], b[0] - xy[-1, 0])
     yaw[:hold] = face + _wrap(to_a - face) * 0.8
     yaw[-hold:] = face + _wrap(to_b - face) * 0.8
@@ -241,15 +248,22 @@ def room_motion(x, y, hh: Handheld, rng, clear=None) -> Motion:
     return _finish(xy, yaw, hh, rng, dt, "room", pitch_mid=0.0)
 
 
-def _glances(n: int, dt: float, rng, spread: float, clip=None) -> np.ndarray:
+def _glances(n: int, dt: float, rng, spread: float, clip=None, away: float = 0.0, turn_deg_s: float = 100.0):
     """Where the phone is aimed, as an offset (radians) from straight ahead: held on one spot for 1.5-5 s, then
-    moved quickly to the next, spots spread about this much (sd), so some parts get a long look and some none."""
+    moved quickly to the next, spots spread about this much (sd), so some parts get a long look and some none.
+    away: share of spots turned 60-180 degrees off instead, either side, turning at most turn_deg_s."""
     out = np.zeros(n)
     i = 0
     while i < n:
         k = int(rng.uniform(1.5, 5.0) / dt)
         out[i : i + k] = rng.normal(0.0, spread)
+        if away and rng.random() < away:
+            out[i : i + k] = math.radians(rng.uniform(60.0, 180.0)) * rng.choice([-1, 1])
         i += k
+    if away:
+        step = math.radians(turn_deg_s) * dt
+        for j in range(1, n):
+            out[j] = out[j - 1] + min(max(out[j] - out[j - 1], -step), step)
     if clip is not None:
         out = np.clip(out, *clip)
     return _smooth(out, max(1, int(0.5 / dt)))
