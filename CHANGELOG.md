@@ -5,11 +5,17 @@ patch for fixes. One line per change.
 
 ## Unreleased
 
-- **Choose scans to clean...** above the scan list: tick any scans, already reviewed or not, and clean them one after
-  another, with **Previous** beside Next scan. Reviewed scans have a green tick in the list, and the scans you picked
-  stay selected after Done. Review selected no longer skips selected scans inside a closed layer.
-- **show other scans** in the review panel shows the rest of the placed scans faintly behind the one being cleaned, with a
-  slider for how strongly. They are only for looking at: selecting and removing still touch one scan only.
+You can now go back and clean any scans you like, at any time, whether or not you have reviewed them before. While you
+clean one, the rest of the aligned scans can show faintly behind it, so you can see where it sits in the building.
+
+- Choosing scans to clean
+  - **Choose scans to clean...** above the scan list lets you tick any number of scans and go through them in turn.
+  - **Previous** joins Next scan in the review panel, and the scans you picked stay selected after Done.
+  - A green tick in the scan list marks the scans you have reviewed.
+  - Review selected no longer skips selected scans that sit inside a closed layer.
+- Seeing the other scans
+  - **show other scans** in the review panel draws the rest of the placed scans faintly, with a slider for how strongly.
+  - They are only for looking at: selecting and removing still touch one scan only.
 
 ## 0.70.36
 
