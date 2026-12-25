@@ -163,6 +163,7 @@ def measure_walls(
     payloads: dict[str, dict],
     progress_cb=None,
     should_cancel: Callable[[], bool] | None = None,
+    may_compare=None,
 ) -> list[WallReport]:
     """One report per face of a wall that at least one scan detected, worst first. Detections are grouped as in
     group_walls: the face each scan saw is read from its floor points, so a wall seen from both rooms is two reports,
@@ -171,7 +172,7 @@ def measure_walls(
 
     Only the face itself is measured: clutter is dropped first (ml.clutter), then each scan's surface is found
     (_surface) and the scans' surfaces are compared (_disagreement). A scan whose wall that leaves nothing of is
-    measured with all its points."""
+    measured with all its points. may_compare as in group_walls."""
     world: dict[str, np.ndarray] = {}
     solid: dict[str, np.ndarray] = {}
     for i, scan in enumerate(scans):
@@ -182,7 +183,7 @@ def measure_walls(
             m = p.matrix()
             world[scan.name] = (scan.points @ m[:3, :3].T + m[:3, 3]).astype(np.float32)
             solid[scan.name] = _structure(world[scan.name] - np.array([0.0, 0.0, p.tz], np.float32))
-    groups = group_walls(_segments(payloads, placements), placements, world)
+    groups = group_walls(_segments(payloads, placements), placements, world, may_compare)
     reports: list[WallReport] = []
     faces: dict[int, tuple[WallReport, np.ndarray]] = {}  # group -> (its report, a point on the face it measured)
     for k, group in enumerate(groups):
@@ -244,7 +245,7 @@ def measure_walls(
         faces[k] = (report, origin + n * centre)
     # The wall's body: two face groups that are the two sides of one wall (as wall_thicknesses pairs them), measured
     # between where their points put each face. A face paired more than once keeps the nearest.
-    for pair, (i, j, _) in enumerate(_face_pairs(groups)):
+    for pair, (i, j, _) in enumerate(_face_pairs(groups, may_compare=may_compare)):
         if i in faces and j in faces:
             (ri, pi), (rj, pj) = faces[i], faces[j]
             ni = groups[i][0]["n"]
@@ -306,12 +307,24 @@ def face_from_points(s: dict, pts: np.ndarray, floor_z: float) -> int:
     return 0
 
 
+def _comparable(a: list[dict], b: list[dict], may_compare) -> bool:
+    """Whether some scan behind detections a may be compared with some scan behind b (layers.joined_rule): on one
+    layer, or bridged by a drawn link."""
+    if may_compare is None:
+        return True
+    return any(x == y or may_compare(x, y) for x in {s["scan"] for s in a} for y in {s["scan"] for s in b})
+
+
 def group_walls(
-    segments: list[dict], placements: dict[str, Placement], world: dict[str, np.ndarray] | None = None
+    segments: list[dict],
+    placements: dict[str, Placement],
+    world: dict[str, np.ndarray] | None = None,
+    may_compare=None,
 ) -> list[list[dict]]:
     """Real walls: each group grows around its longest detection only (no chaining through a third wall), and a wall
     seen from both faces is two groups. The face is read from the scan's points when world is given and they are
-    clear (s["face_by"] = "points"), otherwise from where the scan started ("origin")."""
+    clear (s["face_by"] = "points"), otherwise from where the scan started ("origin"). may_compare(a, b), if given,
+    keeps scans that may not be compared (two floors, say) out of one group unless a drawn link bridges them."""
     for s in segments:
         p = placements[s["scan"]]
         s["side"] = 1 if s["n"] @ (np.array([p.tx, p.ty]) - s["a"]) >= 0 else -1
@@ -333,22 +346,24 @@ def group_walls(
             t = sorted([(s["a"] - mid) @ seed["u"], (s["b"] - mid) @ seed["u"]])
             half = seed["length"] / 2
             overlap = min(t[1], half) - max(t[0], -half) > 0.3
-            (g if same_face and ang <= SAME_DEG and off <= SAME_M and overlap else rest).append(s)
+            same = same_face and ang <= SAME_DEG and off <= SAME_M and overlap and _comparable(g, [s], may_compare)
+            (g if same else rest).append(s)
         groups.append(g)
         left = rest
     return groups
 
 
-def wall_thicknesses(groups: list[list[dict]]) -> list[float]:
+def wall_thicknesses(groups: list[list[dict]], may_compare=None) -> list[float]:
     """Metres between the two faces of each wall seen from both sides."""
-    return [gap for _, _, gap in _face_pairs(groups)]
+    return [gap for _, _, gap in _face_pairs(groups, may_compare=may_compare)]
 
 
 def _face_pairs(
-    groups: list[list[dict]], gap_m: tuple[float, float] = (THICK_MIN_M, THICK_MAX_M)
+    groups: list[list[dict]], gap_m: tuple[float, float] = (THICK_MIN_M, THICK_MAX_M), may_compare=None
 ) -> list[tuple[int, int, float]]:
     """(group i, group j, metres apart) for each two groups that are the two faces of one wall: parallel, overlapping,
-    facing away from each other and gap_m apart, measured between their longest detections."""
+    facing away from each other and gap_m apart, measured between their longest detections. Groups whose scans may
+    not be compared (may_compare, as in group_walls) are never paired."""
     seeds = [max(g, key=lambda s: s["length"]) for g in groups]
     out = []
     for i, a in enumerate(seeds):
@@ -364,7 +379,8 @@ def _face_pairs(
             t = sorted([(b["a"] - ma) @ a["u"], (b["b"] - ma) @ a["u"]])
             half = a["length"] / 2
             if gap_m[0] <= gap <= gap_m[1] and min(t[1], half) - max(t[0], -half) > 0.3:
-                out.append((i, j, gap))
+                if _comparable(groups[i], groups[j], may_compare):
+                    out.append((i, j, gap))
     return out
 
 
@@ -372,13 +388,17 @@ OTHER_SIDE_M = (-0.10, 0.60)  # an opposite face this far behind (a little in fr
 
 
 def wall_faces(
-    payloads: dict[str, dict], placements: dict[str, Placement], world: dict[str, np.ndarray] | None = None
+    payloads: dict[str, dict],
+    placements: dict[str, Placement],
+    world: dict[str, np.ndarray] | None = None,
+    may_compare=None,
 ) -> list[dict]:
     """Each wall face the scans found, as a plan line in the world frame: {"a", "b", "toward" (unit normal pointing
     to the side it was seen from), "scans", "both_sides" (the wall's other face was seen too, up to OTHER_SIDE_M
-    behind), "face_by" ("points" when any scan's floor points said which side, else "origin")}. world as group_walls."""
-    groups = group_walls(_segments(payloads, placements), placements, world)
-    paired = {k for i, j, _ in _face_pairs(groups, OTHER_SIDE_M) for k in (i, j)}
+    behind), "face_by" ("points" when any scan's floor points said which side, else "origin")}. world and may_compare
+    as group_walls."""
+    groups = group_walls(_segments(payloads, placements), placements, world, may_compare)
+    paired = {k for i, j, _ in _face_pairs(groups, OTHER_SIDE_M, may_compare) for k in (i, j)}
     out = []
     for k, group in enumerate(groups):
         origin, u, n, (s0, s1) = _consensus(group)
@@ -509,8 +529,8 @@ def find_bent_scans(
     """One verdict per scan that shares at least one wall with another scan. `world` holds each scan's full-resolution
     points already placed in the layout. Read only. `info`, if given, receives the measured wall thicknesses.
     may_compare(a, b), if given, says which two scans' copies of a wall are compared (layers.joined_rule)."""
-    groups = group_walls(_segments(payloads, placements), placements, world)
-    measured = wall_thicknesses(groups)
+    groups = group_walls(_segments(payloads, placements), placements, world, may_compare)
+    measured = wall_thicknesses(groups, may_compare)
     thick = thickness_range(measured)
     if info is not None:
         info["wall_thickness_cm"] = sorted(round(t * 100, 1) for t in measured)

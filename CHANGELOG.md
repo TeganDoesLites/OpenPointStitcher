@@ -5,6 +5,11 @@ patch for fixes. One line per change.
 
 ## Unreleased
 
+- Floors that do not line up are kept apart: walls on different layers are no longer measured as one thick wall in the
+  wall thickness report (and so in the wall thickness settling uses), joined into one tall face in the 3D drawing and
+  the wall pictures, or paired as two sides of one wall in the plan, unless an anchor joins their scans. A plan of
+  every layer cuts each floor 1.0 to 1.6 m above its own floor. Projects without layers are unchanged.
+
 ## 0.70.34
 
 - The Progress window opens centred, moves and resizes (remembered, kept on screen, with a reset); so does the

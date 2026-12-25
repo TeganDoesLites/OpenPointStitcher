@@ -16,6 +16,7 @@ import numpy as np
 from .exclusions import filter_scan
 from .lib.dxf import DxfWriter
 from .lib.files import write_bytes_atomic, write_drawing, write_json_atomic, write_text_atomic
+from .layers import DEFAULT_LAYER
 from .lib.splat import SplatGrid, png_rgba
 from .find_edges import normals_and_spread
 from .ml.clutter import CEILING_BAND_M, FLOOR_BAND_M, UPRIGHT_NZ, WALL_CELL_M, WALL_MIN_SPAN_M, WALL_REACH_M
@@ -60,6 +61,7 @@ class PlanCut:
     underlay: tuple | None = None  # (x0, y0, x1, y1, file names): where the colour pictures go, on UNDERLAY
     faces: list[dict] = field(default_factory=list)  # wall_checks.wall_faces
     openings: list[dict] = field(default_factory=list)  # merge_openings
+    layer_bands: dict[str, tuple[float, float]] = field(default_factory=dict)  # each layer's own band
 
 
 def default_band(placements: dict[str, Placement]) -> tuple[float, float]:
@@ -67,6 +69,12 @@ def default_band(placements: dict[str, Placement]) -> tuple[float, float]:
     floors = [p.tz for p in placements.values()]
     base = float(np.median(floors)) if floors else 0.0
     return base + DEFAULT_ABOVE_FLOOR_M[0], base + DEFAULT_ABOVE_FLOOR_M[1]
+
+
+def layer_bands(placements: dict[str, Placement], layer_of: dict[str, str]) -> dict[str, tuple[float, float]]:
+    """Each layer's own default_band, so every floor is cut at the same height above itself."""
+    of = {n: layer_of.get(n, DEFAULT_LAYER) for n in placements}
+    return {ly: default_band({n: p for n, p in placements.items() if of[n] == ly}) for ly in sorted(set(of.values()))}
 
 
 def point_features(scan: Scan, placement: Placement) -> SimpleNamespace:
@@ -172,10 +180,14 @@ def plan_cut(
     progress_cb=None,
     should_cancel: Callable[[], bool] | None = None,
     split_clutter: bool = False,
+    scan_bands: dict[str, tuple[float, float]] | None = None,
+    layer_of: dict[str, str] | None = None,
 ) -> PlanCut:
     """The whole cut: every placed scan, at full resolution, through the placement the workspace draws.
     `should_cancel`, if given, is checked once per scan - the loop below reads every one at full
-    resolution, which is where a large plan export actually spends its time."""
+    resolution, which is where a large plan export actually spends its time. scan_bands, if given, is each scan's
+    own (z_lo, z_hi) in place of the shared one; layer_of, if given, keeps walls judged within each layer."""
+    band_of = lambda name: (scan_bands or {}).get(name, (z_lo, z_hi))  # noqa: E731
     parts = []
     used: list[tuple[Scan, Placement]] = []
     result = PlanCut(z_lo=z_lo, z_hi=z_hi, split=split_clutter)
@@ -191,7 +203,7 @@ def plan_cut(
         if split_clutter:
             used.append((s, p))
         else:
-            xy = cut_points(s, p, z_lo, z_hi, crop)
+            xy = cut_points(s, p, *band_of(scan.name), crop)
             if len(xy):
                 parts.append(xy)
                 result.scans_used += 1
@@ -205,10 +217,16 @@ def plan_cut(
             if progress_cb:
                 progress_cb("sorting", f"structure from clutter, {i + 1}/{len(used)}: {s.name}")
             feats.append(point_features(s, p))
-        for f, structure in zip(feats, structure_flags(feats), strict=True):
+        flags = [None] * len(feats)
+        for ly in sorted({(layer_of or {}).get(s.name, DEFAULT_LAYER) for s, _ in used}):
+            idx = [k for k, (s, _) in enumerate(used) if (layer_of or {}).get(s.name, DEFAULT_LAYER) == ly]
+            for k, f in zip(idx, structure_flags([feats[k] for k in idx]), strict=True):
+                flags[k] = f
+        for (s, _), f, structure in zip(used, feats, flags, strict=True):
             xy = f.world[:, :2]
             inside = in_crop(xy, crop)
-            band = structure & inside & (f.world[:, 2] >= z_lo) & (f.world[:, 2] <= z_hi)
+            z0, z1 = band_of(s.name)
+            band = structure & inside & (f.world[:, 2] >= z0) & (f.world[:, 2] <= z1)
             if band.any():
                 parts.append(xy[band])
                 result.scans_used += 1
@@ -612,11 +630,18 @@ def dxf_text(cut: PlanCut, note: str = "") -> str:
         x0,
         y0 - 1.0,
         0.4,
-        f"Plan cut {cut.z_lo:.2f} to {cut.z_hi:.2f} m, units metres, {cut.scans_used} scans"
-        + (f", {note}" if note else ""),
+        _cut_words(cut) + f", units metres, {cut.scans_used} scans" + (f", {note}" if note else ""),
         "INFO",
     )
     return dxf.text()
+
+
+def _cut_words(cut: PlanCut) -> str:
+    """Where the plan is cut, in words: one band, or each layer's own band above its floor."""
+    if len(cut.layer_bands) < 2:
+        return f"Plan cut {cut.z_lo:.2f} to {cut.z_hi:.2f} m"
+    each = ", ".join(f"{name} {lo:.2f} to {hi:.2f} m" for name, (lo, hi) in cut.layer_bands.items())
+    return f"Plan cut {DEFAULT_ABOVE_FLOOR_M[0]:.1f} to {DEFAULT_ABOVE_FLOOR_M[1]:.1f} m above each floor ({each})"
 
 
 def preview_png(cut: PlanCut, max_side: int = 2400) -> bytes:
@@ -669,5 +694,6 @@ def write_plan(cut: PlanCut, folder: str, note: str = "", stem: str = "plan_view
         "scans_used": cut.scans_used,
         "z_lo": round(cut.z_lo, 3),
         "z_hi": round(cut.z_hi, 3),
+        "layer_bands": {k: [round(lo, 3), round(hi, 3)] for k, (lo, hi) in cut.layer_bands.items()},
         "cell_m": round(cut.cell_m, 4),
     }

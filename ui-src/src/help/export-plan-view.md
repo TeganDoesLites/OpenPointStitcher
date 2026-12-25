@@ -5,7 +5,7 @@ Cuts the placed scans at full resolution and draws the outlines as a DXF in metr
 ## Choosing the cut
 
 - With the **Z** slice on, the plan is cut through the slice's height band.
-- With no Z slice, it is cut 1.0 to 1.6 m above the typical floor.
+- With no Z slice, it is cut 1.0 to 1.6 m above the typical floor. With layers, each layer is cut 1.0 to 1.6 m above its own floor, and the drawing notes each layer's height. See [Layers](help:layers).
 - With the **X** or **Y** slice on, the plan is cropped to them.
 
 See [Slicing with X, Y and Z](help:slicing).

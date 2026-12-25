@@ -23,6 +23,6 @@ They are hidden by default. To see them dimly, raise **Brightness outside the cl
 
 ## Slicing also chooses the plan cut
 
-When you export the plan view, the Z slice, if it is on, is the height band the plan is cut at, and the X and Y slices crop it. With no Z slice the cut is 1.0 to 1.6 m above the typical floor. See [Plan view (DXF)](help:export-plan-view).
+When you export the plan view, the Z slice, if it is on, is the height band the plan is cut at, and the X and Y slices crop it. With no Z slice the cut is 1.0 to 1.6 m above the typical floor (above each layer's own floor, when there are layers). See [Plan view (DXF)](help:export-plan-view).
 
 Slicing only changes what you see and what the plan export cuts. Nothing is saved into the scans.
