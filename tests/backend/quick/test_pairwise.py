@@ -10,7 +10,7 @@ import os
 import numpy as np
 import open3d as o3d
 import pytest
-from rooms import cloud, corner_room
+from rooms import cloud, corner_room, write_corner_room
 
 from open_point_stitch.align_pair import achievable_overlap_frac, register_pair
 from open_point_stitch.config import PipelineConfig
@@ -270,6 +270,41 @@ def test_run_pairwise_folds_the_substage_into_the_same_progress_cb():
     assert desc.startswith("A <-> B: RANSAC")
     completion_calls = [c for c in calls if c[2] == "A <-> B"]
     assert completion_calls and completion_calls[-1][0] == 1, "the final call must be the plain, un-suffixed desc"
+
+
+def test_a_pair_that_crashes_is_rejected_and_the_stitch_still_writes_its_report(tmp_path, monkeypatch):
+    """One pair raising mid-registration is recorded as rejected with the error; the other pairs keep the answer a
+    run without the crash gives, and the report is written."""
+    from open_point_stitch import pipeline
+
+    for k, name in enumerate(("room_a", "room_b", "room_c")):
+        write_corner_room(str(tmp_path / f"{name}.pts"), seed=k + 1)
+    cfg = PipelineConfig(concurrency=1, use_gpu_pipeline=False)
+    before = pipeline.stitch_folder(str(tmp_path), cfg).pairs
+
+    real = pipeline.register_pair
+
+    def crash_on_a_c(src, tgt, cfg, **kw):
+        if {src.name, tgt.name} == {"room_a", "room_c"}:
+            raise RuntimeError("plane fit blew up")
+        return real(src, tgt, cfg, **kw)
+
+    monkeypatch.setattr(pipeline, "register_pair", crash_on_a_c)
+    report_path = str(tmp_path / "out" / "report.json")
+    os.makedirs(os.path.dirname(report_path))
+    after = pipeline.stitch_folder(str(tmp_path), cfg, report_path=report_path).pairs
+
+    with open(report_path) as fh:
+        rows = {frozenset((r["source_name"], r["target_name"])): r for r in json.load(fh)["pairs"]}
+    crashed = rows[frozenset(("room_a", "room_c"))]
+    assert not crashed["accepted"] and "RuntimeError: plane fit blew up" in crashed["reason"], crashed
+    same = {frozenset((r.source_name, r.target_name)): r for r in before}
+    for r in after:
+        if {r.source_name, r.target_name} != {"room_a", "room_c"}:
+            want = same[frozenset((r.source_name, r.target_name))]
+            # Two runs in one process already differ by about 1e-10 on this fixture, crash or not.
+            assert np.allclose(r.transform, want.transform, rtol=0, atol=1e-8), (r.transform, want.transform)
+            assert r.accepted == want.accepted and r.method == want.method, (r, want)
 
 
 def test_a_pair_that_kept_the_placement_with_nothing_to_measure_still_serialises():

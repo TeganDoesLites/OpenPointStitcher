@@ -14,6 +14,9 @@ patch for fixes. One line per change.
   `stitch.ps1 ui` / `stitch.sh ui` rebuild the interface. Synthwave is the default look; Higher contrast and a
   Colour-blind mode (Okabe-Ito colours, line styles on the view) are new in Settings > Appearance.
 - Fonts (Oami, Exo 2.0) ship in `fonts/` and are served by the workspace, so the page stays offline.
+- A stitch where one pair of scans hits an error records that pair as not linked, with the error, and carries on, so
+  the report is always written. QA counts a skipped test as skipped, not passed, and says PARTIAL instead of SAFE
+  when a real-scan test skips or the venue canaries are missing.
 
 ## 0.70.32 (2026-12-24)
 

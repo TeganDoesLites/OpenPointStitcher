@@ -174,22 +174,32 @@ def pytest_pyfunc_call(pyfuncitem):
         lines = (proc.stdout + proc.stderr).splitlines()
         why = next((ln for ln in lines if ln.startswith("FAIL ")), "\n".join(lines[-15:]))
         pytest.fail(why.split(": ", 1)[-1], pytrace=False)
+    skipped = next((ln for ln in proc.stdout.splitlines() if ln.startswith("SKIP ")), None)
+    if skipped:
+        pytest.skip(skipped.split(": ", 1)[-1])
     return True
 
 
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item, call):
-    """One "PASS name" or "FAIL name: why" line per test, which tools/qa.py counts."""
+    """One "PASS name", "FAIL name: why" or "SKIP name: why" line per test, which tools/qa.py counts."""
     report = (yield).get_result()
     if report.failed and not hasattr(item, "qa_error"):
         item.qa_error = str(call.excinfo.value) or repr(call.excinfo.value)
+    if report.skipped and not hasattr(item, "qa_skip"):
+        why = report.longrepr[2] if isinstance(report.longrepr, tuple) else report.longrepr
+        item.qa_skip = str(why).removeprefix("Skipped: ")
     if report.when == "call":
         item.qa_seconds = report.duration
-    if report.when != "teardown" or os.environ.get("QA_ISOLATED_CHILD") and not hasattr(item, "qa_error"):
+    quiet_child = os.environ.get("QA_ISOLATED_CHILD") and not hasattr(item, "qa_error") and not hasattr(item, "qa_skip")
+    if report.when != "teardown" or quiet_child:
         return
     browser = item.get_closest_marker("browser")
     tag = " (isolated)" if item.get_closest_marker("isolated") else ""
     error = getattr(item, "qa_error", None)
+    if error is None and hasattr(item, "qa_skip"):
+        print(f"SKIP {item.name}{tag}: {item.qa_skip}", flush=True)
+        return
     if error is None:
         took = f": {getattr(item, 'qa_seconds', 0.0):.1f}s" if browser else ""
         print(f"PASS {item.name}{tag}{took}", flush=True)
