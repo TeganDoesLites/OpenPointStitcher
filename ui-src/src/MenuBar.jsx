@@ -254,10 +254,8 @@ export default function MenuBar() {
 
   return (
     <Group gap={0} wrap="nowrap">
-      {/* Empty of React children on purpose: the vanilla script writes the
-          project name into it (`$('topbarTitle').textContent = ...`). */}
-      <Text component="span" id="topbarTitle" className="topbar-title"
-        ref={(el) => { if (el && !el.dataset.init) { el.textContent = "OpenPointStitcher"; el.dataset.init = "1"; } }} />
+      {/* The app name only; the page script puts the open project's name in the browser tab title. */}
+      <Text component="span" id="topbarTitle" className="topbar-title">OpenPointStitcher</Text>
       {MENUS.map(([id, label, Body, width]) => (
         <Popover
           key={id}

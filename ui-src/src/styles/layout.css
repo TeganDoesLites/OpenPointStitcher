@@ -26,9 +26,9 @@ h2{font-family:var(--font-heading);font-size:11px;font-weight:400;text-transform
 /* The title gives way with an ellipsis, and the middle buttons wrap onto a second row, before either hides a button. */
 #rc-menubar{min-width:0;flex:0 1 auto}
 #tools{display:flex;align-items:center;flex:1;justify-content:center;min-width:0;padding:3px 0}
-.topbar-title{font-family:var(--font-title);font-size:15px;color:var(--ink);margin-right:10px;min-width:0;max-width:20ch;
-              line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
-.topbar-title .topbar-project{display:block;font-family:var(--mono);font-size:10px;color:var(--dim)}
+/* The app name only, on one line; the project name is in the browser tab title. */
+.topbar-title{font-family:var(--font-title);font-size:26px;line-height:1;color:var(--ink);margin-right:14px;
+              white-space:nowrap;flex:0 0 auto;letter-spacing:0.02em}
 .topbar-right{display:flex;gap:6px;align-items:center}
 
 /* ---- the panels: scan list (left), point view (middle), right sidebar, bottom tabs, status bar ----------------

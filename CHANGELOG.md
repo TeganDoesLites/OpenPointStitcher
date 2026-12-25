@@ -3,6 +3,12 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## Unreleased
+
+- Slice bars: dragging an end now moves only that end; the other end stays put. Dragging the middle still moves the
+  whole slice. Thin slices keep both ends and the middle easy to grab.
+- The app name in the top left is larger and on one line. The open project's name is now in the browser tab title.
+
 ## 0.70.33 (2026-12-24)
 
 - New in-app help content in `ui-src/src/help/`: 59 short topics in 12 sections, from getting started to

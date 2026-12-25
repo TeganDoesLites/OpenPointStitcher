@@ -54,7 +54,7 @@ It was built for lighting designers who survey venues, but works for any room-sc
 - Menus: File, Edit, View, Settings and Help, with each item's keyboard shortcut shown beside it; Run, Cancel run, Save
   placement, Undo and Redo sit at the top right
 - X, Y and Z slices: a bar on each edge of the view keeps the points between its ends. Drag the middle to move the
-  slice, drag an end to make it thicker or thinner around its middle (Shift: that end only). The bar stays grabbable
+  slice, drag an end to move just that end (the other end stays put). Both ends and the middle stay grabbable
   however thin the slice, down to 0.5 cm (Settings > Appearance > Thinnest slice)
 - Help window: topics in sections down the side, from getting started to troubleshooting, all built in (works offline).
   Every control has hover text, and the "?" beside a setting, a menu item or the Measurements tab's buttons opens Help at
