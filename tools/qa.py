@@ -15,7 +15,6 @@ import subprocess
 import sys
 import threading
 import time
-import tomllib
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -403,7 +402,7 @@ def run_browser_shard(args, files: list[str], k: int, n: int, port: int, results
             env=env,
             prefix=f"[shard {k + 1}] " if n > 1 else "",
         )
-        if rc == 5 and args.only:  # --only left this shard nothing to run
+        if rc == 5 and (args.only or args.areas):  # a short selection can leave this shard nothing to run
             rc = 0
         timing["browser tests"] = time.time() - t0
         checks = []
@@ -537,6 +536,8 @@ def verdict(checks: list[Check], ran: dict, partial_reasons: list[str], elapsed:
             f"({len(failed)} check(s))."
         )
         lines.append(f"First thing to look at: {first.name}: {first.detail.splitlines()[0] if first.detail else ''}")
+        if partial_reasons:
+            lines.append(f"This was not a full check either: {'; '.join(partial_reasons)}.")
         lines.append("QA FAILED")
         code = 1
     elif partial_reasons or not all(ran.get(k) for k in ("quick", "medium", "slow")):
@@ -580,12 +581,25 @@ def main() -> int:
     ap.add_argument("--skip", default="", help="comma-separated browser test names to skip (PARTIAL)")
     ap.add_argument("--coverage", action="store_true", help="also record which code no test reaches (slower)")
     ap.add_argument("--suite", default="", help="a suite from tests/suites.toml: its steps in order")
-    ap.add_argument("--keep-going", action="store_true", help="with --suite, run the later steps after a failing one")
+    ap.add_argument(
+        "--areas",
+        default="",
+        help="comma-separated areas from tests/suites.toml: only their quick and browser tests (PARTIAL)",
+    )
+    ap.add_argument("--keep-going", action="store_true", help="with --suite or --areas, run on past a failing step")
     args = ap.parse_args()
     steps, quick_coverage = [], False
+    toml = qa_layers.suites_toml()
+    areas = [a for a in args.areas.split(",") if a]
+    unknown = [a for a in areas if a not in toml["area"]]
+    if unknown:
+        ap.error(f"no test area {', '.join(unknown)}; pick from: {', '.join(toml['area'])}")
+    if areas and (args.suite or args.quick or args.medium or args.slow or args.browser_only):
+        ap.error("--areas picks its own tests: leave out --suite, --quick, --medium, --slow and --browser-only")
+    if areas:
+        steps = [toml["step"]["backend-quick"], toml["step"]["browser"]]
+        args.quick = args.medium = True
     if args.suite:
-        with open(os.path.join(HERE, "tests", "suites.toml"), "rb") as fh:
-            toml = tomllib.load(fh)
         if args.suite not in toml["suite"]:
             ap.error(f"no suite {args.suite!r}; pick one of: {', '.join(toml['suite'])}")
         steps = [toml["step"][name] for name in toml["suite"][args.suite]["steps"]]
@@ -608,6 +622,8 @@ def main() -> int:
         partial.append("the regression test was skipped (--fast)")
     if args.touched:
         partial.append("the quick layer ran only the tests the changed files reach (--touched)")
+    if areas:
+        partial.append(f"only the tests picked for {', '.join(areas)} ran")
     if args.no_canaries:
         partial.append("the venue canaries were skipped (--no-canaries)")
 
@@ -626,9 +642,26 @@ def main() -> int:
     c.detail = "all listed" if not gaps else "never run by any layer: " + ", ".join(gaps)
     checks.append(c)
 
+    def picked_files(layer: str) -> dict[str, list[dict]]:
+        files = qa_layers.layer_files(rows, layer)
+        return qa_layers.in_areas(files, areas, toml["area"]) if areas else files
+
+    if areas:
+        counts = {layer: sum(len(t) for t in picked_files(layer).values()) for layer in ("quick", "medium")}
+        print(
+            f"PICKED TESTS ONLY, not a full check: {', '.join(areas)} "
+            f"({counts['quick']} quick and {counts['medium']} browser tests)",
+            flush=True,
+        )
+        steps = [s for s in steps if counts[s["layer"]]]
+        if not steps:
+            c = Check(f"tests in {', '.join(areas)}")
+            c.detail = "no tests found, so nothing was checked"
+            checks.append(c)
+
     def quick_layer() -> list[Check]:
         print("=" * 70 + "\nQA QUICK: pure checks\n" + "=" * 70, flush=True)
-        files = quick = qa_layers.layer_files(rows, "quick")
+        files = quick = picked_files("quick")
         if args.touched:
             reach = qa_layers.touched_tests([f for f in args.touched.split(",") if f], list(quick))
             if reach is None:
@@ -663,7 +696,7 @@ def main() -> int:
             flush=True,
         )
         t0 = time.time()
-        out, timings = run_browser_layer(args, qa_layers.layer_files(rows, "medium"))
+        out, timings = run_browser_layer(args, picked_files("medium"))
         print(
             f"medium layer: {time.time() - t0:.1f}s wall clock; {json.dumps(timings, default=lambda x: round(x, 1))}",
             flush=True,
@@ -671,7 +704,7 @@ def main() -> int:
         return out
 
     layers = {"quick": quick_layer, "medium": medium_layer, "slow": slow_layer}
-    if steps:  # a suite: one step at a time, in its order, stopping at a failure
+    if steps or areas:  # a suite or picked areas: one step at a time, in its order, stopping at a failure
         run = dict.fromkeys(qa_layers.LAYERS, False)
         for step in steps:
             if not args.keep_going and any(not c.ok for c in checks):

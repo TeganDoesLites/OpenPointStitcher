@@ -6,6 +6,8 @@
 #   ./stitch.sh inspect
 #   ./stitch.sh qa                 list the test suites (tests/suites.toml)
 #   ./stitch.sh qa <suite> [-KeepGoing] [-Changed] [-FreshImage]
+#   ./stitch.sh qa pick            choose areas from a menu (cleaning, doors, export...) and run only their tests;
+#                                  or name them: qa pick cleaning doors. For while you work, never a full check
 #   ./stitch.sh stitch
 #   ./stitch.sh place-merge        merge using a saved placement, no alignment
 #   ./stitch.sh hunt --runs 40
@@ -70,11 +72,49 @@ list_suites() {
     END { row() }' "$root/tests/suites.toml"
 }
 
+# The areas of the pick-your-own menu, one "name<TAB>about" a line, from the same file.
+list_areas() {
+  awk '/^\[/ { n = ""; if ($0 ~ /^\[area\./) { n = $0; sub(/^\[area\./, "", n); sub(/\].*/, "", n) } next }
+    n != "" && /^about/ { sub(/^about *= */, ""); gsub(/["\r]/, ""); print n "\t" $0 }' "$root/tests/suites.toml"
+}
+
+# Sets picked_areas from the words after 'qa pick' (names or menu numbers) or, without any, from what is typed at the menu.
+read_areas() {
+  local words=("$@") names=() name about w line
+  while IFS=$'\t' read -r name about; do names+=("$name"); done < <(list_areas)
+  if [ ${#words[@]} -eq 0 ]; then
+    echo "Pick what to test. These are for while you work: they are not a full check."
+    list_areas | awk -F'\t' '{ printf "  %2d  %-10s %s\n", NR, $1, $2 }'
+    [ -t 0 ] || { echo "Then run, for example: ./stitch.sh qa pick ${names[0]} ${names[2]}"; exit 0; }
+    read -r -p "Numbers or names, with spaces between (Enter to stop): " line || true
+    read -r -a words <<< "${line//,/ }"
+    [ ${#words[@]} -gt 0 ] || { echo "Nothing picked, nothing run."; exit 0; }
+  fi
+  for w in "${words[@]}"; do
+    if [[ "$w" =~ ^[0-9]{1,4}$ ]] && ((10#$w >= 1 && 10#$w <= ${#names[@]})); then w="${names[$((10#$w - 1))]}"; fi
+    w="$(tr '[:upper:]' '[:lower:]' <<< "$w")"
+    has_flag "$w" "${names[@]}" || { echo "There is no test area '$w'. Pick from: ${names[*]}" >&2; exit 2; }
+    [[ ",$picked_areas," == *",$w,"* ]] || picked_areas="${picked_areas:+$picked_areas,}$w"
+  done
+}
+
 suite=""
-if [ "$cmd" = "qa" ]; then
+picked_areas=""
+if [ "$cmd" = "qa" ] && [ "${rest[0]:-}" = "pick" ]; then
+  if has_flag -FreshImage "$@"; then
+    echo "Picked tests run on the working tree. For a fresh image, run: ./stitch.sh qa all -FreshImage" >&2; exit 2
+  fi
+  shift
+  words=(); rest=()
+  for a in "$@"; do
+    case "$a" in -*) rest+=("$a") ;; *) read -r -a more <<< "${a//,/ }"; words+=("${more[@]+"${more[@]}"}") ;; esac
+  done
+  read_areas "${words[@]+"${words[@]}"}"
+elif [ "$cmd" = "qa" ]; then
   first="${rest[0]:-}"
   if [ -z "$first" ] || ! grep -q "^\[suite\.$first\]" "$root/tests/suites.toml"; then
     echo "Test suites (./stitch.sh qa <suite>):"; list_suites
+    echo "  pick      choose areas from a menu and run only their tests (not a full check)"
     [ -z "$first" ] && exit 0
     echo "There is no suite '$first'." >&2; exit 2
   fi
@@ -194,11 +234,11 @@ for a in "${rest[@]+"${rest[@]}"}"; do
 done
 fresh=0; has_flag -FreshImage "${rest[@]+"${rest[@]}"}" && fresh=1
 action="$cmd"
-[ -n "$suite" ] && [ "$fresh" = 0 ] && action=qa-run
+if [ -n "$picked_areas" ] || { [ -n "$suite" ] && [ "$fresh" = 0 ]; }; then action=qa-run; fi
 
 case "$action" in
   qa-quick|qa-medium|qa-slow|qa-run)
-    if [ -n "$suite" ]; then speed="$suite"; else speed="${cmd#qa-}"; fi
+    if [ -n "$picked_areas" ]; then speed="picked tests ($picked_areas)"; elif [ -n "$suite" ]; then speed="$suite"; else speed="${cmd#qa-}"; fi
     tag="inputs-$(inputs_hash)"
     qa_image="open-point-stitcher-qa:$tag"
     if [ -z "$(docker images -q "$qa_image")" ]; then
@@ -211,7 +251,7 @@ case "$action" in
          -v "$root/workspace.html:/app/workspace.html:ro" -v "$root/README.md:/app/README.md:ro"
          -v "$root/stitch.ps1:/app/stitch.ps1:ro" -v "$root/stitch.sh:/app/stitch.sh:ro"
          -v "$root/docker-entrypoint.sh:/app/docker-entrypoint.sh:ro")
-    if [ -n "$suite" ]; then qa_args=(--suite "$suite"); else qa_args=("--$speed"); fi
+    if [ -n "$picked_areas" ]; then qa_args=(--areas "$picked_areas"); elif [ -n "$suite" ]; then qa_args=(--suite "$suite"); else qa_args=("--$speed"); fi
     qa_args+=("${extra[@]+"${extra[@]}"}")
     if has_flag -Changed "${rest[@]+"${rest[@]}"}"; then
       changed="$( { git -C "$root" diff --name-only HEAD; git -C "$root" ls-files --others --exclude-standard; } | paste -sd, -)"

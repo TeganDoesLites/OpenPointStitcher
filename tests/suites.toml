@@ -50,3 +50,90 @@ needs = "browser"
 folder = "tests/backend/slow"
 layer = "slow"
 needs = "scans"
+
+# The pick-your-own menu: `qa pick` lists these areas; `qa pick cleaning doors` runs only those areas' tests.
+# A picked run is for while you work and never counts as a full check.
+# files are test file names without .py (* matches anything), in the quick and browser folders; a file can be in several
+# areas. A file no area names is in "other" by itself. Keep about on one line: the launchers read it too.
+[area.cleaning]
+about = "reviewing a scan and removing points"
+files = ["test_exclusions", "test_reprocess", "test_ml_fallback", "test_workspace_review", "test_workspace_clip"]
+
+[area.labels]
+about = "naming what things are, and the model that learns it"
+files = ["test_point_labels", "test_ml_fallback", "test_workspace_review"]
+
+[area.doors]
+about = "doors, windows and cabinets"
+files = ["test_find_open*", "test_find_panels", "test_slice_detect"]
+
+[area.walls]
+about = "walls, floors, ceilings and corners"
+files = [
+    "test_find_walls", "test_wall_checks", "test_score_walls", "test_floors_*", "test_find_edges", "test_find_elevations",
+    "test_corners", "test_surfaces", "test_slice_detect", "test_workspace_walls",
+]
+
+[area.alignment]
+about = "lining scans up automatically, and its settings"
+files = [
+    "test_align*", "test_pair*", "test_adaptive_voxel", "test_overlap", "test_gpu_icp", "test_grid_align", "test_colour",
+    "test_score_vote", "test_score_stitch", "test_find_landmarks", "test_explain_*", "test_held_back", "test_learn_choices",
+    "test_layout_error", "test_move_limits", "test_measure_noise", "test_report", "test_settings", "test_tilt",
+    "test_workspace_run_*", "test_workspace_held_back",
+]
+
+[area.placing]
+about = "moving, levelling and linking scans by hand"
+files = [
+    "test_manual", "test_placement", "test_tilt", "test_server", "test_workspace_keys", "test_workspace_links",
+    "test_workspace_tilt",
+]
+
+[area.measuring]
+about = "tape measurements and landmarks"
+files = ["test_measurement_accuracy", "test_named_landmarks", "test_workspace_measure"]
+
+[area.layers]
+about = "layers (floors) and how they stack"
+files = ["test_layers", "test_align_layers", "test_floors_apart", "test_workspace_layers"]
+
+[area.export]
+about = "saving merged scans, plans and 3D drawings"
+files = [
+    "test_export_*", "test_plan_export", "test_offline_export", "test_underlays", "test_merge_placed", "test_ptsio",
+    "test_workspace_export",
+]
+
+[area.projects]
+about = "projects, importing, saving and backups"
+files = [
+    "test_project*", "test_placement*", "test_ptsio", "test_workspace_projects", "test_workspace_save_restore",
+    "test_workspace_scan_list",
+]
+
+[area.jobs]
+about = "starting, following and cancelling long jobs"
+files = [
+    "test_job*", "test_prepare_offload", "test_build_workspace_offload", "test_resources", "test_cancel_stages",
+    "test_workspace_run_jobs",
+]
+
+[area.screen]
+about = "the page: view, panels, menus, settings, help"
+files = [
+    "test_check_help", "test_workspace_page", "test_workspace_panels", "test_workspace_mantine_ui",
+    "test_workspace_status_bar", "test_workspace_view", "test_workspace_clip", "test_workspace_settings",
+    "test_workspace_scan_list",
+]
+
+[area.upkeep]
+about = "code tidiness, docs, launchers, made-up scans"
+files = [
+    "test_quality_guards", "test_check_*", "test_bug_library", "test_qa_*", "test_stitch_launcher",
+    "test_unix_line_endings", "test_handheld", "test_layout_scan", "test_phone_scanner",
+]
+
+[area.other]
+about = "tests that no area above names"
+files = []

@@ -8,6 +8,8 @@
     .\stitch.ps1 qa               list the test suites (tests\suites.toml)
     .\stitch.ps1 qa <suite>       run one on the working tree: fast, backend, frontend, medium, slow, all
                                   (-KeepGoing: run on past a failing step; -Changed: quick tests the change reaches)
+    .\stitch.ps1 qa pick          choose areas from a menu (cleaning, doors, export...) and run only their tests;
+                                  or name them: qa pick cleaning doors. For while you work, never a full check
     .\stitch.ps1 qa all -FreshImage   everything on a freshly built image: the one to run before workspace-update
     .\stitch.ps1 qa-quick         pure checks on the working tree, a minute or two (-Changed: only what changed reaches)
     .\stitch.ps1 qa-medium        the browser suite on the working tree
@@ -226,12 +228,12 @@ function Get-ImageInputsHash {
   return ([System.BitConverter]::ToString($sha.ComputeHash([byte[]]$bytes)) -replace '-', '').Substring(0, 12).ToLower()
 }
 
-# The suites are defined once, in tests\suites.toml.
-function Get-Suites {
+# The suites, and the areas of the pick-your-own menu, are defined once, in tests\suites.toml. $kind: suite or area.
+function Get-Suites([string]$kind = 'suite') {
   $suites = [ordered]@{}
   $name = $null
   foreach ($line in Get-Content (Join-Path $root 'tests\suites.toml')) {
-    if ($line -match '^\[suite\.(\w+)\]') { $name = $Matches[1]; $suites[$name] = @{} }
+    if ($line -match "^\[$kind\.(\w+)\]") { $name = $Matches[1]; $suites[$name] = @{} }
     elseif ($line -match '^\[') { $name = $null }
     elseif ($name -and $line -match '^(about|time|steps)\s*=\s*(.*)$') {
       $key = $Matches[1]
@@ -242,8 +244,36 @@ function Get-Suites {
   return $suites
 }
 
+# The areas to test, from the words after 'qa pick' (names or menu numbers) or, without any, from what is typed at the menu.
+function Read-Areas([string[]]$words) {
+  $areas = Get-Suites 'area'
+  $names = @($areas.Keys)
+  if (-not $words) {
+    Write-Host "Pick what to test. These are for while you work: they are not a full check."
+    for ($i = 0; $i -lt $names.Count; $i++) {
+      Write-Host ("  {0,2}  {1,-10} {2}" -f ($i + 1), $names[$i], $areas[$names[$i]]['about'])
+    }
+    if ([Console]::IsInputRedirected) { Write-Host "Then run, for example: .\stitch.ps1 qa pick $($names[0]) $($names[2])"; exit 0 }
+    $words = @((Read-Host "Numbers or names, with spaces between (Enter to stop)") -split '[,\s]+' | Where-Object { $_ })
+    if (-not $words) { Write-Host "Nothing picked, nothing run."; exit 0 }
+  }
+  $picked = @()
+  foreach ($w in $words) {
+    if ($w -match '^\d{1,4}$' -and [int]$w -ge 1 -and [int]$w -le $names.Count) { $w = $names[[int]$w - 1] }
+    if ($names -notcontains $w) { Write-Host "There is no test area '$w'. Pick from: $($names -join ', ')"; exit 2 }
+    if ($picked -notcontains $w) { $picked += $w.ToLower() }
+  }
+  return $picked -join ','
+}
+
 $suite = $null
-if ($Command -eq 'qa') {
+$pickedAreas = $null
+if ($Command -eq 'qa' -and $Rest -and $Rest[0] -eq 'pick') {
+  if ($Rest -contains '-FreshImage') { Write-Host "Picked tests run on the working tree. For a fresh image, run: .\stitch.ps1 qa all -FreshImage"; exit 2 }
+  $words = @($Rest | Select-Object -Skip 1 | ForEach-Object { $_ -split '[,\s]+' } | Where-Object { $_ })
+  $pickedAreas = Read-Areas @($words | Where-Object { $_ -notlike '-*' })
+  $Rest = @($words | Where-Object { $_ -like '-*' })
+} elseif ($Command -eq 'qa') {
   $suites = Get-Suites
   $first = if ($Rest) { $Rest[0] } else { '' }
   if (-not $first -or -not $suites.Contains($first)) {
@@ -252,6 +282,7 @@ if ($Command -eq 'qa') {
       $s = $suites[$n]
       Write-Host ("  {0,-9} {1,-42} {2,-13} {3}" -f $n, $s['about'], $s['time'], $s['steps'])
     }
+    Write-Host "  pick      choose areas from a menu and run only their tests (not a full check)"
     if ($first) { Write-Host "There is no suite '$first'."; exit 2 }
     exit 0
   }
@@ -262,8 +293,8 @@ $fresh = $Rest -contains '-FreshImage'
 $extra = @($Rest | Where-Object { $_ -and $_ -notin @('-Changed', '-KeepGoing', '-FreshImage') })
 if ($Rest -contains '-KeepGoing') { $extra += '--keep-going' }
 
-if ($Command -in @('qa-quick', 'qa-medium', 'qa-slow') -or ($suite -and -not $fresh)) {
-  $speed = if ($suite) { $suite } else { $Command.Substring(3) }
+if ($Command -in @('qa-quick', 'qa-medium', 'qa-slow') -or $pickedAreas -or ($suite -and -not $fresh)) {
+  $speed = if ($pickedAreas) { "picked tests ($pickedAreas)" } elseif ($suite) { $suite } else { $Command.Substring(3) }
   $withVenues = if ($suite) { $suites[$suite]['steps'] -match 'slow' } else { $speed -eq 'slow' }
   $tag = "inputs-$(Get-ImageInputsHash)"
   $qaImage = "open-point-stitcher-qa:$tag"
@@ -284,7 +315,7 @@ if ($Command -in @('qa-quick', 'qa-medium', 'qa-slow') -or ($suite -and -not $fr
            '-v', "$(Join-Path $root 'docker-entrypoint.sh'):/app/docker-entrypoint.sh:ro",
            '-v', "$(Join-Path $root 'README.md'):/app/README.md:ro")
   # The outer @() matters: a one-item result would otherwise be a string, splatted letter by letter.
-  $qaArgs = @(if ($suite) { '--suite'; $suite } else { "--$speed" }) + $extra
+  $qaArgs = @(if ($pickedAreas) { '--areas'; $pickedAreas } elseif ($suite) { '--suite'; $suite } else { "--$speed" }) + $extra
   if ($Rest -contains '-Changed') {
     $changed = @(git -C $root diff --name-only HEAD) + @(git -C $root ls-files --others --exclude-standard)
     $qaArgs += @('--touched', ($changed -join ','))

@@ -318,6 +318,20 @@ Times are from a 32-core machine with an NVIDIA card and no real scans or venue 
 A run stops at the first step that fails; add `-KeepGoing` to run the rest too. `-Changed` limits the quick checks to
 those your edits can reach. `qa-quick`, `qa-medium` and `qa-slow` still work as before.
 
+#### Pick your own
+
+While you work, test only the part you changed:
+
+```powershell
+.\stitch.ps1 qa pick                  # a numbered menu; type the numbers or names you want
+.\stitch.ps1 qa pick cleaning doors   # or name the areas straight away
+```
+
+The areas are `cleaning`, `labels`, `doors`, `walls`, `alignment`, `placing`, `measuring`, `layers`, `export`, `projects`,
+`jobs`, `screen`, `upkeep` and `other` (tests that no area names). Each runs its quick checks, then its browser tests if it
+has any. The run always ends with **NOT A FULL CHECK**, even when everything passes: it can miss a fault your change caused
+somewhere else, so run `qa all` before you update the workspace. Areas are defined in `tests/suites.toml`, by test file.
+
 The tests run under pytest. A new `test_*` function is picked up without being registered anywhere, and a test file is in
 a suite by the folder it lives in: `tests/backend/quick/`, `tests/backend/slow/` or `tests/browser/` (the workspace page,
 one module per feature). Shared helpers (generated scans, fixtures) are in `tests/support/`.

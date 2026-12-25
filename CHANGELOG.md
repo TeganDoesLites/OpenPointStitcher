@@ -17,6 +17,13 @@ clean one, the rest of the aligned scans can show faintly behind it, so you can 
   - **show other scans** in the review panel draws the rest of the placed scans faintly, with a slider for how strongly.
   - They are only for looking at: selecting and removing still touch one scan only.
 
+You can now pick which tests to run, so checking a small change no longer means waiting for all of them.
+
+- Pick your own tests
+  - `.\stitch.ps1 qa pick` shows a menu of areas, such as cleaning, doors, layers or export, and runs only those tests.
+  - You can also name them: `.\stitch.ps1 qa pick cleaning doors`. `./stitch.sh qa pick` works the same.
+  - Every picked run says it is not a full check. `qa all` is still the one to run before updating the workspace.
+
 ## 0.70.36
 
 - Right panel in a small window: Move step keeps the room its controls need, Selected gets the rest and scrolls with a
