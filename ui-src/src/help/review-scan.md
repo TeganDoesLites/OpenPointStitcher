@@ -24,7 +24,7 @@ Review shows the one scan on its own, in true colour, with a review panel docked
 
 ## Reviewing a scan again
 
-You can go back to any scan as often as you like, before or after a run. A scan you have reviewed has a green **✓ reviewed** under its name in the scan list; that is only a note to yourself and never locks it. What you removed before stays removed, and you can restore it or remove more. After **Done**, the scans you picked stay selected, so **Review selected** goes through them again.
+You can go back to any scan as often as you like, before or after a run. A scan you have reviewed has a green **✓** under its name in the scan list; that is only a note to yourself and never locks it. What you removed before stays removed, and you can restore it or remove more. After **Done**, the scans you picked stay selected, so **Review selected** goes through them again.
 
 If you clean a scan after a run, run again (or press **Re-check its links**) so the alignment uses the change.
 

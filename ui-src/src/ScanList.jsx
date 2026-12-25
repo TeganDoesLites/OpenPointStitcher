@@ -103,7 +103,7 @@ function ScanRow({ s, pos, renaming, setRenaming, dragPos }) {
           ) : s.tilt > 3 ? (
             <span style={{ color: "var(--warn)" }}>tilt {s.tilt}&deg;</span>
           ) : null}
-          {s.reviewed && <span className="reviewed" title="You have reviewed this scan. You can still clean it again at any time">{" "}&#10003; reviewed</span>}
+          {s.reviewed && <span className="reviewed" title="You have reviewed this scan. You can still clean it again at any time">{" "}&#10003;</span>}
         </div>
       </div>
       <RowToggle warn={s.lock} data-lock={s.i} aria-label={s.lock ? "Locked" : "Unlocked"}
