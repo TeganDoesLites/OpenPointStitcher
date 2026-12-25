@@ -77,22 +77,9 @@ export function SliderRow({ label, labId, labInitial, helpAnchor, onHelp, title,
   );
 }
 
+// A group title in a menu or a window. Its look is .section-heading in styles/mantine.css.
 export function Heading({ children, first }) {
-  return (
-    <Text
-      component="h2"
-      size="xs"
-      tt="uppercase"
-      c="dimmed"
-      px="sm"
-      pt={first ? 8 : 10}
-      pb={6}
-      mt={first ? 0 : 6}
-      style={{ letterSpacing: ".09em", ...(first ? {} : { borderTop: "1px solid var(--line)" }) }}
-    >
-      {children}
-    </Text>
-  );
+  return <h2 className="section-heading" data-first={first || undefined}>{children}</h2>;
 }
 
 // A drop-down setting, its "?" beside the label (a NativeSelect draws its own label). options: [value, label] pairs.

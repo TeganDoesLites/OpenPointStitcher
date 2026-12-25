@@ -301,10 +301,10 @@ def test_canvas_draws_something(page):
 
 
 def test_menu_bar_opens_and_closes(page):
-    """Each top-bar menu opens its own panel with real content and close on an outside click. Settings and Help
-    are modals, found by their [data-menu-modal] marker."""
+    """Each top-bar menu (File, Edit, View, Settings, Help) opens its own panel with real content and closes on an
+    outside click. Settings > Preferences and Help > Quick start open modals, found by their [data-menu-modal] marker."""
     _goto(page)
-    popovers = ["menuFile", "menuEdit", "menuScan", "menuMeasure", "menuRun", "menuExport", "menuView"]
+    popovers = ["menuFile", "menuEdit", "menuView", "menuSettings", "menuHelp"]
     for menu_id in popovers:
         page.locator(f'.menubtn[data-menu="{menu_id}"]').click()
         panel = page.locator(f"#{menu_id}")
@@ -319,8 +319,11 @@ def test_menu_bar_opens_and_closes(page):
         assert not panel.is_visible(), f"{menu_id} did not close on an outside click"
     print(f"    all {len(popovers)} popover menu(s) open individually, show real content, and close")
 
-    for menu_id, marker in (("menuSettings", "menuSettings"), ("menuHelp", "menuHelp")):
-        page.locator(f'.menubtn[data-menu="{menu_id}"]').click()
+    for menu_id, item, marker in (
+        ("menuSettings", "mPreferences", "menuSettings"),
+        ("menuHelp", "mHelpQuickStart", "menuHelp"),
+    ):
+        _menu_item(page, item)
         panel = page.locator(f'[data-menu-modal="{marker}"]')
         assert panel.is_visible(), f"{menu_id} modal did not open"
         text = panel.inner_text().strip()
@@ -390,8 +393,8 @@ def test_every_menu_item_the_page_binds_is_in_a_menu_and_shortcuts_are_real(page
     _menu_item(page, "mRun")
     assert page.locator('[data-menu-modal="runModal"]').is_visible(), "Run > Run... did not open the run window"
     page.keyboard.press("Escape")
-    page.locator('.menubtn[data-menu="menuRun"]').click()
-    assert page.locator("#mCancelRun").is_disabled(), "Run > Cancel run is live with nothing running"
+    page.locator('.menubtn[data-menu="menuEdit"]').click()
+    assert page.locator("#mCancelRun").is_disabled(), "Edit > Cancel run is live with nothing running"
     held = page.locator("#mHeldBack")
     assert "Review held-back moves" in held.inner_text() and held.locator("svg").count() == 1, (
         "the page's held-back label rewrite lost the item's icon or text"

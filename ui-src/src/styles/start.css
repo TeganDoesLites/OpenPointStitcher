@@ -1,0 +1,48 @@
+/* ==== Start screen and its dialogs ===================================================================================
+   Two panels: the title, the project buttons and the recent projects on the left; the point-cloud picture on the
+   right. Colours, fonts and sizes come from ui-src/src/theme.js. */
+
+/* The start screen covers the whole window until a project opens. */
+#projectGate{position:fixed;inset:0;background:var(--bg);z-index:50}
+.startScreen{display:grid;grid-template-columns:minmax(360px,460px) 1fr;height:100%;background:var(--canvas)}
+
+/* ---- left panel: kicker line, neon title picture, tagline, project buttons, status line, recent projects, foot ---
+   Its glow on the right edge is the box-shadow on .startPanel. */
+.startPanel{display:flex;flex-direction:column;gap:14px;min-height:0;overflow-y:auto;padding:28px 32px;background:var(--panel);
+            border-right:1px solid var(--line);box-shadow:8px 0 40px color-mix(in srgb,var(--accent) 18%,transparent)}
+.startKicker{font-family:var(--font-heading);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent2)}
+/* The neon title picture is light on black: screen blending shows only its light. */
+.startTitle{width:100%;height:auto;mix-blend-mode:screen;display:block}
+.startTagline{color:var(--dim);font-size:13px}
+.startButtons{display:flex;flex-direction:column;gap:8px;max-width:300px}
+.startStatus{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:12px;border-top:1px solid var(--line);padding-top:12px}
+.startStatus .startDot{width:7px;height:7px;border-radius:50%;background:var(--accent2);box-shadow:0 0 8px var(--accent2)}
+.startStatus[data-state="bad"] .startDot{background:var(--bad);box-shadow:0 0 8px var(--bad)}
+.startSectionTitle{font-family:var(--font-heading);font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--dim)}
+.startFoot{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--dim);font-size:11px}
+
+/* ---- right panel: the point-cloud picture, cropped to fill, with a faint grid over it ------------------------- */
+.startArtPane{position:relative;overflow:hidden;background:var(--canvas)}
+.startArt{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+/* The grid: line colour strength (8%) and square size (40px). */
+.startArtPane::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(color-mix(in srgb,var(--accent2) 8%,transparent) 1px,transparent 1px),
+                   linear-gradient(90deg,color-mix(in srgb,var(--accent2) 8%,transparent) 1px,transparent 1px);
+  background-size:40px 40px}
+/* A narrow window drops the picture. */
+@media (max-width:820px){.startScreen{grid-template-columns:1fr}.startArtPane{display:none}}
+
+/* ---- project rows (recent projects, Open project window): name, details, thumbnail; and the import drop box ---- */
+.projectRow,.modalRow{display:flex;align-items:center;gap:12px;padding:9px 11px;border:1px solid var(--line);
+  border-radius:var(--radius-small);margin-bottom:6px;background:var(--field);cursor:pointer}
+.projectRow{justify-content:space-between}
+.projectRow:hover,.modalRow:hover{border-color:var(--accent)}
+.pname{font-weight:600;font-size:12.5px}
+.pmeta{font-size:10.5px;color:var(--dim);font-family:var(--mono)}
+.modalThumb{width:84px;height:63px;flex:none;border-radius:var(--radius-small);background:var(--canvas);overflow:hidden;
+            display:flex;align-items:center;justify-content:center}
+.modalThumb img{width:100%;height:100%;object-fit:cover;display:block}
+.modalRow .pinfo{flex:1;min-width:0}
+.gateEmpty{font-size:11.5px;color:var(--dim);padding:10px 0}
+.importDrop{border:1.5px dashed var(--line);border-radius:6px;padding:16px;text-align:center;font-size:12px;color:var(--dim);margin-bottom:10px}
+.importDrop.over{border-color:var(--accent);color:var(--ink);background:var(--panel)}

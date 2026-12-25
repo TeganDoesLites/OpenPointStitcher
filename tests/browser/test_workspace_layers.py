@@ -69,9 +69,9 @@ def test_layers_made_assigned_hidden_locked_deleted_and_kept_through_reload(page
     )
     assert joined and max(joined) == 1, f"a joined wall takes copies from more than one layer: {joined}"
 
-    # One layer choice for every export: the Export menu and the Run window show the same one, and the merged
+    # One layer choice for every export: the File menu and the Run window show the same one, and the merged
     # points export sends it. The server's answer is faked; tests/backend/quick/test_export_job.py runs the real job.
-    page.locator('.menubtn[data-menu="menuExport"]').click()
+    page.locator('.menubtn[data-menu="menuFile"]').click()
     page.locator("#exportLayerMenu").select_option("Basement")
     sent = []
     page.route(

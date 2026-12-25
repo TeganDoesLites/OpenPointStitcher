@@ -141,7 +141,7 @@ export function MeasurementsList() {
     <Stack gap={4}>
       <Group gap={8} wrap="nowrap">
         <Button size="compact-xs" variant="default" data-settle-measurements onClick={() => settleToMeasurements()}
-          title="Move scans (turn and x, y) so these measurements read as taped, keeping each wall's copies from different scans together. The reference scan and locked scans stay still. Undo puts them back; nothing is saved until Save">
+          title="Move scans (turn and x, y) so these measurements read as taped, keeping each wall's copies from different scans together. The reference scan and locked scans stay still. Undo puts them back; the workspace saves it a few seconds later, as after any move">
           settle to measurements</Button>
         <HelpLink anchor="settle" onHelp={openHelpAt} />
         {settleStale() && <Text size="xs" c="var(--dim)" data-settle-stale

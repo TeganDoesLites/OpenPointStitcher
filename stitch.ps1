@@ -2,6 +2,7 @@
   Windows convenience wrapper. Saves remembering the docker flags.
 
     .\stitch.ps1 build
+    .\stitch.ps1 ui               rebuild the interface (ui-src) into workspace.html after a theme, CSS or .jsx change
     .\stitch.ps1 inspect
     .\stitch.ps1 test
     .\stitch.ps1 qa               list the test suites (tests\suites.toml)
@@ -70,6 +71,21 @@ if ($Command -eq 'build') {
   exit $LASTEXITCODE
 }
 
+# Rebuild the page's look and controls (ui-src: theme.js, styles\*.css, the .jsx files) into workspace.html: Node runs
+# in a throwaway container, then tools\build_react_ui.py splices the result in. Touches no running workspace.
+if ($Command -eq 'ui') {
+  Write-Host "Step 1 of 2: building the interface in a Node container (a few minutes the first time)..."
+  Invoke-Docker run --rm -v "${root}:/repo" -w /repo/ui-src -e NPM_CONFIG_UPDATE_NOTIFIER=false node:20-slim sh -c "npm ci --no-audit --no-fund --loglevel=error && npm run build"
+  if ($LASTEXITCODE -ne 0) { Write-Host "Step 1 failed: the interface did not build. The messages above say why; workspace.html is unchanged." -ForegroundColor Red; exit 1 }
+  Write-Host "Step 2 of 2: putting it into workspace.html..."
+  $env:PYTHONUTF8 = '1'
+  $saved = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+  try { python (Join-Path $root 'tools\build_react_ui.py') } catch { $LASTEXITCODE = 1 } finally { $ErrorActionPreference = $saved }
+  if ($LASTEXITCODE -ne 0) { Write-Host "Step 2 failed: workspace.html was not updated (is Python installed?)." -ForegroundColor Red; exit 1 }
+  Write-Host "Done. To see it: '.\stitch.ps1 workspace -Dev' shows it on the next page reload; a workspace started without -Dev needs '.\stitch.ps1 workspace-update'." -ForegroundColor Green
+  exit 0
+}
+
 # Docker will happily create a missing mount source as an empty root-owned
 # directory, which then looks like "my scans vanished". Better to say so. QA needs no scans of yours (the browser
 # layer generates its own), so it mounts an empty folder of its own instead.
@@ -104,6 +120,7 @@ function Get-WorkspaceArgs([bool]$dev) {
     $toolsMount = "$(Join-Path $root 'tools'):/app/tools:ro"
     $testsMount = "$(Join-Path $root 'tests'):/app/tests:ro"
     $workspaceHtmlMount = "$(Join-Path $root 'workspace.html'):/app/workspace.html:ro"
+    $fontsMount = "$(Join-Path $root 'fonts'):/app/fonts:ro"
     return @{
       Name = "$workspaceName-dev"
       ExtraMounts = @(
@@ -111,6 +128,7 @@ function Get-WorkspaceArgs([bool]$dev) {
         '-v', $toolsMount,
         '-v', $testsMount,
         '-v', $workspaceHtmlMount,
+        '-v', $fontsMount,
         '-e', 'OPENPOINT_DEV_MODE=1'
       )
     }

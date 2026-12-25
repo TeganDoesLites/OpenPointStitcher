@@ -13,7 +13,7 @@ from helpers import (
 def test_status_bar_follows_a_job_and_says_when_it_is_stuck(page):
     """A dummy job (server answer faked) through pollJob, as a run follows one: the status bar shows its phase, detail
     and elapsed time, GPU busy when the job asked for the card (if there is one), amber "Stuck?" once the watchdog marks
-    it stalled, and nothing once it ends. Clicking the job opens the messages box."""
+    it stalled, and nothing once it ends. Clicking the job opens the progress window, with the log and a Cancel."""
     _goto(page)
     job = {"id": "fakestatus", "state": "running", "progress": {"phase": "pairs", "detail": "3 of 10"}, "stalled": None}
     page.route("**/api/jobs/fakestatus", lambda route: route.fulfill(json=job))
@@ -29,7 +29,10 @@ def test_status_bar_follows_a_job_and_says_when_it_is_stuck(page):
         usable = page.evaluate("() => !!(gpuStatus && gpuStatus.gpu_usable)")
         assert gpu.startswith("GPU busy" if usable else "GPU: none"), gpu
         bar.click()
-        assert page.evaluate("() => document.activeElement && document.activeElement.id") == "out", "no messages box"
+        progress = page.locator("#progressWindow")
+        progress.wait_for(state="visible", timeout=3000)
+        assert progress.locator("#progressCancel").is_visible(), "the progress window has no Cancel"
+        assert progress.locator(".progress-log").count() == 1, "the progress window has no log"
         job["stalled"] = {"since": 0, "phase": "pairs", "beating": True}
         job["progress"] = {"phase": "pairs", "detail": "no progress for 10 minutes in pairs"}
         page.wait_for_function(
@@ -49,7 +52,9 @@ def test_status_bar_follows_a_job_and_says_when_it_is_stuck(page):
     finally:
         page.unroute("**/api/jobs/fakestatus")
     page.locator("[data-statusbar] .mc-help-link").click()
-    page.wait_for_function("() => { const e = document.getElementById('help-statusBar'); return e && e.offsetParent; }")
+    page.wait_for_function(
+        "() => { const e = document.querySelector('[data-help-current=status-bar]'); return e && e.offsetParent; }"
+    )
     page.keyboard.press("Escape")
     print(f"    {text!r}, {gpu!r}; amber 'Stuck?' when stalled, gone when done; its '?' opens Help at The status bar")
 

@@ -1,0 +1,57 @@
+# Moving and turning scans
+
+Rough is fine. A run refines your placement; it only needs each scan in the right room, turned the right way round, and roughly at the right height.
+
+## With the mouse
+
+Pick a tool with the buttons along the top, or its letter key:
+
+| tool | key | a left drag on a scan... |
+|---|---|---|
+| **Navigate** | N | never moves anything: it pans, orbits and zooms only |
+| **Move** | M | moves the scan |
+| **Rotate** | R | spins the scan |
+
+- With Move or Rotate, a ring is drawn around the selected scan. Drag the ring to spin it; the dot at its centre is the point it spins about.
+- **Shift+drag** on a scan always changes its height, in every view.
+- Every selected scan moves together. Locked scans stay put.
+- Escape always goes back to Navigate.
+
+The Plan view is the place for sliding and spinning; the Side view is the place for height. See [Height and tilt](help:height-and-tilt).
+
+## With the keyboard
+
+| keys | what moves |
+|---|---|
+| Arrow keys | Slides the selected scans along the world X and Y directions |
+| Ctrl+Up / Ctrl+Down | Height |
+| Ctrl+Left / Ctrl+Right | Turn (yaw) |
+| Alt+arrows | Tilt by hand: pitch on Up/Down, roll on Left/Right |
+| Alt+R | Sets yaw, pitch and roll of the selected scans to exactly 0 |
+
+How far one key press goes is set in the **Move step** panel on the right:
+
+- **Keyboard step** sets how far arrow keys and Ctrl+Up/Down move. Its low end is fine millimetre nudges, its high end a metre at a time.
+- **Turn step** has seven fixed steps, coarse to fine: 10, 5, 1, 0.5, 0.25, 0.1 and 0.05 degrees. Fixed on purpose, so a turn can be repeated exactly. It sets Ctrl+Left/Right, Alt+arrows and the turn buttons.
+
+Alt+arrows correct the small leftover tilt a real scan can have, on top of its own automatic levelling.
+
+## By typing numbers: the Selected panel
+
+The **Selected** panel on the right shows the selected scan:
+
+- **x**, **y**, **height offset**, **yaw**, **pitch** and **roll**, each with a box and a slider. Type a number and press Enter (or leave the box) to apply it. Tab steps through the boxes.
+- Buttons beside yaw turn by -90, -15, -1, +1, +15 and +90 degrees; beside pitch and roll by 1 and 0.1 degrees.
+- **Reset rotation (0°)** sets yaw, pitch and roll to 0 for every selected scan. The scan turns about its own centre, so its centre stays put.
+- **levelled by**: how far the scan was tipped to level it to its floor. **walls found** and **footprint** in square metres.
+- When a run has moved the scan: **moved by align** with the distance and turn, and **Revert this scan to my placement**.
+- **Revert this scan to as imported** goes all the way back to how the scan came in.
+
+The boxes are greyed out for a locked scan, and while Show as imported is on.
+
+## Helpers
+
+- **Magnetic wall snapping** pulls a dragged scan's wall flush to a nearby wall of another scan. **Live fit while dragging** shows how well it sits as you go. See [Wall snapping and live fit](help:wall-snapping).
+- **Anchors** tell the tool that a feature in one scan is the same as in another. See [Anchors](help:anchors).
+
+Every move can be undone (Ctrl+Z).

@@ -26,8 +26,11 @@ function Part({ children, color, onClick, title, shrink = false, ...rest }) {
 }
 const Sep = () => <span style={{ color: "var(--line)" }}>|</span>;
 
+// A running job: the progress window. Otherwise the Messages box in the right panel, opening what hides it.
 function openLog() {
+  if (jobStatus) { window.dispatchEvent(new Event("workspace:showprogress")); return; }
   if (rightCollapsed) document.getElementById("rightCollapseTab")?.click();
+  if (document.getElementById("zoneB")?.hasAttribute("data-hidden")) document.getElementById("zoneBToggle")?.click();
   const out = document.getElementById("out");
   if (out) { out.style.display = "block"; out.scrollIntoView({ block: "nearest" }); out.focus(); } // hidden until a first message
 }

@@ -28,7 +28,7 @@ It was built for lighting designers who survey venues, but works for any room-sc
   run's report marks it. Each layer has a name (double click), a colour (View > Colour scans by layer), an eye that hides
   it in every view and a lock that holds it still while you place the others. Deleting a layer moves its scans to the
   layer above. Site measurements join the copies of a wall only within one layer; one taken across two layers on purpose
-  is kept and marked. **Exports draw**, in the Export menu and the Run window, chooses whether the merged points, the
+  is kept and marked. **Exports draw**, in the File menu and the Run window, chooses whether the merged points, the
   plan and the 3D exports take one layer or every layer (one layer's points stay full resolution and full colour). A
   project with no layers works as before
 - **Line up floors**, under the scan list: each layer is turned and shifted as one piece until its full-height walls
@@ -38,17 +38,29 @@ It was built for lighting designers who survey venues, but works for any room-sc
   wall thickness between floors is measured, not assumed. Shows the move first, with Preview, Apply and Undo
 - Resizable panels: drag the edge of the scan list, the right panel or the links table, or click it and use the arrow keys
   (Shift for bigger steps). Double-click an edge for the usual size. Each project keeps its own sizes and which panels are shut
-- Start screen: full-window art with a neon title in one of three styles (Title style, at the bottom of the panel).
-  Its New project, Open and Import dialogs close with Escape or Cancel
+- Right sidebar in two zones, Selected and Steps and messages: drag the bar between them to share the height, and hide
+  either one to its title bar with the button there (the same button brings it back). Each project remembers both
+- Start screen in two panels: the title (one of three neon styles, Title style at the bottom), project buttons, a
+  workspace status line and recent projects on the left, the point-cloud picture on the right. Its New project, Open and
+  Import dialogs close with Escape or Cancel
+- Progress window while a run or export works: its live log, a progress bar and Cancel. It opens by itself; Hide puts it
+  away and clicking the job in the status bar brings it back
+- Colours and adjustments (Settings > Appearance): Synthwave, Dark, Light or Solarized dark, Higher contrast, and a
+  Colour-blind mode (Okabe-Ito colours in the panels and on the view, with line styles on match lines and walls; scan
+  colours and exports never change). Text size too. All remembered in the browser
 - Status bar along the bottom: the running job and how long it has run (amber if it looks stuck), the graphics card
   and whether a job is using it, how the layout reads against your site measurements (updated as you move scans), and
   how many scans are selected and locked
-- Menus by task: File, Edit, Scan, Measure, Run, Export and View, with each item's keyboard shortcut shown beside it
+- Menus: File, Edit, View, Settings and Help, with each item's keyboard shortcut shown beside it; Run, Cancel run, Save
+  placement, Undo and Redo sit at the top right
 - X, Y and Z slices: a bar on each edge of the view keeps the points between its ends. Drag the middle to move the
   slice, drag an end to make it thicker or thinner around its middle (Shift: that end only). The bar stays grabbable
   however thin the slice, down to 0.5 cm (Settings > Appearance > Thinnest slice)
-- Help that matches the app: every control has hover text, and the "?" beside a setting, a View menu switch, a
-  Measure or Run command or the Measurements tab's buttons opens Help at that tool's own entry
+- Help window: topics in sections down the side, from getting started to troubleshooting, all built in (works offline).
+  Every control has hover text, and the "?" beside a setting, a menu item or the Measurements tab's buttons opens Help at
+  its topic. Help also has Licences and terms of use (this program's licence, the open-source software and fonts it
+  uses), and Report a bug, which opens a filled-in report on the project's GitHub page in your browser (the workspace
+  itself sends nothing)
 - Wall finder and review tools: correct, label and measure walls; tag doorways and fixtures
   Furniture the point classifier recognises (a TV, a cabinet) is left out of the walls; a setting turns this off
 - Tape-measure check: enter distances measured on site and compare them with the model. Each scan's copy of a wall
@@ -170,6 +182,7 @@ Docker Compose runs the same image if you prefer it; set your folders in a `.env
 | stop the workspace | `.\stitch.ps1 workspace-stop` | `./stitch.sh workspace-stop` | `docker compose down` |
 | stitch from the command line | `.\stitch.ps1 stitch` | `./stitch.sh stitch` | `docker compose run --rm stitcher stitch` |
 | GPU check | `.\stitch.ps1 gpu-info` | `./stitch.sh gpu-info` | `docker compose run --rm gpu gpu-info` |
+| rebuild the interface after editing `ui-src/` | `.\stitch.ps1 ui` | `./stitch.sh ui` | (use a launcher) |
 
 The workspace was called the "bench" before 0.70.0. `stitch.ps1 bench`, `bench-stop`, `bench-logs` and `bench-update` still work for one release: they print a warning and run the renamed command.
 
@@ -344,7 +357,8 @@ in registration.
 | `open_point_stitch/` | the Python package: loading, alignment, wall finding, export, and the workspace server |
 | `open_point_stitch/ml/` | optional learned helpers: model loading with fallback, structure vs clutter, self-training |
 | `workspace.html` | the browser workspace |
-| `ui-src/` | source for the workspace's React panels (built into `workspace.html`) |
+| `ui-src/` | source for the workspace's interface (built into `workspace.html` with `stitch.ps1 ui`); `ui-src/STYLING.md` says where colours, fonts and spacing live |
+| `fonts/` | the interface fonts and their licences, served by the workspace |
 | `tests/` | the test suite |
 | `tools/` | QA runner and development tools |
 | `stitch.ps1`, `stitch.sh` | launchers for Windows and Linux |

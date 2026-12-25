@@ -3,7 +3,7 @@
 export const HELP = {
  "Keyboard": {
   "attrs": "",
-  "html": "Arrow keys move the selected scan(s) in the world X/Y plane, by the Keyboard-step amount on the right. Ctrl+Up/Down moves height (Z), the same Keyboard-step amount. Ctrl+Left/Right turns it (yaw), and Alt+arrows tilt it by hand (pitch on Up/Down, roll on Left/Right) - a correction for the small residual tilt every real scan has, on top of its own automatic levelling - both by the Turn-step amount below. A and S move the selection to the next/previous scan in the sidebar list. Tab cycles the four position boxes (x, y, height, yaw) when one has focus. In the Measure tool, Tab steps which scan's copy of a wall the end is pinned to. Shift+drag on a scan always means height, in every view. Ctrl+Z undoes, Ctrl+Shift+Z redoes."
+  "html": "Arrow keys move the selected scan(s) in the world X/Y plane, by the Keyboard-step amount on the right. Ctrl+Up/Down moves height (Z), the same Keyboard-step amount. Ctrl+Left/Right turns it (yaw), and Alt+arrows tilt it by hand (pitch on Up/Down, roll on Left/Right) - a correction for the small residual tilt every real scan has, on top of its own automatic levelling - both by the Turn-step amount below. A and S move the selection to the next/previous scan in the sidebar list. Tab cycles the six position boxes (x, y, height, yaw, pitch, roll) when one has focus. In the Measure tool, Tab steps which scan's copy of a wall the end is pinned to. Shift+drag on a scan always means height, in every view. Ctrl+Z undoes, Ctrl+Shift+Z redoes."
  },
  "Tool and view shortcuts": {
   "attrs": "id=\"hotkeyHelp\"",
@@ -28,7 +28,7 @@ export const HELP = {
  "Settle to measurements": {
   "attrs": "",
   "anchor": "settle",
-    "html": "The <b>settle to measurements</b> button in the Measurements tab (also Measure &gt; Settle to measurements) nudges scans so the measurements read as taped. It only turns and slides scans in plan (x, y); height, tilt, the reference scan and locked scans stay as they are, and each scan is held near where it is now. It also keeps each wall's copies from different scans together. Where one scan saw one side of a wall and another scan saw its other side, it keeps those two sides one wall's thickness apart, never on top of each other. That thickness is this project's own, saved by <b>Check wall thickness</b> from walls seen from both sides whose scans agree; until that has run it is 11 cm (4.3 in), a typical interior wall. Which copies belong to which wall is decided once, from where the scans are when you press the button, and stays fixed while it works, so moving scans cannot change which copies pull on each other. Two scans' copies of a wall are compared along the stretch of wall both saw, at both ends of it, so a scan that is turned a degree or two is turned back rather than slid sideways. A copy that is more than 5 cm from every other scan's copy of its wall, at both ends of the stretch they share, pulls nothing: it is listed as ignored, so you can check it in review (clutter in front of the wall, or the other side of it). It leaves out a measurement with both ends on one scan, and one that reaches a wall seen from the room behind it, since the tape met that wall's other face. Afterwards each measurement it used is listed with its difference before and after; one marked <i>WORSE</i> is fighting the others, so check its two ends. One <b>Undo</b> puts every scan back; nothing is saved until Save."
+    "html": "The <b>settle to measurements</b> button in the Measurements tab (also Measure &gt; Settle to measurements) nudges scans so the measurements read as taped. It only turns and slides scans in plan (x, y); height, tilt, the reference scan and locked scans stay as they are, and each scan is held near where it is now. It also keeps each wall's copies from different scans together. Where one scan saw one side of a wall and another scan saw its other side, it keeps those two sides one wall's thickness apart, never on top of each other. That thickness is this project's own, saved by <b>Check wall thickness</b> from walls seen from both sides whose scans agree; until that has run it is 11 cm (4.3 in), a typical interior wall. Which copies belong to which wall is decided once, from where the scans are when you press the button, and stays fixed while it works, so moving scans cannot change which copies pull on each other. Two scans' copies of a wall are compared along the stretch of wall both saw, at both ends of it, so a scan that is turned a degree or two is turned back rather than slid sideways. A copy that is more than 5 cm from every other scan's copy of its wall, at both ends of the stretch they share, pulls nothing: it is listed as ignored, so you can check it in review (clutter in front of the wall, or the other side of it). It leaves out a measurement with both ends on one scan, and one that reaches a wall seen from the room behind it, since the tape met that wall's other face. Afterwards each measurement it used is listed with its difference before and after; one marked <i>WORSE</i> is fighting the others, so check its two ends. One <b>Undo</b> puts every scan back; the workspace saves the result a few seconds later, as it does after any move."
  },
  "Resizing the panels": {
   "attrs": "",
@@ -52,7 +52,7 @@ export const HELP = {
  "Review held-back moves": {
   "attrs": "",
   "anchor": "heldBack",
-  "html": "With <b>Keep back a move that makes a good match worse</b> on (Settings, Aligning), a run leaves a scan where it was when moving it would have made a good match with a neighbour worse, and lists the move it wanted. Run &gt; Review held-back moves steps through those moves, also offered when the run ends. <b>A</b> is where the scan stayed and <b>B</b> where the run wanted it; the slider puts it anywhere in between, <b>50/50</b> halfway, and <b>Best blend</b> finds the point in between that fits the neighbours best. Each neighbour's fit is shown as you go. <b>Accept this</b> moves the scan to the pose shown, as one step Undo takes back, and <b>Keep A</b> leaves it. Nothing is saved until Save placement."
+  "html": "With <b>Keep back a move that makes a good match worse</b> on (Settings, Aligning), a run leaves a scan where it was when moving it would have made a good match with a neighbour worse, and lists the move it wanted. Run &gt; Review held-back moves steps through those moves, also offered when the run ends. <b>A</b> is where the scan stayed and <b>B</b> where the run wanted it; the slider puts it anywhere in between, <b>50/50</b> halfway, and <b>Best blend</b> finds the point in between that fits the neighbours best. Each neighbour's fit is shown as you go. <b>Accept this</b> moves the scan to the pose shown, as one step Undo takes back, and <b>Keep A</b> leaves it. The workspace saves a few seconds after each change, as it does after any move."
  },
  "Live fit while dragging": {
   "attrs": "",
@@ -262,5 +262,15 @@ export const SETTINGS_HELP = [
   anchor: "textSize",
   heading: "Interface text size",
   html: "Small / Normal / Large / Extra large. Applies to sidebars, menus, the HUD and the links table - not the point cloud canvas itself, which is unaffected regardless of this setting. Persists across reloads on this computer."
+ },
+ {
+  anchor: "cbContrast",
+  heading: "Higher contrast",
+  html: "Makes borders and dividing lines stronger and small grey text brighter, in whichever colour theme you use. Remembered in this browser, like the theme. Changes nothing about the scans or exports."
+ },
+ {
+  anchor: "cbColourBlind",
+  heading: "Colour-blind mode",
+  html: "Swaps the good, warning and problem colours for ones that stay apart for red-green and blue-yellow colour blindness (the Okabe-Ito palette): in the panels, the status bar and on the view. Match lines between scans also get a line style each (solid good, long dashes weak, short dashes bad), moved walls in review are dotted, and the deviation heatmap and live fit run blue, yellow, orange-red. Scan colours, true colour and every export stay exactly as they are. Remembered in this browser."
  },
 ];

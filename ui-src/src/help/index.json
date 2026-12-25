@@ -1,0 +1,367 @@
+[
+ {
+  "section": "Getting started",
+  "topics": [
+   {
+    "id": "welcome",
+    "title": "What OpenPointStitcher does",
+    "file": "welcome.md"
+   },
+   {
+    "id": "starting-the-workspace",
+    "title": "Starting and stopping the workspace",
+    "file": "starting-the-workspace.md"
+   },
+   {
+    "id": "first-project",
+    "title": "Your first project, step by step",
+    "file": "first-project.md"
+   },
+   {
+    "id": "screen-tour",
+    "title": "Finding your way around the screen",
+    "file": "screen-tour.md"
+   },
+   {
+    "id": "how-it-works",
+    "title": "How alignment works",
+    "file": "how-it-works.md"
+   }
+  ]
+ },
+ {
+  "section": "Scanning tips",
+  "topics": [
+   {
+    "id": "capturing-scans",
+    "title": "Capturing scans that stitch well",
+    "file": "capturing-scans.md"
+   },
+   {
+    "id": "venue-hazards",
+    "title": "Tricky venues",
+    "file": "venue-hazards.md"
+   },
+   {
+    "id": "scan-files",
+    "title": "Scan files the tool reads",
+    "file": "scan-files.md"
+   }
+  ]
+ },
+ {
+  "section": "Projects and importing",
+  "topics": [
+   {
+    "id": "projects",
+    "title": "Projects",
+    "file": "projects.md"
+   },
+   {
+    "id": "importing-scans",
+    "title": "Importing scans",
+    "file": "importing-scans.md"
+   },
+   {
+    "id": "removing-scans",
+    "title": "Removing and putting back a scan",
+    "file": "removing-scans.md"
+   },
+   {
+    "id": "saving-and-backups",
+    "title": "Saving, undo and saved versions",
+    "file": "saving-and-backups.md"
+   }
+  ]
+ },
+ {
+  "section": "Looking at the scans",
+  "topics": [
+   {
+    "id": "views-and-camera",
+    "title": "Views and moving around",
+    "file": "views-and-camera.md"
+   },
+   {
+    "id": "display-options",
+    "title": "Display options",
+    "file": "display-options.md"
+   },
+   {
+    "id": "slicing",
+    "title": "Slicing with X, Y and Z",
+    "file": "slicing.md"
+   }
+  ]
+ },
+ {
+  "section": "Placing scans",
+  "topics": [
+   {
+    "id": "scan-list",
+    "title": "The scan list and selecting scans",
+    "file": "scan-list.md"
+   },
+   {
+    "id": "moving-scans",
+    "title": "Moving and turning scans",
+    "file": "moving-scans.md"
+   },
+   {
+    "id": "wall-snapping",
+    "title": "Wall snapping and live fit",
+    "file": "wall-snapping.md"
+   },
+   {
+    "id": "anchors",
+    "title": "Anchors",
+    "file": "anchors.md"
+   },
+   {
+    "id": "landmarks",
+    "title": "Named landmarks",
+    "file": "landmarks.md"
+   }
+  ]
+ },
+ {
+  "section": "Cleaning up scans",
+  "topics": [
+   {
+    "id": "review-scan",
+    "title": "Reviewing and cleaning up a scan",
+    "file": "review-scan.md"
+   },
+   {
+    "id": "review-walls",
+    "title": "Fixing walls in review",
+    "file": "review-walls.md"
+   },
+   {
+    "id": "floor-and-ceiling",
+    "title": "Floor, ceiling and stairs",
+    "file": "floor-and-ceiling.md"
+   },
+   {
+    "id": "exclude-regions",
+    "title": "Exclude regions",
+    "file": "exclude-regions.md"
+   },
+   {
+    "id": "labels",
+    "title": "Labelling points",
+    "file": "labels.md"
+   }
+  ]
+ },
+ {
+  "section": "Height and layers",
+  "topics": [
+   {
+    "id": "height-and-tilt",
+    "title": "Height and tilt",
+    "file": "height-and-tilt.md"
+   },
+   {
+    "id": "layers",
+    "title": "Layers (floors)",
+    "file": "layers.md"
+   },
+   {
+    "id": "line-up-floors",
+    "title": "Line up floors",
+    "file": "line-up-floors.md"
+   }
+  ]
+ },
+ {
+  "section": "Running",
+  "topics": [
+   {
+    "id": "run-kinds",
+    "title": "Choosing a run",
+    "file": "run-kinds.md"
+   },
+   {
+    "id": "during-a-run",
+    "title": "While a run works",
+    "file": "during-a-run.md"
+   },
+   {
+    "id": "after-a-run",
+    "title": "Reading the results",
+    "file": "after-a-run.md"
+   },
+   {
+    "id": "held-back-moves",
+    "title": "Reviewing held-back moves",
+    "file": "held-back-moves.md"
+   },
+   {
+    "id": "alignment-loop",
+    "title": "Fixing and running again",
+    "file": "alignment-loop.md"
+   }
+  ]
+ },
+ {
+  "section": "Checking accuracy and measurements",
+  "topics": [
+   {
+    "id": "site-measurements",
+    "title": "Measuring the venue",
+    "file": "site-measurements.md"
+   },
+   {
+    "id": "fix-measurement",
+    "title": "Fixing a measurement",
+    "file": "fix-measurement.md"
+   },
+   {
+    "id": "settle-measurements",
+    "title": "Settle to measurements",
+    "file": "settle-measurements.md"
+   },
+   {
+    "id": "check-accuracy",
+    "title": "Check accuracy",
+    "file": "check-accuracy.md"
+   },
+   {
+    "id": "wall-thickness",
+    "title": "Check wall thickness",
+    "file": "wall-thickness.md"
+   },
+   {
+    "id": "status-bar",
+    "title": "The status bar",
+    "file": "status-bar.md"
+   },
+   {
+    "id": "checking-by-eye",
+    "title": "Checking a layout by eye",
+    "file": "checking-by-eye.md"
+   }
+  ]
+ },
+ {
+  "section": "Plan view and exporting",
+  "topics": [
+   {
+    "id": "exporting-overview",
+    "title": "What you can export",
+    "file": "exporting-overview.md"
+   },
+   {
+    "id": "export-merged-points",
+    "title": "Merged points (.pts)",
+    "file": "export-merged-points.md"
+   },
+   {
+    "id": "export-plan-view",
+    "title": "Plan view (DXF)",
+    "file": "export-plan-view.md"
+   },
+   {
+    "id": "colour-underlays",
+    "title": "Colour pictures to trace over",
+    "file": "colour-underlays.md"
+   },
+   {
+    "id": "export-3d",
+    "title": "Floors, ceilings and walls in 3D",
+    "file": "export-3d.md"
+   },
+   {
+    "id": "export-surfaces-obj",
+    "title": "Surfaces as flat polygons (OBJ)",
+    "file": "export-surfaces-obj.md"
+   },
+   {
+    "id": "vectorworks-import",
+    "title": "Bringing exports into Vectorworks",
+    "file": "vectorworks-import.md"
+   }
+  ]
+ },
+ {
+  "section": "Settings reference",
+  "topics": [
+   {
+    "id": "settings-resources",
+    "title": "Resources",
+    "file": "settings-resources.md"
+   },
+   {
+    "id": "settings-preparing",
+    "title": "Preparing scans",
+    "file": "settings-preparing.md"
+   },
+   {
+    "id": "settings-aligning",
+    "title": "Aligning",
+    "file": "settings-aligning.md"
+   },
+   {
+    "id": "settings-exporting",
+    "title": "Exporting",
+    "file": "settings-exporting.md"
+   },
+   {
+    "id": "settings-saved-versions",
+    "title": "Saved versions",
+    "file": "settings-saved-versions.md"
+   },
+   {
+    "id": "settings-appearance",
+    "title": "Appearance",
+    "file": "settings-appearance.md"
+   },
+   {
+    "id": "colours-and-accessibility",
+    "title": "Colours and accessibility",
+    "file": "colours-and-accessibility.md"
+   }
+  ]
+ },
+ {
+  "section": "Keyboard and panels",
+  "topics": [
+   {
+    "id": "keyboard-shortcuts",
+    "title": "Keyboard shortcuts",
+    "file": "keyboard-shortcuts.md"
+   },
+   {
+    "id": "resizing-panels",
+    "title": "Resizing and hiding the panels",
+    "file": "resizing-panels.md"
+   }
+  ]
+ },
+ {
+  "section": "Troubleshooting",
+  "topics": [
+   {
+    "id": "troubleshooting-alignment",
+    "title": "Alignment problems",
+    "file": "troubleshooting-alignment.md"
+   },
+   {
+    "id": "troubleshooting-workspace",
+    "title": "Workspace and Docker problems",
+    "file": "troubleshooting-workspace.md"
+   },
+   {
+    "id": "command-line",
+    "title": "The command line",
+    "file": "command-line.md"
+   },
+   {
+    "id": "report-a-bug",
+    "title": "Reporting a bug",
+    "file": "report-a-bug.md"
+   }
+  ]
+ }
+]

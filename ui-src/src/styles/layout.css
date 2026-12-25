@@ -1,0 +1,84 @@
+/* ==== Layout: where the workspace's panels sit ======================================================================
+   Colours, fonts and sizes come from ui-src/src/theme.js as variables (--bg, --panel, --gap, --radius ...).
+   These rules are not in a CSS layer, so they win over Mantine's own styles without !important.
+   After editing, rebuild with .\stitch.ps1 ui (see ui-src/STYLING.md). */
+
+/* ---- page basics: background, text, and the small capital titles on panels ("SCANS", "SELECTED") ------------- */
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:var(--text-base);overflow:hidden}
+canvas{display:block;cursor:default}
+h2{font-family:var(--font-heading);font-size:11px;font-weight:400;text-transform:uppercase;letter-spacing:.09em;
+   color:var(--dim);margin:0;padding:10px 12px 6px}
+/* The Messages box (#out) stays hidden until the first status message: the page script sets display:block. */
+#out{display:none}
+
+/* ---- the workspace grid ---------------------------------------------------------------------------------------
+   Columns: scan list, point view, right sidebar. Rows: top bar, view, bottom tabs, status bar. 210/250/150 px are
+   first-visit sizes only: the page script applies the sizes you drag to, remembered per project. */
+#app{display:none;grid-template-columns:210px 1fr 250px;grid-template-rows:minmax(var(--topbar-height),auto) 1fr 150px auto;
+     height:100vh;column-gap:var(--gap);row-gap:var(--gap);padding:0 var(--gap)}
+#app.open{display:grid}
+
+/* ---- top bar: title and menus (left), view and tool buttons (middle), Run, Save, Undo, Redo (right) ----------- */
+#topbar{grid-column:1/4;grid-row:1;margin:0 calc(-1 * var(--gap));background:var(--panel);border-bottom:1px solid var(--line);
+        display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px;position:relative;
+        min-height:var(--topbar-height)}
+/* The title gives way with an ellipsis, and the middle buttons wrap onto a second row, before either hides a button. */
+#rc-menubar{min-width:0;flex:0 1 auto}
+#tools{display:flex;align-items:center;flex:1;justify-content:center;min-width:0;padding:3px 0}
+.topbar-title{font-family:var(--font-title);font-size:15px;color:var(--ink);margin-right:10px;min-width:0;max-width:20ch;
+              line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.topbar-title .topbar-project{display:block;font-family:var(--mono);font-size:10px;color:var(--dim)}
+.topbar-right{display:flex;gap:6px;align-items:center}
+
+/* ---- the panels: scan list (left), point view (middle), right sidebar, bottom tabs, status bar ----------------
+   Each panel is a card: border and corner radius on the first rule. */
+#left,#right,#bottom,#stage{border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+#left{grid-column:1;grid-row:2/4;background:var(--panel);overflow-y:auto;overflow-x:hidden;position:relative}
+#stage{grid-column:2;grid-row:2;position:relative;background:var(--canvas)}
+#right{grid-column:3;grid-row:2/4;background:var(--panel);position:relative;display:flex;flex-direction:column}
+#bottom{grid-column:2;grid-row:3;background:var(--panel);overflow-y:auto}
+/* A shut panel's column is 0 px wide: hide its border too. */
+#left:where([data-shut]),#right:where([data-shut]),#bottom:where([data-shut]){border:0}
+#statusbar{grid-column:1/4;grid-row:4;min-width:0;margin:0 calc(-1 * var(--gap))}
+/* The view's two drawing layers: points (cvgl) behind, labels and outlines (cv) in front, stacked by page order. */
+#cv,#cvgl{position:absolute;top:0;left:0}
+
+/* ---- right sidebar: two zones, each resizable and each hideable ----------------------------------------------
+   Zone A (Selected) takes the height the page script gives it; zone B (Move step and messages) the rest. A hidden
+   zone shrinks to its title bar, whose button brings it back. #zoneSplit is the grab bar between them. */
+#rc-right-root{display:flex;flex-direction:column;flex:1;min-height:0}
+.side-zone{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+#zoneA{flex:0 0 auto}
+#zoneB{flex:1 1 0}
+.side-zone[data-hidden]{flex:0 0 auto}
+.side-zone[data-hidden] .side-zone-body{display:none}
+.side-zone-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px 6px 12px;
+                border-bottom:1px solid var(--line);background:var(--panel);flex:none}
+.side-zone-head h2{padding:0}
+.side-zone-body{overflow-y:auto;overflow-x:hidden;flex:1;min-height:0}
+#zoneB .side-zone-head{border-top:1px solid var(--line)}
+#zoneSplit{height:6px;margin:-3px 0;position:relative;z-index:5;cursor:row-resize;flex:none}
+#zoneSplit:hover,#zoneSplit.active,#zoneSplit:focus-visible{background:var(--accent);opacity:.5;outline:none}
+#zoneSplit[hidden]{display:none}
+
+/* ---- grab strips to resize the side panels and bottom tabs, and the arrow tabs that shut them -----------------
+   Strips light up in the accent colour on hover, while dragging, or when picked with Tab; width/height is the grab
+   area. They are siblings of the panels, so a panel's scrollbar never covers them. */
+.resize-handle{position:relative;grid-row:2/4;width:6px;cursor:col-resize;z-index:15}
+#leftResize{grid-column:1;justify-self:end}
+#rightResize{grid-column:3;justify-self:start}
+.resize-handle:hover,.resize-handle.active,.resize-handle:focus-visible{background:var(--accent);opacity:.5;outline:none}
+#bottomResize{position:absolute;left:0;right:0;bottom:0;height:6px;cursor:row-resize;z-index:15}
+#bottomResize:hover,#bottomResize.active,#bottomResize:focus-visible{background:var(--accent);opacity:.5;outline:none}
+/* The arrow tabs on the view's left, right and bottom edges (Mantine buttons in StageOverlays.jsx): size and place.
+   min-width/min-height undo Mantine's smallest button size, so the 14px tabs stay clear of the slice bars. */
+.collapse-tab{position:absolute;z-index:16;min-width:0;min-height:0;font-size:10px;line-height:1}
+#leftCollapseTab{left:0;top:50%;transform:translateY(-50%);width:14px;height:40px;border-radius:0 4px 4px 0}
+#rightCollapseTab{right:0;top:50%;transform:translateY(-50%);width:14px;height:40px;border-radius:4px 0 0 4px}
+#bottomCollapseTab{bottom:6px;left:50%;transform:translateX(-50%);width:40px;height:14px;border-radius:4px 4px 0 0}
+
+/* ---- text size ------------------------------------------------------------------------------------------------
+   Settings > Appearance > Text size scales the panels, not the view, whose maths is in pixels. */
+:root{--ui-zoom:1}
+#left,#right,#hud,#links,.scan,.row{zoom:var(--ui-zoom)}
