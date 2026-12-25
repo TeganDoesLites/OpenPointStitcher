@@ -1,5 +1,5 @@
-"""Browser tests: the right sidebar's two zones, the File/Edit/View/Settings/Help items, the Licences and Report a bug
-windows, and the Appearance switches."""
+"""Browser tests: the right sidebar's two zones, the File/Edit/View/Settings/Help items, the Release notes,
+Terms, Licences and Report a bug windows, and the Appearance switches."""
 
 from __future__ import annotations
 
@@ -97,16 +97,31 @@ def test_new_menu_items_do_what_they_say(page):
     print("    Settings items open their tabs, Units saves, Fit everything in view zooms out")
 
 
-def test_licences_window_shows_terms_our_licence_and_what_we_use(page):
-    """Help > Licences and terms of use: terms of use, the program's AGPL licence, THIRD_PARTY_LICENSES.md and every
-    package built into the page with its own licence text."""
+def test_release_notes_and_terms_have_windows_of_their_own(page):
+    """Help > Release notes and Help > Terms and conditions each open their own window, not the Help window."""
+    _goto(page)
+    for item, marker, words in (
+        ("mReleaseNotes", "releaseNotes", "All notable changes"),
+        ("mTerms", "terms", "no warranty"),
+    ):
+        _menu_item(page, item)
+        window = page.locator(f'[data-menu-modal="{marker}"]')
+        window.get_by_text(words).first.wait_for(state="visible", timeout=10_000)
+        assert not page.locator('[data-menu-modal="menuHelp"]').is_visible(), f"{item} opened the Help window too"
+        page.keyboard.press("Escape")
+        assert not window.is_visible(), f"Escape did not close {marker}"
+    assert page.locator('[data-help-topic="release-notes"]').count() == 0, "Help still lists the release notes"
+    print("    release notes and terms each open in their own window")
+
+
+def test_licences_window_shows_our_licence_and_what_we_use(page):
+    """Help > Licences: the program's AGPL licence, THIRD_PARTY_LICENSES.md and every package built into the page with
+    its own licence text."""
     _goto(page)
     _menu_item(page, "mLicences")
     window = page.locator('[data-menu-modal="licences"]')
     assert window.is_visible(), "Help > Licences did not open"
     body = page.locator("[data-licence-current]")
-    assert "no warranty" in body.inner_text().lower(), "the terms of use page does not say there is no warranty"
-    page.locator('[data-licence-page="licence"]').click()
     assert "GNU AFFERO GENERAL PUBLIC LICENSE" in body.inner_text(), "the program's licence is not shown"
     page.locator('[data-licence-page="third-party"]').click()
     text = body.inner_text()
@@ -118,7 +133,7 @@ def test_licences_window_shows_terms_our_licence_and_what_we_use(page):
     react.locator("summary").click()
     assert "Permission is hereby granted" in react.inner_text(), "react's MIT licence text is not shown"
     page.keyboard.press("Escape")
-    print(f"    terms, AGPL, third-party list and {n} packages with their licence texts")
+    print(f"    AGPL, third-party list and {n} packages with their licence texts")
 
 
 def test_report_a_bug_builds_a_github_link_and_sends_nothing(page):

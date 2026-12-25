@@ -15,14 +15,12 @@ const FILES = import.meta.glob("./help/*.md", { eager: true, query: "?raw", impo
 const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 const fromHelpText = ([name, e]) => ({ id: e.anchor || slug(name), title: name, html: e.html });
 
-// Written into the bundle itself: the shortcut list the page script fills (#hotkeyHelp), the release notes
-// (CHANGELOG.md, served by the workspace) and About.
+// Written into the bundle itself: the shortcut list the page script fills (#hotkeyHelp) and About.
 const BUILT_IN = {
   section: "This application",
   topics: [
     { id: "tool-shortcuts", title: "Tool and view shortcuts", hotkeys: true },
     { id: "keyboard", title: "Keyboard", html: HELP.Keyboard.html },
-    { id: "release-notes", title: "Release notes", url: "/CHANGELOG.md" },
     { id: "about", title: "About Open Point Stitcher", about: true },
   ],
 };
@@ -78,21 +76,9 @@ function About() {
         Vectorworks. Runs on this computer only: nothing is sent anywhere.</p>
       <p>Free software under the GNU Affero General Public License, version 3. The open-source parts it is built on, and
         the fonts (Oami and Exo 2.0, both under the SIL Open Font License), are listed in
-        THIRD_PARTY_LICENSES.md, which comes with the program.</p>
+        Help &gt; Licences.</p>
     </>
   );
-}
-
-function Fetched({ url, go }) {
-  const [text, setText] = useState("loading…");
-  useEffect(() => {
-    let live = true;
-    fetch(url).then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
-      .then((t) => { if (live) setText(t); })
-      .catch(() => { if (live) setText("The release notes could not be read from the workspace."); });
-    return () => { live = false; };
-  }, [url]);
-  return <MarkdownTopic text={text} go={go} />;
 }
 
 // anchor: the topic to open at (a topic id, a setting's anchor or a Help menu name); a new one while open still jumps.
@@ -110,7 +96,6 @@ export default function HelpModal({ opened, onClose, anchor }) {
   const content = useMemo(() => {
     if (!t || t.hotkeys) return null;
     if (t.about) return <About />;
-    if (t.url) return <Fetched url={t.url} go={go} />;
     if (t.html !== undefined) return <div dangerouslySetInnerHTML={{ __html: t.html }} />;
     // The window shows the title; a topic file's own first "# " line would repeat it.
     return <MarkdownTopic text={t.md.replace(/^\s*# [^\n]*\n/, "")} go={go} />;

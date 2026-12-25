@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import tempfile
 import time
 import urllib.parse
+from functools import partial
+
 import pytest
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
@@ -105,6 +108,42 @@ def test_start_screen_no_silent_resume_and_actions_present(page):
     real_errors = [e for e in errors if not e.startswith("Failed to load resource")]
     assert not real_errors, f"console error(s) on the start screen: {real_errors}"
     print(f"    bare load: start screen shown, no silent resume, Continue names {WORKSPACE_PROJECT!r}")
+
+
+def _serve_page(body, route):
+    route.fulfill(body=body, content_type="text/html")
+
+
+def test_start_screen_shows_when_the_copy_was_built(browser):
+    """The build date and UTC time sit by the version: the recorded time whatever the computer's time zone, and a plain
+    sentence when none was recorded."""
+    info = call(f"{WORKSPACE_URL}/api/version", "GET", timeout=10)
+    cases = [
+        ("2026-03-09T23:05:41Z", "built 2026-03-09 23:05 UTC"),
+        ("unknown", "build time not recorded"),
+        ("unknown (not a built image)", "build time not recorded"),
+    ]
+    context = browser.new_context(timezone_id="Pacific/Auckland", viewport={"width": 1000, "height": 700})
+    try:
+        page = context.new_page()
+        html = context.request.get(WORKSPACE_URL).text()
+        served = f'"build_time": {json.dumps(info["build_time"])}'
+        assert served in html, "the page does not carry the server's build time"
+        for stamp, expected in cases:
+            body = html.replace(served, f'"build_time": {json.dumps(stamp)}', 1)
+            page.route(f"{WORKSPACE_URL}/", partial(_serve_page, body))
+            page.goto(f"{WORKSPACE_URL}/", wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
+            built = page.locator("#startBuilt")
+            built.wait_for(state="visible", timeout=LOAD_TIMEOUT_MS)
+            assert built.inner_text() == expected
+            assert page.locator("#startVersion").inner_text() == f"v{info['version']}"
+            page.unroute(f"{WORKSPACE_URL}/")
+        lines = built.evaluate(
+            "e => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight))"
+        )
+        assert lines == 1, f"the build time wraps onto {lines} lines"
+    finally:
+        context.close()
 
 
 def test_start_new_project_overlay_opens_and_cancels(page):

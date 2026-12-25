@@ -428,22 +428,17 @@ def _all_ready(page):
 
 
 def test_any_scans_can_be_chosen_to_clean_again_reviewed_or_not(page):
-    """Choose scans to clean lists every scan with those already reviewed marked; the ticked ones open in list order
+    """Reviewed scans are marked in the list; several highlighted scans open from the right-click menu in list order,
     with Previous and Next; Done leaves them selected; selected scans in a closed layer are not skipped."""
     order = _all_ready(page)
     page.evaluate("(o) => { S[o[0]].reviewed = S[o[2]].reviewed = true; renderAll(); }", order)
     assert page.locator("#scanlist .reviewed").count() == 2, "the list does not mark the two reviewed scans"
 
-    page.locator("#sbReviewPick").click()
-    assert page.locator("[data-pickscan]").count() == len(order)
-    assert page.locator("#reviewPickGo").is_disabled(), "nothing ticked, yet the window can start"
-    page.locator('[data-pick="done"]').click()
-    assert page.evaluate("() => opsUI.get('reviewPick').picked") == [order[0], order[2]]
-    page.locator('[data-pick="none"]').click()
-    for i in (order[2], order[1], order[0]):
-        page.locator(f'[data-pickscan="{i}"]').check()
-    page.locator(f'[data-pickscan="{order[1]}"]').uncheck()
-    page.locator("#reviewPickGo").click()
+    # Highlighted bottom one first, then right-clicked: the menu keeps the highlight and names how many.
+    page.locator(f"#scanlist .scan[data-i='{order[2]}']").click()
+    page.locator(f"#scanlist .scan[data-i='{order[0]}']").click(modifiers=["Control"])
+    page.locator(f"#scanlist .scan[data-i='{order[2]}']").click(button="right")
+    page.locator("#ctxMenu button", has_text="Review and clean up 2 scans").click()
     assert page.evaluate("() => review.i") == order[0], "a scan already reviewed did not open"
     assert page.locator("#rvReviewed").is_checked() and page.locator("#rvPrev").is_disabled()
     page.locator("#rvNext").click()
@@ -458,6 +453,37 @@ def test_any_scans_can_be_chosen_to_clean_again_reviewed_or_not(page):
     page.locator("#sbReviewSelected").click()
     assert page.evaluate("() => review.queue") == [order[2], order[0]], "a scan in a closed layer was skipped"
     print("    two reviewed scans picked and opened again, Previous and Next, and a closed layer's scan kept")
+
+
+def test_remove_buttons_look_grey_with_nothing_picked_and_lit_with_something(page):
+    """Remove selected and Remove wall look like the greyed-out Previous button until points or a wall are picked, then
+    like the lit Done button, and go grey again after."""
+    order = _all_ready(page)
+    page.evaluate("(o) => enterReview(o[0], [o[0], o[1]])", order)
+
+    def look(button):
+        page.mouse.move(5, 5)
+        page.wait_for_timeout(250)
+        return page.evaluate(
+            "(b) => { const c = getComputedStyle($(b)); return [c.backgroundColor, c.color, $(b).disabled]; }", button
+        )
+
+    grey, lit = look("rvPrev"), look("rvDone")
+    assert grey != lit
+    assert look("rvRemove") == grey, "Remove selected looks usable with nothing selected"
+    page.evaluate(
+        "() => { const m = new Uint8Array(nPoints(S[review.i])); m[0] = 1; "
+        "review.sel = {shapes: [], mask: m, n: 1}; reviewRefreshBar(); }"
+    )
+    assert look("rvRemove") == lit, "Remove selected looks greyed out with points selected"
+    page.locator("#rvClearSel").click()
+    assert look("rvRemove") == grey, "Remove selected stayed lit after Clear selection"
+
+    page.locator('[data-rvtool="walls"]').click()
+    assert look("rvWallRemove") == grey, "Remove wall looks usable with no wall picked"
+    page.evaluate("() => { review.wallSel = wallAt(effectiveWalls(S[review.i])[0]); reviewRefreshBar(); }")
+    assert look("rvWallRemove") == lit, "Remove wall looks greyed out with a wall picked"
+    print(f"    grey {grey[:2]} with nothing picked, lit {lit[:2]} with something")
 
 
 def _pixels(page):

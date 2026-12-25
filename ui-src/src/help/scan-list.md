@@ -5,7 +5,7 @@ The list on the left holds every scan in the project.
 ## What a row shows
 
 - A colour swatch: the scan's own flat colour, used when True colour is off.
-- Its name. Double click it to give the scan a shorter name of your own; hovering shows the real file name.
+- Its name. Double click it to give the scan a name of your own: the box opens with the current name in it, ready to edit. Empty the box to go back to the file name; hovering shows the real file name.
 - **▲ and a distance** when a run moved the scan away from where you placed it.
 - Under the name: how many points it has, and **building preview...**, **preview failed** (hover for why), or **tilt** in amber when its floor was more than 3 degrees off level. A green **✓** marks a scan you have ticked off in review; you can still clean it again.
 - A **lock** button. A locked scan cannot be moved by hand or by a run.
@@ -43,7 +43,8 @@ From the Edit menu, or right-click:
 
 Right-click a scan in the list or in the view:
 
-- **Edit name / alias** and **Review and clean up this scan...** (one scan only)
+- **Edit name / alias** (one scan only)
+- **Review and clean up this scan...**, or **Review and clean up ... scans** when several are highlighted: they open one after another
 - **Isolate (hide everything else)**, **Hide / Show**, **Lock / Unlock**
 - **Exclude regions...** (switches to the Exclude region tool)
 - **Move to layer** and **Move to a new layer**
