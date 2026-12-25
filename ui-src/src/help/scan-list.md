@@ -43,7 +43,8 @@ From the Edit menu, or right-click:
 
 Right-click a scan in the list or in the view:
 
-- **Edit name / alias** and **Review and clean up this scan...** (one scan only)
+- **Edit name / alias** (one scan only)
+- **Review and clean up this scan...**, or **Review and clean up ... scans** when several are highlighted: they open one after another
 - **Isolate (hide everything else)**, **Hide / Show**, **Lock / Unlock**
 - **Exclude regions...** (switches to the Exclude region tool)
 - **Move to layer** and **Move to a new layer**

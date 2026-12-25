@@ -11,10 +11,12 @@ clean one, the rest of the aligned scans can show faintly behind it, so you can 
 Runs also stop matching on doors standing open, which get bumped between scans.
 
 - Choosing scans to clean
-  - **Choose scans to clean...** above the scan list lets you tick any number of scans and go through them in turn.
+  - Highlight several scans, right-click and pick **Review and clean up ... scans** to go through them in turn.
   - **Previous** joins Next scan in the review panel, and the scans you picked stay selected after Done.
   - A green tick in the scan list marks the scans you have reviewed.
   - Review selected no longer skips selected scans that sit inside a closed layer.
+  - **Remove selected** and **Remove wall** light up when there is something to remove. Before, they always looked
+    greyed out even though they worked.
 - Seeing the other scans
   - **show other scans** in the review panel draws the rest of the placed scans faintly, with a slider for how strongly.
   - They are only for looking at: selecting and removing still touch one scan only.

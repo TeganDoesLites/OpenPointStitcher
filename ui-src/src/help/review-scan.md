@@ -9,8 +9,7 @@ Points you remove are left out of alignment and the export, never deleted from t
 Any of these:
 
 - Right-click a scan and pick **Review and clean up this scan...**.
-- Select several scans and press **Review selected** above the scan list. **Next scan** then walks through them in list order.
-- Press **Choose scans to clean...** above the scan list and tick any scans you like, including ones you have already reviewed. **All**, **Not reviewed yet** and **Already reviewed** tick them in one go.
+- Highlight several scans in the scan list (Ctrl-click or Shift-click), right-click one of them and pick **Review and clean up ... scans**. They open one after another in list order, whether or not you have reviewed them before; **Next scan** and **Previous** move between them. **Review selected** above the list and **Review and clean up scan...** in the Edit menu do the same.
 - Press **Review the next one** on the notice that counts how many scans you have reviewed.
 - Before a project's first run, the tool asks whether to review first: **Review scans first**, **Run anyway**, or **Don't ask again for this project**.
 - After a run, a scan that did not connect to the others gets a **Review it** button.
