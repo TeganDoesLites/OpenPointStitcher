@@ -175,8 +175,8 @@ ROOMS = [
 ]
 
 
-def _room_at(x: float, y: float):
-    return next((r for r in ROOMS if r[1] <= x <= r[2] and r[3] <= y <= r[4]), None)
+def _room_at(x: float, y: float, rooms=ROOMS):
+    return next((r for r in rooms if r[1] <= x <= r[2] and r[3] <= y <= r[4]), None)
 
 
 # Walls: (a, b) plan ends of the centre line, openings as (from, to) along the wall's own axis (absolute x or y) with
@@ -216,16 +216,18 @@ WALLS = [
 ]
 
 
-def _paint(x, y, accents):
-    r = _room_at(x, y)
+def _paint(x, y, accents, rooms=ROOMS):
+    r = _room_at(x, y, rooms)
     if r is None:
         return OUTSIDE
     return accents.get(r[0], r[5])
 
 
-def _walls() -> list[_Surface]:
+def _wall_faces(walls=WALLS, rooms=ROOMS, wall_t=WALL_T, height=H) -> list[_Surface]:
+    """Both faces of every wall, painted for the room each faces, with reveals round the openings. height: one
+    ceiling height, or (x, y) -> the height at that plan point, so each face stops at its own room's ceiling."""
     out = []
-    for a, b, openings, accents in WALLS:
+    for a, b, openings, accents in walls:
         a, b = np.array(a, float), np.array(b, float)
         length = float(np.linalg.norm(b - a))
         d = (b - a) / length
@@ -233,27 +235,27 @@ def _walls() -> list[_Surface]:
         axis = 0 if abs(d[0]) > 0.5 else 1
         spans = [(abs(u0 - a[axis]), abs(u1 - a[axis]), z0, z1) for u0, u1, z0, z1 in openings]
         spans = [(min(s0, s1), max(s0, s1), z0, z1) for s0, s1, z0, z1 in spans]
-        holes = tuple((s0 / length, s1 / length, z0 / H, z1 / H) for s0, s1, z0, z1 in spans)
         mid = (a + b) / 2
+        tops = []
         for side in (1, -1):
-            o = a + n * side * WALL_T / 2
+            o = a + n * side * wall_t / 2
             probe = mid + n * side * 0.3
-            out.append(
-                _rect(
-                    (o[0], o[1], 0), (b - a)[0:2].tolist() + [0], (0, 0, H), _paint(probe[0], probe[1], accents), holes
-                )
-            )
+            h = height(probe[0], probe[1]) if callable(height) else height
+            tops.append(h)
+            holes = tuple((s0 / length, s1 / length, z0 / h, z1 / h) for s0, s1, z0, z1 in spans)
+            paint = _paint(probe[0], probe[1], accents, rooms)
+            out.append(_rect((o[0], o[1], 0), (b - a)[0:2].tolist() + [0], (0, 0, h), paint, holes))
         for s0, s1, z0, z1 in spans:  # reveals: the wall's thickness round each opening
             for s in (s0, s1):
-                c = a + d * s - n * WALL_T / 2
-                out.append(_rect((c[0], c[1], z0), (n[0] * WALL_T, n[1] * WALL_T, 0), (0, 0, z1 - z0), TRIM, edgy=True))
-            c = a + d * s0 - n * WALL_T / 2
-            if z1 < H:
+                c = a + d * s - n * wall_t / 2
+                out.append(_rect((c[0], c[1], z0), (n[0] * wall_t, n[1] * wall_t, 0), (0, 0, z1 - z0), TRIM, edgy=True))
+            c = a + d * s0 - n * wall_t / 2
+            if z1 < max(tops):
                 out.append(
                     _rect(
                         (c[0], c[1], z1),
                         (d[0] * (s1 - s0), d[1] * (s1 - s0), 0),
-                        (n[0] * WALL_T, n[1] * WALL_T, 0),
+                        (n[0] * wall_t, n[1] * wall_t, 0),
                         TRIM,
                         edgy=True,
                     )
@@ -263,11 +265,16 @@ def _walls() -> list[_Surface]:
                     _rect(
                         (c[0], c[1], z0),
                         (d[0] * (s1 - s0), d[1] * (s1 - s0), 0),
-                        (n[0] * WALL_T, n[1] * WALL_T, 0),
+                        (n[0] * wall_t, n[1] * wall_t, 0),
                         WHITE,
                         edgy=True,
                     )
                 )
+    return out
+
+
+def _walls() -> list[_Surface]:
+    out = _wall_faces()
     # the front door's leaf, closed, and the plinth below the outside walls where the garden drops away
     out.append(_rect((5.5, 0.06, 0), (0.9, 0, 0), (0, 0, 2.05), (0.42, 0.28, 0.18), edgy=True))
     out.append(_rect((0, 3.95, GARDEN_Z), (5, 0, 0), (0, 0, -GARDEN_Z), (0.75, 0.74, 0.72)))
@@ -380,12 +387,13 @@ def _surfaces() -> list[_Surface]:
     return _walls() + _floors_and_ceilings() + _furniture()
 
 
-def _blocker(range_m: float):
+def _blocker(range_m: float, walls=WALLS, boxes=()):
     """(scanner position, points) -> which points a wall hides: the straight line to them crosses a wall's centre
     line anywhere but through a doorway. Windows are glass, which a phone's LiDAR barely sees through, so they hide
-    what is behind them like the wall does. Furniture hides nothing."""
+    what is behind them like the wall does. boxes: solid furniture that hides what is behind it (see _box_hides);
+    by default furniture hides nothing."""
     segs = []
-    for a, b, openings, _ in WALLS:
+    for a, b, openings, _ in walls:
         a, b = np.array(a, float), np.array(b, float)
         axis = 0 if abs(b[0] - a[0]) > abs(b[1] - a[1]) else 1
         segs.append((a, b - a, axis, openings))
@@ -411,10 +419,31 @@ def _blocker(range_m: float):
                     continue
                 through |= (u > min(u0, u1)) & (u < max(u0, u1)) & (z > z0) & (z < z1)
             hidden |= hit & ~through
+        if boxes:
+            hidden |= _box_hides(eye, p[near], boxes)
         out[near] = hidden
         return out
 
     return blocked
+
+
+def _box_hides(eye: np.ndarray, p: np.ndarray, boxes) -> np.ndarray:
+    """Which points a solid box hides from eye: the line to them enters a box more than 1 cm before reaching them, so
+    a box's own near faces stay visible and its far faces are hidden. boxes: (cx, cy, hx, hy, turn_deg, z0, z1)."""
+    hidden = np.zeros(len(p), bool)
+    for cx, cy, hx, hy, turn, z0, z1 in boxes:
+        c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+        rot = np.array([[c, s, 0.0], [-s, c, 0.0], [0.0, 0.0, 1.0]])  # plan turn undone: box axis-aligned
+        e = rot @ (eye - (cx, cy, 0.0))
+        d = (p - (cx, cy, 0.0)) @ rot.T - e
+        lo, hi = np.array([-hx, -hy, z0]), np.array([hx, hy, z1])
+        with np.errstate(divide="ignore", invalid="ignore"):
+            t0, t1 = (lo - e) / d, (hi - e) / d
+        t_in = np.nanmax(np.minimum(t0, t1), axis=1)
+        t_out = np.nanmin(np.maximum(t0, t1), axis=1)
+        reach = np.linalg.norm(d, axis=1)
+        hidden |= (t_in < t_out) & (t_in > 0) & (t_in < 1 - 0.01 / np.maximum(reach, 0.01))
+    return hidden
 
 
 def _walk(path, frame, range_m=5.5, drift_yaw=0.3, exposure=1.0, z=0.0) -> tuple:

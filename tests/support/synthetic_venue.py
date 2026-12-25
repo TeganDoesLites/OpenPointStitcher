@@ -43,6 +43,7 @@ class _Surface:
     cut_corner_m: float = 0.0  # the hall's floor and ceiling: nothing where x + y < this (the 45 degree corner)
     edgy: bool = False  # a narrow face whose edges are depth jumps: its edge points smear
     pattern: object = None  # optional: venue points (n x 3) -> their colours (n x 3), in place of colour
+    density: float = 1.0  # share of the scan's usual points per square metre this surface gets
 
 
 def _rect(o, e1, e2, colour, holes=(), cut=0.0, edgy=False) -> _Surface:
@@ -179,6 +180,7 @@ class _Walk:
     texture: float = 0.03  # point-to-point colour variation (0..1): paint is near 0, carpet and wood more
     blocked: object = None  # optional: (scanner position, points) -> which are hidden; else this venue's walls
     phone: object = None  # optional phone_scanner.PhoneNoise: real-phone drift and surface effects on top
+    range_noise_m: tuple = (0.005, 0.0025)  # depth noise sd: this much, plus this much per metre of range
 
 
 def _drift(points: np.ndarray, u: np.ndarray, walk: _Walk) -> np.ndarray:
@@ -215,7 +217,7 @@ def _scan(surfaces, walk: _Walk, frame, n_target, rng, track=None) -> tuple[np.n
         track = track or phone_scanner.trajectory(walk, phone, rng)
     pts, cols = [], []
     for s, area in zip(surfaces, areas):
-        n = int(round(per_m2 * area))
+        n = int(round(per_m2 * area * s.density))
         ab = rng.random((n, 2))
         keep = np.ones(n, bool)
         for a0, a1, b0, b1 in s.holes:
@@ -253,7 +255,7 @@ def _scan(surfaces, walk: _Walk, frame, n_target, rng, track=None) -> tuple[np.n
             )
             smear = edge & (rng.random(len(p)) < 0.12)
             p[smear] += ray[smear] * rng.uniform(0.02, 0.3, smear.sum())[:, None]
-        sd = 0.005 + 0.0025 * r
+        sd = walk.range_noise_m[0] + walk.range_noise_m[1] * r
         if phone is not None:
             sd = sd * phone_scanner.grazing_factor(s, ray, phone)
         p = p + ray * rng.normal(0.0, 1.0, len(p))[:, None] * sd[:, None]
