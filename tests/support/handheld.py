@@ -70,7 +70,7 @@ class Handheld:
     dark_lum: float = 0.15
     dark_keep: float = 0.4
     patchy_share: float = 0.45  # share of surface area that rarely returns (gloss, glare, dark patches): same in every
-    patchy_keep: float = 0.05  # scan, as the same shiny patch fails each time; sizes plausible, not measured
+    patchy_keep: float = 0.003  # scan, as the same shiny patch fails each time; sizes plausible, not measured
     glass_return: float = 0.3  # share of window pixels that give a point at all (sparse sky-blue speckle in real files)
     glass_beyond: float = 0.3  # of those, the share that come from outside, past the glass
     blur_deg_s: float = 150.0  # turning faster than this blurs: fewer points kept
