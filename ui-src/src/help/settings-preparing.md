@@ -15,7 +15,7 @@ When a scan is levelled to its own floor, this is the steepest floor the tool wi
 - **Raise it** only if a genuinely steep real floor is being rejected outright.
 - **Off** levels no scan to its floor: every scan keeps the level the iPhone recorded. Use it for a venue whose floors are raked or sloped everywhere. The floor height is still found, so heights still read from the floor.
 
-To do this for one scan only, tick **keep the iPhone's level** in its review bar. See [Floor, ceiling and stairs](help:floor-and-ceiling).
+To do this for one scan only, tick **keep the iPhone's level** in its review panel. See [Floor, ceiling and stairs](help:floor-and-ceiling).
 
 ## Wall search
 

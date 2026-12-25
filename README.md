@@ -40,13 +40,15 @@ It was built for lighting designers who survey venues, but works for any room-sc
   (Shift for bigger steps). Double-click an edge for the usual size. Each project keeps its own sizes and which panels are shut.
   On a small window the view keeps at least half of it: panels narrow, then shut for now (their arrow tabs open them),
   and come back at their own sizes on a bigger window; the top bar fits in two rows
-- Right sidebar in two zones, Selected and Steps and messages: drag the bar between them to share the height, and hide
+- Right sidebar in two zones, Selected and Move step: drag the bar between them to share the height, and hide
   either one to its title bar with the button there (the same button brings it back). Each project remembers both
 - Start screen in two panels: the title (one of three neon styles, Title style at the bottom), project buttons, a
   workspace status line and recent projects on the left, the point-cloud picture on the right. Its New project, Open and
   Import dialogs close with Escape or Cancel
-- Progress window while a run or export works: its live log, a progress bar and Cancel. It opens by itself; Hide puts it
-  away and clicking the job in the status bar brings it back
+- Progress window while a run or export works: its live log, a progress bar and Cancel. It opens by itself in the middle
+  of the window, moves by its title bar and resizes from its corner (remembered, kept on screen, ↺ resets); Hide puts it
+  away and clicking the job in the status bar brings it back. The held-back move panel and Help move and resize the same way
+- Messages tab at the bottom, beside Links from runs; between jobs the status bar shows the newest message
 - Colours and adjustments (Settings > Appearance): Synthwave, Dark, Light or Solarized dark, Higher contrast, and a
   Colour-blind mode (Okabe-Ito colours in the panels and on the view, with line styles on match lines and walls; scan
   colours and exports never change). Text size too. All remembered in the browser
@@ -64,6 +66,8 @@ It was built for lighting designers who survey venues, but works for any room-sc
   uses), and Report a bug, which opens a filled-in report on the project's GitHub page in your browser (the workspace
   itself sends nothing)
 - Wall finder and review tools: correct, label and measure walls; tag doorways and fixtures
+- Review panel docked above the view (never over the scan): tool, that tool's controls, history, then whole-scan jobs,
+  with Reviewed, Next scan and Done always top right
   Furniture the point classifier recognises (a TV, a cabinet) is left out of the walls; a setting turns this off
 - Tape-measure check: enter distances measured on site and compare them with the model. Each scan's copy of a wall
   is put on the side whose floor that scan saw, and Measure mode shows that side with a small arrow.

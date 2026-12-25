@@ -104,6 +104,70 @@ def test_an_exclude_box_started_on_the_spin_handle_is_a_box_not_a_spin(page):
     print("    exclude box from the spin handle: scan did not turn, one exclusion made (not saved)")
 
 
+def test_review_panel_sits_above_the_view_and_shows_only_the_picked_tools_controls(page):
+    """The review panel is docked above the view, never over it, at 990 and 1920 px wide; each tool shows its own
+    section only (Selection for Box, Lasso and Brush, Wall for Walls, neither for View with nothing selected); the
+    finishing buttons stay put whichever tool is picked; nothing in the panel overlaps or is cut off; Done gives the
+    view its height back."""
+    _goto(page)
+    before = page.viewport_size
+    _select_scan_row(page, 0)
+    page.locator('[data-view="plan"]').click()
+    view_h = page.evaluate("() => $('stage').getBoundingClientRect().height")
+    _menu_item(page, "mReviewScan")
+    page.wait_for_function("() => getComputedStyle($('reviewBar')).display !== 'none'")
+    shown = {
+        "navigate": (False, False),
+        "box": (True, False),
+        "lasso": (True, False),
+        "brush": (True, False),
+        "walls": (False, True),
+    }
+    try:
+        for width, height in ((990, 700), (1920, 1080)):
+            page.set_viewport_size({"width": width, "height": height})
+            page.wait_for_timeout(300)
+            finish = None
+            for tool, (sel, wall) in shown.items():
+                page.locator(f'#reviewBar [data-rvtool="{tool}"]').click()
+                page.wait_for_timeout(100)
+                r = page.evaluate("""() => {
+                  const b = $('reviewBar').getBoundingClientRect(), v = $('stage').getBoundingClientRect();
+                  const on = q => { const e = document.querySelector(q); return !!e && e.getClientRects().length > 0; };
+                  const f = $('rvDone').getBoundingClientRect();
+                  return {barBottom: b.bottom, viewTop: v.top, sel: on('#reviewBar .rv-select'), wall: on('#reviewBar .rv-walls'),
+                    done: [Math.round(f.left), Math.round(f.top)]};
+                }""")
+                at = f"{width}x{height} {tool}"
+                assert r["barBottom"] <= r["viewTop"] + 1, f"{at}: the review panel reaches into the view: {r}"
+                assert (r["sel"], r["wall"]) == (sel, wall), (
+                    f"{at}: sections shown (selection, wall) {r['sel'], r['wall']}"
+                )
+                finish = finish or r["done"]
+                assert r["done"] == finish, f"{at}: Done moved from {finish} to {r['done']}"
+                lines = [ln for ln in _overlap_lines(page) if "reviewBar" in ln or "rv" in ln]
+                assert not lines, f"{at}: " + "; ".join(lines[:5])
+        page.locator("#rvDone").click()
+        page.set_viewport_size(before)
+        page.wait_for_timeout(300)
+        after = page.evaluate("() => $('stage').getBoundingClientRect().height")
+        assert abs(after - view_h) <= 2, f"after Done the view is {after:.0f} px tall, was {view_h:.0f}"
+    finally:
+        page.set_viewport_size(before)
+        page.evaluate("() => { if (review) exitReview(); }")
+    print(f"    docked above the view at 990 and 1920; sections per tool as expected; view back to {view_h:.0f} px")
+
+
+def _overlap_lines(page):
+    """Problems the shared overlap detector finds on the page as it is now."""
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui_overlap_check.js"), encoding="utf-8") as fh:
+        res = page.evaluate(fh.read())
+    lines = [f"overlap: {o['a']} <-> {o['b']}" for o in res["overlaps"]]
+    lines += [f"covered: {c['control']} under {c['coveredBy']}" for c in res["covered"]]
+    lines += [f"clipped: {c['el']} ({c['why']})" for c in res["clipped"]]
+    return lines + [f"cut off: {c['el']} by {c['by']}" for c in res["cutOff"]]
+
+
 @pytest.mark.timeout(180)
 def test_review_view_removes_points_by_box_lasso_and_brush_and_the_server_cuts_the_same(page, project_file):
     """Scan > Review shows one scan alone; box, lasso and brush select; Delete removes; Undo and Redo; Save and reload

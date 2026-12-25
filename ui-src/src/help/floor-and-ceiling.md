@@ -8,7 +8,7 @@ The steepest floor the tool will straighten is the setting **Levelling: largest 
 
 ## Keep the iPhone's level, for one scan
 
-For a scan standing mostly on a raked or sloped floor, tick **keep the iPhone's level** in its review bar. The scan then keeps the level the phone recorded and is not straightened to its floor. It saves, rebuilds the scan's preview and says how far off level its floor is. Untick it to level the scan to its floor again.
+For a scan standing mostly on a raked or sloped floor, tick **keep the iPhone's level** in its review panel. The scan then keeps the level the phone recorded and is not straightened to its floor. It saves, rebuilds the scan's preview and says how far off level its floor is. Untick it to level the scan to its floor again.
 
 ## Picking the floor and ceiling: the Floor height panel
 
@@ -16,7 +16,7 @@ The **Floor height** panel on the right lists the flat levels found in the selec
 
 ## Marking the floor and ceiling in review
 
-The review bar has the same marks, with more control:
+The review panel has the same marks, with more control:
 
 - Type the **floor** or **ceiling** height, in metres above the scan's detected floor.
 - Or drag the floor and ceiling labels on their planes in the Side or Iso view.

@@ -13,9 +13,9 @@ h2{font-family:var(--font-heading);font-size:11px;font-weight:400;text-transform
 #out{display:none}
 
 /* ---- the workspace grid ---------------------------------------------------------------------------------------
-   Columns: scan list, point view, right sidebar. Rows: top bar, view, bottom tabs, status bar. 210/250/150 px are
+   Columns: scan list, point view, right sidebar. Rows: top bar, dock, view, bottom tabs, status bar. 210/250/150 px are
    first-visit sizes only: the page script applies the sizes you drag to, remembered per project. */
-#app{display:none;grid-template-columns:210px 1fr 250px;grid-template-rows:minmax(var(--topbar-height),auto) 1fr 150px auto;
+#app{display:none;grid-template-columns:210px 1fr 250px;grid-template-rows:minmax(var(--topbar-height),auto) auto 1fr 150px auto;
      height:100vh;column-gap:var(--gap);row-gap:var(--gap);padding:0 var(--gap)}
 #app.open{display:grid}
 
@@ -41,14 +41,19 @@ h2{font-family:var(--font-heading);font-size:11px;font-weight:400;text-transform
 /* ---- the panels: scan list (left), point view (middle), right sidebar, bottom tabs, status bar ----------------
    Each panel is a card: border and corner radius on the first rule. */
 #left,#right,#bottom,#stage{border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
-#left{grid-column:1;grid-row:2/4;background:var(--panel);overflow-y:auto;overflow-x:hidden;position:relative}
-#stage{grid-column:2;grid-row:2;position:relative;background:var(--canvas)}
-#right{grid-column:3;grid-row:2/4;background:var(--panel);position:relative;display:flex;flex-direction:column}
-#bottom{grid-column:2;grid-row:3;background:var(--panel);overflow:auto}
+#left{grid-column:1;grid-row:2/5;background:var(--panel);overflow-y:auto;overflow-x:hidden;position:relative}
+#stage{grid-column:2;grid-row:3;position:relative;background:var(--canvas)}
+#right{grid-column:3;grid-row:2/5;background:var(--panel);position:relative;display:flex;flex-direction:column}
+#bottom{grid-column:2;grid-row:4;background:var(--panel);overflow:auto}
 /* A shut panel's column is 0 px wide: hide its border too. */
 /* A shut panel's column is 0 px wide: hide its border, and its contents so Tab cannot reach them. */
 #left:where([data-shut]),#right:where([data-shut]),#bottom:where([data-shut]){border:0;visibility:hidden}
-#statusbar{grid-column:1/4;grid-row:4;min-width:0;margin:0 calc(-1 * var(--gap))}
+/* Panels docked above the view (the review panel): the view shrinks rather than being covered. */
+#stageDock{grid-column:2;grid-row:2;min-width:0}
+/* An empty dock row still has a row gap above the view; the view reaches up into it (a negative margin cannot
+   shrink the row itself). */
+#app:not(:has(#stageDock > #reviewBar:not([style*="display: none"]))) #stage{margin-top:calc(-1 * var(--gap))}
+#statusbar{grid-column:1/4;grid-row:5;min-width:0;margin:0 calc(-1 * var(--gap))}
 /* The view's two drawing layers: points (cvgl) behind, labels and outlines (cv) in front, stacked by page order. */
 #cv,#cvgl{position:absolute;top:0;left:0}
 
@@ -73,7 +78,7 @@ h2{font-family:var(--font-heading);font-size:11px;font-weight:400;text-transform
 /* ---- grab strips to resize the side panels and bottom tabs, and the arrow tabs that shut them -----------------
    Strips light up in the accent colour on hover, while dragging, or when picked with Tab; width/height is the grab
    area. They are siblings of the panels, so a panel's scrollbar never covers them. */
-.resize-handle{position:relative;grid-row:2/4;width:6px;cursor:col-resize;z-index:15}
+.resize-handle{position:relative;grid-row:2/5;width:6px;cursor:col-resize;z-index:15}
 #leftResize{grid-column:1;justify-self:end}
 #rightResize{grid-column:3;justify-self:start}
 .resize-handle:hover,.resize-handle.active,.resize-handle:focus-visible{background:var(--accent);opacity:.5;outline:none}

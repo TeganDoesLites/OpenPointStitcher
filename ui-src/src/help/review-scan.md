@@ -14,7 +14,12 @@ Any of these:
 - Before a project's first run, the tool asks whether to review first: **Review scans first**, **Run anyway**, or **Don't ask again for this project**.
 - After a run, a scan that did not connect to the others gets a **Review it** button.
 
-Review shows the one scan on its own, in true colour, with its own tool bar along the top of the view.
+Review shows the one scan on its own, in true colour, with a review panel docked above the view (the view gets shorter to make room, so the panel never covers the scan). The panel reads in the order you work:
+
+- **Top row:** the scan's name, and the finishing buttons, always in the same place: **I have reviewed this scan**, **Next scan**, **Done**.
+- **Second row:** **Tool** (View, Box, Lasso, Brush, Walls), then the controls for that tool only (**Selection** for Box, Lasso and Brush; **Wall** for Walls), then **History** (Undo, Redo, show removed).
+- **Third row:** jobs for the whole scan: **Floor**, **Ceiling**, **Mark** (stairs, landmark), **Labels**, and **Scan** (Re-process, keep the iPhone's level, Re-check its links). Opening the labelling tools puts them in place of the other jobs until you close them. On a window narrower than 1280 pixels this row is folded away until you open it with **Floor, ceiling, more** beside the scan's name; **Fewer jobs** folds it again. Once you have chosen, the tool remembers it.
+- **Bottom line:** a one-line hint for the tool. Hold the mouse over it to read all of it.
 
 ## Selecting points
 
@@ -36,7 +41,7 @@ Hold **Shift** to add to the selection. Slicing works here too, and only points 
 
 Everything you removed is listed on the **Removed in review** tab at the bottom, with **restore** to put it back. The scan file is never touched.
 
-## The rest of the review bar
+## The rest of the review panel
 
 - **Walls:** fix the walls the tool found. See [Fixing walls in review](help:review-walls).
 - **floor**, **ceiling** and **stairs:** see [Floor, ceiling and stairs](help:floor-and-ceiling).

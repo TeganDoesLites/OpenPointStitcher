@@ -11,7 +11,7 @@ Alignment is a loop, not a one-shot. After a run, check the result and fix what 
    - **Lock** the scans you trust, so the next run cannot move them.
    - Draw **anchors** between scans that share a clear feature. See [Anchors](help:anchors).
    - Name **landmarks** in review. See [Named landmarks](help:landmarks).
-   - Clean up a scan that did not connect: take out what does not belong, mark its floor, then **Re-check its links** in its review bar.
+   - Clean up a scan that did not connect: take out what does not belong, mark its floor, then **Re-check its links** in its review panel.
    - Enter distances you **measured on site**. See [Measuring the venue](help:site-measurements).
    - **Revert** a scan the run moved wrongly to your placement.
 4. **Run from my alignment** again. It starts from your fixes and only refines near them, and a scan whose best answer is where you put it simply stays there. If you drew anchors, pick **Run from my alignment, using my anchors too**.

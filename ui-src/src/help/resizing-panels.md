@@ -22,3 +22,4 @@ The view always keeps at least half the window. On a small window (half a laptop
 - A panel shut for now still has its arrow tab on the edge of the view: press it to open that panel, and the other side panel makes room.
 - Nothing is forgotten: make the window bigger again and every panel comes back at the size you set.
 - The buttons along the top fit into two rows. When the window is narrow, Run, Cancel run, Save placement, Undo and Redo show only their icons; hold the mouse over one to see its name.
+- A small view drops the grey build line and the last run's seed summary, and a very small one (narrow and short) also the line saying what the placement is. They come back when the view is bigger.

@@ -17,9 +17,9 @@ It adds the time of the last align, and **unsaved changes** when there are any.
 
 A scan a run moved away from your placement shows **▲ and the distance** in the list. The Selected panel gives **moved by align** with the distance and turn, and a button to **Revert this scan to my placement**.
 
-## The Messages panel
+## The Messages tab
 
-After a run it lists:
+The **Messages** tab at the bottom, beside Links from runs, keeps everything the tool has said this session. The newest line is also on the status bar; click it to open the tab. After a run it lists:
 
 - how far each scan moved, and why
 - every pair of scans it tried: **ACCEPTED** or **rejected**, with how well they fit and the reason

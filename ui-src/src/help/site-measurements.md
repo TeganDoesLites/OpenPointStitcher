@@ -11,7 +11,7 @@ Fix walls in review first: measurements use the walls as corrected. See [Fixing 
 3. **Click the wall at the other end.** Only other scans' copies are offered, and a wall that only the first end's scan saw is refused.
 4. **Type the distance** in the box that appears, then press **add** (or Enter). **cancel** (or Esc) drops it.
 
-The hint at the top of the view and the Messages panel say what to do next at each step.
+The hint at the top of the view and the Messages tab say what to do next at each step.
 
 ## Typing the distance
 

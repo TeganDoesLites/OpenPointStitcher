@@ -12,7 +12,7 @@
 
 1. Save placement (the export saves it too, first).
 2. Press **Run** at the top right and pick the export. The merged points export is also in the File menu.
-3. Watch the Messages panel. When it finishes, it gives the path of each file written.
+3. Watch the Progress window (or the Messages tab at the bottom). When it finishes, it gives the path of each file written.
 
 ## Where the files go
 

@@ -5,6 +5,12 @@ patch for fixes. One line per change.
 
 ## Unreleased
 
+- The Progress window opens centred, moves and resizes (remembered, kept on screen, with a reset); so does the
+  held-back move panel, which now opens at the top right, clear of the slice bars and the scan list. Every dialog opens
+  centred; Help shows each topic's title once and moves and resizes too. Messages moved to a bottom tab beside Links from runs, and the newest one shows on the status bar; the
+  right panel's lower zone is Move step. The "did not connect" notice is one line with a list to pick from.
+- The review panel is docked above the view instead of covering the scan, and reorganised: the scan and the
+  finishing buttons on top, then the tool, that tool's controls only, and history, then whole-scan jobs; one-line hint.
 - The workspace fits small windows: the view keeps at least half the window, the top bar fits in two rows (icons only
   when narrow), and side and bottom panels narrow, then shut for now, coming back at their sizes on a bigger window.
 - Slice bars: dragging an end now moves only that end; the other end stays put. Dragging the middle still moves the

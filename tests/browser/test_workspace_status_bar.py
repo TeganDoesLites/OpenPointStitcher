@@ -132,3 +132,71 @@ def test_status_bar_shows_the_accuracy_live_and_opens_the_measurements_tab(page)
         f"    {got['n']} measurement(s): {got['mm']['text']}; after a 3 cm move: "
         f"{got['after']['text'] + ' (' + got['after']['color'] + ')' if got['after'] else 'no free scan to move'}"
     )
+
+
+def test_progress_window_opens_centred_moves_resizes_and_is_remembered_and_messages_have_a_tab(page):
+    """The progress window opens in the middle; dragging its title moves it and dragging its corner resizes it; both
+    survive closing and reopening; a smaller browser keeps it fully on screen; reset puts it back in the middle. Between
+    jobs the newest message is on the status bar and opens the Messages tab, which a new message never opens itself."""
+    _goto(page)
+    page.evaluate("() => localStorage.removeItem('floatingPanel:progress')")
+    job = {"id": "fakewin", "state": "running", "progress": {"phase": "pairs", "detail": "1 of 4"}, "stalled": None}
+    page.route("**/api/jobs/fakewin", lambda route: route.fulfill(json=job))
+    win = page.locator("#progressWindow")
+    rect = "() => { const r = $('progressWindow').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }"
+    try:
+        page.evaluate("() => { window._qaJob = pollJob('fakewin', () => {}, true); }")
+        win.wait_for(state="visible", timeout=5000)
+        x, y, w, h = page.evaluate(rect)
+        vw, vh = page.viewport_size["width"], page.viewport_size["height"]
+        assert abs(x + w / 2 - vw / 2) <= 2 and abs(y + h / 2 - vh / 2) <= 2, f"not centred: {x, y, w, h} in {vw}x{vh}"
+        head = win.locator(".floatingPanelHead").bounding_box()
+        page.mouse.move(head["x"] + 60, head["y"] + head["height"] / 2)
+        page.mouse.down()
+        page.mouse.move(head["x"] - 140, head["y"] + head["height"] / 2 - 100, steps=6)
+        page.mouse.up()
+        x1, y1, _, _ = page.evaluate(rect)
+        assert abs(x1 - (x - 200)) <= 2 and abs(y1 - (y - 100)) <= 2, (
+            f"dragging the title did not move it: {x, y} -> {x1, y1}"
+        )
+        page.mouse.move(x1 + w - 3, y1 + h - 3)
+        page.mouse.down()
+        page.mouse.move(x1 + w + 77, y1 + h + 57, steps=6)
+        page.mouse.up()
+        _, _, w1, h1 = page.evaluate(rect)
+        assert w1 > w + 60 and h1 > h + 40, f"dragging the corner did not resize it: {w, h} -> {w1, h1}"
+        win.locator("button", has_text="Hide").click()
+        page.locator("[data-status-job]").click()
+        win.wait_for(state="visible", timeout=3000)
+        x2, y2, w2, h2 = page.evaluate(rect)
+        assert max(abs(x2 - x1), abs(y2 - y1), abs(w2 - w1), abs(h2 - h1)) <= 2, "place and size were not remembered"
+        page.set_viewport_size({"width": 800, "height": 500})
+        page.wait_for_timeout(200)
+        x3, y3, w3, h3 = page.evaluate(rect)
+        assert x3 >= 0 and y3 >= 0 and x3 + w3 <= 800 and y3 + h3 <= 500, f"off screen at 800x500: {x3, y3, w3, h3}"
+        page.set_viewport_size({"width": vw, "height": vh})
+        page.wait_for_timeout(200)
+        assert abs(page.evaluate(rect)[2] - w1) <= 2, "the remembered size did not come back on a big window"
+        win.get_by_label("Put this window back where it starts").click()
+        x4, y4, w4, h4 = page.evaluate(rect)
+        assert abs(x4 + w4 / 2 - vw / 2) <= 2 and abs(w4 - w) <= 2, f"reset did not put it back: {x4, y4, w4, h4}"
+        job["state"] = "done"
+        page.wait_for_function("() => !document.querySelector('[data-status-job]')", timeout=5000)
+    finally:
+        page.unroute("**/api/jobs/fakewin")
+        page.set_viewport_size({"width": 1400, "height": 900})
+        page.evaluate("() => localStorage.removeItem('floatingPanel:progress')")
+
+    tab = "() => document.querySelector('#bottomTabs [role=tab][aria-selected=true]')?.textContent"
+    page.locator("#bottomTabs [role=tab]", has_text="Links from runs").click()
+    page.wait_for_timeout(1500)  # let the page's own load-time messages land first
+    page.evaluate("() => appendStatus('qa newest message line')")
+    msg = page.locator("[data-status-message]")
+    page.wait_for_function(
+        "() => document.querySelector('[data-status-message]')?.textContent === 'qa newest message line'", timeout=3000
+    )
+    assert page.evaluate(tab).startswith("Links from runs"), "a new message switched the bottom tab by itself"
+    msg.click()
+    assert page.evaluate(tab) == "Messages", page.evaluate(tab)
+    assert page.locator("#out").is_visible() and "qa newest message line" in page.locator("#out").input_value()
+    print("    centred, moved, resized, remembered, on screen at 800x500, reset; newest message opens the Messages tab")

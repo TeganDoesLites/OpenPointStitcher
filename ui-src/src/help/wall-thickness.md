@@ -4,7 +4,7 @@ Where several scans saw the same wall, a good layout puts their copies of it on 
 
 ## Running it
 
-Press **Run** and pick **Check wall thickness (inches)**. It saves the placement first, moves nothing, and reports in the Messages panel.
+Press **Run** and pick **Check wall thickness (inches)**. It saves the placement first, moves nothing, and reports in the Messages tab.
 
 ## Reading it
 

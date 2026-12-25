@@ -51,7 +51,7 @@ def test_run_cancel_and_save_are_on_the_top_bar_and_the_lists_are_bottom_tabs(pa
     right = page.locator("#right")
     for gone in ("#bRunMenu", "#bSave", "#exclusionsList", "#removalsList", "#bClearLinks"):
         assert right.locator(gone).count() == 0, f"{gone} is still in the right panel"
-    assert right.locator("#out").count() == 1, "the run messages left the right panel"
+    assert page.locator("#bottom #out").count() == 1, "the run messages are not on the Messages tab at the bottom"
 
     page.locator("#bRunMenu").click()
     kinds = page.locator("[data-run-kind]")
@@ -64,6 +64,7 @@ def test_run_cancel_and_save_are_on_the_top_bar_and_the_lists_are_bottom_tabs(pa
     labels = page.locator("#bottomTabs [role='tab']").all_inner_texts()
     assert [l.split(" (")[0] for l in labels] == [
         "Links from runs",
+        "Messages",
         "Anchors",
         "Exclusions",
         "Removed in review",
@@ -417,6 +418,53 @@ def test_menu_bar_opens_and_closes(page):
         page.mouse.click(5, 5)
         assert not panel.is_visible(), f"{menu_id} modal did not close on an outside click"
     print("    Settings and Help modals open individually, show real content, and close")
+
+
+def test_help_shows_each_title_once_opens_centred_moves_resizes_and_scrolls_in_two_parts(page):
+    """Help opens in the middle; each topic's title shows once; dragging the title bar moves it and the corner resizes
+    it, remembered when it opens again; the topic list and the text scroll on their own; a double-click on the title
+    bar puts it back."""
+    _goto(page)
+    page.evaluate("() => localStorage.removeItem('floatingPanel:modal:menuHelp')")
+    box = "() => { const r = document.querySelector('[data-menu-modal=menuHelp]').closest('.mantine-Modal-content').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }"
+    vw, vh = page.viewport_size["width"], page.viewport_size["height"]
+    try:
+        _menu_item(page, "mHelpQuickStart")
+        x, y, w, h = page.evaluate(box)
+        assert abs(x + w / 2 - vw / 2) <= 2 and abs(y + h / 2 - vh / 2) <= 2, f"Help is not centred: {x, y, w, h}"
+        title = page.locator("[data-menu-modal=menuHelp] .help-title").inner_text().strip()
+        same = page.locator("[data-menu-modal=menuHelp] .help-body h1", has_text=title).count()
+        assert same == 1, f"the title {title!r} shows {same} times"
+        head = page.locator(".movableModal .mantine-Modal-header").bounding_box()
+        page.mouse.move(head["x"] + 200, head["y"] + 10)
+        page.mouse.down()
+        page.mouse.move(head["x"] + 120, head["y"] + 60, steps=5)
+        page.mouse.up()
+        x1, y1, _, _ = page.evaluate(box)
+        assert abs(x1 - (x - 80)) <= 2 and abs(y1 - (y + 50)) <= 2, (
+            f"dragging the title bar did not move it: {x, y} -> {x1, y1}"
+        )
+        page.mouse.move(x1 + w - 3, y1 + h - 3)
+        page.mouse.down()
+        page.mouse.move(x1 + w - 103, y1 + h - 83, steps=5)
+        page.mouse.up()
+        x1, y1, w1, h1 = page.evaluate(box)
+        assert w1 < w - 80 and h1 < h - 60, f"dragging the corner did not resize it: {w, h} -> {w1, h1}"
+        parts = page.evaluate("""() => [...document.querySelectorAll('[data-menu-modal=menuHelp] .help-nav, [data-menu-modal=menuHelp] .help-body')].map(e => {
+            const r = e.getBoundingClientRect(), c = e.closest('.mantine-Modal-content').getBoundingClientRect();
+            return r.bottom <= c.bottom + 1; })""")
+        assert parts == [True, True], f"the list and the text do not fit the resized window: {parts}"
+        page.keyboard.press("Escape")
+        _menu_item(page, "mHelpQuickStart")
+        x2, y2, w2, h2 = page.evaluate(box)
+        assert max(abs(x2 - x1), abs(w2 - w1), abs(h2 - h1)) <= 3, "place and size were not remembered"
+        page.locator(".movableModal .mantine-Modal-title").dblclick()
+        x3, _, w3, _ = page.evaluate(box)
+        assert abs(w3 - w) <= 2 and abs(x3 + w3 / 2 - vw / 2) <= 2, "a double-click did not put it back"
+        page.keyboard.press("Escape")
+    finally:
+        page.evaluate("() => localStorage.removeItem('floatingPanel:modal:menuHelp')")
+    print(f"    centred, title once ({title!r}), moved, resized, remembered, reset")
 
 
 def test_every_menu_item_the_page_binds_is_in_a_menu_and_shortcuts_are_real(page):
