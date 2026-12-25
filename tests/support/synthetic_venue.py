@@ -44,6 +44,8 @@ class _Surface:
     edgy: bool = False  # a narrow face whose edges are depth jumps: its edge points smear
     pattern: object = None  # optional: venue points (n x 3) -> their colours (n x 3), in place of colour
     density: float = 1.0  # share of the scan's usual points per square metre this surface gets
+    label: str = ""  # what it is (handheld.LABELS), for per-point labels; only the handheld capture reads it
+    glass: bool = False  # hides what is behind it and returns nothing; only the handheld capture reads it
 
 
 def _rect(o, e1, e2, colour, holes=(), cut=0.0, edgy=False) -> _Surface:

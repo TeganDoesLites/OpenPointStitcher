@@ -144,8 +144,19 @@ def _finish(colour, kind: str):
     return colour
 
 
-def build(layout: dict) -> dict:
-    """The layout as scanner input: surfaces, solid boxes, walls for the line-of-sight test, and the ceiling height."""
+LABEL_OF_KIND = {"bar": "cabinet", "shelving": "cabinet", "truss": "hanging", "pipe": "hanging", "column": "wall"}
+
+
+def _label(item: dict) -> str:
+    kind = item["kind"]
+    if kind == "box" and abs(item.get("size", KINDS["box"][0])[1] - 0.03) < 1e-9:
+        return "window"  # a thin pane set in a window
+    return LABEL_OF_KIND.get(kind, "furniture")
+
+
+def build(layout: dict, glass: bool = False) -> dict:
+    """The layout as scanner input: surfaces (each labelled), solid boxes, walls for the line-of-sight test, and the
+    ceiling height. glass: also a pane in every window, for the handheld capture's ray casting."""
     rooms = layout["rooms"]
     table = [(r["name"], *r["x"], *r["y"], tuple(r.get("wall", (0.85, 0.84, 0.80)))) for r in rooms]
     top = max(r["ceiling"] for r in rooms)
@@ -162,28 +173,43 @@ def build(layout: dict) -> dict:
         # _wall_faces reads an opening as a distance along the wall, the line-of-sight test as a plan coordinate
         faces.append((a, b, [(a[axis] + s0, a[axis] + s1, z0, z1) for s0, s1, z0, z1 in ops], {}))
         sight.append((a, b, [(a[axis] + s0 * d[axis], a[axis] + s1 * d[axis], z0, z1) for s0, s1, z0, z1 in ops], {}))
-    surfaces = _wall_faces(faces, table, layout.get("wall_thickness", 0.15), ceiling)
+    surfaces = [dataclasses.replace(s, label="wall") for s in _wall_faces(faces, table, layout.get("wall_thickness", 0.15), ceiling)]
     for r in rooms:
         (x0, x1), (y0, y1) = r["x"], r["y"]
         floor = _finish(tuple(r.get("floor", (0.35, 0.33, 0.31))), r.get("floor_finish", "concrete"))
         surfaces += [
-            dataclasses.replace(_floor(x0, x1, y0, y1, 0.0, floor), density=FLOOR_DENSITY),
+            dataclasses.replace(_floor(x0, x1, y0, y1, 0.0, floor), density=FLOOR_DENSITY, label="floor"),
             dataclasses.replace(
-                _floor(x0, x1, y0, y1, r["ceiling"], tuple(r.get("ceiling_colour", BLACK))), density=0.5
+                _floor(x0, x1, y0, y1, r["ceiling"], tuple(r.get("ceiling_colour", BLACK))), density=0.5, label="ceiling"
             ),
         ]
+    if glass:
+        for wall in layout["walls"]:
+            a, b = np.asarray(wall["from"], float), np.asarray(wall["to"], float)
+            d = (b - a) / np.linalg.norm(b - a)
+            for o in wall.get("openings", ()):
+                (s0, s1), (z0, z1) = o["at"], o.get("z", (0.0, 2.1))
+                if z0 > 0:
+                    p0 = a + d * s0
+                    pane = _Surface(np.array([p0[0], p0[1], z0]), np.array([*(d * (s1 - s0)), 0.0]),
+                                    np.array([0.0, 0.0, z1 - z0]), (0.3, 0.35, 0.4), label="window", glass=True)  # fmt: skip
+                    surfaces.append(pane)
     boxes = []
     for item in layout.get("furniture", ()):
         s, b = place(item)
-        surfaces += s
+        surfaces += [dataclasses.replace(x, label=_label(item)) for x in s]
         boxes += b
     return {"surfaces": surfaces, "boxes": boxes, "sight": sight}
 
 
-def write(layout: dict, folder: str, seed: int = 1, own_frames: bool = True) -> dict:
+def write(layout: dict, folder: str, seed: int = 1, own_frames: bool = True, handheld=None) -> dict:
     """Scans every walk in the layout into folder, one .pts each (opening with a GeoData line, as Nomad exports do),
     and "truth.json": each scan's true frame. own_frames: each scan starts at its own origin and heading, a little
-    off level, as a phone's do; False keeps every scan in the layout's frame, which is easier to look at."""
+    off level, as a phone's do; False keeps every scan in the layout's frame, which is easier to look at.
+    handheld: a dict of handheld.Handheld settings (or the layout's "handheld" entry): see write_handheld."""
+    handheld = handheld if handheld is not None else layout.get("handheld")
+    if handheld is not None:
+        return write_handheld(layout, folder, seed, own_frames, handheld)
     from open_point_stitch.pts_file import write_pts
 
     rng = np.random.default_rng(seed)
@@ -222,6 +248,69 @@ def write(layout: dict, folder: str, seed: int = 1, own_frames: bool = True) -> 
             fh.write(phone_scanner.geodata_line(lat, lon) + body)
         truth["scans"][name] = {"venue_to_raw": frame.tolist(), "points": int(len(pts))}
         print(f"{name}: {len(pts):,} points", flush=True)
+    with open(os.path.join(folder, "truth.json"), "w") as fh:
+        json.dump(truth, fh, indent=2)
+    return truth
+
+
+def write_handheld(layout: dict, folder: str, seed: int = 1, own_frames: bool = True, settings=None) -> dict:
+    """Handheld scans (tests/support/handheld.py) of the layout into folder: one .pts per scan, points in the order
+    they were captured; truth/<scan>.npz with the true camera path (t, pos, yaw, pitch, roll), the phone's pose
+    error per frame (err: yaw, pitch, roll, dx, dy, dz) and per point its true position (layout frame), frame and
+    label (handheld.LABELS); and truth.json. Scans are the layout's "handheld_scans" ([{name, kind, room, ...}], see
+    handheld.plan_scans), or planned from its rooms."""
+    import handheld as hh_mod
+    from open_point_stitch.pts_file import write_pts
+
+    settings = dict(settings or {})
+    hh = hh_mod.Handheld(**{k: tuple(v) if isinstance(v, list) else v for k, v in settings.items()})
+    rng = np.random.default_rng(seed)
+    scene = build(layout, glass=True)
+    phone = phone_scanner.PhoneNoise(**layout.get("phone", {}))
+    rooms = layout["rooms"]
+    jobs = layout.get("handheld_scans") or hh_mod.plan_scans(rooms, rng, scene["boxes"])
+    clear = hh_mod.clearance(scene["boxes"])
+    motions = [hh_mod.motion_for(job, rooms, hh, rng, clear) for job in jobs]
+    lat_lon, gps_err = phone_scanner.gps_fixes(np.array([m.pos[0, :2] for m in motions]), phone, rng)
+    os.makedirs(os.path.join(folder, "truth"), exist_ok=True)
+    truth = {"seed": seed, "handheld": dataclasses.asdict(hh), "labels": list(hh_mod.LABELS), "scans": {}}
+    for job, motion, (lat, lon), gerr in zip(jobs, motions, lat_lon, gps_err):
+        name = job["name"]
+        if own_frames:
+            pitch, roll = phone_scanner.level_error(phone, rng)
+            frame = _transform(rng.uniform(-180, 180), pitch, roll, (*rng.uniform(-15, 15, 2), -motion.pos[0, 2]))
+        else:
+            frame = np.eye(4)
+        luck = float(rng.lognormal(0.0, hh.drift_luck_sigma))
+        err = hh_mod.dead_reckoning(motion, hh, rng, gerr, luck)
+        got = hh_mod.capture(scene["surfaces"], motion, hh, rng, err, phone, layout.get("exposure", 1.0))
+        pts = got["points"] @ frame[:3, :3].T + frame[:3, 3]
+        path = os.path.join(folder, f"{name}.pts")
+        write_pts(path, pts, got["colours"], precision=4)
+        with open(path) as fh:
+            body = fh.read()
+        with open(path, "w", newline="\n") as fh:
+            fh.write(phone_scanner.geodata_line(lat, lon) + body)
+        np.savez_compressed(
+            os.path.join(folder, "truth", f"{name}.npz"),
+            t=motion.t, pos=motion.pos, yaw=motion.yaw, pitch=motion.pitch, roll=motion.roll, err=err,
+            true=got["true"].astype(np.float32), frame=got["frame"], label=got["label"],
+        )  # fmt: skip
+        off = np.linalg.norm(got["points"] - got["true"], axis=1)
+        truth["scans"][name] = {
+            "kind": motion.kind,
+            "room": job["room"],
+            "seconds": round(float(motion.t[-1]), 1),
+            "venue_to_raw": frame.tolist(),
+            "points": int(len(pts)),
+            "gps_error_m": [round(float(v), 3) for v in gerr],
+            "drift_luck": round(luck, 3),
+            "drift_end_m": round(float(np.linalg.norm(err[-1, 3:])), 3),
+            "drift_end_deg": round(float(np.degrees(err[-1, 0])), 3),
+            "point_offset_m": {"median": round(float(np.median(off)), 4), "p95": round(float(np.percentile(off, 95)), 4)},
+            "job": job,
+        }
+        print(f"{name}: {motion.kind}, {motion.t[-1]:.0f} s, {len(pts):,} points, drift {off.max():.2f} m", flush=True)
     with open(os.path.join(folder, "truth.json"), "w") as fh:
         json.dump(truth, fh, indent=2)
     return truth
