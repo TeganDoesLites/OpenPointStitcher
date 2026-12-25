@@ -8,7 +8,8 @@ each. A release with one small change is a single sentence or two.
 
 You can now go back and clean any scans you like, at any time, whether or not you have reviewed them before. While you
 clean one, the rest of the aligned scans can show faintly behind it, so you can see where it sits in the building. The
-start screen now says when your copy was built.
+start screen now says when your copy was built. A layer now turns as one solid piece, and release notes, licences and
+terms each have a window of their own.
 
 - Choosing scans to clean
   - Highlight several scans, right-click and pick **Review and clean up ... scans** to go through them in turn.
@@ -20,6 +21,16 @@ start screen now says when your copy was built.
 - Seeing the other scans
   - **show other scans** in the review panel draws the rest of the placed scans faintly, with a slider for how strongly.
   - They are only for looking at: selecting and removing still touch one scan only.
+- Turning a layer, or any several selected scans
+  - They turn together about the middle of the group and keep their places relative to each other. Before, each scan
+    spun where it stood.
+  - This holds for the ring, the Rotate tool, the turn and tilt keys, the turn buttons and typed angles. The ring is
+    drawn at the middle of the group.
+  - Dragging any one of the selected scans now moves or turns them all. Before, the press dropped the others from the
+    selection. A click without a drag still picks just that scan.
+  - Reset rotation still sets each scan to 0 on its own, and locked scans still stay put.
+- Help menu
+  - **Release notes**, **Licences** and **Terms and conditions** each open in their own window.
 - Start screen
   - The date and time of the build, in UTC, is under the version number.
   - It is the time the copy was made, not the time you open it. A copy with no recorded time says so.

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Alert, Button, Group, NavLink, Text, Textarea } from "@mantine/core";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -8,11 +8,31 @@ import licenceText from "../../LICENSE?raw";
 import thirdPartyText from "../../THIRD_PARTY_LICENSES.md?raw";
 import runtimeLicences from "virtual:runtime-licences";
 
-// Help > Licences and Help > Report a bug.
+// The windows opened from the Help menu: Release notes, Licences, Terms and conditions, Report a bug.
 
-// ---- Licences: terms of use, this program's licence, and what it is built on ----------------------------------------
-const TERMS = `This program is free software under the GNU Affero General Public License, version 3 (the licence on the
-next page). In plain words, what that licence already says about using it:
+const Md = ({ children }) => <Markdown remarkPlugins={[remarkGfm]} skipHtml>{children}</Markdown>;
+
+// ---- Release notes: CHANGELOG.md, served by the workspace, read each time the window opens ---------------------------
+export function ReleaseNotesModal({ opened, onClose }) {
+  const [text, setText] = useState("loading…");
+  useEffect(() => {
+    if (!opened) return undefined;
+    let live = true;
+    fetch("/CHANGELOG.md").then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
+      .then((t) => { if (live) setText(t.replace(/^\s*# [^\n]*\n/, "")); })   // the window's title already says it
+      .catch(() => { if (live) setText("The release notes could not be read from the workspace."); });
+    return () => { live = false; };
+  }, [opened]);
+  return (
+    <MenuModal opened={opened} onClose={onClose} title="Release notes" id="releaseNotesModal" marker="releaseNotes" flush size={820}>
+      <div className="help-body about-window"><Md>{text}</Md></div>
+    </MenuModal>
+  );
+}
+
+// ---- Terms and conditions -------------------------------------------------------------------------------------------
+const TERMS = `This program is free software under the GNU Affero General Public License, version 3 (shown in
+Help > Licences). In plain words, what that licence already says about using it:
 
 - **It comes as is.** There is no warranty of any kind, including that it is fit for any particular job.
 - **No liability.** Nobody who made or passed on this program is liable for any loss or damage from using it, or
@@ -21,14 +41,22 @@ next page). In plain words, what that licence already says about using it:
   Measure the dimensions your work depends on (rigging points, clearances, trim heights, anything structural or
   safety related) in the venue before relying on them.
 
-You do not have to accept anything to use the program. If this page and the licence ever seem to disagree, the
+You do not have to accept anything to use the program. If these terms and the licence ever seem to disagree, the
 licence is what applies.`;
 
+export function TermsModal({ opened, onClose }) {
+  return (
+    <MenuModal opened={opened} onClose={onClose} title="Terms and conditions" id="termsModal" marker="terms" flush size={640}>
+      <div className="help-body about-window"><Md>{TERMS}</Md></div>
+    </MenuModal>
+  );
+}
+
+// ---- Licences: this program's licence, and what it is built on -------------------------------------------------------
 const PAGES = [
-  { id: "terms", title: "Terms of use", body: <Markdown remarkPlugins={[remarkGfm]} skipHtml>{TERMS}</Markdown> },
   { id: "licence", title: "This program's licence (AGPL v3)", body: <pre className="licence-text">{licenceText}</pre> },
   { id: "third-party", title: "Open-source software and fonts",
-    body: <Markdown remarkPlugins={[remarkGfm]} skipHtml>{thirdPartyText}</Markdown> },
+    body: <Md>{thirdPartyText}</Md> },
   { id: "page-packages", title: "Packages built into this page", body: <PackageTexts /> },
 ];
 
@@ -43,10 +71,10 @@ function PackageTexts() {
 }
 
 export function LicencesModal({ opened, onClose }) {
-  const [page, setPage] = useState("terms");
+  const [page, setPage] = useState("licence");
   const p = PAGES.find((x) => x.id === page);
   return (
-    <MenuModal opened={opened} onClose={onClose} title="Licences and terms of use" id="licencesModal" marker="licences" flush size={980}>
+    <MenuModal opened={opened} onClose={onClose} title="Licences" id="licencesModal" marker="licences" flush size={980}>
       <div className="help-layout">
         <div className="help-nav">
           {PAGES.map((x) => (
