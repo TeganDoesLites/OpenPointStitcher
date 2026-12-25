@@ -31,6 +31,7 @@ from open_point_stitch.export_plan import (
     UnderlaySettings,
     default_band,
     footprints_from_payloads,
+    layer_bands,
     merge_openings,
     plan_cut,
     underlays,
@@ -103,6 +104,11 @@ def _underlay_settings(out_dir: str) -> UnderlaySettings | None:
     )
 
 
+def _may_compare(data: dict):
+    """Which two scans' walls may be compared or joined: the same layer, or a drawn link (layers.joined_rule)."""
+    return layers.joined_rule(data, _anchors_from_placement(data))
+
+
 def _walls_for_underlays(out_dir: str, loaded, payloads: dict) -> list:
     """Every wall the workspace has (hand edits included), placed and joined across scans as the 3D export does."""
     with open(_placement_path(out_dir)) as fh:
@@ -113,7 +119,7 @@ def _walls_for_underlays(out_dir: str, loaded, payloads: dict) -> list:
         for n, p in loaded.placements.items()
         if n in walls
     }
-    return [s for s in export_3d.venue_surfaces(per_scan) if s.kind == "wall"]
+    return [s for s in export_3d.venue_surfaces(per_scan, _may_compare(data)) if s.kind == "wall"]
 
 
 def _flats_for_drawing(app: App, loaded, payloads: dict, job_id: str) -> list:
@@ -176,7 +182,7 @@ def _faces_and_openings_for_drawing(app: App, loaded, payloads: dict, scans: lis
                 )
             del pts, s
         app.jobs.set_progress(job_id, "checking which walls were seen from both sides", "")
-        return wall_checks.wall_faces(runs, loaded.placements, floors), merge_openings(found)
+        return wall_checks.wall_faces(runs, loaded.placements, floors, _may_compare(data)), merge_openings(found)
     except Exception:  # noqa: BLE001
         log.exception("one-sided walls and openings left out of the plan")
         return [], []
@@ -268,13 +274,18 @@ def _run_export(app: App, job_id: str, params: dict) -> None:
 def _run_export_plan(app: App, job_id: str, params: dict) -> None:
     """The plan-view drawing: a horizontal cut through the placed scans at full resolution, as a DXF and a preview
     picture in the project folder. The band is the workspace's Z clip if the page sends one, otherwise 1.0 to 1.6 m
-    above the typical floor."""
+    above the typical floor of each layer, so every floor is cut at its own height."""
     placement_path = _placement_path(app.out_dir)
     loaded = load_placements(placement_path)
-    loaded.placements = layers.only_layer(loaded.placements, _read_placement(app.out_dir), params.get("layer"))
+    saved = _read_placement(app.out_dir) or {}
+    loaded.placements = layers.only_layer(loaded.placements, saved, params.get("layer"))
+    layer_of = layers.scan_layers(saved)
     z_lo, z_hi = default_band(loaded.placements)
+    own = layer_bands(loaded.placements, layer_of)
     if params.get("z_lo") is not None and params.get("z_hi") is not None:
         z_lo, z_hi = float(params["z_lo"]), float(params["z_hi"])
+        own = {}
+    scan_bands = {n: own[layer_of.get(n, layers.DEFAULT_LAYER)] for n in loaded.placements} if len(own) > 1 else None
     crop = None
     if params.get("crop"):
         c = params["crop"]
@@ -300,10 +311,13 @@ def _run_export_plan(app: App, job_id: str, params: dict) -> None:
                 progress_cb=lambda phase, detail: app.jobs.set_progress(job_id, phase, detail),
                 should_cancel=lambda: app.jobs.is_cancel_requested(job_id),
                 split_clutter=_clutter_layers_in_plan(app.out_dir),
+                scan_bands=scan_bands,
+                layer_of=layer_of,
             )
     except concurrent.futures.CancelledError as exc:
         _finish_cancelled(app, job_id, "plan export", exc)
         return
+    cut.layer_bands = own if scan_bands else {}
     with app._lock:
         payloads = dict(app.payloads)
     cut.footprints = footprints_from_payloads(payloads, loaded.placements)
@@ -378,7 +392,7 @@ def _run_export_3d(app: App, job_id: str, params: dict) -> None:
         walls[n] = find_walls.wall_runs(pts, payloads[n].get("walls", []))
     app.jobs.set_progress(job_id, "joining what several scans saw", "")
     per_scan = {n: export_3d.scan_surfaces(n, pieces.get(n, []), walls[n], loaded.placements[n]) for n in names}
-    surfaces = export_3d.venue_surfaces(per_scan)
+    surfaces = export_3d.venue_surfaces(per_scan, _may_compare(data))
     stem = os.path.basename(_export_path(app.out_dir, "surfaces_3d", "dxf"))[: -len(".dxf")]
     app.jobs.commit(job_id)  # writing results from here; Cancel waits
     boxes = world_boxes(_landmarks_for_drawings(app.out_dir), loaded.placements)
@@ -428,6 +442,7 @@ def _run_wall_report(app: App, job_id: str, params: dict) -> None:
     with open(placement_path) as fh:
         saved = json.load(fh)
     hand_walls = wall_checks.edits_by_scan(saved)
+    may_compare = _may_compare(saved)
     with app._lock:
         payloads = wall_checks.with_wall_edits(dict(app.payloads), hand_walls)
     try:
@@ -438,6 +453,7 @@ def _run_wall_report(app: App, job_id: str, params: dict) -> None:
                 payloads,
                 progress_cb=lambda phase, detail: app.jobs.set_progress(job_id, phase, detail),
                 should_cancel=lambda: app.jobs.is_cancel_requested(job_id),
+                may_compare=may_compare,
             )
     except concurrent.futures.CancelledError as exc:
         _finish_cancelled(app, job_id, "wall report", exc)
@@ -445,9 +461,7 @@ def _run_wall_report(app: App, job_id: str, params: dict) -> None:
     rows = [dataclasses.asdict(r) for r in reports]
     model = wall_checks.wall_model(reports)
     app.jobs.set_progress(job_id, "checking for bent scans", "")
-    bent = _bent_scan_report(
-        scans, loaded.placements, payloads, layers.joined_rule(saved, _anchors_from_placement(saved))
-    )
+    bent = _bent_scan_report(scans, loaded.placements, payloads, may_compare)
     app.jobs.commit(job_id)  # writing results from here; Cancel waits
     path = os.path.join(project_mod.reports_dir(app.out_dir), "wall_thickness.json")
     write_json_atomic(

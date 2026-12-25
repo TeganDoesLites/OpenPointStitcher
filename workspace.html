@@ -852,58 +852,58 @@ A dozen full-resolution scans can make a file of several hundred megabytes. That
 ## Coordinates\r
 \r
 Scans are arranged around the origin on import, but chains of scans can still grow large coordinates. Check your CAD program is happy with the range.\r
-`,KM=`# Plan view (DXF)\r
-\r
-Cuts the placed scans at full resolution and draws the outlines as a DXF in metres, ready to draw a lighting plot over, plus a picture to check it by.\r
-\r
-## Choosing the cut\r
-\r
-- With the **Z** slice on, the plan is cut through the slice's height band.\r
-- With no Z slice, it is cut 1.0 to 1.6 m above the typical floor.\r
-- With the **X** or **Y** slice on, the plan is cropped to them.\r
-\r
-See [Slicing with X, Y and Z](help:slicing).\r
-\r
-## Running it\r
-\r
-Press **Run** and pick **Export plan view (DXF)**. It saves the placement first. When it finishes, the messages give how many outlines it drew, the height of the cut, and the paths of the drawing and its picture, plus how many doors and windows it drew and how many wall faces were seen from one side only.\r
-\r
-## Layers in the drawing\r
-\r
-With **Furniture and clutter on their own layers in the plan** on (Settings, Exporting, the default):\r
-\r
-| layer | what is on it |\r
-|---|---|\r
-| **WALLS** | the floor, the ceiling and walls that run floor to ceiling |\r
-| **CLUTTER_LOW**, **CLUTTER_MID**, **CLUTTER_HIGH** | everything else, by height: under 1 m, 1 to 2 m, over 2 m |\r
-| **FLOORS**, **CEILINGS** | floor and ceiling pieces, each labelled with its height |\r
-| **ONE_SIDED** | wall faces no scan saw the back of, with short ticks pointing to the side nobody scanned |\r
-| **OPENINGS** | doors and windows a scan saw through into the space beyond |\r
-| **OPENINGS_UNSURE** | other possible openings; this layer opens switched off |\r
-| **MEASUREMENTS** | your site measurements |\r
-| **NOTES** | a 1 m scale bar and the list of scans |\r
-| **LANDMARKS** | your named landmarks, when that setting is on |\r
-| **UNDERLAY** | a frame the colour pictures fill exactly, when they are written |\r
-\r
-Turning the clutter layers off leaves a plan to trace. The tool cannot name objects, so the split is a guess from shape and height: a full-height wardrobe counts as wall, and a patch of wall seen from only one scan may land on a clutter layer.\r
-\r
-With the setting off, everything in the cut is on one **PLAN_CUT** layer. Nothing is taken out of the scans or the point export either way.\r
-\r
-## Walls seen from one side\r
-\r
-A missing line on ONE_SIDED reads as "not scanned", not "no wall".\r
-\r
-## Doors and windows\r
-\r
-Openings found in the walls are drawn as a jamb at each side (a window also gets two glass lines), labelled with the width and how many scans saw it. Widths are read to about 5 cm and can read narrow where an open door stands in the doorway. Which way a door swings is not known, so no swing is drawn.\r
-\r
-An opening goes on OPENINGS only when a scan saw through it. Anything else (nothing seen through it, which is what the shadow behind a wardrobe looks like, or scans that disagree) goes on OPENINGS_UNSURE. Check those on site before you draw them.\r
-\r
-## Colour pictures\r
-\r
-The plan export can also write soft colour pictures of the scans to trace over. See [Colour pictures to trace over](help:colour-underlays).\r
-\r
-To bring the drawing into Vectorworks, see [Bringing exports into Vectorworks](help:vectorworks-import).\r
+`,KM=`# Plan view (DXF)
+
+Cuts the placed scans at full resolution and draws the outlines as a DXF in metres, ready to draw a lighting plot over, plus a picture to check it by.
+
+## Choosing the cut
+
+- With the **Z** slice on, the plan is cut through the slice's height band.
+- With no Z slice, it is cut 1.0 to 1.6 m above the typical floor. With layers, each layer is cut 1.0 to 1.6 m above its own floor, and the drawing notes each layer's height. See [Layers](help:layers).
+- With the **X** or **Y** slice on, the plan is cropped to them.
+
+See [Slicing with X, Y and Z](help:slicing).
+
+## Running it
+
+Press **Run** and pick **Export plan view (DXF)**. It saves the placement first. When it finishes, the messages give how many outlines it drew, the height of the cut, and the paths of the drawing and its picture, plus how many doors and windows it drew and how many wall faces were seen from one side only.
+
+## Layers in the drawing
+
+With **Furniture and clutter on their own layers in the plan** on (Settings, Exporting, the default):
+
+| layer | what is on it |
+|---|---|
+| **WALLS** | the floor, the ceiling and walls that run floor to ceiling |
+| **CLUTTER_LOW**, **CLUTTER_MID**, **CLUTTER_HIGH** | everything else, by height: under 1 m, 1 to 2 m, over 2 m |
+| **FLOORS**, **CEILINGS** | floor and ceiling pieces, each labelled with its height |
+| **ONE_SIDED** | wall faces no scan saw the back of, with short ticks pointing to the side nobody scanned |
+| **OPENINGS** | doors and windows a scan saw through into the space beyond |
+| **OPENINGS_UNSURE** | other possible openings; this layer opens switched off |
+| **MEASUREMENTS** | your site measurements |
+| **NOTES** | a 1 m scale bar and the list of scans |
+| **LANDMARKS** | your named landmarks, when that setting is on |
+| **UNDERLAY** | a frame the colour pictures fill exactly, when they are written |
+
+Turning the clutter layers off leaves a plan to trace. The tool cannot name objects, so the split is a guess from shape and height: a full-height wardrobe counts as wall, and a patch of wall seen from only one scan may land on a clutter layer.
+
+With the setting off, everything in the cut is on one **PLAN_CUT** layer. Nothing is taken out of the scans or the point export either way.
+
+## Walls seen from one side
+
+A missing line on ONE_SIDED reads as "not scanned", not "no wall".
+
+## Doors and windows
+
+Openings found in the walls are drawn as a jamb at each side (a window also gets two glass lines), labelled with the width and how many scans saw it. Widths are read to about 5 cm and can read narrow where an open door stands in the doorway. Which way a door swings is not known, so no swing is drawn.
+
+An opening goes on OPENINGS only when a scan saw through it. Anything else (nothing seen through it, which is what the shadow behind a wardrobe looks like, or scans that disagree) goes on OPENINGS_UNSURE. Check those on site before you draw them.
+
+## Colour pictures
+
+The plan export can also write soft colour pictures of the scans to trace over. See [Colour pictures to trace over](help:colour-underlays).
+
+To bring the drawing into Vectorworks, see [Bringing exports into Vectorworks](help:vectorworks-import).
 `,XM=`# Surfaces as flat polygons (OBJ)\r
 \r
 Finds every flat surface the placed scans saw (walls, floors, ceilings and the faces of furniture) and writes each one as a flat polygon in metres, in the same place as the plan view.\r
@@ -1283,48 +1283,51 @@ The **Landmarks** tab at the bottom lists each name, its kind, and which scans c
 ## In the drawings\r
 \r
 With **Named landmarks in the drawings** on (Settings, Exporting, on by default), every landmark is also drawn in the plan view and the 3D drawing as the outline of its box with its name, on a layer of its own called LANDMARKS, so you can switch it off in Vectorworks. It changes nothing about alignment.\r
-`,aF=`# Layers (floors)\r
-\r
-A layer is a group of scans that are meant to line up with each other. The usual case is the floors of a building: put the basement scans in one layer and the ground floor scans in another, and a run will never try to line the basement up with the ground floor, even where the rooms sit one above the other and look alike.\r
-\r
-With no layers at all the scan list looks as it always did and everything is matched together.\r
-\r
-## Making layers\r
-\r
-1. Press **+ New layer** under the scan list.\r
-2. Put scans in it: drag them onto the layer's heading, or select scans, right-click and pick **Move to layer** (or **Move to a new layer**).\r
-\r
-Scans in no layer of their own sit in the layer called **Main**.\r
-\r
-## The layer heading\r
-\r
-- Click the arrow to open or close the layer in the list.\r
-- **Click the heading** to select all of the layer's scans, so you can move a whole floor up or down together.\r
-- **Double click the name** to rename it.\r
-- **The small colour square** picks its colour. With View > **Colour scans by layer** on (and True colour off) each scan draws in its layer's colour.\r
-- **The eye** hides every scan in the layer, in plan, side and 3D views alike.\r
-- **The lock** holds every scan in it still, so one floor stays put while you place another.\r
-- **The x** deletes the layer. Its scans are kept and move to the layer above it (the first layer's go back to Main).\r
-\r
-Layers are saved with the project.\r
-\r
-## Joining two floors on purpose\r
-\r
-To join two floors at a stairwell or a landing, draw an anchor between a scan on each. That pair is then matched, and the run's report marks it as crossing layers. See [Anchors](help:anchors).\r
-\r
-## What else stays within a layer\r
-\r
-- Settling heights on shared floors.\r
-- The check for bent scans after a run (and in the wall thickness report): a scan's walls are compared only with scans on the same layer, or joined to it by an anchor, so a floor that does not sit exactly over the one below is not reported as bent.\r
-- Site measurements: the Measure tool joins the scans' copies of a wall only within one layer, and for the second end it picks a wall on the first end's layer over a nearby one on another layer. A measurement you take across two layers on purpose (a stair landing to the floor below) is kept and marked **across layers** in the Measurements tab. Walls of hidden scans are not offered, so hiding the other floors is the easy way to measure one.\r
-\r
-## Exporting one floor\r
-\r
-**Exports draw**, shown in the Run window once a project has layers, picks every layer or just one for the merged points (.pts), the plan view and the 3D drawing. One layer's merged points are still every point of those scans, in full colour. See [What you can export](help:exporting-overview).\r
-\r
-## Lining floors up with each other\r
-\r
-See [Line up floors](help:line-up-floors).\r
+`,aF=`# Layers (floors)
+
+A layer is a group of scans that are meant to line up with each other. The usual case is the floors of a building: put the basement scans in one layer and the ground floor scans in another, and a run will never try to line the basement up with the ground floor, even where the rooms sit one above the other and look alike.
+
+With no layers at all the scan list looks as it always did and everything is matched together.
+
+## Making layers
+
+1. Press **+ New layer** under the scan list.
+2. Put scans in it: drag them onto the layer's heading, or select scans, right-click and pick **Move to layer** (or **Move to a new layer**).
+
+Scans in no layer of their own sit in the layer called **Main**.
+
+## The layer heading
+
+- Click the arrow to open or close the layer in the list.
+- **Click the heading** to select all of the layer's scans, so you can move a whole floor up or down together.
+- **Double click the name** to rename it.
+- **The small colour square** picks its colour. With View > **Colour scans by layer** on (and True colour off) each scan draws in its layer's colour.
+- **The eye** hides every scan in the layer, in plan, side and 3D views alike.
+- **The lock** holds every scan in it still, so one floor stays put while you place another.
+- **The x** deletes the layer. Its scans are kept and move to the layer above it (the first layer's go back to Main).
+
+Layers are saved with the project.
+
+## Joining two floors on purpose
+
+To join two floors at a stairwell or a landing, draw an anchor between a scan on each. That pair is then matched, and the run's report marks it as crossing layers. See [Anchors](help:anchors).
+
+## What else stays within a layer
+
+- Settling heights on shared floors.
+- The check for bent scans after a run (and in the wall thickness report): a scan's walls are compared only with scans on the same layer, or joined to it by an anchor, so a floor that does not sit exactly over the one below is not reported as bent.
+- The wall thickness report: walls stacked on two floors are measured as two walls, never as one thick one, so the wall thickness it saves for settling is not thrown off by floors that do not line up.
+- The 3D drawing, the plan view and the colour pictures of the walls: a wall on one floor is never joined to the wall above it into one face from the lower floor up to the upper ceiling. An anchor between the two floors is the one way across.
+- The plan view of every layer: each floor is cut 1.0 to 1.6 m above its own floor, not at one height for the whole building. A Z slice, if it is on, still sets one band for all of them.
+- Site measurements: the Measure tool joins the scans' copies of a wall only within one layer, and for the second end it picks a wall on the first end's layer over a nearby one on another layer. A measurement you take across two layers on purpose (a stair landing to the floor below) is kept and marked **across layers** in the Measurements tab. Walls of hidden scans are not offered, so hiding the other floors is the easy way to measure one.
+
+## Exporting one floor
+
+**Exports draw**, shown in the Run window once a project has layers, picks every layer or just one for the merged points (.pts), the plan view and the 3D drawing. One layer's merged points are still every point of those scans, in full colour. See [What you can export](help:exporting-overview).
+
+## Lining floors up with each other
+
+See [Line up floors](help:line-up-floors).
 `,lF=`# Line up floors\r
 \r
 **Line up floors**, under the scan list once a project has layers, lines the layers up with each other. Each layer is turned and shifted as one piece, so its scans never move against each other, until its full-height walls sit over the walls of the layers already placed.\r
@@ -2119,34 +2122,34 @@ Warnings a row can carry:\r
 - Exported plan views draw them on a MEASUREMENTS layer.\r
 \r
 Undo takes a measurement back. Measurements are saved with the project.\r
-`,xF=`# Slicing with X, Y and Z\r
-\r
-Three slice bars sit on the edges of the view: **X** along the bottom, **Y** on the left and **Z** (height) on the right. Each keeps only the points between its two ends, so you can cut a thin slice and look through the building one slice at a time, like a CT scan.\r
-\r
-## Turning slicing on\r
-\r
-- Tick the **X**, **Y** or **Z** box beside a bar to slice along that direction. The keys **X**, **Y** and **Z** do the same.\r
-- The **Clip** button (or **V**) turns slicing on and off for every direction you have ticked, in any view.\r
-\r
-## Moving and sizing the slice\r
-\r
-- **Drag the middle of the bar** to move the slice. The view cuts as you drag.\r
-- **Drag either end** to move just that end. The other end stays where it is, so you can close in on one wall, floor or ceiling at a time.\r
-- **Click the bar and use the arrow keys** to step the whole slice along, keeping its thickness. **Shift with an arrow** always moves 1 cm.\r
-\r
-However thin the slice, both ends and the middle stay separate and easy to grab. The bright part of the bar shows the slice's true thickness, and the ends can never pass each other. The readout beside the bar gives both ends in metres.\r
-\r
-How thin a slice can go (down to 0.5 cm) and how far an arrow key moves it are set under Appearance in Settings. See [Appearance settings](help:settings-appearance).\r
-\r
-## Points outside the slice\r
-\r
-They are hidden by default. To see them dimly, raise **Brightness outside the clip slice** in the View menu.\r
-\r
-## Slicing also chooses the plan cut\r
-\r
-When you export the plan view, the Z slice, if it is on, is the height band the plan is cut at, and the X and Y slices crop it. With no Z slice the cut is 1.0 to 1.6 m above the typical floor. See [Plan view (DXF)](help:export-plan-view).\r
-\r
-Slicing only changes what you see and what the plan export cuts. Nothing is saved into the scans.\r
+`,xF=`# Slicing with X, Y and Z
+
+Three slice bars sit on the edges of the view: **X** along the bottom, **Y** on the left and **Z** (height) on the right. Each keeps only the points between its two ends, so you can cut a thin slice and look through the building one slice at a time, like a CT scan.
+
+## Turning slicing on
+
+- Tick the **X**, **Y** or **Z** box beside a bar to slice along that direction. The keys **X**, **Y** and **Z** do the same.
+- The **Clip** button (or **V**) turns slicing on and off for every direction you have ticked, in any view.
+
+## Moving and sizing the slice
+
+- **Drag the middle of the bar** to move the slice. The view cuts as you drag.
+- **Drag either end** to move just that end. The other end stays where it is, so you can close in on one wall, floor or ceiling at a time.
+- **Click the bar and use the arrow keys** to step the whole slice along, keeping its thickness. **Shift with an arrow** always moves 1 cm.
+
+However thin the slice, both ends and the middle stay separate and easy to grab. The bright part of the bar shows the slice's true thickness, and the ends can never pass each other. The readout beside the bar gives both ends in metres.
+
+How thin a slice can go (down to 0.5 cm) and how far an arrow key moves it are set under Appearance in Settings. See [Appearance settings](help:settings-appearance).
+
+## Points outside the slice
+
+They are hidden by default. To see them dimly, raise **Brightness outside the clip slice** in the View menu.
+
+## Slicing also chooses the plan cut
+
+When you export the plan view, the Z slice, if it is on, is the height band the plan is cut at, and the X and Y slices crop it. With no Z slice the cut is 1.0 to 1.6 m above the typical floor (above each layer's own floor, when there are layers). See [Plan view (DXF)](help:export-plan-view).
+
+Slicing only changes what you see and what the plan export cuts. Nothing is saved into the scans.
 `,kF=`# Starting and stopping the workspace\r
 \r
 The workspace is the screen you are looking at. It runs inside Docker on your own computer and opens in your web browser.\r

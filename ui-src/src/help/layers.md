@@ -31,6 +31,9 @@ To join two floors at a stairwell or a landing, draw an anchor between a scan on
 
 - Settling heights on shared floors.
 - The check for bent scans after a run (and in the wall thickness report): a scan's walls are compared only with scans on the same layer, or joined to it by an anchor, so a floor that does not sit exactly over the one below is not reported as bent.
+- The wall thickness report: walls stacked on two floors are measured as two walls, never as one thick one, so the wall thickness it saves for settling is not thrown off by floors that do not line up.
+- The 3D drawing, the plan view and the colour pictures of the walls: a wall on one floor is never joined to the wall above it into one face from the lower floor up to the upper ceiling. An anchor between the two floors is the one way across.
+- The plan view of every layer: each floor is cut 1.0 to 1.6 m above its own floor, not at one height for the whole building. A Z slice, if it is on, still sets one band for all of them.
 - Site measurements: the Measure tool joins the scans' copies of a wall only within one layer, and for the second end it picks a wall on the first end's layer over a nearby one on another layer. A measurement you take across two layers on purpose (a stair landing to the floor below) is kept and marked **across layers** in the Measurements tab. Walls of hidden scans are not offered, so hiding the other floors is the easy way to measure one.
 
 ## Exporting one floor

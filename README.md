@@ -33,8 +33,10 @@ It was built for lighting designers who survey venues, but works for any room-sc
   it in every view and a lock that holds it still while you place the others. Deleting a layer moves its scans to the
   layer above. Site measurements join the copies of a wall only within one layer; one taken across two layers on purpose
   is kept and marked. **Exports draw**, in the File menu and the Run window, chooses whether the merged points, the
-  plan and the 3D exports take one layer or every layer (one layer's points stay full resolution and full colour). A
-  project with no layers works as before
+  plan and the 3D exports take one layer or every layer (one layer's points stay full resolution and full colour).
+  Walls on different layers are never measured or joined as one in the wall thickness report, the 3D drawing, the plan
+  or the wall pictures unless an anchor joins their scans, and a plan of every layer cuts each floor 1.0 to 1.6 m
+  above its own floor. A project with no layers works as before
 - **Line up floors**, under the scan list: each layer is turned and shifted as one piece until its full-height walls
   sit over the walls of the layers already placed. Only walls that stand over each other count, so floors with
   different outlines still line up. A layer is left where it is, with the reason, when too little wall agrees, when two
