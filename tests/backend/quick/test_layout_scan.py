@@ -33,7 +33,7 @@ def test_turn_moves_the_back_and_z_lifts_the_piece():
     lo, hi = _extent(surfaces)
     assert lo[2] == pytest.approx(3.5) and hi[2] == pytest.approx(3.55)
     with pytest.raises(ValueError, match="unknown furniture kind"):
-        layout_scan.place({"kind": "piano", "at": [0, 0]})
+        layout_scan.place({"kind": "harpsichord", "at": [0, 0]})
 
 
 def test_solid_box_hides_its_far_side_and_what_is_behind_it():
