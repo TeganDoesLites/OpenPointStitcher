@@ -5,6 +5,8 @@ patch for fixes. One line per change.
 
 ## Unreleased
 
+## 0.70.36
+
 - Right panel in a small window: Move step keeps the room its controls need, Selected gets the rest and scrolls with a
   visible scrollbar, so the turn buttons and pitch and roll are always reachable. A Selected height you drag is kept
   whenever it fits; double-click the divider to go back to the automatic split.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 
@@ -288,7 +289,8 @@ def test_the_workspace_fits_any_window_size(page):
             problems += [f"{at}: {line}" for line in _overlap_findings(page)[1]]
         # The smallest window shut the right panel for now: its tab opens it, and the saved state is untouched.
         page.set_viewport_size({"width": 800, "height": 600})
-        page.wait_for_timeout(300)
+        with contextlib.suppress(Exception):  # the resize can land late; the check below reports it
+            page.wait_for_function("() => autoShut.right", timeout=5000)
         if page.evaluate("() => autoShut.right"):
             page.locator("#rightCollapseTab").click()
             page.wait_for_timeout(200)
