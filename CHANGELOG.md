@@ -29,6 +29,9 @@ terms each have a window of their own.
   - Dragging any one of the selected scans now moves or turns them all. Before, the press dropped the others from the
     selection. A click without a drag still picks just that scan.
   - Reset rotation still sets each scan to 0 on its own, and locked scans still stay put.
+- Renaming a scan
+  - The box opens with the current name in it, even when that is the file name, with the cursor at the end.
+  - Emptying the box goes back to the file name.
 - Help menu
   - **Release notes**, **Licences** and **Terms and conditions** each open in their own window.
 - Start screen
