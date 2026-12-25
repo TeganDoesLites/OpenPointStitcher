@@ -4,7 +4,7 @@
 
 **Save placement** (top right, and in the File menu) saves where every scan is, plus your anchors, exclusions, layers, landmarks and measurements.
 
-The workspace also saves on its own: a few seconds after the layout stops changing, it saves it for you. It never saves in the middle of a drag, while a job runs, or while Show as imported is on. Until a save happens, the notice at the top of the view ends with **unsaved changes**, and closing the browser tab asks first.
+The workspace also saves on its own: a few seconds after the layout stops changing, it saves it for you. It never saves in the middle of a drag, while a job runs, or while Show as imported is on. Until a save happens, the placement line on the status bar ends with **unsaved changes**, and closing the browser tab asks first.
 
 Settings save themselves into the project as you change them; see [Settings reference](help:settings-resources).
 

@@ -105,10 +105,11 @@ def test_an_exclude_box_started_on_the_spin_handle_is_a_box_not_a_spin(page):
 
 
 def test_review_panel_sits_above_the_view_and_shows_only_the_picked_tools_controls(page):
-    """The review panel is docked above the view, never over it, at 990 and 1920 px wide; each tool shows its own
+    """The review panel is docked above the view, never over it, from 911x480 to 1920x1080; each tool shows its own
     section only (Selection for Box, Lasso and Brush, Wall for Walls, neither for View with nothing selected); the
-    finishing buttons stay put whichever tool is picked; nothing in the panel overlaps or is cut off; Done gives the
-    view its height back."""
+    finishing buttons stay put whichever tool is picked; nothing in the panel overlaps or is cut off, the More button
+    included; the Y and Z slice bars keep at least 80 px and touch neither each other, the X bar, the view cube nor
+    the zoom slider; Done gives the view its height back."""
     _goto(page)
     before = page.viewport_size
     _select_scan_row(page, 0)
@@ -124,7 +125,7 @@ def test_review_panel_sits_above_the_view_and_shows_only_the_picked_tools_contro
         "walls": (False, True),
     }
     try:
-        for width, height in ((990, 700), (1920, 1080)):
+        for width, height in ((911, 480), (990, 700), (1280, 800), (1920, 1080)):
             page.set_viewport_size({"width": width, "height": height})
             page.wait_for_timeout(300)
             finish = None
@@ -134,15 +135,27 @@ def test_review_panel_sits_above_the_view_and_shows_only_the_picked_tools_contro
                 r = page.evaluate("""() => {
                   const b = $('reviewBar').getBoundingClientRect(), v = $('stage').getBoundingClientRect();
                   const on = q => { const e = document.querySelector(q); return !!e && e.getClientRects().length > 0; };
-                  const f = $('rvDone').getBoundingClientRect();
+                  const f = $('rvDone').getBoundingClientRect(), m = $('rvMoreToggle').getBoundingClientRect();
+                  const box = q => { const e = document.querySelector(q); if (!e) return null;
+                    const r = e.getBoundingClientRect(); return r.width ? [r.left, r.top, r.right, r.bottom] : null; };
+                  const hit = (a, c) => a && c && a[0] < c[2] && c[0] < a[2] && a[1] < c[3] && c[1] < a[3];
+                  const parts = {y: box('#rc-clip-y-root > div'), z: box('#rc-clip-z-root > div'), x: box('#rc-clip-x-root > div'),
+                    cube: box('#viewcubeScene'), zoom: box('#stageTopRight')};
+                  const hits = [['y','z'],['y','x'],['z','x'],['y','cube'],['z','cube'],['y','zoom'],['z','zoom']]
+                    .filter(([a, c]) => hit(parts[a], parts[c])).map(p => p.join('/'));
+                  const track = ax => document.querySelector(`#rc-clip-${ax}-root [role=slider]`).parentElement.getBoundingClientRect().height;
                   return {barBottom: b.bottom, viewTop: v.top, sel: on('#reviewBar .rv-select'), wall: on('#reviewBar .rv-walls'),
-                    done: [Math.round(f.left), Math.round(f.top)]};
+                    done: [Math.round(f.left), Math.round(f.top)], moreOut: m.right > f.left || m.right > b.right,
+                    hits, tracks: [track('y'), track('z')]};
                 }""")
                 at = f"{width}x{height} {tool}"
                 assert r["barBottom"] <= r["viewTop"] + 1, f"{at}: the review panel reaches into the view: {r}"
                 assert (r["sel"], r["wall"]) == (sel, wall), (
                     f"{at}: sections shown (selection, wall) {r['sel'], r['wall']}"
                 )
+                assert not r["moreOut"], f"{at}: the More button is cut off or under the finishing buttons"
+                assert not r["hits"], f"{at}: slice bars collide: {r['hits']}"
+                assert min(r["tracks"]) >= 80, f"{at}: Y and Z slice bars are {r['tracks']} px long, under 80"
                 finish = finish or r["done"]
                 assert r["done"] == finish, f"{at}: Done moved from {finish} to {r['done']}"
                 lines = [ln for ln in _overlap_lines(page) if "reviewBar" in ln or "rv" in ln]
@@ -155,7 +168,8 @@ def test_review_panel_sits_above_the_view_and_shows_only_the_picked_tools_contro
     finally:
         page.set_viewport_size(before)
         page.evaluate("() => { if (review) exitReview(); }")
-    print(f"    docked above the view at 990 and 1920; sections per tool as expected; view back to {view_h:.0f} px")
+    print(f"    docked above the view at 911x480 to 1920x1080; sections per tool as expected; slice bars clear and 80 px or "
+          f"longer; view back to {view_h:.0f} px")
 
 
 def _overlap_lines(page):

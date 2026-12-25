@@ -2,8 +2,8 @@ import { useEffect, useRef } from "react";
 import { useQuietState, useWorkspaceChanges, workspaceReady } from "./bridge.js";
 import { HelpLink, openHelpAt } from "./MenuControls.jsx";
 
-// One line under everything: the running job, the GPU, how the layout reads against the site measurements, and the
-// selection. Each part hides when it has nothing to say. Job and GPU are polled from the page's jobStatus and
+// One line under everything: the active tool and its hint, what the placement is, the running job, the GPU, how the
+// layout reads against the site measurements, the selection and the view readout. Each part hides when it has nothing to say. Job and GPU are polled from the page's jobStatus and
 // gpuStatus; the accuracy figure is worked out again at most every TICK_MS after the page changes (drags included).
 const TICK_MS = 250;
 const GOOD_M = 0.00635; // a quarter inch, the accuracy target
@@ -96,12 +96,20 @@ export default function StatusBar() {
     <Part key="sel" data-status-selection title="Scans selected, and how many of those are locked">
       {live.length} selected{locked ? `, ${locked} locked` : ""}
     </Part>);
+  // The page script fills these by id (text, hover text, classes, display); React never gives them children or a
+  // changing prop, so a re-render leaves them alone. workspace.css styles them and draws their separators.
   return (
     <div data-statusbar style={{ display: "flex", alignItems: "center", gap: 10, height: 22, padding: "0 10px",
       overflow: "hidden", background: "var(--panel)", borderTop: "1px solid var(--line)", fontFamily: "var(--mono)",
       fontSize: 11, boxShadow: "inset 0 1px 0 color-mix(in srgb, var(--accent) 30%, transparent)" }}>
-      {parts.flatMap((p, i) => (i ? [<Sep key={`s${i}`} />, p] : [p]))}
-      <span style={{ marginLeft: "auto" }}><HelpLink anchor="statusBar" onHelp={openHelpAt} /></span>
+      <span id="activeToolLabel" className="sbPage" title="The active tool - Escape always returns to Navigate" />
+      <span id="hint" className="sbPage" />
+      <span id="jobNotice" className="sbPage" />
+      <span id="staleWarn" className="sbPage" />
+      <button type="button" id="stateLine" className="sbPage" onClick={openLog} />
+      {parts.map((p) => [<Sep key={`s${p.key}`} />, p])}
+      <span id="hud" className="sbPage"><span id="hudBuild" /><span id="hudCam" /></span>
+      <span style={{ marginLeft: "auto", flex: "none" }}><HelpLink anchor="statusBar" onHelp={openHelpAt} /></span>
     </div>
   );
 }

@@ -3,8 +3,8 @@ import { ActionIcon, Button, Checkbox, CloseButton, Group, Menu, NativeSelect, T
 import { useUI } from "./bridge.js";
 import SettingSlider from "./SettingSlider.jsx";
 
-// What floats on the view: the notices along its top (measure form, the notice bars), the panel collapse
-// tabs and the right-click menu. Same contract as Panels.jsx: rendered once with the ids the page script binds at
+// The review panel and the notice bars docked above the view, the panel collapse tabs on its edges and the
+// right-click menu. Same contract as Panels.jsx: rendered once with the ids the page script binds at
 // load, and never re-rendered, because the page script shows, hides, fills and relabels these elements itself.
 // Parts that take their contents from the page (wall tags, the scans that did not connect, the right-click menu) read
 // them with useUI and redraw on their own.
@@ -49,18 +49,21 @@ export function ReviewBar() {
     <div id="reviewBar" style={hidden}>
       <Group justify="space-between" wrap="nowrap" gap={8} className="rvRow">
         <Group gap={8} wrap="nowrap" miw={0} style={{ flex: "1 1 0" }}>
-          <Text component="b" size="sm" truncate miw={0} style={{ flex: "0 1 auto" }}>Reviewing <span id="rvName"></span></Text>
+          <Text component="b" size="sm" truncate miw={40} className="rvTitle" style={{ flex: "0 1 auto" }}><span className="rvLong">Reviewing </span><span id="rvName"></span></Text>
           <B id="rvMoreToggle" aria-expanded={more} onClick={flip} style={{ flex: "none" }}
             title="Show or fold away the jobs for the whole scan: floor, ceiling, stairs, landmarks, labels, re-process">
-            {more ? "Fewer jobs \u25B4" : "Floor, ceiling, more \u25BE"}</B>
+            <span className="rvLong">{more ? "Fewer jobs" : "Floor, ceiling, more"}</span>
+            <span className="rvShort">{more ? "Less" : "More"}</span>&nbsp;{more ? "\u25B4" : "\u25BE"}</B>
         </Group>
         <Group gap={8} wrap="nowrap" className="rvFinish">
-          <Tick id="rvReviewed" label="I have reviewed this scan" />
-          <B id="rvNext" title="On to the next of the scans you picked, or, reviewing one, the next scan you have not reviewed yet">Next scan</B>
+          <Tick id="rvReviewed" title="I have reviewed this scan"
+            label={<><span className="rvLong">I have reviewed this scan</span><span className="rvShort">Reviewed</span></>} />
+          <B id="rvNext" title="On to the next of the scans you picked, or, reviewing one, the next scan you have not reviewed yet">
+            <span className="rvLong">Next scan</span><span className="rvShort">Next</span></B>
           <B id="rvDone" variant="filled" title="Leave review and bring back the scans you had showing">Done</B>
         </Group>
       </Group>
-      <Group gap={14} wrap="wrap" className="rvRow">
+      <Group gap={14} wrap="wrap" className="rvRow rvTools">
         <Sec label="Tool">
           <B data-rvtool="navigate" title="Move the view; nothing is selected">View</B>
           <B data-rvtool="box" title="Drag a box over points to select them">Box</B>
@@ -82,7 +85,7 @@ export function ReviewBar() {
             <Text component="span" size="xs" c="dimmed">contains:</Text><WallTags />
           </Group>
         </Sec>
-        <Sec label="History">
+        <Sec label="History" className="rvHistory">
           <B id="rvUndo">Undo</B><B id="rvRedo">Redo</B>
           <Tick id="rvShowRemoved" label="show removed" title="Show removed points in grey instead of hiding them" />
         </Sec>
@@ -178,24 +181,25 @@ function MeasureForm() {
   );
 }
 
-// Mounted into #stageNotices. Order is the order the notices stack in.
-export function StageNotices() {
+// The bars with buttons, docked above the view under the review panel. Order is the order they stack in. The
+// one-line readouts (placement state, tool hint, job notice) are on the status bar instead (StatusBar.jsx).
+function StageNotices() {
   return (
-    <>
+    <div id="stageNotices">
       <div id="reviewNudge" className="stage-bar" style={hidden}><span id="reviewNudgeText"></span>
         <B id="reviewNudgeGo" color="workspace" variant="outline">Review the next one</B></div>
-      <div id="jobNotice" style={hidden}></div>
       <ConnectNudge />
       <div id="layerPreview" className="stage-bar" style={hidden}><span>Previewing the floor move.</span>
         <B id="layerPreviewApply" color="workspace" variant="outline">Apply</B>
         <B id="layerPreviewBack">Put back</B></div>
-      <div id="staleWarn" style={hidden}></div>
-      <div id="stateLine" title="What the current placement file actually is - read from the saved data, not remembered"></div>
-      <div id="seedSummary" style={hidden} title="What the last automatic align was seeded from, and how the adjacency filter narrowed the pairs it attempted"></div>
-      <div id="hint" style={hidden}></div>
       <MeasureForm />
-    </>
+    </div>
   );
+}
+
+// Mounted into #stageDock: nothing in it ever covers the view, which shrinks to make room.
+export function StageDock() {
+  return <><ReviewBar /><StageNotices /></>;
 }
 
 // The three tabs that hide and show the side panels and the links table. The page script sets their glyph and title.
