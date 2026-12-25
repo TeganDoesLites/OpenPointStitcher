@@ -5,6 +5,10 @@ patch for fixes. One line per change.
 
 ## Unreleased
 
+- Doors standing open or ajar are left out of aligning runs, so a door bumped between two scans no longer pulls them
+  apart; the door frame and the walls are used instead. The door stays in the scan and in every export, and the
+  messages after a run list each one. Settings > Aligning > Leave open doors out, use their frames (on by default).
+
 ## 0.70.36
 
 - Right panel in a small window: Move step keeps the room its controls need, Selected gets the rest and scrolls with a

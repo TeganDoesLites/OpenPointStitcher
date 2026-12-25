@@ -34,6 +34,7 @@ HINGE_M = 0.22  # the leaf starts this close to the wall line and to the doorway
 AJAR_HIDES_M = 0.45  # a nearly shut leaf can pass for wall this far in from its hinge
 MIN_FILL = 0.55  # share of the leaf's outline with points
 SLAB_M = 0.07  # points this far either side of the leaf's face go with it: thickness, handles, hinges' play
+WALL_THICK_M = 0.25  # the two faces of the wall a door hangs in are at most this far apart
 FRAME_M = 0.06  # the frame: never cut this close to the hinge side, nor this close to the wall's face
 
 
@@ -148,10 +149,11 @@ def _leaf_top(xy, z, hinge, along, width) -> tuple[float, float, float]:
         if r - top > 3:
             break
         top = r
+    above = cells[top + 2 : top + 8]
     return (
-        (top + 1) * CELL_M,
+        float((top + 1) * CELL_M),
         float(cells[int(0.3 / CELL_M) : top + 1].mean()),
-        float(cells[top + 2 : top + 8].mean()),
+        float(above.mean()) if above.size else 1.0,
     )
 
 
@@ -202,12 +204,21 @@ def find_open_doors(levelled: np.ndarray, seed: int = 0) -> list[OpenDoor]:
     return kept
 
 
+def _near_face(across: np.ndarray) -> float:
+    """How far off the found wall face the wall's face on the leaf's side is (0 when they are the same): a wall found by
+    its far face has the door hung on the near one. across: distances toward the leaf of points beside the doorway."""
+    count, edges = np.histogram(across, bins=np.arange(-0.05, WALL_THICK_M + 0.011, 0.01))
+    if count.max() < 20:
+        return 0.0
+    return max(0.0, float(edges[np.flatnonzero(count >= 0.25 * count.max())[-1] + 1]))
+
+
 def _as_door(xy, z, ends, a, u, n, start, stop, solid) -> tuple[float, OpenDoor] | None:
     """The sheet between two plan points as an open door of the doorway start..stop along the wall face through a, with
     its share filled, or None when it does not hang from either side of it."""
     best = None
     for hinge, free in (ends, ends[::-1]):
-        across, out = (hinge - a) @ n, (free - a) @ n
+        across, out = float((hinge - a) @ n), float((free - a) @ n)
         width = float(np.linalg.norm(free - hinge))
         along = (free - hinge) / max(width, 1e-9)
         for side, (jamb, into) in enumerate(((start, 1.0), (stop, -1.0))):  # into: the way across the doorway
@@ -227,11 +238,15 @@ def _as_door(xy, z, ends, a, u, n, start, stop, solid) -> tuple[float, OpenDoor]
             top, fill, above = _leaf_top(xy, z, hinge, along, width)
             if not (LEAF_TOP_M[0] <= top <= LEAF_TOP_M[1]) or fill < MIN_FILL or above > 0.25:
                 continue
-            face = n * np.sign(out)
-            door = OpenDoor(hinge, along, width, top, swing, face, float(face @ a))
-            if best is None or fill > best[0]:
-                best = (fill, door)
-    return best
+            wall_side = n * np.sign(out)
+            t = into * ((xy - a) @ u - (start if into < 0 else stop))  # + past the latch side of the doorway
+            latch = (t > 0.02) & (t < 0.50) & (z > BODY_M[0]) & (z < BODY_M[1])
+            offset = float(wall_side @ a) + _near_face((xy[latch] - a) @ wall_side)
+            door = OpenDoor(hinge, along, width, top, swing, wall_side, offset)
+            # Nearly shut, both ends pass for the hinge: it is the one on the wall.
+            if best is None or abs(across) < best[0]:
+                best = (abs(across), fill, door)
+    return best and best[1:]
 
 
 def leaf_shape(door: OpenDoor, raw_to_levelled: tuple) -> dict:
