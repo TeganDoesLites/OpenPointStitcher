@@ -115,6 +115,9 @@ export default function SettingsModal({ opened, onClose, onHelp, tab = "resource
             <Tg id="cbThicknessTrust" mt={10} defaultChecked label="Trust thin, crisp surfaces more than thick, fuzzy ones"
               helpAnchor="cbThicknessTrust" onHelp={onHelp}
               title="When fine-tuning each pair, points far from a crisp surface count for less, and a pair matched on fuzzy surfaces pins its scans less firmly. Weights only: no point is ever dropped. Runs take about a third longer." />
+            <Tg id="cbOpenDoors" mt={10} defaultChecked label="Leave open doors out, use their frames"
+              helpAnchor="cbOpenDoors" onHelp={onHelp}
+              title="On by default. A door standing open or ajar is easily bumped between scans, so a run looks for them in every scan and lines up on the door frame and walls instead. The door stays in your scan and in every export." />
             <Tg id="cbLimitsRelative" mt={10} label="Movement limits ignore the whole layout moving together"
               helpAnchor="cbLimitsRelative" onHelp={onHelp}
               title="Off by default. On: the movement limits below only count scans moving against each other, so the layout sliding or turning as one piece reads as no movement. Off: every move counts from where the scan started." />

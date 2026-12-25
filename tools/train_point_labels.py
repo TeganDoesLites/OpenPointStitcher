@@ -5,8 +5,8 @@ on the held-out scan's labelled points. Then one network is trained on every sca
     python tools/train_point_labels.py "/projects/My Apartment" [more projects] [--out open_point_stitch/point_labels.json]
 
 A point inside two labels takes the one drawn last, as the workspace colours it. Openings (doorway, window) are not
-learned: their points are whatever is seen through them. Classes with too few labelled points are left out, and so
-is any label named with --skip. Reading a scan, it lists labels whose points sit at an unlikely height (a floor at the
+learned: their points are whatever is seen through them. Classes with too few labelled points are left out (a fridge,
+a bed or another kind of furniture counts as furniture instead), and so is any label named with --skip. Reading a scan, it lists labels whose points sit at an unlikely height (a floor at the
 ceiling, say: drawn from above without slicing the ceiling off), so they can be fixed or skipped. Needs
 scikit-learn, which the image has; running the result needs numpy only."""
 
@@ -100,6 +100,25 @@ def scan_table(project: str, work: str, skip=frozenset()) -> list[dict]:
         out.append({"scan": name, "project": os.path.basename(project), "x": x, "y": y.tolist(), "classes": names})
         print(f"  {name}: {len(keep):,} thinned points, {100 * (y >= 0).mean():.0f}% labelled", flush=True)
     return out
+
+
+def settle_classes(tables: list[dict]) -> tuple[list[str], dict, dict]:
+    """(classes to learn, points of each, points of those left out), and each table's "y_global": its labels as indexes
+    into the classes. A kind of furniture with too few points to learn on its own counts as furniture, not as nothing."""
+    counts: dict = {}
+    for t in tables:
+        y = np.asarray(t["y"])
+        for i, c in enumerate(t["classes"]):
+            counts[c] = counts.get(c, 0) + int((y == i).sum())
+    few = {c for c, n in counts.items() if c in pl.FURNITURE_KINDS and n < MIN_CLASS_POINTS}
+    for c in few:
+        counts["furniture"] = counts.get("furniture", 0) + counts.pop(c)
+    classes = sorted((c for c, n in counts.items() if n >= MIN_CLASS_POINTS), key=lambda c: -counts[c])
+    for t in tables:
+        names = ["furniture" if c in few else c for c in t["classes"]]
+        local = np.array([classes.index(c) if c in classes else -1 for c in names] + [-1])
+        t["y_global"] = local[np.asarray(t["y"])]  # y == -1 indexes the trailing -1
+    return classes, counts, {c: n for c, n in counts.items() if c not in classes}
 
 
 def thinned_features(scan, s: dict):
@@ -220,17 +239,7 @@ def main() -> int:
     for project in args.projects:
         print(f"{project}:")
         tables += scan_table(project, args.work, frozenset(args.skip))
-    counts: dict = {}
-    for t in tables:
-        y = np.asarray(t["y"])
-        for i, c in enumerate(t["classes"]):
-            counts[c] = counts.get(c, 0) + int((y == i).sum())
-    classes = sorted((c for c, n in counts.items() if n >= MIN_CLASS_POINTS), key=lambda c: -counts[c])
-    dropped = {c: n for c, n in counts.items() if c not in classes}
-    for t in tables:
-        y = np.asarray(t["y"])
-        local = np.array([classes.index(c) if c in classes else -1 for c in t["classes"]] + [-1])
-        t["y_global"] = local[y]  # y == -1 indexes the trailing -1
+    classes, counts, dropped = settle_classes(tables)
     print(f"\nclasses: {', '.join(f'{c} {counts[c]:,}' for c in classes)}")
     if dropped:
         print(f"left out, too few points (under {MIN_CLASS_POINTS:,}): {dropped}")

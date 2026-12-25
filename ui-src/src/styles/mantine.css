@@ -59,6 +59,8 @@
 .help-body a{color:var(--accent2)}
 .help-body table{font-family:var(--font-body);font-size:12px}
 .help-body th,.help-body td{border-bottom:1px solid var(--line);padding:3px 8px;text-align:left;vertical-align:top}
+/* release notes and terms windows: one text, no topic list */
+.about-window{max-height:72vh}
 /* licences window: the licence texts, and one fold-out row per package built into the page */
 .licence-text{font-family:var(--mono);font-size:11px;white-space:pre-wrap;color:var(--dim)}
 .licence-package summary{cursor:pointer;font-family:var(--mono);font-size:12px;padding:2px 0}

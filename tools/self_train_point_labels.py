@@ -108,16 +108,7 @@ def main() -> int:
     for project in args.unlabelled:
         print(f"unlabelled {project}:")
         unl += unlabelled_tables(project, args.work)
-    counts: dict = {}
-    for t in tables:
-        y = np.asarray(t["y"])
-        for i, c in enumerate(t["classes"]):
-            counts[c] = counts.get(c, 0) + int((y == i).sum())
-    classes = sorted((c for c, n in counts.items() if n >= tpl.MIN_CLASS_POINTS), key=lambda c: -counts[c])
-    for t in tables:
-        y = np.asarray(t["y"])
-        local = np.array([classes.index(c) if c in classes else -1 for c in t["classes"]] + [-1])
-        t["y_global"] = local[y]
+    classes, _, _ = tpl.settle_classes(tables)
     if len(tables) < 2:
         raise SystemExit("need at least two labelled scans for the held-out test")
 

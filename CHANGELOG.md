@@ -7,9 +7,11 @@ each. A release with one small change is a single sentence or two.
 ## Unreleased
 
 You can now go back and clean any scans you like, at any time, whether or not you have reviewed them before. While you
-clean one, the rest of the aligned scans can show faintly behind it, so you can see where it sits in the building. The
-start screen now says when your copy was built. There is a Software update window in the Help menu, and a script that
-uninstalls the tool without touching your files.
+clean one, the rest of the aligned scans can show faintly behind it, so you can see where it sits in the building. You
+can also label ten more things in review, from fridges to chairs, grouped by what is likely to move between scans. Runs
+stop matching on doors standing open, which get bumped between scans. A layer now turns as one solid piece. The start
+screen says when your copy was built, and release notes, licences and terms each have a window of their own. There
+is a Software update window in the Help menu, and a script that uninstalls the tool without touching your files.
 
 - Choosing scans to clean
   - Highlight several scans, right-click and pick **Review and clean up ... scans** to go through them in turn.
@@ -21,6 +23,31 @@ uninstalls the tool without touching your files.
 - Seeing the other scans
   - **show other scans** in the review panel draws the rest of the placed scans faintly, with a slider for how strongly.
   - They are only for looking at: selecting and removing still touch one scan only.
+- Open doors
+  - Runs that align scans leave out doors standing open or ajar, and use the door frames and walls instead. The door
+    stays in your scan and in every export.
+  - The messages after a run list each door it left out. **Leave open doors out, use their frames** in the Aligning
+    settings turns this off.
+- More things to label
+  - New: fridge, oven, dishwasher, washer, counter top, bed, bookshelf, sofa, table and chair.
+  - The list has three groups: the building, usually stays put, and can move between scans.
+  - "Furniture" now reads "other furniture". Labels already drawn are unchanged.
+- Learning from the labels
+  - A kind with too few labelled points to learn by itself is learned as furniture, so no label is wasted.
+  - "Leave furniture out of the walls" treats every kind as furniture.
+- Turning a layer, or any several selected scans
+  - They turn together about the middle of the group and keep their places relative to each other. Before, each scan
+    spun where it stood.
+  - This holds for the ring, the Rotate tool, the turn and tilt keys, the turn buttons and typed angles. The ring is
+    drawn at the middle of the group.
+  - Dragging any one of the selected scans now moves or turns them all. Before, the press dropped the others from the
+    selection. A click without a drag still picks just that scan.
+  - Reset rotation still sets each scan to 0 on its own, and locked scans still stay put.
+- Renaming a scan
+  - The box opens with the current name in it, even when that is the file name, with the cursor at the end.
+  - Emptying the box goes back to the file name.
+- Help menu
+  - **Release notes**, **Licences** and **Terms and conditions** each open in their own window.
 - Start screen
   - The date and time of the build, in UTC, is under the version number.
   - It is the time the copy was made, not the time you open it. A copy with no recorded time says so.
