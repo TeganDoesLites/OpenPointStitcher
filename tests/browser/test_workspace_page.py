@@ -118,12 +118,25 @@ def test_no_readout_or_notice_floats_over_the_view(page, project_file):
     project_file.edit(last_run=SEEDED_LAST_RUN)
     _goto(page)
     page.wait_for_function("() => getComputedStyle($('seedSummary')).display !== 'none'", timeout=5000)
-    controls = ['cv', 'cvgl', 'rc-collapse-tabs', 'bottomResize', 'stageTop', 'rc-ctxmenu', 'viewcubeScene',
-                'viewcubeAxes', 'rc-scalebar-root', 'rc-clip-x-root', 'rc-clip-y-root', 'rc-clip-z-root']
+    controls = [
+        "cv",
+        "cvgl",
+        "rc-collapse-tabs",
+        "bottomResize",
+        "stageTop",
+        "rc-ctxmenu",
+        "viewcubeScene",
+        "viewcubeAxes",
+        "rc-scalebar-root",
+        "rc-clip-x-root",
+        "rc-clip-y-root",
+        "rc-clip-z-root",
+    ]
     for width, height in ((900, 700), (1920, 1080)):
         page.set_viewport_size({"width": width, "height": height})
         page.wait_for_timeout(100)
-        r = page.evaluate("""(controls) => ({
+        r = page.evaluate(
+            """(controls) => ({
             extra: [...$('stage').children].map(e => e.id).filter(id => !controls.includes(id)),
             onTop: [...$('stageTop').querySelectorAll('[id]')].map(e => e.id)
                 .filter(id => id !== 'stageTopRow' && id !== 'stageTopRight' && !id.startsWith('rc-zoomslider')
@@ -132,7 +145,9 @@ def test_no_readout_or_notice_floats_over_the_view(page, project_file):
                 .filter(id => !$(id).closest('[data-statusbar]')),
             seedInMessages: !!$('seedSummary').closest('#bottom'),
             noticesDocked: !!$('stageNotices').closest('#stageDock'),
-        })""", controls)
+        })""",
+            controls,
+        )
         assert not r["extra"], f"at {width}x{height}: something new floats on the view: {r['extra']}"
         assert not r["onTop"], f"at {width}x{height}: readouts along the top of the view: {r['onTop']}"
         assert not r["where"], f"at {width}x{height}: not on the status bar: {r['where']}"

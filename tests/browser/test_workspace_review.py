@@ -168,8 +168,10 @@ def test_review_panel_sits_above_the_view_and_shows_only_the_picked_tools_contro
     finally:
         page.set_viewport_size(before)
         page.evaluate("() => { if (review) exitReview(); }")
-    print(f"    docked above the view at 911x480 to 1920x1080; sections per tool as expected; slice bars clear and 80 px or "
-          f"longer; view back to {view_h:.0f} px")
+    print(
+        f"    docked above the view at 911x480 to 1920x1080; sections per tool as expected; slice bars clear and 80 px or "
+        f"longer; view back to {view_h:.0f} px"
+    )
 
 
 def _overlap_lines(page):
