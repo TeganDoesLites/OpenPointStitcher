@@ -3,6 +3,18 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
+## Unreleased
+
+- New in-app help content in `ui-src/src/help/`: 59 short topics in 12 sections, from getting started to
+  troubleshooting, with a topic list (`index.json`) for the Help window.
+- The interface is rebuilt on Mantine with a new layout: File, Edit, View, Settings and Help menus; a right sidebar in
+  two resizable, hideable zones; a two-panel start screen; a progress window with the log and Cancel; a Help window
+  with a topic list; Licences and terms of use; Report a bug (opens a prefilled GitHub issue in your browser).
+- Colour themes are data in `ui-src/src/theme.js` and the CSS is plain, sectioned files in `ui-src/src/styles/`;
+  `stitch.ps1 ui` / `stitch.sh ui` rebuild the interface. Synthwave is the default look; Higher contrast and a
+  Colour-blind mode (Okabe-Ito colours, line styles on the view) are new in Settings > Appearance.
+- Fonts (Oami, Exo 2.0) ship in `fonts/` and are served by the workspace, so the page stays offline.
+
 ## 0.70.32 (2026-12-24)
 
 - The workspace server is split into modules by job; QA now fails a package file over 1,500 lines and holds each

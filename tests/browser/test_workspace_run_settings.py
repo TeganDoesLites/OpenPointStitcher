@@ -151,10 +151,10 @@ def test_colour_picture_settings_have_defaults_hover_text_help_and_save(page):
         back = _saved_settings(page, underlays=True, underlay_px_per_m=100, underlay_transparent=True)
         assert back.get("underlays") is True and back.get("underlay_px_per_m") == 100, back
     page.locator('[data-setting="cbUnderlays"] .mc-help-link').click()
-    entry = page.locator("#help-cbUnderlays")
-    assert entry.is_visible() and "not a measurement source" in entry.inner_text()
-    for anchor in ("underlayRes", "underlayBlur", "underlayClip", "underlayClear"):
-        assert page.locator(f"#help-{anchor}").count() == 1, f"Help has no entry for {anchor!r}"
+    entry = page.locator('[data-help-current="colour-underlays"]')
+    assert entry.is_visible() and "not a measurement source" in entry.inner_text(), (
+        "the '?' did not open Colour underlays"
+    )
     page.keyboard.press("Escape")
     print("    defaults 100 px/m, 2 cm, 2 m, on, see-through; changes saved; put back; hover text and Help entries")
 
@@ -193,7 +193,7 @@ def test_the_processor_double_check_is_off_by_default_has_help_and_reaches_the_r
         "the setting has no hover description"
     )
     page.locator('[data-setting="cbGpuCpuCheck"] .mc-help-link').click()
-    entry = page.locator("#help-cbGpuCpuCheck")
+    entry = page.locator('[data-help-current="settings-resources"]')
     assert entry.is_visible() and "two best answers" in entry.inner_text(), (
         "the '?' did not open this setting's Help entry"
     )

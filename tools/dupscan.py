@@ -112,7 +112,13 @@ def code_lines(path: str, text: str) -> list[tuple[int, str]]:
             return [(n, t) for n, t in statements(text) if len(t) <= 2000]
         except (tokenize.TokenError, SyntaxError):
             pass
-    return [(n, t) for n, t in enumerate(text.splitlines(), 1) if len(t) <= 2000]
+    lines = list(enumerate(text.splitlines(), 1))
+    if path.endswith(".html"):  # the built bundle is ui-src's code (scanned there) plus bundled help and licence texts
+        start = next((n for n, t in lines if "<!--REACT_UI_START-->" in t), None)
+        end = next((n for n, t in lines if "<!--REACT_UI_END-->" in t), None)
+        if start and end:
+            lines = [(n, t) for n, t in lines if not start < n < end]
+    return [(n, t) for n, t in lines if len(t) <= 2000]
 
 
 def scan(root: str = ROOT) -> tuple[dict[str, float], dict[str, int], dict[str, set[int]]]:

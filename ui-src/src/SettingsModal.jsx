@@ -1,13 +1,38 @@
-import { Button, Tabs, Text } from "@mantine/core";
+import { useEffect, useState } from "react";
+import { Button, NativeSelect, Tabs, Text } from "@mantine/core";
 import { Tg, SliderRow, Heading, Pad, Choice, MenuModal, LiveText } from "./MenuControls.jsx";
+import { LOOKS } from "./theme.js";
 
 // One tabbed modal. Every control keeps its old id and hidden tabs stay in the DOM (keepMounted), because the page
 // script binds to those ids once at load.
 
-export default function SettingsModal({ opened, onClose, onHelp }) {
+// The unit a plain typed number means in the Measure tool, and inches or millimetres in the status bar. The same
+// remembered value as the unit list in the Measure tool's box (#msUnit).
+const UNIT_KEY = "openpoint_measure_unit";
+function UnitsChoice({ opened }) {
+  const read = () => { try { return localStorage.getItem(UNIT_KEY) || "ft"; } catch (e) { return "ft"; } };
+  const [unit, setUnit] = useState(read);
+  useEffect(() => { if (opened) setUnit(read()); }, [opened]);
+  const pick = (u) => {
+    setUnit(u);
+    try { localStorage.setItem(UNIT_KEY, u); } catch (e) { /* not remembered, still used now */ }
+    const ms = document.getElementById("msUnit");
+    if (ms) ms.value = u;
+    window.dispatchEvent(new Event("workspace:changed"));
+  };
+  return (
+    <NativeSelect id="unitSelect" size="xs" label="Distances" value={unit} onChange={(e) => pick(e.currentTarget.value)}
+      title="The unit a plain number typed in the Measure tool means, and whether the status bar shows inches or millimetres. Remembered in this browser."
+      data={[{ value: "ft", label: "Feet and inches" }, { value: "in", label: "Inches" }, { value: "m", label: "Metres" },
+        { value: "mm", label: "Millimetres" }]} />
+  );
+}
+
+// tab and onTab: the menus open this window at a chosen tab (Settings > Units, Import defaults, Export defaults).
+export default function SettingsModal({ opened, onClose, onHelp, tab = "resources", onTab }) {
   return (
     <MenuModal opened={opened} onClose={onClose} title="Settings" id="settingsModal" marker="menuSettings" flush>
-      <Tabs defaultValue="resources" orientation="vertical" keepMounted>
+      <Tabs value={tab} onChange={(t) => onTab?.(t)} orientation="vertical" keepMounted>
         <Tabs.List>
           <Tabs.Tab value="resources">Resources</Tabs.Tab>
           <Tabs.Tab value="prepare">Preparing scans</Tabs.Tab>
@@ -15,7 +40,13 @@ export default function SettingsModal({ opened, onClose, onHelp }) {
           <Tabs.Tab value="export">Exporting</Tabs.Tab>
           <Tabs.Tab value="versions">Saved versions</Tabs.Tab>
           <Tabs.Tab value="appearance">Appearance</Tabs.Tab>
+          <Tabs.Tab value="units">Units</Tabs.Tab>
         </Tabs.List>
+
+        <Tabs.Panel value="units" p={0}>
+          <Heading first>Units</Heading>
+          <Pad><UnitsChoice opened={opened} /></Pad>
+        </Tabs.Panel>
 
         <Tabs.Panel value="resources" p={0}>
           <Heading first>Resources</Heading>
@@ -75,12 +106,12 @@ export default function SettingsModal({ opened, onClose, onHelp }) {
             <Tg id="cbHeightSettle" mt={10} defaultChecked label="Settle heights on shared floors and ceilings"
               helpAnchor="cbHeightSettle" onHelp={onHelp}
               title="Last step of every run: nudges each scan the run moved up or down so floors and ceilings it shares with overlapping scans meet. Heights only; locked scans never move." />
-            <Tg id="cbHoldMeasurements" mt={10} defaultChecked label="Hold site measurements after a run"
-              helpAnchor="cbHoldMeasurements" onHelp={onHelp}
-              title="After an automatic run, settles the new layout to the distances you measured on site (the same as the Measurements tab's settle), so a run cannot undo a layout that reads true. Never slides a scan more than 25 cm, and leaves the run's own answer alone if the measurements do not come closer. Does nothing when the project has no measurements." />
             <Tg id="cbSettlePieces" indent label="... using only the floors and ceilings it found"
               helpAnchor="cbSettlePieces" onHelp={onHelp}
               title="Off by default. When on, a scan you have not marked by hand settles only on the floor and ceiling pieces the tool found in it (several floor levels and sloped ceilings included), so a table, counter or row of seats never counts as a floor. Floors and ceilings you marked by hand still come first." />
+            <Tg id="cbHoldMeasurements" mt={10} defaultChecked label="Hold site measurements after a run"
+              helpAnchor="cbHoldMeasurements" onHelp={onHelp}
+              title="After an automatic run, settles the new layout to the distances you measured on site (the same as the Measurements tab's settle), so a run cannot undo a layout that reads true. Never slides a scan more than 25 cm, and leaves the run's own answer alone if the measurements do not come closer. Does nothing when the project has no measurements." />
             <Tg id="cbThicknessTrust" mt={10} defaultChecked label="Trust thin, crisp surfaces more than thick, fuzzy ones"
               helpAnchor="cbThicknessTrust" onHelp={onHelp}
               title="When fine-tuning each pair, points far from a crisp surface count for less, and a pair matched on fuzzy surfaces pins its scans less firmly. Weights only: no point is ever dropped. Runs take about a third longer." />
@@ -168,12 +199,15 @@ export default function SettingsModal({ opened, onClose, onHelp }) {
         </Tabs.Panel>
 
         <Tabs.Panel value="appearance" p={0}>
-          <Heading first>Theme</Heading>
+          <Heading first>Colours</Heading>
           <Pad>
             <Choice id="themeSelect" label="Colours" onHelp={onHelp} defaultValue="dark"
               title="Changes the colours of the panels and menus (the point view itself stays dark so points read the same). Remembered on this computer."
-              options={[["dark", "Dark (graphite and blue)"], ["light", "Light"], ["solarized", "Solarized dark"],
-                ["synthwave", "Synthwave"]]} />
+              options={Object.entries(LOOKS).map(([key, look]) => [key, look.label])} />
+            <Tg id="cbContrast" mt={10} label="Higher contrast" helpAnchor="cbContrast" onHelp={onHelp}
+              title="Stronger borders and brighter small text, in any colour theme. Remembered on this computer." />
+            <Tg id="cbColourBlind" label="Colour-blind mode" helpAnchor="cbColourBlind" onHelp={onHelp}
+              title="Good, warning and problem colours, in the panels and on the view, that stay apart for red-green and blue-yellow colour blindness; match lines and wall states also get their own line style. Scan colours and exports do not change." />
           </Pad>
           <Heading>Text size</Heading>
           <Pad>

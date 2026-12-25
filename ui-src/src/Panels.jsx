@@ -72,13 +72,54 @@ function Labelled({ label, labId, labInitial }) {
 }
 
 // ---- right sidebar ----------------------------------------------------------
+// Two zones, A (the selected scan) and B (move steps and messages), each resizable against the other with #zoneSplit
+// and each hideable with its title bar button. The page script owns their size and hidden state (applyZones).
+function ZoneHead({ zone, title }) {
+  return (
+    <div className="side-zone-head">
+      <h2>{title}</h2>
+      <ActionIcon id={`${zone}Toggle`} variant="default" size="xs" title={`Hide ${title}`} aria-label={`Hide ${title}`}>▾</ActionIcon>
+    </div>
+  );
+}
+
 export function RightSidebar() {
   return (
     <>
-      <Section title="Selected">
-        <Box id="props"><PropsPanel /></Box>
-      </Section>
+      <div id="zoneA" className="side-zone">
+        <ZoneHead zone="zoneA" title="Selected" />
+        <div className="side-zone-body">
+          <Box id="props" px={12} pt={8} pb={10}><PropsPanel /></Box>
+          <ZoneASections />
+        </div>
+      </div>
+      <div id="zoneSplit" role="separator" aria-orientation="horizontal" tabIndex={0}
+        title="Drag to share the right panel between Selected and Steps and messages, or focus and use the up and down arrows. Double-click for the usual split." />
+      <div id="zoneB" className="side-zone">
+        <ZoneHead zone="zoneB" title="Steps and messages" />
+        <div className="side-zone-body">
+          <ZoneBSections />
+        </div>
+      </div>
+    </>
+  );
+}
 
+function ZoneASections() {
+  return (
+    <Section title="Floor height" group="floorHeight">
+      <Note mb={7}>
+        Flat surfaces found in this scan, by height. The tool picked the lowest strong one as the
+        floor. Click another if it guessed wrong.
+      </Note>
+      <Box id="bands"><FloorBands /></Box>
+    </Section>
+  );
+}
+
+function ZoneBSections() {
+  return (
+    <>
       <Section title="Move step" group="moveStep">
         <Labelled label="Keyboard step" labId="granLab" labInitial="1 cm" />
         <SettingSlider id="granularity" min={0} max={1000} defaultValue={500} />
@@ -95,14 +136,6 @@ export function RightSidebar() {
           on purpose, so a turn can be repeated exactly. Drives the yaw nudge buttons below, and
           Ctrl+Left/Right (yaw) and Alt+arrows (pitch/roll) on the keyboard.
         </Note>
-      </Section>
-
-      <Section title="Floor height" group="floorHeight">
-        <Note mb={7}>
-          Flat surfaces found in this scan, by height. The tool picked the lowest strong one as the
-          floor. Click another if it guessed wrong.
-        </Note>
-        <Box id="bands"><FloorBands /></Box>
       </Section>
 
       <Section title="Messages">
@@ -223,7 +256,7 @@ export function BottomPanel() {
           <Text size="xs" c="dimmed">Two boxes on the same feature in two scans, drawn with the Anchor tool.</Text>
           {/* No `disabled`: the vanilla script owns it (job running / as-imported). */}
           <Button id="bClearLinks" variant="default" size="compact-xs" style={{ flexShrink: 0 }}
-            title="Remove every anchor you drew. Undo brings them back until you save">Clear all anchors</Button>
+            title="Remove every anchor you drew. Undo brings them back">Clear all anchors</Button>
         </Group>
         <Table verticalSpacing={3} horizontalSpacing="sm" fz="xs" ff="var(--mono)">
         <Table.Tbody id="anchorsList">

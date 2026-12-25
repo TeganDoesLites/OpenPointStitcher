@@ -240,36 +240,47 @@ export default function StartScreen() {
   };
   const build = window.BUILD_INFO || { version: "?" };
   const hide = (on) => (on ? undefined : { display: "none" });
+  const status = gateUI.unreachable ? "Could not reach the workspace." : gateUI.projects === null ? "Starting workspace…"
+    : gateUI.opening ? `Opening "${gateUI.opening}"…` : "Workspace ready.";
   return (
     <div className="startScreen">
-      <img className="startArt" id="startSplash" src="/start-bg.webp" alt=""
-        onError={(e) => { e.currentTarget.style.display = "none"; }} />
-      <img className="startTitle" id="startTitle" src={`/start-title-${titleStyle}.webp`} alt="OpenPointStitcher" />
-      <Paper className="startPanel" withBorder radius="md">
-        <Text id="startVersion" size="xs" ff="monospace" c="dimmed" mb="md">v{build.version}</Text>
+      <div className="startPanel">
+        <div className="startKicker">Point cloud workspace</div>
+        <img className="startTitle" id="startTitle" src={`/start-title-${titleStyle}.webp`} alt="OpenPointStitcher" />
+        <Text className="startTagline">Line up and merge your venue scans in one workspace.</Text>
         <ErrorLine id="gateError" text={gateUI.error} />
-        <Stack gap={8} mb={8}>
-          <Button id="startContinue" fullWidth justify="flex-start" h={40}
+        <div className="startButtons">
+          <Button id="startNewProject" h={36} justify="flex-start">New project</Button>
+          <Button id="startOpenExisting" h={36} justify="flex-start">Open project</Button>
+          <Button id="startContinue" h={36} justify="flex-start"
             style={{ ...hide(gateUI.recent), ...(gateUI.opening ? { opacity: 0.55, cursor: "progress" } : {}) }}
+            title={gateUI.recent ? `Open "${gateUI.recent}" again, the project you had open last` : undefined}
             onClick={() => window.gateOpenProject(gateUI.recent)}>
-            {gateUI.opening ? `Opening "${gateUI.opening}"...` : `Continue with "${gateUI.recent}"`}
+            {gateUI.opening ? `Opening "${gateUI.opening}"...` : <>Continue last project
+              <Text component="span" size="xs" ml={8} opacity={0.8} truncate>{gateUI.recent}</Text></>}
           </Button>
-          <Button id="startOpenExisting" {...GHOST} fullWidth justify="flex-start" h={40}>
-            Open an existing project</Button>
-          <Button id="startNewProject" {...GHOST} fullWidth justify="flex-start" h={40}>
-            Start a new project</Button>
-          <Button id="startImportExisting" {...GHOST} fullWidth justify="flex-start" h={40}
-            style={hide(gateUI.legacy)}>Import existing work</Button>
-        </Stack>
-        <Text size="xs" tt="uppercase" c="dimmed" mt="lg" mb={6} style={{ letterSpacing: ".09em" }}>Recent projects</Text>
+          <Button id="startImportExisting" {...GHOST} h={36} justify="flex-start" style={hide(gateUI.legacy)}>
+            Import existing work</Button>
+        </div>
+        <div className="startStatus" id="startStatus" data-state={gateUI.unreachable ? "bad" : "ok"}>
+          <span className="startDot" />{status}
+        </div>
+        <div className="startSectionTitle">Recent projects</div>
         <ProjectList id="startRecentList" list={gateUI.projects}
           emptyText={gateUI.unreachable ? "could not reach the server" : undefined} />
-        <Group justify="space-between" mt="sm" title="How the neon title on this screen is coloured. Remembered in this browser.">
-          <Text size="xs" c="dimmed" component="label" htmlFor="startTitleStyle">Title style</Text>
-          <NativeSelect id="startTitleStyle" size="xs" value={titleStyle} onChange={(e) => pickTitle(e.currentTarget.value)}
-            data={TITLE_STYLES.map(([value, label]) => ({ value, label }))} />
-        </Group>
-      </Paper>
+        <div className="startFoot">
+          <Text id="startVersion" size="xs" ff="monospace" c="dimmed">v{build.version}</Text>
+          <Group gap={6} title="How the neon title on this screen is coloured. Remembered in this browser.">
+            <Text size="xs" c="dimmed" component="label" htmlFor="startTitleStyle">Title style</Text>
+            <NativeSelect id="startTitleStyle" size="xs" value={titleStyle} onChange={(e) => pickTitle(e.currentTarget.value)}
+              data={TITLE_STYLES.map(([value, label]) => ({ value, label }))} />
+          </Group>
+        </div>
+      </div>
+      <div className="startArtPane">
+        <img className="startArt" id="startSplash" src="/start-bg.webp" alt=""
+          onError={(e) => { e.currentTarget.style.display = "none"; }} />
+      </div>
       <NewProjectDialog />
       <LegacyDialog />
       <JobRunningDialog />

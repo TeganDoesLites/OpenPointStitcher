@@ -541,8 +541,8 @@ def test_check_accuracy_button_writes_the_summary_and_moves_nothing(page):
         const line = document.querySelector('[data-accuracy-summary]');
         const text = line ? line.textContent : null;
         btn.parentElement.querySelector('.mc-help-link')?.click(); await tick();
-        const entry = document.getElementById('help-checkAccuracy');
-        return {text, same: poses() === before, help: !!(entry && entry.offsetParent) && entry.textContent};
+        const entry = document.querySelector('[data-help-current="check-accuracy"]');
+        return {text, same: poses() === before, help: !!(entry && entry.offsetParent) && entry.textContent.toLowerCase()};
       } finally { measurements = keepM; _vwCache = null; notifyUI(); }
     }""")
     assert "error" not in got, got

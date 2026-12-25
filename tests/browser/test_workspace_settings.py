@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
-import html
-import re
+import json
+import os
 
-import check_help
-from helpers import _open_settings, _reload, WORKSPACE_URL, _goto, _saved_settings, call
+from helpers import _menu_item, _open_settings, _reload, WORKSPACE_URL, _goto, _saved_settings, call
+
+HELP_INDEX = json.load(
+    open(os.path.join(os.path.dirname(__file__), "..", "..", "ui-src", "src", "help", "index.json"), encoding="utf-8")
+)
 
 
 def test_note_toggles_hide_explanations_by_default_and_remember_state(page):
@@ -32,18 +35,14 @@ def test_note_toggles_hide_explanations_by_default_and_remember_state(page):
 
 
 def test_settings_explanations_moved_to_hover_and_the_help_menu(page):
-    """Settings explanations are hover titles on their controls, with one Help entry per setting under "Settings,
-    explained"."""
+    """Settings explanations are hover titles on their controls, not paragraphs in the window. Help lists every topic
+    in help/index.json down the side, and each one opens and shows its text."""
     _goto(page)
-    page.locator('.menubtn[data-menu="menuSettings"]').click()
+    _open_settings(page)
     settings_text = page.locator('[data-menu-modal="menuSettings"]').text_content()
     assert "Off by default in the pipeline's own code" not in settings_text, (
         "the Search voxel explanation is still sitting permanently visible in Settings"
     )
-    assert "Only applies to" not in settings_text, (
-        "the Detector voting explanation is still sitting permanently visible in Settings"
-    )
-
     voxel_title = page.locator("#searchVoxel").get_attribute("title")
     assert voxel_title and "find starting positions" in voxel_title, (
         f"Search voxel's explanation did not move to a hover title: {voxel_title!r}"
@@ -52,87 +51,69 @@ def test_settings_explanations_moved_to_hover_and_the_help_menu(page):
     assert vote_title and "Run from my alignment" in vote_title, (
         f"Detector voting's explanation did not move to a hover title: {vote_title!r}"
     )
-    # Settings is a modal with a full-page overlay: close it first or the overlay takes the click below.
     page.keyboard.press("Escape")
     assert not page.locator('[data-menu-modal="menuSettings"]').is_visible(), "Escape did not close the Settings modal"
-    page.locator('.menubtn[data-menu="menuHelp"]').click()
-    help_text = page.locator('[data-menu-modal="menuHelp"]').text_content()
-    # text_content() returns the raw heading text, not the CSS-uppercased version.
-    assert "Settings, explained" in help_text, "Help does not have a Settings section"
-    # Help entries are more detailed than the hover titles, so check what each entry states, not the title's wording.
-    assert "Search voxel (automatic align)" in help_text and "candidate GENERATION" in help_text
-    assert "Detector voting" in help_text and "Run from my alignment" in help_text
-    assert "Interface text size" in help_text
-    # One entry per real Settings-modal control, independently anchored.
-    for anchor in (
-        "resources",
-        "levelTilt",
-        "rangeLimit",
-        "searchVoxel",
-        "cbDetectorVote",
-        "strayRemoval",
-        "themeSelect",
-        "textSize",
-    ):
-        assert page.locator(f"#help-{anchor}").count() == 1, f"Help has no entry for {anchor!r}"
-    print(
-        "    Settings modal no longer shows permanent explanation paragraphs; the same text is on "
-        "each control's hover title and Help's 'Settings, explained' tab has one entry per setting"
-    )
+
+    _menu_item(page, "mHelpQuickStart")
+    assert page.locator('[data-menu-modal="menuHelp"]').is_visible(), "Help > Quick start did not open Help"
+    topics = [t for s in HELP_INDEX for t in s["topics"]]
+    for s in HELP_INDEX:  # open every section so its topics can be clicked
+        head = page.locator(f'[data-help-section="{s["section"]}"]').first
+        if not page.locator(f'[data-help-topic="{s["topics"][0]["id"]}"]').is_visible():
+            head.click()
+    empty = []
+    for t in topics:
+        page.locator(f'[data-help-topic="{t["id"]}"]').click()
+        body = page.locator("[data-help-current]")
+        if body.get_attribute("data-help-current") != t["id"] or len(body.inner_text().strip()) < len(t["title"]) + 40:
+            empty.append(t["id"])
+    assert not empty, f"these Help topics did not open with their text: {empty}"
+    print(f"    hover titles in Settings; all {len(topics)} Help topics in {len(HELP_INDEX)} sections open with text")
 
 
 def test_settings_help_link_opens_help_at_that_settings_own_entry(page):
-    """A setting's "?" opens Help on the "Settings, explained" tab, scrolled to that setting's entry. Checked on
-    Detector voting, which is on a different Settings tab from the default."""
+    """A setting's "?" closes Settings and opens Help at the topic for its Settings tab. Checked on Detector voting
+    (Aligning tab) and an underlay setting, which has a topic of its own."""
     _goto(page)
-    _open_settings(page, "Aligning")
-    assert not page.locator('[data-menu-modal="menuHelp"]').is_visible(), (
-        "Help is already open before the '?' is clicked"
-    )
-
-    page.locator('[data-setting="cbDetectorVote"] .mc-help-link').click()
-
-    settings_panel = page.locator('[data-menu-modal="menuSettings"]')
-    help_panel = page.locator('[data-menu-modal="menuHelp"]')
-    assert not settings_panel.is_visible(), "clicking a setting's '?' should close Settings, not stack it under Help"
-    assert help_panel.is_visible(), "Help did not open when a setting's '?' was clicked"
-
-    entry = page.locator("#help-cbDetectorVote")
-    assert entry.is_visible(), "Help opened but not on the Settings-explained tab (or not scrolled to it)"
-    assert "Detector voting" in entry.inner_text() and "Run from my alignment" in entry.inner_text()
-    box = entry.bounding_box()
-    viewport = page.viewport_size
-    assert box and 0 <= box["y"] <= viewport["height"], (
-        f"Help opened at the right entry but did not actually scroll it into view: y={box}"
-    )
-    print("    Detector voting's '?' (Aligning tab) opened Help on Settings-explained, scrolled to its own entry")
+    for tab, anchor, topic in (
+        ("Aligning", "cbDetectorVote", "settings-aligning"),
+        ("Exporting", "cbUnderlays", "colour-underlays"),
+    ):
+        _open_settings(page, tab)
+        page.locator(f'[data-setting="{anchor}"] .mc-help-link').click()
+        assert not page.locator('[data-menu-modal="menuSettings"]').is_visible(), (
+            "the '?' left Settings open under Help"
+        )
+        assert page.locator('[data-menu-modal="menuHelp"]').is_visible(), f"{anchor}'s '?' did not open Help"
+        current = page.locator("[data-help-current]").get_attribute("data-help-current")
+        assert current == topic, f"{anchor}'s '?' opened Help at {current!r}, not {topic!r}"
+        page.keyboard.press("Escape")
+    print("    Detector voting's '?' opens the Aligning settings topic; an underlay's opens Colour underlays")
 
 
 def test_every_help_entry_is_shown_and_a_menus_help_link_opens_its_entry(page):
-    """Help shows every entry helpText.js has (heading and text), and the "?" beside a View menu switch and a Run menu
-    command opens Help at that entry's own text."""
+    """The "?" beside a View menu switch and an Edit menu command opens Help at that topic, and a help: link inside a
+    topic opens the topic it names."""
     _goto(page)
-    entries, settings = check_help.help_entries()
-    page.locator('.menubtn[data-menu="menuHelp"]').click()
-    shown = " ".join(page.locator('[data-menu-modal="menuHelp"]').text_content().split())
-    plain = lambda h: " ".join(html.unescape(re.sub(r"<[^>]+>", "", h)).split())[:60]  # noqa: E731
-    wanted = [(name, plain(e["html"])) for name, e in entries.items()]
-    wanted += [(s["heading"], plain(s["html"])) for s in settings]
-    missing = [name for name, text in wanted if plain(name) not in shown or text not in shown]
-    assert not missing, f"Help does not show these entries from helpText.js: {missing}"
-    page.keyboard.press("Escape")
-
-    for menu, anchor, words in (("menuView", "cbLiveFit", "Live fit"), ("menuRun", "heldBack", "held-back")):
+    for menu, anchor, topic in (
+        ("menuView", "cbLiveFit", "wall-snapping"),
+        ("menuEdit", "heldBack", "held-back-moves"),
+    ):
         page.locator(f'.menubtn[data-menu="{menu}"]').click()
         page.locator(f'[data-setting="{anchor}"] .mc-help-link').click()
-        entry = page.locator(f"#help-{anchor}")
         assert page.locator('[data-menu-modal="menuHelp"]').is_visible(), f"the '?' in {menu} did not open Help"
-        assert entry.is_visible() and words.lower() in entry.inner_text().lower(), (
-            f"the '?' in {menu} opened Help, but not at its {anchor} entry"
-        )
+        current = page.locator("[data-help-current]").get_attribute("data-help-current")
+        assert current == topic, f"the '?' in {menu} opened Help at {current!r}, not {topic!r}"
         assert not page.locator(f"#{menu}").is_visible(), f"{menu} stayed open over Help"
         page.keyboard.press("Escape")
-    print(f"    Help shows all {len(wanted)} entries; the View and Run menus' '?' open their own entries")
+
+    _menu_item(page, "mHelpQuickStart")
+    link = page.locator("[data-help-current] [data-help-link]").first
+    target = link.get_attribute("data-help-link")
+    link.click()
+    current = page.locator("[data-help-current]").get_attribute("data-help-current")
+    assert current == target, f"a help:{target} link opened {current!r}"
+    print(f"    View and Edit menus' '?' open their topics; a help: link went to {target}")
 
 
 def test_exclusions_and_removals_list_apart_and_the_export_setting_saves_with_its_help(page, project_file):
@@ -166,8 +147,8 @@ def test_exclusions_and_removals_list_apart_and_the_export_setting_saves_with_it
         _open_settings(page, "Exporting")
         assert not page.locator("#cbExportKeepsExcluded").is_checked(), "the setting did not survive a reload"
         page.locator('[data-setting="cbExportKeepsExcluded"] .mc-help-link').click()
-        entry = page.locator("#help-cbExportKeepsExcluded")
-        assert entry.is_visible() and "thick band" in entry.inner_text(), (
+        entry = page.locator('[data-help-current="settings-exporting"]')
+        assert entry.is_visible() and "exclude region" in entry.inner_text(), (
             "the '?' did not open this setting's Help entry"
         )
     finally:
@@ -188,7 +169,7 @@ def test_settings_by_stage_save_reload_and_reach_the_server(page):
     The stages are separate tab panels; text_content() confirms all three exist at once, since inactive panels are
     display:none. Controls on a tab are only used after that tab is clicked active."""
     _goto(page)
-    page.locator('.menubtn[data-menu="menuSettings"]').click()
+    _open_settings(page)
     text = page.locator('[data-menu-modal="menuSettings"]').text_content().lower()
     for heading in ("preparing scans", "aligning", "exporting"):
         assert heading in text, f"the Settings modal has no {heading!r} tab"

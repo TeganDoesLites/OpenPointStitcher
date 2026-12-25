@@ -138,6 +138,24 @@ def make_handler(session: Session):
                     with open(art_path, "rb") as fh:
                         body = fh.read()
                     self._reply(200, body, "image/webp")
+                elif path.startswith("/fonts/") or path == "/CHANGELOG.md":
+                    # The page's fonts and the Help window's release notes; only names listed in the folder are served.
+                    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+                    name = path[len("/fonts/") :] if path.startswith("/fonts/") else None
+                    fonts_dir = os.path.join(root, "fonts")
+                    if name is None:
+                        file_path, ctype = os.path.join(root, "CHANGELOG.md"), "text/markdown; charset=utf-8"
+                    elif os.path.isdir(fonts_dir) and name in os.listdir(fonts_dir):
+                        file_path = os.path.join(fonts_dir, name)
+                        ctype = {".otf": "font/otf", ".ttf": "font/ttf"}.get(os.path.splitext(name)[1], "text/plain")
+                    else:
+                        file_path = None
+                    if not file_path or not os.path.isfile(file_path):
+                        self._json(404, {"error": f"no {path[1:]} shipped"})
+                        return
+                    with open(file_path, "rb") as fh:
+                        body = fh.read()
+                    self._reply(200, body, ctype)
                 elif path.startswith("/api/projects/") and path.endswith("/" + THUMBNAIL_FILENAME):
                     # Per-project preview for the Open-existing modal; 404 if none yet.
                     name = urllib.parse.unquote(path[len("/api/projects/") : -len("/" + THUMBNAIL_FILENAME)])

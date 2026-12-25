@@ -2,6 +2,7 @@
 # Linux twin of stitch.ps1: same commands, same folders, same image tags.
 #
 #   ./stitch.sh build
+#   ./stitch.sh ui                 rebuild the interface (ui-src) into workspace.html after a theme, CSS or .jsx change
 #   ./stitch.sh inspect
 #   ./stitch.sh qa                 list the test suites (tests/suites.toml)
 #   ./stitch.sh qa <suite> [-KeepGoing] [-Changed] [-FreshImage]
@@ -105,7 +106,7 @@ workspace_container="$workspace_name"; workspace_extra=()
 if [ "$is_dev" = "1" ]; then
   workspace_container="$workspace_name-dev"
   workspace_extra=(-v "$root/open_point_stitch:/app/open_point_stitch:ro" -v "$root/tools:/app/tools:ro"
-               -v "$root/tests:/app/tests:ro" -v "$root/workspace.html:/app/workspace.html:ro"
+               -v "$root/tests:/app/tests:ro" -v "$root/workspace.html:/app/workspace.html:ro" -v "$root/fonts:/app/fonts:ro"
                -e OPENPOINT_DEV_MODE=1)
 fi
 
@@ -131,6 +132,19 @@ case "$cmd" in
 esac
 
 case "$cmd" in
+  ui)
+    # Node runs in a throwaway container, then tools/build_react_ui.py splices the result in. Touches no running workspace.
+    echo "Step 1 of 2: building the interface in a Node container (a few minutes the first time)..."
+    if ! MSYS_NO_PATHCONV=1 docker run --rm -v "$root:/repo" -w /repo/ui-src -e NPM_CONFIG_UPDATE_NOTIFIER=false node:20-slim \
+        sh -c "npm ci --no-audit --no-fund --loglevel=error && npm run build"; then
+      echo "Step 1 failed: the interface did not build. The messages above say why; workspace.html is unchanged." >&2; exit 1
+    fi
+    echo "Step 2 of 2: putting it into workspace.html..."
+    if ! PYTHONUTF8=1 python3 "$root/tools/build_react_ui.py"; then
+      echo "Step 2 failed: workspace.html was not updated (is Python 3 installed?)." >&2; exit 1
+    fi
+    echo "Done. To see it: './stitch.sh workspace -Dev' shows it on the next page reload; a workspace started without -Dev needs './stitch.sh workspace-update'."
+    exit 0 ;;
   workspace)
     if [ -n "$(docker ps -a -q -f "name=^$workspace_container\$")" ]; then
       echo "A container named $workspace_container already exists. Use './stitch.sh workspace-update' or './stitch.sh workspace-stop' first." >&2

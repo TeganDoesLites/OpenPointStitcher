@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 
 // How React learns the page changed: notifyUI() bumps this store and components re-read globals. The listener
 // attaches at bundle load, not in an effect, because the bundle runs before the main script.
@@ -57,6 +58,19 @@ export function useQuietState(initial) {
     setValue(next);
   }, []);
   return [value, set];
+}
+
+// Values the page script hands to a component to draw (a menu's items, a list's rows): window.opsUI.set(key, value)
+// redraws every component that reads that key with useUI(key). The redraw is finished when set() returns, so the
+// page script can bind handlers to the new elements by id straight after.
+const uiValues = {};
+const uiListeners = new Set();
+window.opsUI = {
+  set(key, value) { uiValues[key] = value; flushSync(() => uiListeners.forEach((l) => l())); },
+  get: (key) => uiValues[key],
+};
+export function useUI(key) {
+  return useSyncExternalStore((l) => { uiListeners.add(l); return () => uiListeners.delete(l); }, () => uiValues[key]);
 }
 
 // Runs fn once per animation frame while mounted (restarting when deps change): how a component follows page state

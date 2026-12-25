@@ -1,20 +1,22 @@
 import { useEffect, useState } from "react";
 import { Button, Group, Popover, Text } from "@mantine/core";
 import {
-  IconAnchorOff, IconArrowBackUp, IconArrowForwardUp, IconCube, IconDeselect, IconDeviceFloppy, IconEye,
-  IconFileExport, IconFileImport, IconFolders, IconHistory, IconListDetails, IconLock, IconPlayerPlay, IconPlayerStop,
-  IconRefresh, IconRestore, IconRuler, IconRulerMeasure, IconSelectAll, IconTarget, IconTrash, IconVectorTriangle,
-  IconArrowsMinimize, IconZoomScan,
+  IconAdjustments, IconAnchorOff, IconBug, IconLicense, IconArrowBackUp, IconArrowForwardUp, IconArrowsMinimize, IconBox, IconCube,
+  IconCube3dSphere, IconDeselect, IconDeviceFloppy, IconEye, IconFileDescription, IconFileExport, IconFileImport,
+  IconFilePlus, IconFocusCentered, IconFolders, IconHistory, IconInfoCircle, IconKeyboard, IconLayoutGrid,
+  IconListDetails, IconLock, IconNews, IconPalette, IconPlayerPlay, IconPlayerStop, IconRefresh, IconRestore, IconRocket,
+  IconRuler, IconRuler2, IconRulerMeasure, IconSelectAll, IconTarget, IconTrash, IconVectorTriangle, IconZoomScan,
 } from "@tabler/icons-react";
-import { Item, MenuDivider, Tg, SliderRow, Heading, Pad, openHelpAt } from "./MenuControls.jsx";
+import { Item, Tg, SliderRow, Heading, Pad, openHelpAt } from "./MenuControls.jsx";
 import { workspaceReady } from "./bridge.js";
 import SettingsModal from "./SettingsModal.jsx";
-import HelpModal from "./HelpModal.jsx";
+import HelpModal, { settingsHelpTopic } from "./HelpModal.jsx";
 import RunModal, { ExportLayer } from "./RunModal.jsx";
+import { BugReportModal, LicencesModal } from "./AboutWindows.jsx";
 
-// Top bar menus. React owns markup and open/close; the page script owns what most items do and binds to the ids
-// here. Popovers stay mounted (keepMounted) because the page script clicks menu items from code. Settings and Help
-// are modals (SettingsModal.jsx, HelpModal.jsx); Run... opens RunModal.jsx.
+// Top bar menus: File, Edit, View, Settings, Help. React owns markup and open/close; the page script owns what most
+// items do and binds to the ids here. Popovers stay mounted (keepMounted) because the page script clicks menu items
+// from code. Settings and Help items open SettingsModal.jsx and HelpModal.jsx; Run... opens RunModal.jsx.
 
 // The letter shortcut the page's HOTKEYS table gives the control `selector`, or undefined. Chords (Ctrl+...) live in
 // their own handlers in workspace.html, so items with one pass it as a literal.
@@ -27,109 +29,145 @@ const click = (selector) => document.querySelector(selector)?.click();
 const closeMenus = () => window.dispatchEvent(new Event("workspace:closemenus"));
 const List = ({ children }) => <div style={{ padding: 4 }}>{children}</div>;
 
+// Each menu is split into labelled groups (the design's PROJECT, HISTORY, ORIENTATION ...). Items the design did not
+// list keep their ids and sit in the group closest to what they do.
+const Group_ = ({ label, first, children }) => <><Heading first={first}>{label}</Heading><List>{children}</List></>;
+
+// File > New project / Open project leave for the start screen and open its New or Open window there (#new, #open).
+const toStart = (what) => { location.href = `${location.pathname}#${what}`; };
+
 function FileMenu() {
   return (
-    <List>
-      <Item id="mSwitchProject" icon={IconFolders} title="Back to the project picker, where you can start a new project or open another. Nothing in this project is lost, it is all on disk">New or switch project&hellip;</Item>
-      <Item id="mImportScans" icon={IconFileImport} title="Copy more .pts scans into this project, from anywhere on this computer. Your own files are never changed">Import scans&hellip;</Item>
-      <MenuDivider />
-      <Item id="mSave" icon={IconDeviceFloppy} title="Save where every scan is, plus your anchors and exclusions">Save placement</Item>
-      <Item id="mRestoreBackup" icon={IconHistory} title="Every save keeps a timestamped copy of whatever it overwrote, going back to when the project was created. Pick one to bring back. Restoring is itself a save, so it can be undone the same way.">Restore a backup&hellip;</Item>
-      <MenuDivider />
-      <Item id="mRescan" icon={IconRefresh} title="Reloads the workspace. If a scan file in this project was added or changed, or a preview failed to build, those previews are built again; the rest are kept as they are.">Rebuild previews</Item>
-    </List>
-  );
-}
-
-function EditMenu() {
-  return (
-    <List>
-      <Item id="mUndo" icon={IconArrowBackUp} shortcut="Ctrl+Z" title="Take back the last change to the layout: a move, a turn, a run's result, an anchor">Undo</Item>
-      <Item id="mRedo" icon={IconArrowForwardUp} shortcut="Ctrl+Shift+Z" title="Put back the change Undo just took back">Redo</Item>
-      <MenuDivider />
-      <Item id="mSelectAll" icon={IconSelectAll} shortcut="Ctrl+A" title="Select every scan in view, so a move, lock or hide applies to all of them. Scans removed from view are left out">Select all scans</Item>
-      <Item id="mDeselect" icon={IconDeselect} shortcut="Ctrl+D" title="Collapses the selection back to just the one scan already focused: something must always be selected. Esc does the same">Deselect the rest</Item>
-      <MenuDivider />
-      <Item id="mBatchVis" icon={IconEye} title="Shows or hides every selected scan together, whichever state most of them are not already in">Hide/show selected</Item>
-      <Item id="mBatchLock" icon={IconLock} title="Locks or unlocks every selected scan together, whichever state most of them are not already in">Lock/unlock selected</Item>
-      <Item id="mBatchReset" icon={IconRestore} title="Puts every selected scan back exactly where you last placed it by hand, undoing anything an automatic align moved">Reset selected to my placement</Item>
-      <Item id="mBatchRemove" icon={IconTrash} title="Takes the selected scans out of the sidebar and viewport for the rest of this session (undoable). Does not exclude them from a Run: every scan in the folder is still stitched regardless of this">Remove selected from view</Item>
-    </List>
-  );
-}
-
-function ScanMenu() {
-  return (
-    <List>
-      <Item id="mReviewScan" icon={IconZoomScan} title="Look at the selected scan on its own and take out what does not belong: people, pets, mirror reflections, glass, stray points. With several scans selected, review walks through them one after another">Review and clean up scan&hellip;</Item>
-      <MenuDivider />
-      <Item id="mClearLinks" icon={IconAnchorOff} title="Remove every anchor you drew. Undo brings them back until you save">Clear all anchors</Item>
-    </List>
-  );
-}
-
-// Measure items call the page directly; none has a page-script binding.
-function MeasureMenu() {
-  const showList = () => {
-    closeMenus();
-    if (workspaceReady() && bottomCollapsed) click("#bottomCollapseTab");
-    window.dispatchEvent(new CustomEvent("workspace:showtab", { detail: "measurements" }));
-  };
-  return (
-    <List>
-      <Item id="mMeasureTool" icon={IconRuler} title="Plan view: click a wall, then the wall at the other end of a run you measured on site, and type the distance"
-        onClick={() => { closeMenus(); click('[data-tool="measure"]'); }}>Measure tool</Item>
-      <Item id="mSettle" icon={IconArrowsMinimize} title="Move scans (turn and x, y) so your site measurements read as taped. The reference scan and locked scans stay still. One Undo puts every scan back" helpAnchor="settle"
-        onClick={() => { closeMenus(); if (workspaceReady()) settleToMeasurements(); }}>Settle to measurements</Item>
-      <Item id="mMeasureList" icon={IconListDetails} title="Open the Measurements tab under the view: each distance you measured, against what the layout reads"
-        onClick={showList}>Show measurements list</Item>
-      <MenuDivider />
-      <Item id="mWallReport" icon={IconRulerMeasure} title="Measures how thick each wall reads where several scans saw it, in inches, and which scan is off by how much. Uses every point of the saved placement. A wall that reads under 2 inches is one sheet you can draw on; a thick band means the scans disagree." helpAnchor="wallReport">Check wall thickness (inches)</Item>
-    </List>
+    <>
+      <Group_ label="Project" first>
+        <Item id="mNewProject" icon={IconFilePlus} title="Back to the start screen to start a new project. Nothing in this project is lost, it is all on disk"
+          onClick={() => toStart("new")}>New project&hellip;</Item>
+        <Item id="mSwitchProject" icon={IconFolders} title="Back to the start screen to open another project. Nothing in this project is lost, it is all on disk">Open project&hellip;</Item>
+        <Item id="mSave" icon={IconDeviceFloppy} title="Save where every scan is, plus your anchors and exclusions">Save placement</Item>
+        <Item id="mRestoreBackup" icon={IconHistory} title="Every save keeps a timestamped copy of whatever it overwrote, going back to when the project was created. Pick one to bring back. Restoring is itself a save, so it can be undone the same way.">Restore a backup&hellip;</Item>
+      </Group_>
+      <Group_ label="Point clouds">
+        <Item id="mImportScans" icon={IconFileImport} title="Copy more .pts scans into this project, from anywhere on this computer. Your own files are never changed">Import scans&hellip;</Item>
+        <ExportLayer id="exportLayerMenu" mx={8} my={6} />
+        <Item id="mExport" icon={IconFileExport} title="Writes every placed scan (or every scan in the layer chosen above) into one point file, full resolution and full colour">Export merged points (.pts)</Item>
+        <Item id="mExportPlan" icon={IconVectorTriangle} title="Cuts the placed scans at full resolution and draws the outlines as a DXF in metres, plus a picture to check it by. Doors and windows, and walls seen from one side only, are on layers of their own. Uses the band of your Z clip if it is on, otherwise 1.0 to 1.6 m above the typical floor. Saved in the project's exports folder with the date and time in its name, so an earlier drawing is never overwritten.">Export plan view (DXF)</Item>
+        <Item id="mExport3d" icon={IconCube} title="Every floor, ceiling piece (flat, lowered or sloped) and wall of the placed scans as a 3D plane, in one DXF in metres, plus a picture from above to check it by. Where several scans saw the same surface it is drawn once and its label says how closely they agreed. Saved in the project's exports folder with the date and time in its name.">Export floors, ceilings and walls in 3D (DXF)</Item>
+        <Item id="mExportSurfaces" icon={IconCube} title="Every flat surface the scans saw, walls, floors, ceilings and furniture faces, as flat polygons in metres: a low-detail OBJ with the big surfaces and simple outlines, and a mid-detail OBJ with every surface bigger than about 20 by 20 cm. Gaps in the scans stay open. Each also comes as a DXF of 3D faces and a picture to check it by, in the project's exports folder.">Export surfaces (OBJ): low / mid</Item>
+        <Item id="mRescan" icon={IconRefresh} title="Reloads the workspace. If a scan file in this project was added or changed, or a preview failed to build, those previews are built again; the rest are kept as they are.">Rebuild previews</Item>
+      </Group_>
+    </>
   );
 }
 
 // Run and Cancel press the top bar's own buttons, so their disabled state stays the page script's.
-function RunMenu() {
-  const off = (id) => !!document.getElementById(id)?.disabled;
+const off = (id) => !!document.getElementById(id)?.disabled;
+
+// Measure items call the page directly; none has a page-script binding.
+function showMeasureList() {
+  closeMenus();
+  if (workspaceReady() && bottomCollapsed) click("#bottomCollapseTab");
+  window.dispatchEvent(new CustomEvent("workspace:showtab", { detail: "measurements" }));
+}
+
+function EditMenu() {
   return (
-    <List>
-      <Item id="mRun" icon={IconPlayerPlay} title="Choose a kind of run and start it" disabled={off("bRunMenu")}
-        onClick={() => { closeMenus(); click("#bRunMenu"); }}>Run&hellip;</Item>
-      <Item id="mHeldBack" icon={IconTarget} title="The last run kept some scans where they were because moving them would have made a good match with a neighbour worse. Step through those moves, flip each scan between where it is (A) and where the run wanted it (B), and accept the ones you like" helpAnchor="heldBack">Review held-back moves&hellip;</Item>
-      <MenuDivider />
-      <Item id="mCancelRun" icon={IconPlayerStop} title="Stops the running job at once. Nothing from a stopped run is kept, and your placement is not changed." disabled={off("bCancelJob")}
-        onClick={() => { closeMenus(); click("#bCancelJob"); }}>Cancel run</Item>
-    </List>
+    <>
+      <Group_ label="History" first>
+        <Item id="mUndo" icon={IconArrowBackUp} shortcut="Ctrl+Z" title="Take back the last change to the layout: a move, a turn, a run's result, an anchor">Undo</Item>
+        <Item id="mRedo" icon={IconArrowForwardUp} shortcut="Ctrl+Shift+Z" title="Put back the change Undo just took back">Redo</Item>
+        <Item id="mResetPlacement" icon={IconRestore} title="Every scan goes back to where you last placed it by hand, undoing what runs moved. Undo brings the run's result back"
+          onClick={() => { closeMenus(); if (workspaceReady()) runRevertAll(); }}>Reset placement</Item>
+      </Group_>
+      <Group_ label="Scans">
+        <Item id="mSelectAll" icon={IconSelectAll} shortcut="Ctrl+A" title="Select every scan in view, so a move, lock or hide applies to all of them. Scans removed from view are left out">Select all scans</Item>
+        <Item id="mDeselect" icon={IconDeselect} shortcut="Ctrl+D" title="Collapses the selection back to just the one scan already focused: something must always be selected. Esc does the same">Deselect the rest</Item>
+        <Item id="mBatchVis" icon={IconEye} title="Shows or hides every selected scan together, whichever state most of them are not already in">Hide/show selected</Item>
+        <Item id="mBatchLock" icon={IconLock} title="Locks or unlocks every selected scan together, whichever state most of them are not already in">Lock/unlock selected</Item>
+        <Item id="mBatchReset" icon={IconRestore} title="Puts every selected scan back exactly where you last placed it by hand, undoing anything an automatic align moved">Reset selected to my placement</Item>
+        <Item id="mBatchRemove" icon={IconTrash} title="Takes the selected scans out of the sidebar and viewport for the rest of this session (undoable). Does not exclude them from a Run: every scan in the folder is still stitched regardless of this">Remove selected from view</Item>
+        <Item id="mReviewScan" icon={IconZoomScan} title="Look at the selected scan on its own and take out what does not belong: people, pets, mirror reflections, glass, stray points. With several scans selected, review walks through them one after another">Review and clean up scan&hellip;</Item>
+        <Item id="mClearLinks" icon={IconAnchorOff} title="Remove every anchor you drew. Undo brings them back">Clear all anchors</Item>
+      </Group_>
+      <Group_ label="Measure">
+        <Item id="mMeasureTool" icon={IconRuler} title="Plan view: click a wall, then the wall at the other end of a run you measured on site, and type the distance"
+          onClick={() => { closeMenus(); click('[data-tool="measure"]'); }}>Measure tool</Item>
+        <Item id="mSettle" icon={IconArrowsMinimize} title="Move scans (turn and x, y) so your site measurements read as taped. The reference scan and locked scans stay still. One Undo puts every scan back" helpAnchor="settle"
+          onClick={() => { closeMenus(); if (workspaceReady()) settleToMeasurements(); }}>Settle to measurements</Item>
+        <Item id="mMeasureList" icon={IconListDetails} title="Open the Measurements tab under the view: each distance you measured, against what the layout reads"
+          onClick={showMeasureList}>Show measurements list</Item>
+        <Item id="mWallReport" icon={IconRulerMeasure} title="Measures how thick each wall reads where several scans saw it, in inches, and which scan is off by how much. Uses every point of the saved placement. A wall that reads under 2 inches is one sheet you can draw on; a thick band means the scans disagree." helpAnchor="wallReport">Check wall thickness (inches)</Item>
+      </Group_>
+      <Group_ label="Runs">
+        <Item id="mRun" icon={IconPlayerPlay} title="Choose a kind of run and start it" disabled={off("bRunMenu")}
+          onClick={() => { closeMenus(); click("#bRunMenu"); }}>Run&hellip;</Item>
+        <Item id="mHeldBack" icon={IconTarget} title="The last run kept some scans where they were because moving them would have made a good match with a neighbour worse. Step through those moves, flip each scan between where it is (A) and where the run wanted it (B), and accept the ones you like" helpAnchor="heldBack">Review held-back moves&hellip;</Item>
+        <Item id="mCancelRun" icon={IconPlayerStop} title="Stops the running job at once. Nothing from a stopped run is kept, and your placement is not changed." disabled={off("bCancelJob")}
+          onClick={() => { closeMenus(); click("#bCancelJob"); }}>Cancel run</Item>
+      </Group_>
+    </>
   );
 }
 
-function ExportMenu() {
+// Settings opens the Settings window at the tab each item names.
+function SettingsMenu({ openSettings }) {
+  const go = (tab) => () => { closeMenus(); openSettings(tab); };
   return (
-    <List>
-      <ExportLayer id="exportLayerMenu" mx={8} mb={6} />
-      <Item id="mExport" icon={IconFileExport} title="Writes every placed scan (or every scan in the layer chosen above) into one point file, full resolution and full colour">Merged points (.pts)</Item>
-      <Item id="mExportPlan" icon={IconVectorTriangle} title="Cuts the placed scans at full resolution and draws the outlines as a DXF in metres, plus a picture to check it by. Doors and windows, and walls seen from one side only, are on layers of their own. Uses the band of your Z clip if it is on, otherwise 1.0 to 1.6 m above the typical floor. Saved in the project's exports folder with the date and time in its name, so an earlier drawing is never overwritten.">Plan view (DXF)</Item>
-      <Item id="mExport3d" icon={IconCube} title="Every floor, ceiling piece (flat, lowered or sloped) and wall of the placed scans as a 3D plane, in one DXF in metres, plus a picture from above to check it by. Where several scans saw the same surface it is drawn once and its label says how closely they agreed. Saved in the project's exports folder with the date and time in its name.">Floors, ceilings and walls in 3D (DXF)</Item>
-      <Item id="mExportSurfaces" icon={IconCube} title="Every flat surface the scans saw, walls, floors, ceilings and furniture faces, as flat polygons in metres: a low-detail OBJ with the big surfaces and simple outlines, and a mid-detail OBJ with every surface bigger than about 20 by 20 cm. Gaps in the scans stay open. Each also comes as a DXF of 3D faces and a picture to check it by, in the project's exports folder.">Surfaces (OBJ): low / mid</Item>
-    </List>
+    <>
+      <Group_ label="Workspace" first>
+        <Item id="mPreferences" icon={IconAdjustments} title="Every setting: the computer's resources, preparing scans, aligning, exporting, saved versions and the look" onClick={go("resources")}>Preferences&hellip;</Item>
+        <Item id="mUnits" icon={IconRuler2} title="Feet and inches, inches, metres or millimetres, for the Measure tool and the status bar" onClick={go("units")}>Units&hellip;</Item>
+      </Group_>
+      <Group_ label="Import and export">
+        <Item id="mImportDefaults" icon={IconFileImport} title="How each scan is prepared when it comes in: levelling and how far points reach" onClick={go("prepare")}>Import defaults&hellip;</Item>
+        <Item id="mExportDefaults" icon={IconFileExport} title="What the exports write and how" onClick={go("export")}>Export defaults&hellip;</Item>
+      </Group_>
+    </>
+  );
+}
+
+// Help opens the Help window at a topic (help/index.json ids).
+function HelpMenu({ openHelp, openWindow }) {
+  const go = (topic) => () => { closeMenus(); openHelp(topic); };
+  return (
+    <>
+      <Group_ label="Support" first>
+        <Item id="mHelpQuickStart" icon={IconRocket} title="The steps from scans to a drawing, in order" onClick={go("quick-start")}>Quick start</Item>
+        <Item id="mHelpKeys" icon={IconKeyboard} title="Every key and what it does" onClick={go("keyboard-shortcuts")}>Keyboard shortcuts</Item>
+        <Item id="mHelpFormats" icon={IconFileDescription} title="The point files this tool reads and writes" onClick={go("point-cloud-formats")}>Point cloud formats</Item>
+      </Group_>
+      <Group_ label="Application">
+        <Item id="mReleaseNotes" icon={IconNews} title="What changed in each version" onClick={go("release-notes")}>Release notes</Item>
+        <Item id="mAbout" icon={IconInfoCircle} title="Version, licence and the people whose work this is built on" onClick={go("about")}>About Open Point Stitcher</Item>
+        <Item id="mLicences" icon={IconLicense} title="Terms of use, this program's licence, and the open-source software and fonts it is built on"
+          onClick={() => { closeMenus(); openWindow("licences"); }}>Licences and terms of use</Item>
+        <Item id="mBugReport" icon={IconBug} title="Write up a problem and open it as a new report on the project's GitHub page, in your web browser"
+          onClick={() => { closeMenus(); openWindow("bug"); }}>Report a bug&hellip;</Item>
+      </Group_>
+    </>
   );
 }
 
 // View menu checkboxes: menu-sized labels.
 const MenuTg = (props) => <Tg fz={13} {...props} />;
 
-function ViewMenu() {
+function ViewMenu({ openSettings }) {
   const k = (id) => hotkey(`#${id}`);
   return (
     <>
-      <Heading first>Views</Heading>
+      <Group_ label="Orientation" first>
+        {[["plan", "Plan view", IconLayoutGrid], ["iso", "Isometric view", IconCube3dSphere], ["side", "Side view", IconBox]].map(([v, l, Icon]) => (
+          <Item key={v} data-menuview={v} icon={Icon} title={`Switch to the ${l}`}>{l}</Item>
+        ))}
+      </Group_>
+      <Group_ label="Display">
+        <Item id="mFitAll" icon={IconFocusCentered} title="Zoom and pan so every scan you can see fits in the view"
+          onClick={() => { closeMenus(); if (workspaceReady()) { fitAll(); draw(); } }}>Fit scan bounds</Item>
+        <Item id="mAppearance" icon={IconPalette} title="Colours and text size of the panels and menus (Settings, Appearance)"
+          onClick={() => { closeMenus(); openSettings("appearance"); }}>Appearance&hellip;</Item>
+      </Group_>
       <Pad>
-        <Group gap={3} wrap="nowrap">
-          {[["plan", "Plan"], ["iso", "Iso"], ["side", "Side"]].map(([v, l]) => (
-            <Button key={v} data-menuview={v} variant="default" size="xs" style={{ flex: 1 }} title={`Switch to the ${l} view`}>{l}</Button>
-          ))}
-        </Group>
+        <MenuTg id="cbGrid" label="Show grid (1 m, on the floor)" defaultChecked
+          title="Lines one metre apart on the floor plane, for judging distances by eye." />
       </Pad>
       <Heading>Scans</Heading>
       <Pad>
@@ -161,8 +199,6 @@ function ViewMenu() {
         <MenuTg id="cbLink" label="Links between scans" defaultChecked shortcut={k("cbLink")}
           title="A line between each pair of scans a run matched, coloured by how well they matched (the Links from runs table)." />
         <MenuTg id="cbBoxes" label="Bounding boxes (subtle)" title="A faint box around each scan you can see, showing how far it reaches." />
-        <MenuTg id="cbGrid" label="1 m grid, floor only (Z=0)" defaultChecked
-          title="Lines one metre apart on the floor plane, for judging distances by eye." />
         <SliderRow label="Grid brightness" labId="gridOpLab" labInitial="100%" id="gridOpacity" min={0} max={100} defaultValue={100}
           title="How bright the floor grid draws. Display only, does not change the grid itself." />
         <MenuTg id="cbOrigin" label="Origin marker" defaultChecked mt={6}
@@ -188,18 +224,20 @@ function ViewMenu() {
 const MENUS = [
   ["menuFile", "File", FileMenu],
   ["menuEdit", "Edit", EditMenu],
-  ["menuScan", "Scan", ScanMenu],
-  ["menuMeasure", "Measure", MeasureMenu],
-  ["menuRun", "Run", RunMenu],
-  ["menuExport", "Export", ExportMenu],
   ["menuView", "View", ViewMenu, 350],
+  ["menuSettings", "Settings", SettingsMenu],
+  ["menuHelp", "Help", HelpMenu],
 ];
 
 export default function MenuBar() {
   const [open, setOpen] = useState(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState("resources");
   const [helpOpen, setHelpOpen] = useState(false);
   const [helpAnchor, setHelpAnchor] = useState(null);
+  const [windowOpen, setWindowOpen] = useState(null);   // "licences" or "bug"
+  const openSettings = (tab) => { setSettingsTab(tab); setSettingsOpen(true); };
+  const openHelp = (anchor) => { setHelpAnchor(anchor); setHelpOpen(true); };
 
   useEffect(() => {
     const close = () => setOpen(null);
@@ -218,7 +256,7 @@ export default function MenuBar() {
     <Group gap={0} wrap="nowrap">
       {/* Empty of React children on purpose: the vanilla script writes the
           project name into it (`$('topbarTitle').textContent = ...`). */}
-      <Text component="span" id="topbarTitle" className="topbar-title" size="xs" ff="var(--mono)" c="dimmed"
+      <Text component="span" id="topbarTitle" className="topbar-title"
         ref={(el) => { if (el && !el.dataset.init) { el.textContent = "OpenPointStitcher"; el.dataset.init = "1"; } }} />
       {MENUS.map(([id, label, Body, width]) => (
         <Popover
@@ -250,23 +288,20 @@ export default function MenuBar() {
           </Popover.Target>
           <Popover.Dropdown id={id} data-menu-panel p={0} w={width ?? "max-content"} miw={220}
             style={{ maxHeight: "75vh", overflowY: "auto", zoom: "var(--ui-zoom)" }}>
-            <Body />
+            <Body openSettings={openSettings} openHelp={openHelp} openWindow={setWindowOpen} />
           </Popover.Dropdown>
         </Popover>
       ))}
-      {[["menuSettings", "Settings", settingsOpen, () => setSettingsOpen(true)],
-        ["menuHelp", "Help", helpOpen, () => { setHelpAnchor(null); setHelpOpen(true); }]].map(([menu, label, on, show]) => (
-        <Button key={menu} className="menubtn" data-menu={menu} variant={on ? "light" : "subtle"} color="gray"
-          size="compact-sm" px={4} onClick={() => { setOpen(null); show(); }}>
-          {label}
-        </Button>
-      ))}
       <SettingsModal
         opened={settingsOpen}
+        tab={settingsTab}
+        onTab={setSettingsTab}
         onClose={() => setSettingsOpen(false)}
-        onHelp={(anchor) => { setSettingsOpen(false); setHelpAnchor(anchor); setHelpOpen(true); }}
+        onHelp={(anchor) => { setSettingsOpen(false); setHelpAnchor(settingsHelpTopic(anchor, settingsTab)); setHelpOpen(true); }}
       />
       <HelpModal opened={helpOpen} onClose={() => setHelpOpen(false)} anchor={helpAnchor} />
+      <LicencesModal opened={windowOpen === "licences"} onClose={() => setWindowOpen(null)} />
+      <BugReportModal opened={windowOpen === "bug"} onClose={() => setWindowOpen(null)} />
     </Group>
   );
 }

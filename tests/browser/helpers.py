@@ -216,8 +216,8 @@ def _press_run(page):
 
 
 def _open_settings(page, tab=None):
-    """Open the Settings window, on `tab` when one is named."""
-    page.locator('.menubtn[data-menu="menuSettings"]').click()
+    """Open the Settings window (Settings > Preferences), on `tab` when one is named."""
+    _menu_item(page, "mPreferences")
     if tab:
         page.locator(f'button[role="tab"]:has-text("{tab}")').click()
 

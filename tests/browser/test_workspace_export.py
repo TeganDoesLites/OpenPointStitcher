@@ -1,4 +1,4 @@
-"""Browser tests: Exporting from the Export menu and the run window."""
+"""Browser tests: Exporting from the File menu and the run window."""
 
 from __future__ import annotations
 
@@ -11,11 +11,11 @@ from helpers import _open_settings, PROJECT_DIR, _goto, _menu_item, _pick_run, _
 
 @pytest.mark.timeout(320)
 def test_plan_view_export_from_the_export_menu_writes_a_dxf(page):
-    """Export > Plan view (DXF) cuts the placed scans and writes a DXF and a picture into the project. The band is
+    """File > Export Plan view (DXF) cuts the placed scans and writes a DXF and a picture into the project. The band is
     the Z clip when it is on."""
     _goto(page)
-    assert "not built yet" not in page.locator("#menuExport").inner_text(), (
-        "the Export menu still says the export is not built"
+    assert "not built yet" not in page.locator("#menuFile").inner_text(), (
+        "the File menu still says the export is not built"
     )
     _menu_item(page, "mExportPlan")
     page.wait_for_function("() => /PLAN VIEW EXPORTED|PLAN EXPORT FAILED/.test($('out').value)", timeout=280_000)
@@ -72,11 +72,10 @@ def test_floors_ceilings_and_walls_export_in_3d_from_the_run_window(page):
 
 @pytest.mark.timeout(320)
 def test_surfaces_export_as_flat_polygons_from_the_export_menu(page):
-    """Export > Surfaces (OBJ): low / mid writes a low and a mid OBJ (each with its .mtl, a DXF of 3D faces and a
+    """File > Export Surfaces (OBJ): low / mid writes a low and a mid OBJ (each with its .mtl, a DXF of 3D faces and a
     picture) and a .json into exports/, and the log names both. Read from the files written."""
     _goto(page)
-    page.locator('.menubtn[data-menu="menuExport"]').click()
-    page.locator("#mExportSurfaces").click()
+    _menu_item(page, "mExportSurfaces")
     page.wait_for_function("() => /SURFACES EXPORTED|SURFACES EXPORT FAILED/.test($('out').value)", timeout=280_000)
     text = page.locator("#out").input_value()
     assert "SURFACES EXPORTED" in text, text[-600:]
@@ -106,7 +105,7 @@ def test_surfaces_export_as_flat_polygons_from_the_export_menu(page):
 
 
 def test_export_from_the_export_menu_saves_then_starts_the_export_and_reports_it(page):
-    """Export > Merged points (.pts) saves, requests an export with the page's settings, and reports the finished file. The
+    """File > Export Merged points (.pts) saves, requests an export with the page's settings, and reports the finished file. The
     server's answer is faked; tests/backend/quick/test_export_job.py runs the real job."""
     _goto(page)
     sent = []
@@ -133,7 +132,7 @@ def test_export_from_the_export_menu_saves_then_starts_the_export_and_reports_it
             }
         ),
     )
-    page.locator('.menubtn[data-menu="menuExport"]').click()
+    page.locator('.menubtn[data-menu="menuFile"]').click()
     with page.expect_response(lambda r: r.url.endswith("/api/placement") and r.request.method == "POST"):
         page.locator("#mExport").click()
     page.wait_for_function("() => /EXPORTED|EXPORT FAILED/.test($('out').value)", timeout=30_000)
@@ -146,7 +145,7 @@ def test_export_from_the_export_menu_saves_then_starts_the_export_and_reports_it
 
 
 def test_export_tightened_with_anchors_is_off_by_default_and_reaches_the_export(page):
-    """Settings > Exporting > Tighten the export with my anchors: off by default, saved, and sent as refine with Export >
+    """Settings > Exporting > Tighten the export with my anchors: off by default, saved, and sent as refine with File > Export
     Merged points; the export's per-anchor lines are reported. The server's answer is faked."""
     _goto(page)
     sent = []

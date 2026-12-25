@@ -17,7 +17,7 @@ const TOOLS = [
   ["measure", "Measure", "Plan view: click a wall, then the wall at the other end of a run you measured on site, and type the distance. The Measurements tab lists what the layout reads for each one and how far off it is."],
 ];
 const CLIP_TITLE =
-  "Clip box on/off, for every axis enabled in the Clip section of the sidebar. Works in any view, not a camera mode - see the Clip section's own '?' for detail.";
+  "Clip on/off: hides the points outside the X, Y and Z slice bars along the edges of the view, for each bar whose box is ticked. Works in any view; it is not a camera mode. Drag a bar's ends to cut a slice.";
 
 function readState() {
   if (!workspaceReady()) return { view: "plan", tool: "navigate", clip: false };

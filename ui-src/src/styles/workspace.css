@@ -1,0 +1,124 @@
+/* ==== The workspace's own pieces: scan list, readouts on the view, review bar, view cube ============================
+   Colours, fonts and sizes come from ui-src/src/theme.js. Buttons and inputs are Mantine; restyle them in
+   mantine.css. */
+
+/* ---- scan list (left panel): one row per scan, its colour square, name, point count and lock/eye buttons ------
+   .sel is the scan being edited (accent edge); .multisel every other selected row; .chip the small toggle tags. */
+.scan{padding:7px 12px;border-bottom:1px solid var(--line);cursor:pointer;display:flex;align-items:center;gap:7px}
+.scan.sel{background:var(--sel);box-shadow:inset 3px 0 0 var(--accent)}
+.scan.multisel{background:var(--sel2);box-shadow:inset 3px 0 0 color-mix(in srgb,var(--accent) 45%,transparent)}
+.sw{width:9px;height:9px;border-radius:2px;flex:none}
+.nm{flex:1;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mini{font-family:var(--mono);font-size:10px;color:var(--dim)}
+.chip{font-family:var(--mono);font-size:9px;border:1px solid var(--line);border-radius:3px;padding:1px 4px;color:var(--dim);
+      cursor:pointer;background:none}
+.chip.on{color:var(--warn);border-color:var(--warn)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:7px}
+.note{font-size:10.5px;color:var(--dim);line-height:1.5}
+.scan-moved-badge{color:var(--warn);font-size:9.5px;margin-left:4px}
+
+/* ---- floor height bars (right sidebar, Floor height): one bar per height band, filled by how many points ------- */
+.band{height:13px;position:relative;margin-bottom:2px;background:var(--field);border-radius:2px;cursor:pointer}
+.band.pick{outline:1px solid var(--accent)}
+.bfill{position:absolute;left:0;top:0;bottom:0;background:var(--fill);border-radius:2px}
+.blab{position:absolute;left:5px;top:0;line-height:13px;font-family:var(--mono);font-size:9.5px}
+.bandset{font-size:9.5px;font-family:var(--mono);color:var(--dim);border:1px solid var(--line);border-radius:3px;
+         padding:0 4px;line-height:12px;margin-bottom:2px}
+.bandset:hover{color:var(--accent);border-color:var(--accent)}
+
+/* ---- tables (bottom tabs and windows): mono text, sticky header row, a line between rows ----------------------- */
+table{width:100%;border-collapse:collapse;font-size:11px;font-family:var(--mono)}
+/* z-index, or rows scrolling under a sticky header paint over its text. */
+th{text-align:left;color:var(--dim);font-weight:400;padding:5px 10px;position:sticky;top:0;z-index:2;background:var(--panel);
+   border-bottom:1px solid var(--line);font-size:10px}
+td{padding:4px 10px;border-bottom:1px solid var(--row)}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px}
+
+/* ---- readouts along the top of the view ------------------------------------------------------------------------
+   Everything that floats along the top of the view is laid out here, in flow, so no readout can land on another at
+   any window size. Add new readouts inside #stageTop, never as free-floating absolute elements.
+   #hud is the grey build/view line, #hint and #jobNotice the accent-coloured notices, #staleWarn the warning one. */
+#stageTop{position:absolute;top:8px;left:10px;right:10px;z-index:6;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+#stageTopRow{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+#stageTopRight{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+#rc-zoomslider-root{width:200px;pointer-events:auto}
+#stageNotices{display:flex;flex-direction:column;align-items:center;gap:6px;width:calc(100% - 88px);align-self:center}
+#stageNotices>div{text-align:center;max-width:100%}
+@media (max-width:1150px){#hudBuild,#hud br{display:none}}
+#hud{flex:0 1 auto;min-width:0;overflow-wrap:anywhere;font-family:var(--mono);font-size:10px;color:var(--dim);background:var(--glass);
+     border:1px solid var(--line);border-radius:var(--radius-small);padding:4px 8px;pointer-events:none}
+#hint{font-family:var(--mono);font-size:11px;color:var(--on-accent);background:var(--accent);border-radius:var(--radius-small);
+      padding:4px 9px;font-weight:600;pointer-events:none}
+#jobNotice{font-family:var(--mono);font-size:11px;color:var(--on-accent);background:var(--accent);border-radius:var(--radius-small);
+           padding:5px 10px;font-weight:600}
+#staleWarn{font-family:var(--mono);font-size:11px;color:var(--on-accent);background:var(--warn);border-radius:var(--radius-small);
+           padding:5px 10px;font-weight:600}
+/* Active-tool readout: neutral for Navigate, accent colour when a tool can change something. */
+#activeToolLabel{font-size:10.5px;font-family:var(--mono);color:var(--dim);background:var(--glass);border:1px solid var(--line);
+                 border-radius:var(--radius-small);padding:4px 9px;pointer-events:none;white-space:nowrap}
+#activeToolLabel.editing{color:var(--on-accent);background:var(--accent);border-color:var(--accent);font-weight:600}
+/* Whether the view shows hand placement, an alignment result or a mix. A readout, never a control. */
+#stateLine{padding:4px 12px;border-radius:var(--radius-small);font-size:11px;background:var(--glass);border:1px solid var(--line);
+           color:var(--ink);pointer-events:none}
+#stateLine.moved{border-color:var(--warn);color:var(--warn)}
+/* Unsaved work is more urgent than "mixed align", so this wins when both apply (later rule, same specificity). */
+#stateLine.unsaved{border-color:var(--accent);color:var(--accent)}
+#seedSummary{padding:4px 12px;border-radius:var(--radius-small);font-size:10.5px;background:var(--glass);border:1px solid var(--line);
+             color:var(--dim);pointer-events:none}
+
+/* ---- notice bars with buttons, centred on the view (review nudge, floor preview, scans that did not connect,
+   measure form). The border colour marks which kind. */
+.stage-bar{pointer-events:auto;font-size:11px;padding:4px 10px;border-radius:var(--radius-small);background:var(--panel);
+           border:1px solid var(--line);color:var(--ink);display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
+#connectNudge{border-color:var(--warn)}
+#measureForm{border-color:var(--measure);gap:6px}
+
+/* ---- review bar: the toolbar across the view while one scan is reviewed; its border is the --review colour ----- */
+#reviewBar{pointer-events:auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;background:var(--panel);
+           border:1px solid var(--review);border-radius:var(--radius);padding:6px 10px;font-size:11.5px;color:var(--ink)}
+/* The tool picked: the page script sets .on. */
+#reviewBar button.on{background:var(--review);border-color:var(--review);color:#fff}
+/* While labelling, the bar swaps its other tools for the label buttons so it keeps the same size. */
+#reviewBar.labelling .rvNotLabel{display:none}
+#reviewBar .rvGroup{display:inline-flex;gap:3px;align-items:center;flex-wrap:wrap}
+#rvInfo{flex-basis:100%;text-align:center;color:var(--dim)}
+
+/* ---- right-click menu: width, corners and shadow; its buttons are Mantine ----------------------------------- */
+.ctxmenu{position:fixed;background:var(--panel);border:1px solid var(--line);border-radius:6px;z-index:60;width:220px;
+         box-shadow:0 10px 30px rgba(0,0,0,.55);padding:5px;max-height:80vh;overflow-y:auto}
+.ctxmenu[hidden]{display:none}
+.ctxsep{border-top:1px solid var(--line);margin:4px 2px}
+
+/* ---- held-back move panel (Edit > Review held-back moves): the floating A/B panel; .hbOn is the side shown ------ */
+#hbPanel{position:fixed;z-index:50;width:360px;background:var(--panel);color:var(--ink);border:1px solid var(--line);
+         border-radius:var(--radius);padding:12px 14px;font-size:13px;box-shadow:0 6px 24px rgba(0,0,0,.45)}
+#hbPanel .hbRow{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center}
+#hbPanel button.hbOn{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+
+/* ---- view cube (bottom left of the view) ----------------------------------------------------------------------
+   Its rotation follows the camera, so it is a readout as well as a set of jump buttons. */
+#viewcubeScene{position:absolute;left:14px;bottom:44px;width:64px;height:64px;perspective:400px;z-index:5;user-select:none}
+#vcCube{width:100%;height:100%;position:relative;transform-style:preserve-3d;transition:transform .12s ease-out}
+.vc-face{position:absolute;width:64px;height:64px;background:var(--glass);border:1px solid var(--line);color:var(--dim);font-size:9px;
+         display:flex;align-items:center;justify-content:center;cursor:pointer;letter-spacing:.04em;text-transform:uppercase}
+.vc-face:hover{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--ink);border-color:var(--accent)}
+.vc-top{transform:rotateX(90deg) translateZ(32px)}
+.vc-bottom{transform:rotateX(-90deg) translateZ(32px)}
+.vc-front{transform:translateZ(32px)}
+.vc-back{transform:rotateY(180deg) translateZ(32px)}
+.vc-left{transform:rotateY(-90deg) translateZ(32px)}
+.vc-right{transform:rotateY(90deg) translateZ(32px)}
+/* Corner and edge hit zones, added by the page script. Small on purpose: the six labelled faces stay the main target. */
+.vc-hot{position:absolute;top:50%;left:50%;background:color-mix(in srgb,var(--accent) 10%,transparent);
+        border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);border-radius:2px;cursor:pointer}
+.vc-hot:hover{background:color-mix(in srgb,var(--accent) 40%,transparent);border-color:var(--accent)}
+#viewcubeAxes{position:absolute;left:84px;bottom:44px;width:40px;height:40px;z-index:5;transform-origin:20px 20px;overflow:visible}
+
+/* ---- the workspace's small windows (suggested tilt, line up floors, backups, before the first run) ------------
+   The veil behind them, the window box, its title, and buttons in a backup row keeping their size. */
+.startOverlay{position:fixed;inset:0;background:var(--backdrop);z-index:55;display:flex;align-items:center;justify-content:center}
+.startOverlayBox{max-width:92vw;max-height:84vh;overflow-y:auto;background:var(--bg);padding:22px}
+.dialogTitle{font-family:var(--font-heading);font-size:18px;font-weight:400;color:var(--ink);margin:0 0 12px}
+.dialogBody{margin-bottom:4px}
+.modalRow .mantine-Button-root{flex:none}
+.dialogTable{margin:6px 0}
