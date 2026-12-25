@@ -3,7 +3,7 @@
 All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
 patch for fixes. One line per change.
 
-## Unreleased
+## 0.70.33 (2026-12-24)
 
 - New in-app help content in `ui-src/src/help/`: 59 short topics in 12 sections, from getting started to
   troubleshooting, with a topic list (`index.json`) for the Help window.
