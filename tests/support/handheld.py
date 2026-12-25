@@ -29,9 +29,9 @@ class Handheld:
     max_range_m: float = 12.0  # real Nomad files hold sparse points this far out (measured on a theatre's scans)
     fov_deg: tuple = (56.8, 71.6)  # across, up (portrait)
     grid: tuple = (20, 26)  # depth pixels kept per frame, across and up: the column pattern of real Nomad files
-    frame_hz: float = 10.0  # frames kept per second (ARKit makes 60); sets the point count
+    frame_hz: float = 12.0  # frames kept per second (ARKit makes 60); sets the point count
     # The operator.
-    walk_speed_m_s: float = 0.4
+    walk_speed_m_s: float = 0.25
     pause_per_m: float = 0.25  # chance per metre walked of a 1-4 s stop
     eye_height_m: tuple = (1.15, 1.55)
     circle_m: tuple = (0.05, 0.12)  # the small circles Vectorworks asks for: radius of the hand's loop...
@@ -42,12 +42,12 @@ class Handheld:
     # Dead reckoning: what the phone believes minus the truth, built up frame by frame.
     gyro_bias_deg_s: float = 0.02  # heading bias at the start, sd
     bias_walk_deg_s_per_sqrt_s: float = 0.004
-    angle_walk_deg_per_sqrt_s: float = 0.08
+    angle_walk_deg_per_sqrt_s: float = 0.12
     gyro_scale_sd: float = 0.004  # heading error per radian turned: spins add it up, one way
     tilt_sd_deg: float = 0.25  # pitch and roll: gravity keeps them bounded
     tilt_tau_s: float = 6.0
     scale_sd: float = 0.01  # distance walked read a share too long or short
-    position_walk_m_per_sqrt_s: float = 0.012
+    position_walk_m_per_sqrt_s: float = 0.02
     height_walk_m_per_sqrt_s: float = 0.003
     jump_per_s: float = 0.01  # tracking jumps, steady pace...
     fast_turn_deg_s: float = 90.0  # ...times (1 + (turn rate / this)^2 * jump_fast_gain)
@@ -61,20 +61,32 @@ class Handheld:
     gps_in_points: bool = False
     gps_pull_s: float = 20.0
     # Depth.
-    noise_m: tuple = (0.003, 0.004)  # sd along the ray: this, plus this times range squared
+    noise_m: tuple = (0.002, 0.0015)  # sd along the ray: this, plus this times range squared
     flying_share: float = 0.35  # share of pixels whose neighbour is checked for a depth edge...
     flying_chance: float = 0.3  # ...and the chance a pixel on an edge reads between the two depths
-    far_drop_m: float = 3.0  # confidence falls beyond this, to far_keep at range_m, then to none at max_range_m
-    far_keep: float = 0.12
+    far_drop_m: float = 2.0  # confidence falls beyond this, to far_keep at range_m, then to none at max_range_m
+    far_keep: float = 0.06
     grazing_cos: float = 0.25  # surfaces seen more edge-on than this drop out progressively
     dark_lum: float = 0.15
     dark_keep: float = 0.4
+    patchy_share: float = 0.15  # share of surface area that rarely returns (gloss, glare, dark patches): same in every
+    patchy_keep: float = 0.3  # scan, as the same shiny patch fails each time; sizes plausible, not measured
+    glass_return: float = 0.3  # share of window pixels that give a point at all (sparse sky-blue speckle in real files)
+    glass_beyond: float = 0.3  # of those, the share that come from outside, past the glass
     blur_deg_s: float = 150.0  # turning faster than this blurs: fewer points kept
     stray_share: float = 0.004
     exposure_walk: float = 0.03  # per-second colour drift of auto exposure
     texture: float = 0.06
     drift_luck_sigma: float = 0.7  # each scan's drift scaled by a log-normal factor of this spread (median 1)
     seed_salt: int = field(default=0, repr=False)
+
+
+# Settings matched to real Nomad scans of two kinds of venue (tools/sim_realism.py on both, December 2026): a theatre
+# (sparser, noisier, more far-off specks, more drift) and a mix of that theatre and a small flat, for offices.
+PRESETS = {
+    "theatre": {"noise_m": (0.003, 0.0025), "stray_share": 0.01, "far_keep": 0.1, "position_walk_m_per_sqrt_s": 0.025},
+    "office": {"noise_m": (0.0025, 0.002), "stray_share": 0.007, "far_keep": 0.08},
+}
 
 
 @dataclass
@@ -126,7 +138,7 @@ def _finish(xy, yaw, hh: Handheld, rng, dt: float, kind: str, pitch_mid=-0.05) -
     n = len(xy)
     t = np.arange(n) * dt
     yaw = _smooth(np.unwrap(yaw), max(1, int(0.4 / dt)))
-    pitch = pitch_mid + _glances(n, dt, rng, math.radians(rng.uniform(10, 22)), (-0.8, 0.6))
+    pitch = pitch_mid + _glances(n, dt, rng, math.radians(rng.uniform(8, 18)), (-0.8, 0.6))
     f, a = rng.uniform(*hh.circle_hz), math.radians(rng.uniform(*hh.circle_deg))
     ph = 2 * np.pi * f * t + rng.uniform(0, 6.3)
     yaw = yaw + a * np.cos(ph)
@@ -146,7 +158,7 @@ def corner_motion(corner, into, hh: Handheld, rng, clear=None) -> Motion:
     dt = 1.0 / hh.frame_hz
     into = np.asarray(into, float) / np.linalg.norm(into)
     stand = np.asarray(corner, float) + into * rng.uniform(1.3, 2.2)
-    n = int(rng.uniform(30.0, 60.0) / dt)
+    n = int(rng.uniform(45.0, 90.0) / dt)
     shuffle = np.cumsum(rng.normal(0.0, 0.02, (n, 2)), axis=0)
     shuffle -= np.linspace(0, 1, n)[:, None] * shuffle[-1]  # wanders, comes back about where it started
     xy = stand + _smooth_cols(shuffle, int(1.0 / dt))
@@ -213,12 +225,12 @@ def room_motion(x, y, hh: Handheld, rng, clear=None) -> Motion:
 
 
 def _glances(n: int, dt: float, rng, spread: float, clip=None) -> np.ndarray:
-    """Where the phone is aimed, as an offset (radians) from straight ahead: held on one spot for 1-3.5 s, then
+    """Where the phone is aimed, as an offset (radians) from straight ahead: held on one spot for 1.5-5 s, then
     moved quickly to the next, spots spread about this much (sd), so some parts get a long look and some none."""
     out = np.zeros(n)
     i = 0
     while i < n:
-        k = int(rng.uniform(1.0, 3.5) / dt)
+        k = int(rng.uniform(1.5, 5.0) / dt)
         out[i : i + k] = rng.normal(0.0, spread)
         i += k
     if clip is not None:
@@ -341,6 +353,7 @@ class _Scene:
         self.cut = np.array([getattr(s, "cut_corner_m", 0.0) for s in surfaces])
         self.holed = [i for i, s in enumerate(surfaces) if s.holes]
         self.glass = np.array([bool(getattr(s, "glass", False)) for s in surfaces])
+        self.tri = np.array([bool(getattr(s, "tri", False)) for s in surfaces])
 
     def near(self, c, reach):
         gap = np.linalg.norm(np.maximum(0, np.maximum(self.lo - c, c - self.hi)), axis=1)
@@ -360,6 +373,9 @@ class _Scene:
         a = np.sum(co * self.a1[idx], axis=1)[None, :] + t * (d @ self.a1[idx].T)
         b = np.sum(co * self.a2[idx], axis=1)[None, :] + t * (d @ self.a2[idx].T)
         ok = (t > 0.02) & (a >= 0) & (a <= 1) & (b >= 0) & (b <= 1)
+        tri = self.tri[idx]
+        if tri.any():
+            ok &= ~(tri[None, :] & (a + b > 1))
         cut = self.cut[idx]
         if cut.any():
             q = c[None, None, :2] + t[..., None] * d[:, None, :2]
@@ -380,6 +396,27 @@ class _Scene:
         return tk, np.where(hit, idx[k], -1), np.where(hit, a[rows, k], 0.0), np.where(hit, b[rows, k], 0.0)
 
 
+def _patchy(q: np.ndarray, share: float) -> np.ndarray:
+    """Which world points (n x 3) sit in a patch that rarely returns: a fixed field of 0.2-1 m blobs, the
+    same for every scan of a venue, above its (1 - share) quantile (about)."""
+    if share <= 0:
+        return np.zeros(len(q), bool)
+    f = (np.sin(q[:, 0] * 7.1 + q[:, 1] * 1.7 + 1.3) + np.sin(q[:, 1] * 5.3 - q[:, 2] * 6.9 + 0.4)
+         + np.sin(q[:, 2] * 8.7 + q[:, 0] * 3.9 + 2.2) + np.sin((q[:, 0] - q[:, 1]) * 9.3 + q[:, 2] * 2.1))  # fmt: skip
+    return f > 2.0 * math.sqrt(2) * _NORMAL_QUANTILE(1 - share) / 2.0
+
+
+def _NORMAL_QUANTILE(p: float) -> float:
+    return math.sqrt(2) * _erfinv(2 * p - 1)
+
+
+def _erfinv(y: float) -> float:
+    a = 0.147
+    ln = math.log(1 - y * y)
+    t = 2 / (math.pi * a) + ln / 2
+    return math.copysign(math.sqrt(math.sqrt(t * t - ln / a) - t), y)
+
+
 def _rays(yaw, pitch, roll, hh: Handheld, ax=None, au=None):
     """Unit ray directions (m x 3) of the kept pixel grid for one camera pose (pinhole)."""
     if ax is None:
@@ -398,7 +435,8 @@ def _rays(yaw, pitch, roll, hh: Handheld, ax=None, au=None):
 
 def capture(surfaces, motion: Motion, hh: Handheld, rng, err=None, phone=None, exposure=1.0, labels=None):
     """Every kept depth pixel of every frame along the motion, as the phone records it. Returns a dict: points (where
-    the phone put them), true (where they really are), colours (0..1), frame, label (index into LABELS)."""
+    the phone put them), true (where the depth camera measured them, before any pose error: depth noise and edge
+    mixing included), colours (0..1), frame, label (index into LABELS)."""
     scene = _Scene(surfaces)
     lab_of = np.array([LABELS.index(getattr(s, "label", "") or "none") for s in surfaces], np.int8)
     if err is None:
@@ -420,7 +458,13 @@ def capture(surfaces, motion: Motion, hh: Handheld, rng, err=None, phone=None, e
         idx = scene.near(c, hh.max_range_m)
         t, si, a, b = scene.cast(c, d, idx)
         keep = np.isfinite(t) & (t < hh.max_range_m) & (si >= 0)
-        keep &= ~scene.glass[np.maximum(si, 0)]  # glass returns nothing a phone keeps
+        on_glass = keep & scene.glass[np.maximum(si, 0)]
+        if on_glass.any():  # glass: mostly nothing; some returns on the pane, some from beyond it
+            back = on_glass & (rng.random(len(d)) < hh.glass_return)
+            beyond = back & (rng.random(len(d)) < hh.glass_beyond)
+            t = np.where(back, t + rng.normal(0.0, 0.015, len(d)), t)
+            t = np.where(beyond, t + rng.uniform(0.3, 4.0, len(d)), t)
+            keep &= ~on_glass | back
         # depth edges: a pixel between two depths reads somewhere between them
         m = keep & (rng.random(len(d)) < hh.flying_share)
         if m.any():
@@ -435,13 +479,14 @@ def capture(surfaces, motion: Motion, hh: Handheld, rng, err=None, phone=None, e
         # confidence: far, edge-on, dark and blurred pixels are dropped
         safe = np.maximum(si, 0)
         cos = np.abs(np.sum(d * scene.n[safe], axis=1))
-        p_keep = np.clip((cos / hh.grazing_cos), 0.0, 1.0)
+        p_keep = np.clip(cos / max(hh.grazing_cos, 1e-9), 0.0, 1.0)
         far = np.clip((t - hh.far_drop_m) / max(hh.range_m - hh.far_drop_m, 1e-6), 0.0, 1.0)
         beyond = np.clip((t - hh.range_m) / max(hh.max_range_m - hh.range_m, 1e-6), 0.0, 1.0)
         p_keep *= (1 - far * (1 - hh.far_keep)) * (1 - beyond)
         p_keep *= np.where(lum[safe] < hh.dark_lum, hh.dark_keep, 1.0)
         if turn[i] > hh.blur_deg_s:
             p_keep *= hh.blur_deg_s / turn[i]
+        p_keep *= np.where(_patchy(c + d * np.where(np.isfinite(t), t, 0.0)[:, None], hh.patchy_share), hh.patchy_keep, 1.0)
         keep &= rng.random(len(d)) < p_keep
         t = np.where(np.isfinite(t), t, 0.0)
         sd = hh.noise_m[0] + hh.noise_m[1] * np.minimum(t, hh.range_m) ** 2
@@ -529,6 +574,12 @@ def plan_scans(rooms, rng, boxes=(), big_m2: float = 30.0) -> list[dict]:
 def motion_for(job: dict, rooms, hh: Handheld, rng, clear=None) -> Motion:
     """The operator's motion for one planned scan."""
     r = next(r for r in rooms if r["name"] == job["room"])
+    m = _motion_for(job, r, hh, rng, clear if not r.get("z") else None)
+    m.pos[:, 2] += r.get("z", 0.0)  # a balcony or loft: its deck is the floor
+    return m
+
+
+def _motion_for(job, r, hh, rng, clear):
     (x0, x1), (y0, y1) = r["x"], r["y"]
     mid = np.array([(x0 + x1) / 2, (y0 + y1) / 2])
     if job["kind"] == "room":
