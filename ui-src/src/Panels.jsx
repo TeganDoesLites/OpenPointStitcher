@@ -168,6 +168,25 @@ const STATE_LABEL = { none: "not run", ok: "matched", weak: "rejected", declined
   stale: "stale - rerun" };
 const STATE_COLOR = { ok: "var(--good)", weak: "var(--warn)", declined: "var(--accent)", refined: "var(--warn)", stale: "var(--dim)" };
 
+// The hover text is shared with the Edit menu's items of the same name.
+export const UNLINK_SELECTED_TIP = "Forget every match a run made that involves a selected scan (a scan highlighted in the "
+  + "scan list or the view), so the next run tries those pairs again from scratch. No scan moves. Undo brings the matches back";
+export const UNLINK_ALL_TIP = "Forget every match in this table, so the next run tries every pair again from scratch. "
+  + "No scan moves. Undo brings the matches back";
+
+function UnlinkButtons({ ready }) {
+  const nSel = ready ? linkedRowsTouching(selectedScansList()).length : 0;
+  const nAll = ready ? linkedRowsTouching(null).length : 0;
+  return (
+    <Group gap={6} px="sm" pt={6} pb={4} wrap="nowrap">
+      <Button id="bUnlinkSelected" variant="default" size="compact-xs" disabled={!nSel} title={UNLINK_SELECTED_TIP}
+        onClick={() => unlinkSelected()}>Unlink selected{nSel ? ` (${nSel})` : ""}</Button>
+      <Button id="bUnlinkAll" variant="default" size="compact-xs" disabled={!nAll} title={UNLINK_ALL_TIP}
+        onClick={() => unlinkAll()}>Unlink all{nAll ? ` (${nAll})` : ""}</Button>
+    </Group>
+  );
+}
+
 // Four tabs. Building a link switches to Anchors, where its finish and cancel buttons are.
 export function BottomPanel() {
   useWorkspaceChanges();
@@ -199,6 +218,7 @@ export function BottomPanel() {
           Measurements ({ready ? measurements.length : 0})</Tabs.Tab>
       </Tabs.List>
       <Tabs.Panel value="links">
+      <UnlinkButtons ready={ready} />
       {/* Scans the last automatic run found may be bent. Text comes from the page's describeBentScans. */}
       {ready && bentScanFlags.length > 0 && (
         <Stack id="bentScans" gap={2} px="sm" pb={4}>
@@ -232,7 +252,9 @@ export function BottomPanel() {
                 <Table.Td>{L.tilt ?? "-"}</Table.Td>
                 <Table.Td>{L.moved ?? "-"}</Table.Td>
                 <Table.Td>
-                  <Button size="compact-xs" variant="default" data-link={k} onClick={() => toggleLink(k)}>
+                  <Button size="compact-xs" variant="default" data-link={k} onClick={() => toggleLink(k)}
+                    title={L.on ? "Forget this match so the next run tries the pair again. No scan moves. Undo brings it back"
+                      : "Draw this pair's line again. It holds no result until a run fills it in"}>
                     {L.on ? "unlink" : "link"}
                   </Button>
                 </Table.Td>

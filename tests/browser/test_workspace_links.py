@@ -15,6 +15,7 @@ from helpers import (
     SEEDED_LAST_RUN,
     _drag_finish_anchor_region,
     _goto,
+    _menu_item,
     _save,
     _pose,
     _select_scan_row,
@@ -376,6 +377,114 @@ def test_unlink_and_link_buttons_in_the_links_table(page):
         button.click()
         assert page.evaluate("(k) => LINKS[k].on", k) is on and button.inner_text().strip() == word[on], on
     print(f"    link {k} of {n}: switched {'off' if was else 'on'} and back from its row")
+
+
+# Three matched pairs in a chain a-b, b-c, c-d, filled the way a run's result fills the table. Returns the scans' s.i.
+_FAKE_RUN_LINKS = r"""() => {
+    const sc = S.filter(s => !s.deleted).slice(0, 4);
+    const pairs = [];
+    for (let k = 0; k + 1 < sc.length; k++)
+        pairs.push({source_name: sc[k].name, target_name: sc[k + 1].name, accepted: true, method: 'ok',
+                    fitness: 0.5, rmse_m: 0.02, tilt_deg: 0.1, why: 'matched on walls'});
+    applyAlignAutoResultToLinks(pairs); renderLinks();
+    return sc.map(s => s.i);
+}"""
+_ON_PAIRS = "() => LINKS.filter(L => L.on).map(L => [L.a, L.b, L.fit])"
+_ALL_POSES = "() => S.map(s => [s.x, s.y, s.yaw, s.dz, s.pitch, s.roll])"
+
+
+def _button_count(page, sel):
+    """The count a button shows in brackets, or 0 when it is greyed out with none."""
+    b = page.locator(sel)
+    if b.is_disabled():
+        return 0
+    return int(b.inner_text().split("(")[1].rstrip(")"))
+
+
+def test_unlink_selected_and_unlink_all_forget_matches_move_nothing_and_undo(page):
+    """Unlink selected forgets only the pairs touching the selected scan, Unlink all forgets the rest, both from the
+    Links tab and the Edit menu; both grey out with nothing to unlink, Undo brings the matches back, and no scan moves.
+    The row button's unlink is undoable too."""
+    _goto(page)
+    ids = page.evaluate(_FAKE_RUN_LINKS)
+    assert len(ids) >= 3, "the QA project needs at least 3 scans"
+    n = len(ids) - 1
+    poses = page.evaluate(_ALL_POSES)
+    _show_bottom_tab(page, "links")
+    first = page.evaluate(
+        "(i) => [...document.querySelectorAll('#scanlist .scan')].findIndex(r => +r.dataset.i === i)", ids[0]
+    )
+    _select_scan_row(page, first)  # the end of the chain: one pair touches it
+    assert "selected scan" in page.locator("#bUnlinkSelected").get_attribute("title")
+    assert _button_count(page, "#bUnlinkSelected") == 1 and _button_count(page, "#bUnlinkAll") == n
+    page.locator("#bUnlinkSelected").click()
+    on = page.evaluate(_ON_PAIRS)
+    assert len(on) == n - 1 and all(ids[0] not in p[:2] for p in on), on
+    assert _button_count(page, "#bUnlinkSelected") == 0, "Unlink selected should grey out once its pairs are gone"
+    page.keyboard.press("Control+z")
+    assert len(page.evaluate(_ON_PAIRS)) == n and all(p[2] for p in page.evaluate(_ON_PAIRS)), "undo lost a match"
+
+    page.locator("#bUnlinkAll").click()
+    assert page.evaluate(_ON_PAIRS) == []
+    assert page.locator("#bUnlinkAll").is_disabled() and page.locator("#bUnlinkSelected").is_disabled()
+    page.locator('.menubtn[data-menu="menuEdit"]').click()
+    assert page.locator("#mUnlinkAll").is_disabled() and page.locator("#mUnlinkSelected").is_disabled()
+    page.evaluate("() => window.dispatchEvent(new Event('workspace:closemenus'))")
+    page.keyboard.press("Control+z")
+    assert len(page.evaluate(_ON_PAIRS)) == n, "undo did not bring every match back"
+
+    _menu_item(page, "mUnlinkSelected")
+    assert len(page.evaluate(_ON_PAIRS)) == n - 1, "Edit > Unlink selected"
+    _menu_item(page, "mUnlinkAll")
+    assert page.evaluate(_ON_PAIRS) == [], "Edit > Unlink all"
+    page.keyboard.press("Control+z")
+    page.keyboard.press("Control+z")
+    assert len(page.evaluate(_ON_PAIRS)) == n
+
+    k = page.evaluate("() => LINKS.findIndex(L => L.on)")
+    page.locator(f'[data-link="{k}"]').click()
+    assert not page.evaluate("(k) => LINKS[k].on", k)
+    page.keyboard.press("Control+z")
+    assert page.evaluate("(k) => LINKS[k].on && LINKS[k].fit !== null", k), "undo of the row's unlink"
+    assert page.evaluate(_ALL_POSES) == poses, "unlinking moved a scan"
+    print(
+        f"    {n} pairs: selected forgot 1, all forgot {n}, menus and row button too; undo restored each; no scan moved"
+    )
+
+
+def test_after_unlink_the_next_run_gets_exactly_what_it_got_before(page, project_file):
+    """Unlinking leaves nothing for the next run to read: the saved placement and the run request are the same before
+    and after Unlink all, so the run tries those pairs afresh, neither blocked nor reusing the old match. Runs are
+    intercepted (answered as cancelled), never started. Puts the project file back."""
+    _goto(page)
+    page.evaluate(_FAKE_RUN_LINKS)
+    poses = page.evaluate(_ALL_POSES)
+    page.route(
+        "**/api/jobs",
+        lambda route: route.fulfill(json={"id": "fakeunlink"}) if route.request.method == "POST" else route.continue_(),
+    )
+    page.route("**/api/jobs/fakeunlink", lambda route: route.fulfill(json={"id": "fakeunlink", "state": "cancelled"}))
+
+    def run_once():
+        with page.expect_request(lambda r: r.url.endswith("/api/placement") and r.method == "POST") as saved:
+            with page.expect_request(lambda r: r.url.endswith("/api/jobs") and r.method == "POST") as job:
+                page.evaluate("async () => { await runAlignAuto(true, false); }")
+        return saved.value.post_data_json, job.value.post_data_json
+
+    try:
+        before = run_once()
+        page.evaluate("() => unlinkAll()")
+        assert page.evaluate(_ON_PAIRS) == []
+        after = run_once()
+    finally:
+        page.unroute("**/api/jobs")
+        page.unroute("**/api/jobs/fakeunlink")
+    assert after[0] == before[0], "unlinking changed what is saved for the run"
+    assert after[1] == before[1], "unlinking changed what the run is asked to do"
+    was = json.loads(project_file.original).get("excluded_pairs")
+    assert project_file.read().get("excluded_pairs") == was, "unlinking excluded a pair from runs"
+    assert page.evaluate(_ALL_POSES) == poses, "unlinking moved a scan"
+    print(f"    saved placement and run request identical before and after Unlink all ({len(before[1])} run settings)")
 
 
 def test_turn_buttons_and_revert_to_my_placement_in_the_selected_panel(page, project_file):

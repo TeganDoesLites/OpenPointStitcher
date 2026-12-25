@@ -54,6 +54,11 @@ export const HELP = {
   "anchor": "heldBack",
   "html": "With <b>Keep back a move that makes a good match worse</b> on (Settings, Aligning), a run leaves a scan where it was when moving it would have made a good match with a neighbour worse, and lists the move it wanted. Run &gt; Review held-back moves steps through those moves, also offered when the run ends. <b>A</b> is where the scan stayed and <b>B</b> where the run wanted it; the slider puts it anywhere in between, <b>50/50</b> halfway, and <b>Best blend</b> finds the point in between that fits the neighbours best. Each neighbour's fit is shown as you go. <b>Accept this</b> moves the scan to the pose shown, as one step Undo takes back, and <b>Keep A</b> leaves it. The workspace saves a few seconds after each change, as it does after any move."
  },
+ "Unlinking matches from runs": {
+  "attrs": "",
+  "anchor": "unlink",
+  "html": "Unlinking means <i>forget this match and try again</i>. The pair's result and its line in the view are cleared, and the next run looks at the pair afresh from where the scans sit now: it is neither blocked from matching them nor handed the old answer. No scan moves; each stays where the last run put it. <b>unlink</b> on a row of the Links from runs tab forgets that pair. <b>Unlink selected</b> (above the table, and Edit &gt; Runs) forgets every pair that involves a selected scan, meaning one highlighted in the scan list or the view. <b>Unlink all</b> forgets every pair in the table. They are greyed out when there is nothing to unlink, and Undo takes each one back."
+ },
  "Live fit while dragging": {
   "attrs": "",
   "anchor": "cbLiveFit",

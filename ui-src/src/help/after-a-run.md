@@ -39,7 +39,17 @@ One row per pair of scans the run looked at:
 | **tilt** | how far the answer tipped the scan off level |
 | **moved from where you put it** | how far the run moved it |
 
-Under a row, a line says what happened to that pair in plain words. **unlink** hides that pair's line in the view and clears its numbers; it does not stop the next run from matching the pair.
+Under a row, a line says what happened to that pair in plain words.
+
+## Unlinking: let the next run try again
+
+Unlinking a pair means "forget this match and try again". The row's result and its line in the view are cleared, and the next run looks at the pair afresh, from where the two scans sit now. It is neither blocked from matching them nor handed the old answer. **No scan moves**: each stays where the last run put it, so the next run starts from there.
+
+- **unlink** on a row forgets that one pair.
+- **Unlink selected**, above the table, forgets every pair that involves a selected scan (one highlighted in the scan list or the view).
+- **Unlink all** forgets every pair in the table.
+
+Both buttons are also in the Edit menu, under Runs, and are greyed out when there is nothing to unlink. Each is one step that **Undo** takes back. To stop a run moving a scan, lock it instead; to tie two scans together, draw an anchor.
 
 With **Links between scans** on in the View menu, each matched pair is drawn as a line coloured by how well it matched.
 
