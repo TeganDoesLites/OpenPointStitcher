@@ -174,6 +174,12 @@ def test_review_panel_sits_above_the_view_and_shows_only_the_picked_tools_contro
     )
 
 
+def _run_into_nudge(page):
+    """Press Run and wait for the review-first notice."""
+    _press_run(page)
+    page.wait_for_function("() => getComputedStyle($('reviewNudgeModal')).display !== 'none'")
+
+
 def _overlap_lines(page):
     """Problems the shared overlap detector finds on the page as it is now."""
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui_overlap_check.js"), encoding="utf-8") as fh:
@@ -347,15 +353,13 @@ def test_review_count_next_scan_and_the_prompt_before_a_first_run(page, project_
         lambda route: (starts.append(1), route.abort()) if route.request.method == "POST" else route.continue_(),
     )
     _pick_run(page, "align_auto_seeded")
-    _press_run(page)
-    page.wait_for_function("() => getComputedStyle($('reviewNudgeModal')).display !== 'none'")
+    _run_into_nudge(page)
     page.locator("#reviewNudgeReview").click()
     page.wait_for_timeout(500)
     assert not starts and page.evaluate("() => !!review"), "Review scans first should open review and start nothing"
     page.locator("#rvDone").click()
 
-    _press_run(page)
-    page.wait_for_function("() => getComputedStyle($('reviewNudgeModal')).display !== 'none'")
+    _run_into_nudge(page)
     page.locator("#reviewNudgeNever").click()
     page.wait_for_timeout(1500)
     assert len(starts) == 1, f"Don't ask again should let the run start, {len(starts)} start(s) seen"

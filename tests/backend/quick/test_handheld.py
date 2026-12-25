@@ -37,8 +37,16 @@ def _plain(**kw):
 
 
 def _wall_and_blocker():
-    wall = _Surface(np.array([3.0, -3.0, 0.0]), np.array([0.0, 6.0, 0.0]), np.array([0.0, 0.0, 3.0]), (0.8, 0.8, 0.8), label="wall")
-    block = _Surface(np.array([1.5, -0.5, 0.5]), np.array([0.0, 1.0, 0.0]), np.array([0.0, 0.0, 1.0]), (0.5, 0.3, 0.2), label="furniture")
+    wall = _Surface(
+        np.array([3.0, -3.0, 0.0]), np.array([0.0, 6.0, 0.0]), np.array([0.0, 0.0, 3.0]), (0.8, 0.8, 0.8), label="wall"
+    )
+    block = _Surface(
+        np.array([1.5, -0.5, 0.5]),
+        np.array([0.0, 1.0, 0.0]),
+        np.array([0.0, 0.0, 1.0]),
+        (0.5, 0.3, 0.2),
+        label="furniture",
+    )
     return [wall, block]  # fmt: skip
 
 
@@ -55,7 +63,9 @@ def test_nothing_behind_what_is_in_front():
 
 def test_only_inside_the_view_and_range():
     hh = _plain(max_range_m=2.5, range_m=2.5)
-    far = _Surface(np.array([3.0, -3.0, 0.0]), np.array([0.0, 6.0, 0.0]), np.array([0.0, 0.0, 3.0]), (0.8, 0.8, 0.8), label="wall")
+    far = _Surface(
+        np.array([3.0, -3.0, 0.0]), np.array([0.0, 6.0, 0.0]), np.array([0.0, 0.0, 3.0]), (0.8, 0.8, 0.8), label="wall"
+    )
     assert len(handheld.capture([far], _still(), hh, np.random.default_rng(0))["points"]) == 0  # fmt: skip
     got = handheld.capture([far], _still(), _plain(), np.random.default_rng(0))
     rel = got["true"] - (0.0, 0.0, 1.0)
@@ -68,7 +78,15 @@ def test_only_inside_the_view_and_range():
 
 
 def test_one_wall_seen_twice_lands_twice():
-    wall = [_Surface(np.array([2.0, -3.0, 0.0]), np.array([0.0, 6.0, 0.0]), np.array([0.0, 0.0, 3.0]), (0.8, 0.8, 0.8), label="wall")]
+    wall = [
+        _Surface(
+            np.array([2.0, -3.0, 0.0]),
+            np.array([0.0, 6.0, 0.0]),
+            np.array([0.0, 0.0, 3.0]),
+            (0.8, 0.8, 0.8),
+            label="wall",
+        )
+    ]
     motion = _still(40)
     err = np.zeros((40, 6))
     err[20:, 3] = 0.12  # the tracker jumped 12 cm halfway

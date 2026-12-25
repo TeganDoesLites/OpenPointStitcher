@@ -143,7 +143,7 @@ def scan_stats(path, placement=None):
     }
 
 
-def summary(rows):
+def realism_summary(rows):
     def med(key):
         v = [w[key] for r in rows for w in r["walls"] if w[key] is not None]
         return round(float(np.median(v)), 3) if v else None
@@ -151,8 +151,17 @@ def summary(rows):
     return {
         "scans": len(rows),
         "walls": sum(len(r["walls"]) for r in rows),
-        **{k: med(k) for k in ("holes", "thickness_local_mm", "thickness_wall_mm", "layer_spread_mm", "doubled_share",
-                               "doubled_sep_mm")},  # fmt: skip
+        **{
+            k: med(k)
+            for k in (
+                "holes",
+                "thickness_local_mm",
+                "thickness_wall_mm",
+                "layer_spread_mm",
+                "doubled_share",
+                "doubled_sep_mm",
+            )
+        },  # fmt: skip
         "density_cv": round(float(np.median([r["density_cv"] for r in rows])), 2),
         "density_p50": float(np.median([r["density_p10_p50_p90"][1] for r in rows])),
         "lonely_share": round(float(np.median([r["lonely_share"] for r in rows])), 4),
@@ -173,7 +182,7 @@ if __name__ == "__main__":
     for i, path in enumerate(args.scans):
         rows.append(scan_stats(path, placement))
         print(f"[{i + 1}/{len(args.scans)}] {rows[-1]['scan']}: {len(rows[-1]['walls'])} walls", flush=True)
-    result = {"summary": summary(rows), "scans": rows}
+    result = {"summary": realism_summary(rows), "scans": rows}
     with open(args.out, "w") as fh:
         json.dump(result, fh, indent=1)
     print(json.dumps(result["summary"], indent=1))

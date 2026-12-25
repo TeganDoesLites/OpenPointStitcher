@@ -26,7 +26,7 @@ class Handheld:
     # depth map is registered to the main camera image (Apple, WWDC 2020 "Explore ARKit 4"), so this is the 24 mm
     # equivalent main camera of an iPhone 16 Pro Max on a 4:3 frame, held upright: an estimate, not an Apple figure.
     range_m: float = 5.0
-    max_range_m: float = 12.0  # real Nomad files hold sparse points this far out (measured on a theatre's scans)
+    max_range_m: float = 12.0  # real Nomad files hold sparse points this far out (measured)
     fov_deg: tuple = (56.8, 71.6)  # across, up (portrait)
     grid: tuple = (20, 26)  # depth pixels kept per frame, across and up: the column pattern of real Nomad files
     frame_hz: float = 12.0  # frames kept per second (ARKit makes 60); sets the point count
@@ -84,11 +84,16 @@ class Handheld:
     seed_salt: int = field(default=0, repr=False)
 
 
-# Settings matched to real Nomad scans of two kinds of venue (tools/sim_realism.py on both, December 2026): a theatre
-# (sparser, noisier, more far-off specks, more drift) and a mix of that theatre and a small flat, for offices.
+# Settings matched to real Nomad scans with tools/sim_realism.py: "theatre" is sparser and noisier, with more
+# far-off specks and drift; "office" sits between that and a small flat.
 PRESETS = {
-    "theatre": {"noise_m": (0.003, 0.0025), "stray_share": 0.01, "far_keep": 0.3, "far_drop_m": 3.5,
-                "position_walk_m_per_sqrt_s": 0.025},
+    "theatre": {
+        "noise_m": (0.003, 0.0025),
+        "stray_share": 0.01,
+        "far_keep": 0.3,
+        "far_drop_m": 3.5,
+        "position_walk_m_per_sqrt_s": 0.025,
+    },
     "office": {"noise_m": (0.0025, 0.002), "stray_share": 0.007, "far_keep": 0.2, "far_drop_m": 3.0},
 }
 
@@ -220,7 +225,7 @@ def room_motion(x, y, hh: Handheld, rng, clear=None) -> Motion:
     loop = np.concatenate([loop, loop[:1]])
     inner = min(inset + 1.5, (x1 - x0) / 2.5, (y1 - y0) / 2.5)
     if inner > inset + 0.5:  # a big room gets a second, tighter lap for the middle and the far walls
-        loop = np.concatenate([loop, mid_loop(x0, x1, y0, y1, inner)[::1 if rng.random() < 0.5 else -1]])
+        loop = np.concatenate([loop, mid_loop(x0, x1, y0, y1, inner)[:: 1 if rng.random() < 0.5 else -1]])
     walk_xy = _route(np.concatenate([centre[None, :], loop]), hh, rng, dt)
     if clear is not None:
         walk_xy = clear(walk_xy)
@@ -307,7 +312,9 @@ def dead_reckoning(motion: Motion, hh: Handheld, rng, gps_err_xy=None, luck: flo
     walk = np.array([hh.position_walk_m_per_sqrt_s] * 2 + [hh.height_walk_m_per_sqrt_s]) * math.sqrt(dt)
     for i in range(1, n):
         bias += rng.normal(0.0, rad(hh.bias_walk_deg_s_per_sqrt_s) * math.sqrt(dt))
-        cur[0] += (bias + gscale * yaw_rate[i]) * dt + rng.normal(0.0, rad(hh.angle_walk_deg_per_sqrt_s) * math.sqrt(dt))
+        cur[0] += (bias + gscale * yaw_rate[i]) * dt + rng.normal(
+            0.0, rad(hh.angle_walk_deg_per_sqrt_s) * math.sqrt(dt)
+        )
         cur[1:3] = cur[1:3] * k_ou + rng.normal(0.0, tilt_step, 2)
         c, s = math.cos(cur[0]), math.sin(cur[0])
         v = vel[i]
@@ -493,7 +500,9 @@ def capture(surfaces, motion: Motion, hh: Handheld, rng, err=None, phone=None, e
             jit = rng.normal(0.0, 1.0, (m.sum(), 2)) * pix
             d2 = _rays(motion.yaw[i], motion.pitch[i], motion.roll[i], hh, gx[m] + jit[:, 0], gu[m] + jit[:, 1])
             t2, s2, _, _ = scene.cast(c, d2, idx)
-            edge = np.isfinite(t2) & (np.abs(t2 - t[m]) > 0.05) & (s2 != si[m]) & (rng.random(m.sum()) < hh.flying_chance)
+            edge = (
+                np.isfinite(t2) & (np.abs(t2 - t[m]) > 0.05) & (s2 != si[m]) & (rng.random(m.sum()) < hh.flying_chance)
+            )
             tm = t[m]
             tm[edge] = tm[edge] + rng.random(edge.sum()) * (t2[edge] - tm[edge])
             t[m] = tm

@@ -188,7 +188,10 @@ def build(layout: dict, detail: bool = False, detail_seed: int = 0) -> dict:
         # _wall_faces reads an opening as a distance along the wall, the line-of-sight test as a plan coordinate
         faces.append((a, b, [(a[axis] + s0, a[axis] + s1, z0, z1) for s0, s1, z0, z1 in ops], {}))
         sight.append((a, b, [(a[axis] + s0 * d[axis], a[axis] + s1 * d[axis], z0, z1) for s0, s1, z0, z1 in ops], {}))
-    surfaces = [dataclasses.replace(s, label="wall") for s in _wall_faces(faces, table, layout.get("wall_thickness", 0.15), ceiling)]
+    surfaces = [
+        dataclasses.replace(s, label="wall")
+        for s in _wall_faces(faces, table, layout.get("wall_thickness", 0.15), ceiling)
+    ]
     for r in rooms:
         (x0, x1), (y0, y1) = r["x"], r["y"]
         floor = _finish(tuple(r.get("floor", (0.35, 0.33, 0.31))), r.get("floor_finish", "concrete"))
@@ -282,7 +285,9 @@ def write_handheld(layout: dict, folder: str, seed: int = 1, own_frames: bool = 
     rng = np.random.default_rng(seed)
     scene = build(layout, detail=True, detail_seed=seed)
     phone = phone_scanner.PhoneNoise(**layout.get("phone", {}))
-    rooms = layout["rooms"] + [{"name": f"balcony {i + 1}" if i else "balcony", **b} for i, b in enumerate(layout.get("balconies", ()))]
+    rooms = layout["rooms"] + [
+        {"name": f"balcony {i + 1}" if i else "balcony", **b} for i, b in enumerate(layout.get("balconies", ()))
+    ]
     jobs = layout.get("handheld_scans") or hh_mod.plan_scans(rooms, rng, scene["boxes"])
     clear = hh_mod.clearance(scene["boxes"])
     motions = [hh_mod.motion_for(job, rooms, hh, rng, clear) for job in jobs]
@@ -322,7 +327,10 @@ def write_handheld(layout: dict, folder: str, seed: int = 1, own_frames: bool = 
             "drift_luck": round(luck, 3),
             "drift_end_m": round(float(np.linalg.norm(err[-1, 3:])), 3),
             "drift_end_deg": round(float(np.degrees(err[-1, 0])), 3),
-            "point_offset_m": {"median": round(float(np.median(off)), 4), "p95": round(float(np.percentile(off, 95)), 4)},
+            "point_offset_m": {
+                "median": round(float(np.median(off)), 4),
+                "p95": round(float(np.percentile(off, 95)), 4),
+            },
             "job": job,
         }
         print(f"{name}: {motion.kind}, {motion.t[-1]:.0f} s, {len(pts):,} points, drift {off.max():.2f} m", flush=True)

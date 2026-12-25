@@ -45,7 +45,9 @@ class _Surface:
     pattern: object = None  # optional: venue points (n x 3) -> their colours (n x 3), in place of colour
     density: float = 1.0  # share of the scan's usual points per square metre this surface gets
     label: str = ""  # what it is (handheld.LABELS), for per-point labels; only the handheld capture reads it
-    glass: bool = False  # hides what is behind it, returns a few points on and beyond it; only the handheld capture reads it
+    glass: bool = (
+        False  # hides what is behind it, returns a few points on and beyond it; only the handheld capture reads it
+    )
     tri: bool = False  # only the triangle origin, origin + e1, origin + e2; only the handheld capture reads it
 
 

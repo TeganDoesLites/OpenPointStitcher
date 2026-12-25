@@ -74,7 +74,9 @@ def detail(layout: dict, ceiling, rng) -> list[_Surface]:
             c = np.array([*(a2 + d2 * s0), 0.0])
             fw = 0.05
             glass = tuple(tint.get((s0, s1)) or GLASS)
-            out.append(_quad(c + [0, 0, z0 + fw], along * (s1 - s0), [0, 0, z1 - z0 - 2 * fw], glass, "window", glass=True))
+            out.append(
+                _quad(c + [0, 0, z0 + fw], along * (s1 - s0), [0, 0, z1 - z0 - 2 * fw], glass, "window", glass=True)
+            )
             for side in (1, -1):  # frame members, both faces of the frame
                 off = np.array([*(n2 * side * 0.03), 0.0])
                 for lo, hi in ((z0, z0 + fw), (z1 - fw, z1), ((z0 + z1) / 2 - fw / 2, (z0 + z1) / 2 + fw / 2)):
@@ -109,7 +111,9 @@ def detail(layout: dict, ceiling, rng) -> list[_Surface]:
                 # the reveal between face and frame
                 for s in (s0, s1):
                     c = np.array([*(a2 + d2 * s), 0.0])
-                    out.append(_quad(c + nrm * 0.03 + [0, 0, z0], nrm * (t / 2 - 0.03), [0, 0, z1 - z0], trim, "window"))
+                    out.append(
+                        _quad(c + nrm * 0.03 + [0, 0, z0], nrm * (t / 2 - 0.03), [0, 0, z1 - z0], trim, "window")
+                    )
             busy = [(s0 - cw, s1 + cw) for s0, s1, _ in doors] + [(s0 - cw, s1 + cw) for s0, s1, _, _ in windows]
             s = rng.uniform(0.4, 1.5)
             while s < length - 0.3:  # outlets
@@ -157,7 +161,6 @@ def _hanging_box(cx, cy, w, d, z0, z1, colour, label) -> list[_Surface]:
     ]
 
 
-
 # ---- sloped and arched ceilings, balconies ----
 
 
@@ -191,17 +194,38 @@ def roof(room: dict, wall_t: float, finish, rng) -> list[_Surface]:
 
     out = []
     colour = finish(tuple(spec.get("colour", (0.55, 0.38, 0.22))), spec.get("finish", "planks"))
-    plain = tuple(spec.get("colour", (0.55, 0.38, 0.22)))
     for i in range(len(u) - 1):
-        o, e1, e2 = p(a0, u[i], z[i]), p(a1 - a0, 0, 0) - p(0, 0, 0), p(0, u[i + 1] - u[i], z[i + 1] - z[i]) - p(0, 0, 0)
-        out.append(_Surface(o, e1, e2, (0.5, 0.5, 0.5) if callable(colour) else colour, pattern=colour if callable(colour) else None, label="ceiling"))
+        o, e1, e2 = (
+            p(a0, u[i], z[i]),
+            p(a1 - a0, 0, 0) - p(0, 0, 0),
+            p(0, u[i + 1] - u[i], z[i + 1] - z[i]) - p(0, 0, 0),
+        )
+        out.append(
+            _Surface(
+                o,
+                e1,
+                e2,
+                (0.5, 0.5, 0.5) if callable(colour) else colour,
+                pattern=colour if callable(colour) else None,
+                label="ceiling",
+            )
+        )
     wall = tuple(spec.get("gable_colour", room.get("wall", (0.85, 0.84, 0.80))))
     eave = spec["eave"]
-    for end, inward in ((a0 + wall_t / 2, 1), (a1 - wall_t / 2, -1)):
+    for end in (a0 + wall_t / 2, a1 - wall_t / 2):
         for i in range(len(u) - 1):
             lo_z, hi_z = min(z[i], z[i + 1]), max(z[i], z[i + 1])
             if lo_z > eave + 1e-6:
-                out.append(_quad(p(end, u[i], eave), p(0, u[i + 1] - u[i], 0) - p(0, 0, 0), [0, 0, lo_z - eave], wall, "wall", edgy=False))
+                out.append(
+                    _quad(
+                        p(end, u[i], eave),
+                        p(0, u[i + 1] - u[i], 0) - p(0, 0, 0),
+                        [0, 0, lo_z - eave],
+                        wall,
+                        "wall",
+                        edgy=False,
+                    )
+                )
             if hi_z > lo_z + 1e-6:  # the sloping part: a triangle with its right angle under the higher end
                 hi_i, lo_i = (i, i + 1) if z[i] > z[i + 1] else (i + 1, i)
                 out.append(_Surface(p(end, u[hi_i], lo_z), p(0, u[lo_i] - u[hi_i], 0) - p(0, 0, 0),
@@ -236,7 +260,11 @@ def balcony(spec: dict) -> tuple[list[_Surface], list[tuple]]:
     spec: {x: [x0, x1], y: [y0, y1], z, front: "x+"|"x-"|"y+"|"y-"}. Returns surfaces and the posts as solid boxes
     (cx, cy, hx, hy, turn, z0, z1)."""
     (x0, x1), (y0, y1), zt = spec["x"], spec["y"], spec["z"]
-    deck, under, wood = tuple(spec.get("deck", (0.42, 0.30, 0.22))), (0.85, 0.84, 0.80), tuple(spec.get("colour", (0.40, 0.26, 0.15)))
+    deck, under, wood = (
+        tuple(spec.get("deck", (0.42, 0.30, 0.22))),
+        (0.85, 0.84, 0.80),
+        tuple(spec.get("colour", (0.40, 0.26, 0.15))),
+    )
     th = 0.3
     out = [
         _quad((x0, y0, zt), (x1 - x0, 0, 0), (0, y1 - y0, 0), deck, "floor", edgy=False),
@@ -261,8 +289,16 @@ def balcony(spec: dict) -> tuple[list[_Surface], list[tuple]]:
     for s in np.linspace(0.3, length - 0.3, max(2, int(length / 3.0) + 1)):
         c = edge_o + step * s
         hw = 0.12
-        cx, cy = c[0] - (hw if front == "x+" else -hw if front == "x-" else 0), c[1] - (hw if front == "y+" else -hw if front == "y-" else 0)
-        for o, e in (((cx - hw, cy - hw), (2 * hw, 0)), ((cx - hw, cy + hw), (2 * hw, 0)), ((cx - hw, cy - hw), (0, 2 * hw)), ((cx + hw, cy - hw), (0, 2 * hw))):
+        cx, cy = (
+            c[0] - (hw if front == "x+" else -hw if front == "x-" else 0),
+            c[1] - (hw if front == "y+" else -hw if front == "y-" else 0),
+        )
+        for o, e in (
+            ((cx - hw, cy - hw), (2 * hw, 0)),
+            ((cx - hw, cy + hw), (2 * hw, 0)),
+            ((cx - hw, cy - hw), (0, 2 * hw)),
+            ((cx + hw, cy - hw), (0, 2 * hw)),
+        ):
             out.append(_quad((o[0], o[1], 0.0), (e[0], e[1], 0.0), (0, 0, zt - th), under, "wall"))
         posts.append((cx, cy, hw, hw, 0.0, 0.0, zt - th))
     return out, posts
