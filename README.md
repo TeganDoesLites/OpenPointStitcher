@@ -51,7 +51,8 @@ It was built for lighting designers who survey venues, but works for any room-sc
   it fits; double-click the bar for the automatic split), and hide
   either one to its title bar with the button there (the same button brings it back). Each project remembers both
 - Start screen in two panels: the title (one of three neon styles, Title style at the bottom), project buttons, a
-  workspace status line and recent projects on the left, the point-cloud picture on the right. Its New project, Open and
+  workspace status line, recent projects, and the version with its build date and UTC time on the left, the
+  point-cloud picture on the right. Its New project, Open and
   Import dialogs close with Escape or Cancel
 - Progress window while a run or export works: its live log, a progress bar and Cancel. It opens by itself in the middle
   of the window, moves by its title bar and resizes from its corner (remembered, kept on screen, ↺ resets); Hide puts it

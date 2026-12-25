@@ -7,7 +7,8 @@ each. A release with one small change is a single sentence or two.
 ## Unreleased
 
 You can now go back and clean any scans you like, at any time, whether or not you have reviewed them before. While you
-clean one, the rest of the aligned scans can show faintly behind it, so you can see where it sits in the building.
+clean one, the rest of the aligned scans can show faintly behind it, so you can see where it sits in the building. The
+start screen now says when your copy was built.
 
 - Choosing scans to clean
   - Highlight several scans, right-click and pick **Review and clean up ... scans** to go through them in turn.
@@ -17,6 +18,9 @@ clean one, the rest of the aligned scans can show faintly behind it, so you can 
 - Seeing the other scans
   - **show other scans** in the review panel draws the rest of the placed scans faintly, with a slider for how strongly.
   - They are only for looking at: selecting and removing still touch one scan only.
+- Start screen
+  - The date and time of the build, in UTC, is under the version number.
+  - It is the time the copy was made, not the time you open it. A copy with no recorded time says so.
 
 ## 0.70.36
 

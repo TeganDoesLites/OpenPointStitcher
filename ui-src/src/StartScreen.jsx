@@ -30,6 +30,12 @@ function storedTitleStyle() {
 const GHOST = { variant: "default", bg: "transparent", c: "dimmed", fw: 400 };
 const click = (id) => () => document.getElementById(id)?.click();
 const when = (iso) => window._fmtWhen(iso);
+// When this copy was built, always in UTC whatever the computer's time zone. A copy built without the launchers has no
+// time recorded, and says so.
+function builtText(stamp) {
+  const m = /^(\d{4}-\d\d-\d\d)T(\d\d:\d\d)(:\d\d)?Z$/.exec(stamp || "");
+  return m ? `built ${m[1]} ${m[2]} UTC` : "build time not recorded";
+}
 function projectMeta(p) {
   const scans = p.n_scans_raw ? `${p.n_scans_raw} scan(s)` : "no scans yet - click to add some";
   const used = p.last_opened ? `, last opened ${when(p.last_opened)}`
@@ -269,7 +275,10 @@ export default function StartScreen() {
         <ProjectList id="startRecentList" list={gateUI.projects}
           emptyText={gateUI.unreachable ? "could not reach the server" : undefined} />
         <div className="startFoot">
-          <Text id="startVersion" size="xs" ff="monospace" c="dimmed">v{build.version}</Text>
+          <div title="The version, and the date and time (UTC) this copy was built">
+            <Text id="startVersion" size="xs" ff="monospace" c="dimmed">v{build.version}</Text>
+            <Text id="startBuilt" size="xs" ff="monospace" c="dimmed">{builtText(build.build_time)}</Text>
+          </div>
           <Group gap={6} title="How the neon title on this screen is coloured. Remembered in this browser.">
             <Text size="xs" c="dimmed" component="label" htmlFor="startTitleStyle">Title style</Text>
             <NativeSelect id="startTitleStyle" size="xs" value={titleStyle} onChange={(e) => pickTitle(e.currentTarget.value)}
