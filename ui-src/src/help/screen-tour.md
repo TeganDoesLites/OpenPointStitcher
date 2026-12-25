@@ -8,7 +8,7 @@
 
 ## On the left: the scan list
 
-Every scan in the project, with its lock and eye buttons. Above it, **Select all**, **Deselect all** and **Review selected**. Below it, **+ New layer**, and **Line up floors** once the project has layers. See [The scan list and selecting scans](help:scan-list).
+Every scan in the project, with its lock and eye buttons. Above it, **Select all**, **Deselect all**, **Review selected** and **Choose scans to clean...**. Below it, **+ New layer**, and **Line up floors** once the project has layers. See [The scan list and selecting scans](help:scan-list).
 
 ## In the middle: the view
 

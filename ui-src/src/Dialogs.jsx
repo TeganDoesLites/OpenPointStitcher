@@ -45,6 +45,35 @@ function BackupsList() {
   ));
 }
 
+// Scans to clean: the page hands over {rows, picked} (openReviewPicker) and reads picked back when Start is pressed.
+function ReviewPickList() {
+  const { rows, picked } = useUI("reviewPick") || { rows: [], picked: [] };
+  const pick = (ids) => window.opsUI.set("reviewPick", { rows, picked: ids });
+  const pickWhere = (test) => pick(rows.filter((r) => r.ready && test(r)).map((r) => r.i));
+  return (
+    <>
+      <Group gap={6} mb={8}>
+        <Ghost data-pick="all" onClick={() => pickWhere(() => true)}>All</Ghost>
+        <Ghost data-pick="todo" onClick={() => pickWhere((r) => !r.reviewed)}>Not reviewed yet</Ghost>
+        <Ghost data-pick="done" onClick={() => pickWhere((r) => r.reviewed)}>Already reviewed</Ghost>
+        <Ghost data-pick="none" onClick={() => pick([])}>None</Ghost>
+        <Text component="span" size="xs" c="dimmed" id="reviewPickCount">{picked.length} of {rows.length} picked</Text>
+      </Group>
+      {rows.map((r) => (
+        <Checkbox key={r.i} size="xs" mb={6} data-pickscan={r.i} disabled={!r.ready} checked={picked.includes(r.i)}
+          onChange={(e) => pick(e.currentTarget.checked ? [...picked, r.i] : picked.filter((k) => k !== r.i))}
+          label={<>{r.name}<Text component="span" size="xs" c="dimmed">
+            {r.layer ? ` · ${r.layer}` : ""}{r.ready ? (r.reviewed ? " · ✓ reviewed" : "") : " · preview not ready"}</Text></>} />
+      ))}
+    </>
+  );
+}
+function ReviewPickGo() {
+  const { picked } = useUI("reviewPick") || { picked: [] };
+  return <Main id="reviewPickGo" disabled={!picked.length}>
+    {picked.length > 1 ? `Clean these ${picked.length} scans` : "Clean this scan"}</Main>;
+}
+
 export function Dialogs() {
   return (
     <>
@@ -71,6 +100,12 @@ export function Dialogs() {
           just before it.</Text>
         <div id="backupsList"><BackupsList /></div>
         <div id="backupsTidyPreview" className="note" style={{ display: "none", marginTop: 10 }}></div>
+      </Window>
+      <Window id="reviewPickModal" title="Choose scans to clean" width={520}
+        buttons={<><ReviewPickGo /><Ghost id="reviewPickCancel">Cancel</Ghost></>}>
+        <Text className="note" mb={10}>Tick as many as you like, including scans you have already reviewed. They open
+          one after another, and nothing you removed before is lost.</Text>
+        <ReviewPickList />
       </Window>
       <Window id="reviewNudgeModal" title="Before the first run" width={520}
         buttons={<>
