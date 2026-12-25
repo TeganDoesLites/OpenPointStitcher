@@ -67,6 +67,37 @@ def test_scan_alias_persists(page):
     print(f"    real file name {real_name!r} kept; alias {alias!r} shown and survives reload")
 
 
+def test_renaming_starts_from_the_current_name(page):
+    """The rename box opens with the name shown in the list, file name included, and typing adds to it. Left as it was
+    the scan gets no name of its own; emptied, it goes back to the file name."""
+    _goto(page)
+    scan_i = _select_scan_row(page, 0)
+    file_name = page.evaluate("(i) => S[i].name", scan_i)
+    name_el = page.locator(f'.scanname[data-rename="{scan_i}"]')
+    box = page.locator("#scanlist input.num")
+
+    name_el.dblclick()
+    assert box.input_value() == file_name, f"the box opened with {box.input_value()!r}, not the file name"
+    box.press("Enter")
+    assert page.evaluate("(i) => S[i].alias", scan_i) == "", "an unchanged file name was kept as a name of its own"
+
+    name_el.dblclick()
+    page.keyboard.type(" east")
+    page.keyboard.press("Enter")
+    assert name_el.inner_text() == f"{file_name} east", "typing replaced the name instead of adding to it"
+    name_el.dblclick()
+    assert box.input_value() == f"{file_name} east", "the box did not open with the scan's own name"
+    page.keyboard.type(" wing")
+    page.keyboard.press("Escape")
+    assert name_el.inner_text() == f"{file_name} east", "Escape kept the edit"
+
+    name_el.dblclick()
+    box.fill("")
+    box.press("Enter")
+    assert name_el.inner_text() == file_name, "an emptied name did not go back to the file name"
+    print("    the box starts from the current name; typing adds, Escape cancels, empty goes back to the file name")
+
+
 def test_scan_display_colour_persists_and_stays_out_of_export(page):
     """A scan's false-colour swatch survives Save and reload, saved as display_color, separate from s.rgb (the real
     colour), so merge and export can never pick it up."""

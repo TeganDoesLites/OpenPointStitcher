@@ -3,7 +3,11 @@ colour scans by layer, choose a layer to export, delete, and all of it through a
 
 from __future__ import annotations
 
-from helpers import WORKSPACE_URL, _goto, _reload, _save, call
+import math
+
+import pytest
+
+from helpers import WORKSPACE_URL, _click_empty_props_area, _goto, _reload, _save, call
 
 
 def _layer_of(page, i):
@@ -207,3 +211,145 @@ def test_line_up_floors_shows_the_move_previews_applies_and_undoes(page, project
     print(
         "    line up floors: real answer shown with reasons; preview, put back, apply from the bar and the window, undo"
     )
+
+
+# Four points of every scan in the layer, in world metres: their distances to each other say whether it stayed solid.
+_LAYER_POINTS = """(ids) => ids.flatMap(i => { const s = S[i], f = poseFn(s.yaw, s.pitch, s.roll, s.x, s.y, s.dz);
+    return [f(0, 0, 0), f(3, 0, 0), f(0, 3, 0), f(0, 0, 3)]; })"""
+_POSES = "() => JSON.stringify(S.map(s => [s.x, s.y, s.yaw, s.dz, s.pitch, s.roll]))"
+
+
+def _solid(page, ids, before, what, level=False):
+    """The layer's points kept every distance between them, and did move. level: no point changed height."""
+    after = page.evaluate(_LAYER_POINTS, ids)
+    worst = max(
+        abs(math.dist(before[a], before[b]) - math.dist(after[a], after[b]))
+        for a in range(len(before))
+        for b in range(a)
+    )
+    assert worst < 1e-6, f"{what}: the scans moved against each other by up to {worst * 1000:.3f} mm"
+    assert max(math.dist(a, b) for a, b in zip(before, after)) > 0.01, f"{what}: nothing turned"
+    if level:
+        assert max(abs(a[2] - b[2]) for a, b in zip(before, after)) < 1e-6, f"{what}: heights changed"
+
+
+def _two_scan_layer(page):
+    """Layer 1 with the first two scans in it, one of them tilted, all of it on screen. Returns their indexes and the
+    index of a scan outside it."""
+    _goto(page)
+    rows = page.locator("#scanlist .scan")
+    first, second, other = (int(rows.nth(k).get_attribute("data-i")) for k in range(3))
+    page.locator("#bNewLayer").click()
+    page.evaluate(
+        "([a, b]) => { moveToLayer([S[a], S[b]], 'Layer 1'); setPose(S[b], {pitch: S[b].pitch + 0.05, roll: 0.03}); }",
+        [first, second],
+    )
+    page.locator('[data-layer="Layer 1"]').click()
+    assert page.evaluate("() => [...selection].sort()") == sorted([first, second])
+    return [first, second], other
+
+
+def _grab_point(page, i):
+    """Where on the screen a press lands on scan i and not on the ring."""
+    pt = page.evaluate(
+        """(i) => { const s = S[i], f = localToWorldFn(s), r = cv.getBoundingClientRect();
+        for (let k = 0; k < nPoints(s); k += 50) {
+            const p = proj(...f(s.xy[2 * k], s.xy[2 * k + 1], s.h[k])).map(Math.round);
+            if (p[0] > 90 && p[1] > 90 && p[0] < cv.width - 90 && p[1] < cv.height - 90 && hit(p[0], p[1]) === i
+                && !gizmoHit(p[0], p[1]) && document.elementFromPoint(r.left + p[0], r.top + p[1]) === cv)
+                return [r.left + p[0], r.top + p[1]];
+        } return null; }""",
+        i,
+    )
+    assert pt, "setup: no place to press on the scan"
+    return pt
+
+
+def _drag(page, start, by):
+    page.mouse.move(*start)
+    page.mouse.down()
+    page.mouse.move(start[0] + by[0], start[1] + by[1], steps=6)
+    page.mouse.up()
+
+
+@pytest.mark.timeout(180)
+def test_a_layer_turns_as_one_solid_piece_every_way_there_is(page, project_file):
+    """The ring, a drag with the Rotate tool, the turn and tilt keys, the turn buttons and a typed angle each turn the
+    layer as one piece about its middle, and one undo puts it back. Scans outside the layer stay put."""
+    ids, other = _two_scan_layer(page)
+    outside = _pose_of(page, other)
+    middle = "() => turnCentre(turningScans())"
+
+    def turn(what, act, level=True):
+        page.evaluate("() => commitPendingUndo()")
+        poses, before, centre = page.evaluate(_POSES), page.evaluate(_LAYER_POINTS, ids), page.evaluate(middle)
+        act()
+        _solid(page, ids, before, what, level=level)
+        assert math.dist(centre, page.evaluate(middle)) < 1e-6, f"{what}: the middle of the layer moved"
+        assert _pose_of(page, other) == outside, f"{what}: a scan outside the layer moved"
+        page.locator("#bUndo").click()
+        assert page.evaluate(_POSES) == poses, f"{what}: one undo did not put the layer back"
+
+    page.keyboard.press("r")
+
+    def ring():
+        x, y = page.evaluate(
+            "() => { const g = gizmoAt(S[sel]), r = cv.getBoundingClientRect(); return [r.left + g.kx, r.top + g.ky]; }"
+        )
+        _drag(page, (x, y), (60, 70))
+
+    turn("the ring", ring)
+    turn("a drag on a scan", lambda: _drag(page, _grab_point(page, ids[1]), (50, 60)))
+    assert page.evaluate("() => selection.size") == 2, "dragging one of the layer's scans dropped the others"
+
+    page.evaluate("() => { const b = $('cbWallSnap'); b.checked = true; }")
+    turn("the ring with wall snapping", ring)
+    page.evaluate("() => { $('cbWallSnap').checked = false; }")
+
+    _click_empty_props_area(page)
+    turn("Ctrl+Right", lambda: page.keyboard.press("Control+ArrowRight"))
+    turn("Alt+Up", lambda: page.keyboard.press("Alt+ArrowUp"), level=False)
+    turn("Alt+Left", lambda: page.keyboard.press("Alt+ArrowLeft"), level=False)
+    turn("the +90 button", lambda: page.locator('[data-nudge-axis="yaw"][data-nudge="90"]').click())
+
+    def typed():
+        page.evaluate("() => applyAxisDelta(AXES.find(a => a.key === 'yaw'), 37)")
+        shown = page.evaluate("() => S[sel].yaw * 180 / Math.PI")
+        assert abs(shown - 37) < 1e-6, f"typed 37 degrees, the scan reads {shown}"
+
+    page.evaluate("(i) => { sel = i; renderAll(); }", ids[1])  # the tilted one
+    turn("a typed angle", typed)
+    print("    ring, drag, snapping, keys, buttons and typing turn the layer solid; one undo each")
+
+
+def test_dragging_moves_the_whole_layer_and_a_click_picks_one_scan(page, project_file):
+    ids, other = _two_scan_layer(page)
+    page.keyboard.press("m")
+    before, outside = [_pose_of(page, i) for i in ids], _pose_of(page, other)
+    start = _grab_point(page, ids[1])
+    _drag(page, start, (40, 25))
+    steps = [[b - a for a, b in zip(p, _pose_of(page, i))] for p, i in zip(before, ids)]
+    assert math.hypot(*steps[0][:2]) > 0.01, "the drag moved nothing"
+    assert max(abs(a - b) for a, b in zip(*steps)) < 1e-9, f"the scans moved differently: {steps}"
+    assert _pose_of(page, other) == outside
+    page.locator("#bUndo").click()
+    assert [_pose_of(page, i) for i in ids] == before, "undo did not put the layer back"
+
+    # Shift+drag, the height drag, takes the whole layer too.
+    page.keyboard.down("Shift")
+    _drag(page, _grab_point(page, ids[1]), (0, -30))
+    page.keyboard.up("Shift")
+    lifts = [_pose_of(page, i)[3] - p[3] for p, i in zip(before, ids)]
+    assert lifts[0] > 0.01 and abs(lifts[0] - lifts[1]) < 1e-9, f"the layer was not lifted together: {lifts}"
+    page.locator("#bUndo").click()
+
+    page.mouse.click(*_grab_point(page, ids[1]))
+    assert page.evaluate("() => [...selection]") == [ids[1]], "a click on one of several did not pick just that scan"
+    assert [_pose_of(page, i) for i in ids] == before, "a click moved a scan"
+
+    # A locked scan stays put while the rest of the selection turns.
+    page.evaluate("(i) => { S[i].lock = true; }", ids[0])
+    page.locator('[data-layer="Layer 1"]').click()
+    page.evaluate("() => nudgeSelected('yaw', 15)")
+    assert _pose_of(page, ids[0]) == before[0] and _pose_of(page, ids[1]) != before[1]
+    print("    a drag and a height drag take the whole layer; a click picks one scan; a locked scan stays put")

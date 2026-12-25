@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button, Group, Popover, Text } from "@mantine/core";
 import {
-  IconAdjustments, IconAnchorOff, IconBug, IconLicense, IconArrowBackUp, IconArrowForwardUp, IconArrowsMinimize, IconBox, IconCube,
+  IconAdjustments, IconAnchorOff, IconBug, IconLicense, IconFileText, IconArrowBackUp, IconArrowForwardUp, IconArrowsMinimize, IconBox, IconCube,
   IconCube3dSphere, IconDeselect, IconDeviceFloppy, IconDownload, IconEye, IconFileDescription, IconFileExport, IconFileImport,
   IconFilePlus, IconFocusCentered, IconFolders, IconHistory, IconInfoCircle, IconKeyboard, IconLayoutGrid,
   IconLinkOff, IconListDetails, IconLock, IconNews, IconPalette, IconPlayerPlay, IconPlayerStop, IconRefresh, IconRestore, IconRocket,
@@ -13,7 +13,7 @@ import { UNLINK_ALL_TIP, UNLINK_SELECTED_TIP } from "./Panels.jsx";
 import SettingsModal from "./SettingsModal.jsx";
 import HelpModal, { settingsHelpTopic } from "./HelpModal.jsx";
 import RunModal, { ExportLayer } from "./RunModal.jsx";
-import { BugReportModal, LicencesModal } from "./AboutWindows.jsx";
+import { BugReportModal, LicencesModal, ReleaseNotesModal, TermsModal } from "./AboutWindows.jsx";
 import SoftwareUpdateModal from "./SoftwareUpdate.jsx";
 
 // Top bar menus: File, Edit, View, Settings, Help. React owns markup and open/close; the page script owns what most
@@ -133,9 +133,10 @@ function SettingsMenu({ openSettings }) {
   );
 }
 
-// Help opens the Help window at a topic (help/index.json ids).
+// Help items open the Help window at a topic (help/index.json ids), or a window of their own (AboutWindows.jsx).
 function HelpMenu({ openHelp, openWindow }) {
   const go = (topic) => () => { closeMenus(); openHelp(topic); };
+  const show = (name) => () => { closeMenus(); openWindow(name); };
   return (
     <>
       <Group_ label="Support" first>
@@ -144,14 +145,16 @@ function HelpMenu({ openHelp, openWindow }) {
         <Item id="mHelpFormats" icon={IconFileDescription} title="The point files this tool reads and writes" onClick={go("point-cloud-formats")}>Point cloud formats</Item>
       </Group_>
       <Group_ label="Application">
-        <Item id="mReleaseNotes" icon={IconNews} title="What changed in each version" onClick={go("release-notes")}>Release notes</Item>
+        <Item id="mReleaseNotes" icon={IconNews} title="What changed in each version" onClick={show("releaseNotes")}>Release notes</Item>
         <Item id="mSoftwareUpdate" icon={IconDownload} title="See whether there is a newer version, and how to get it. Nothing is checked or downloaded by itself"
-          onClick={() => { closeMenus(); openWindow("update"); }}>Software update&hellip;</Item>
+          onClick={show("update")}>Software update&hellip;</Item>
         <Item id="mAbout" icon={IconInfoCircle} title="Version, licence and the people whose work this is built on" onClick={go("about")}>About Open Point Stitcher</Item>
-        <Item id="mLicences" icon={IconLicense} title="Terms of use, this program's licence, and the open-source software and fonts it is built on"
-          onClick={() => { closeMenus(); openWindow("licences"); }}>Licences and terms of use</Item>
+        <Item id="mLicences" icon={IconLicense} title="This program's licence, and the open-source software and fonts it is built on"
+          onClick={show("licences")}>Licences</Item>
+        <Item id="mTerms" icon={IconFileText} title="What using this program means: no warranty, and what to check on site"
+          onClick={show("terms")}>Terms and conditions</Item>
         <Item id="mBugReport" icon={IconBug} title="Write up a problem and open it as a new report on the project's GitHub page, in your web browser"
-          onClick={() => { closeMenus(); openWindow("bug"); }}>Report a bug&hellip;</Item>
+          onClick={show("bug")}>Report a bug&hellip;</Item>
       </Group_>
     </>
   );
@@ -245,7 +248,7 @@ export default function MenuBar() {
   const [settingsTab, setSettingsTab] = useState("resources");
   const [helpOpen, setHelpOpen] = useState(false);
   const [helpAnchor, setHelpAnchor] = useState(null);
-  const [windowOpen, setWindowOpen] = useState(null);   // "licences" or "bug"
+  const [windowOpen, setWindowOpen] = useState(null);   // "releaseNotes", "licences", "terms", "update" or "bug"
   const openSettings = (tab) => { setSettingsTab(tab); setSettingsOpen(true); };
   const openHelp = (anchor) => { setHelpAnchor(anchor); setHelpOpen(true); };
 
@@ -308,6 +311,8 @@ export default function MenuBar() {
         onHelp={(anchor) => { setSettingsOpen(false); setHelpAnchor(settingsHelpTopic(anchor, settingsTab)); setHelpOpen(true); }}
       />
       <HelpModal opened={helpOpen} onClose={() => setHelpOpen(false)} anchor={helpAnchor} />
+      <ReleaseNotesModal opened={windowOpen === "releaseNotes"} onClose={() => setWindowOpen(null)} />
+      <TermsModal opened={windowOpen === "terms"} onClose={() => setWindowOpen(null)} />
       <LicencesModal opened={windowOpen === "licences"} onClose={() => setWindowOpen(null)} />
       <SoftwareUpdateModal opened={windowOpen === "update"} onClose={() => setWindowOpen(null)} />
       <BugReportModal opened={windowOpen === "bug"} onClose={() => setWindowOpen(null)} />

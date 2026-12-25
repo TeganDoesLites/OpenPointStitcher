@@ -14,7 +14,9 @@ Pick a tool with the buttons along the top, or its letter key:
 
 - With Move or Rotate, a ring is drawn around the selected scan. Drag the ring to spin it; the dot at its centre is the point it spins about.
 - **Shift+drag** on a scan always changes its height, in every view.
-- Every selected scan moves together. Locked scans stay put.
+- **Several selected scans act as one solid piece.** Drag any one of them to move or turn them all. A turn goes about the middle of the group, where the ring is then drawn, and the scans keep their places relative to each other. Clicking one without dragging selects just that scan again.
+- To turn a whole layer, click its heading in the scan list, then drag the ring. See [Layers](help:layers).
+- Locked scans stay put, even when the scans selected with them move or turn.
 - Escape always goes back to Navigate.
 
 The Plan view is the place for sliding and spinning; the Side view is the place for height. See [Height and tilt](help:height-and-tilt).
@@ -36,13 +38,16 @@ How far one key press goes is set in the **Move step** panel on the right:
 
 Alt+arrows correct the small leftover tilt a real scan can have, on top of its own automatic levelling.
 
+The turn and tilt keys also turn several selected scans as one piece.
+
 ## By typing numbers: the Selected panel
 
 The **Selected** panel on the right shows the selected scan:
 
 - **x**, **y**, **height offset**, **yaw**, **pitch** and **roll**, each with a box and a slider. Type a number and press Enter (or leave the box) to apply it. Tab steps through the boxes.
 - Buttons beside yaw turn by -90, -15, -1, +1, +15 and +90 degrees; beside pitch and roll by 1 and 0.1 degrees.
-- **Reset rotation (0°)** sets yaw, pitch and roll to 0 for every selected scan. The scan turns about its own centre, so its centre stays put.
+- With several scans selected, a change here is made to all of them, and an angle turns them as one piece.
+- **Reset rotation (0°)** sets yaw, pitch and roll to 0 for every selected scan. Each scan turns about its own centre, so this one does not keep a group together.
 - **levelled by**: how far the scan was tipped to level it to its floor. **walls found** and **footprint** in square metres.
 - When a run has moved the scan: **moved by align** with the distance and turn, and **Revert this scan to my placement**.
 - **Revert this scan to as imported** goes all the way back to how the scan came in.
