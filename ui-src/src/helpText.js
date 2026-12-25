@@ -32,7 +32,7 @@ export const HELP = {
  },
  "Resizing the panels": {
   "attrs": "",
-  "html": "Drag the edge of the scan list, the right panel or the links table to make it bigger or smaller. You can also click an edge and use the arrow keys (hold Shift for bigger steps). Double-click an edge to put that panel back to its usual size. A side panel can take up to 40% of the window, and never gets so small that you lose it. Each project remembers its own sizes, and which panels you had shut, in this browser."
+  "html": "Drag the edge of the scan list, the right panel or the links table to make it bigger or smaller. You can also click an edge and use the arrow keys (hold Shift for bigger steps). Double-click an edge to put that panel back to its usual size. A side panel can take up to 40% of the window, and never gets so small that you lose it. Each project remembers its own sizes, and which panels you had shut, in this browser. In the right panel, Move step keeps the height its controls need and Selected gets the rest, with a scrollbar when it runs out of room. Drag the bar between them to give Selected a height of your own (kept whenever it fits) and double-click it for the automatic split."
  },
  "The status bar": {
   "attrs": "",

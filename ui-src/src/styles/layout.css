@@ -58,8 +58,10 @@ h2{font-family:var(--font-heading);font-size:11px;font-weight:400;text-transform
 #cv,#cvgl{position:absolute;top:0;left:0}
 
 /* ---- right sidebar: two zones, each resizable and each hideable ----------------------------------------------
-   Zone A (Selected) takes the height the page script gives it; zone B (Move step and messages) the rest. A hidden
-   zone shrinks to its title bar, whose button brings it back. #zoneSplit is the grab bar between them. */
+   Zone A (Selected) takes the height the page script gives it, zone B (Move step) the rest; a hidden zone shrinks
+   to its title bar. #zoneSplit, the grab bar, lies over the top of Move step's title bar so it never covers
+   Selected's last row. Scrollbars are in the accent colour, and a glow at the top or bottom edge shows there is more
+   that way (the cover gradients scroll with the content and hide the glow at either end). */
 #rc-right-root{display:flex;flex-direction:column;flex:1;min-height:0}
 .side-zone{display:flex;flex-direction:column;min-height:0;overflow:hidden}
 #zoneA{flex:0 0 auto}
@@ -69,9 +71,14 @@ h2{font-family:var(--font-heading);font-size:11px;font-weight:400;text-transform
 .side-zone-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px 6px 12px;
                 border-bottom:1px solid var(--line);background:var(--panel);flex:none}
 .side-zone-head h2{padding:0}
-.side-zone-body{overflow-y:auto;overflow-x:hidden;flex:1;min-height:0}
+.side-zone-body{overflow-y:auto;overflow-x:hidden;flex:1;min-height:0;
+                scrollbar-width:thin;scrollbar-color:var(--accent) transparent;
+                background:linear-gradient(var(--panel) 40%,transparent) top/100% 28px no-repeat local,
+                  linear-gradient(transparent,var(--panel) 60%) bottom/100% 28px no-repeat local,
+                  linear-gradient(color-mix(in srgb,var(--accent) 45%,transparent),transparent) top/100% 14px no-repeat scroll,
+                  linear-gradient(transparent,color-mix(in srgb,var(--accent) 45%,transparent)) bottom/100% 14px no-repeat scroll}
 #zoneB .side-zone-head{border-top:1px solid var(--line)}
-#zoneSplit{height:6px;margin:-3px 0;position:relative;z-index:5;cursor:row-resize;flex:none}
+#zoneSplit{height:6px;margin:0 0 -6px;position:relative;z-index:5;cursor:row-resize;flex:none}
 #zoneSplit:hover,#zoneSplit.active,#zoneSplit:focus-visible{background:var(--accent);opacity:.5;outline:none}
 #zoneSplit[hidden]{display:none}
 
