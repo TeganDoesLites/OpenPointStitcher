@@ -72,8 +72,8 @@ It was built for lighting designers who survey venues, but works for any room-sc
   however thin the slice, down to 0.5 cm (Settings > Appearance > Thinnest slice)
 - Help window: topics in sections down the side, from getting started to troubleshooting, all built in (works offline).
   Every control has hover text, and the "?" beside a setting, a menu item or the Measurements tab's buttons opens Help at
-  its topic. Help also has Licences and terms of use (this program's licence, the open-source software and fonts it
-  uses), and Report a bug, which opens a filled-in report on the project's GitHub page in your browser (the workspace
+  its topic. The Help menu also opens windows of their own for Release notes, Licences (this program's
+  licence, the open-source software and fonts it uses), Terms and conditions, and Report a bug, which opens a filled-in report on the project's GitHub page in your browser (the workspace
   itself sends nothing)
 - Wall finder and review tools: correct, label and measure walls; tag doorways and fixtures
 - Review panel docked above the view (never over the scan): tool, that tool's controls, history, then whole-scan jobs,
