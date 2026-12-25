@@ -69,14 +69,16 @@ class Handheld:
     grazing_cos: float = 0.25  # surfaces seen more edge-on than this drop out progressively
     dark_lum: float = 0.15
     dark_keep: float = 0.4
-    patchy_share: float = 0.15  # share of surface area that rarely returns (gloss, glare, dark patches): same in every
-    patchy_keep: float = 0.3  # scan, as the same shiny patch fails each time; sizes plausible, not measured
+    patchy_share: float = 0.45  # share of surface area that rarely returns (gloss, glare, dark patches): same in every
+    patchy_keep: float = 0.05  # scan, as the same shiny patch fails each time; sizes plausible, not measured
     glass_return: float = 0.3  # share of window pixels that give a point at all (sparse sky-blue speckle in real files)
     glass_beyond: float = 0.3  # of those, the share that come from outside, past the glass
     blur_deg_s: float = 150.0  # turning faster than this blurs: fewer points kept
     stray_share: float = 0.004
     exposure_walk: float = 0.03  # per-second colour drift of auto exposure
     texture: float = 0.06
+    tall_room_m: float = 3.5  # above this the operator looks up at the ceiling on purpose
+    look_up_share: float = 0.25  # about this share of the time, in sweeps of a few seconds
     drift_luck_sigma: float = 0.7  # each scan's drift scaled by a log-normal factor of this spread (median 1)
     seed_salt: int = field(default=0, repr=False)
 
@@ -84,7 +86,8 @@ class Handheld:
 # Settings matched to real Nomad scans of two kinds of venue (tools/sim_realism.py on both, December 2026): a theatre
 # (sparser, noisier, more far-off specks, more drift) and a mix of that theatre and a small flat, for offices.
 PRESETS = {
-    "theatre": {"noise_m": (0.003, 0.0025), "stray_share": 0.01, "far_keep": 0.1, "position_walk_m_per_sqrt_s": 0.025},
+    "theatre": {"noise_m": (0.003, 0.0025), "stray_share": 0.01, "far_keep": 0.2, "far_drop_m": 3.0,
+                "position_walk_m_per_sqrt_s": 0.025},
     "office": {"noise_m": (0.0025, 0.002), "stray_share": 0.007, "far_keep": 0.08},
 }
 
@@ -397,12 +400,12 @@ class _Scene:
 
 
 def _patchy(q: np.ndarray, share: float) -> np.ndarray:
-    """Which world points (n x 3) sit in a patch that rarely returns: a fixed field of 0.2-1 m blobs, the
+    """Which world points (n x 3) sit in a patch that rarely returns: a fixed smooth field of 0.5-2 m blobs, the
     same for every scan of a venue, above its (1 - share) quantile (about)."""
     if share <= 0:
         return np.zeros(len(q), bool)
-    f = (np.sin(q[:, 0] * 7.1 + q[:, 1] * 1.7 + 1.3) + np.sin(q[:, 1] * 5.3 - q[:, 2] * 6.9 + 0.4)
-         + np.sin(q[:, 2] * 8.7 + q[:, 0] * 3.9 + 2.2) + np.sin((q[:, 0] - q[:, 1]) * 9.3 + q[:, 2] * 2.1))  # fmt: skip
+    f = (np.sin(q[:, 0] * 3.1 + q[:, 1] * 0.7 + 1.3) + np.sin(q[:, 1] * 2.3 - q[:, 2] * 2.9 + 0.4)
+         + np.sin(q[:, 2] * 3.7 + q[:, 0] * 1.9 + 2.2) + np.sin((q[:, 0] - q[:, 1]) * 4.3 + q[:, 2] * 1.1))  # fmt: skip
     return f > 2.0 * math.sqrt(2) * _NORMAL_QUANTILE(1 - share) / 2.0
 
 
@@ -575,6 +578,12 @@ def motion_for(job: dict, rooms, hh: Handheld, rng, clear=None) -> Motion:
     """The operator's motion for one planned scan."""
     r = next(r for r in rooms if r["name"] == job["room"])
     m = _motion_for(job, r, hh, rng, clear if not r.get("z") else None)
+    top = r.get("roof", {}).get("ridge", r.get("ceiling", 2.5))
+    if top > hh.tall_room_m:  # under a high ceiling the operator stops now and then to sweep up over it
+        n, dt = len(m.t), m.t[1] - m.t[0]
+        want = rng.random(n) < hh.look_up_share * dt / 6.0
+        bump = np.convolve(want.astype(float), np.hanning(max(3, int(6.0 / dt))), "same").clip(0, 1)
+        m.pitch = m.pitch + bump * math.atan2(top - 1.4, 3.0) * rng.uniform(0.6, 1.0)
     m.pos[:, 2] += r.get("z", 0.0)  # a balcony or loft: its deck is the floor
     return m
 
