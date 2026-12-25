@@ -11,6 +11,7 @@ When no project is open you see the start screen.
 - **Start a new project** asks for a name, then opens the import window so you can add scans.
 - **Import existing work** appears only when the tool finds a saved placement from before projects existed. It makes a new project from it and every scan in the scans folder; your originals are untouched either way.
 - **Recent projects** lists your projects with how many scans each has and when it was last opened. Click a row to open it.
+- The version is at the bottom left, with the date and time this copy was built. The time is always UTC, not your local time.
 - **Title style**, at the bottom of the panel, changes the colours of the neon title. It is remembered in this browser.
 
 The New project, Open and Import windows close with Escape or Cancel.
