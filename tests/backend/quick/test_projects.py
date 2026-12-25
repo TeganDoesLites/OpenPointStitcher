@@ -379,6 +379,7 @@ def _placement_naming_a():
         "as_imported": {n: {"x_m": 0.0} for n in "abc"},
         "reference_scan": "a",
         "last_align_pairs": [{"source_name": "a", "target_name": "b"}, {"source_name": "b", "target_name": "c"}],
+        "unlinked_pairs": [["a", "b"], ["b", "c"]],
         "settings": {"gpu": True},
     }
 
@@ -418,6 +419,7 @@ def test_taking_a_scan_out_removes_every_mention_and_keeps_links_that_still_join
     assert data["excluded_pairs"] == [["b", "c"]] and data["pins"] == []
     assert "a" not in data["as_imported"] and "reference_scan" not in data
     assert data["last_align_pairs"] == [{"source_name": "b", "target_name": "c"}]
+    assert data["unlinked_pairs"] == [["b", "c"]] and "unlinked_pairs" not in removed
     assert data["settings"] == {"gpu": True}
     assert pj.describe_removal(removed) == {
         "placed": True,
@@ -439,6 +441,7 @@ def test_putting_a_scan_back_restores_what_came_out_except_the_last_runs_pair_ta
     removed = pj.take_scan_out(data, "a")
     pj.put_scan_back(data, "a", json.loads(json.dumps(removed)), present={"a", "b", "c"})
     original["last_align_pairs"] = [{"source_name": "b", "target_name": "c"}]  # a run record, not put back
+    original["unlinked_pairs"] = [["b", "c"]]
     assert _sorted_view(data) == _sorted_view(original)
 
 

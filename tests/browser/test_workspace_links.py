@@ -15,6 +15,7 @@ from helpers import (
     SEEDED_LAST_RUN,
     _drag_finish_anchor_region,
     _goto,
+    _menu_item,
     _save,
     _pose,
     _select_scan_row,
@@ -361,21 +362,251 @@ def test_enter_commits_an_anchor_drawn_with_the_tool_and_its_drop_button_removes
     print("    two boxes, Enter: one anchor of two scans; dropped, and undo brought it back")
 
 
+def _show_all_links(page, on):
+    """Set the Links tab's "Show all pairs" switch (remembered in the browser, so tests put it back)."""
+    _show_bottom_tab(page, "links")
+    page.locator("#cbLinksShowAll").set_checked(on)
+
+
 def test_unlink_and_link_buttons_in_the_links_table(page):
     """A link from a run can be turned off and on again from its row."""
     _goto(page)
     n = page.evaluate("() => LINKS.length")
     assert n, "the QA project has no links from a run to show"
     k = 0
-    _show_bottom_tab(page, "links")
-    button = page.locator(f'[data-link="{k}"]')
-    was = page.evaluate("(k) => LINKS[k].on", k)
-    word = {True: "unlink", False: "link"}
-    assert button.inner_text().strip() == word[was]
-    for on in (not was, was):
-        button.click()
-        assert page.evaluate("(k) => LINKS[k].on", k) is on and button.inner_text().strip() == word[on], on
+    _show_all_links(page, True)  # row 0 may be one that is hidden by default
+    try:
+        button = page.locator(f'[data-link="{k}"]')
+        was = page.evaluate("(k) => LINKS[k].on", k)
+        word = {True: "unlink", False: "link"}
+        assert button.inner_text().strip() == word[was]
+        for on in (not was, was):
+            button.click()
+            assert page.evaluate("(k) => LINKS[k].on", k) is on and button.inner_text().strip() == word[on], on
+    finally:
+        _show_all_links(page, False)
     print(f"    link {k} of {n}: switched {'off' if was else 'on'} and back from its row")
+
+
+# Three matched pairs in a chain a-b, b-c, c-d, filled the way a run's result fills the table. Returns the scans' s.i.
+_FAKE_RUN_LINKS = r"""() => {
+    const sc = S.filter(s => !s.deleted).slice(0, 4);
+    const pairs = [];
+    for (let k = 0; k + 1 < sc.length; k++)
+        pairs.push({source_name: sc[k].name, target_name: sc[k + 1].name, accepted: true, method: 'ok',
+                    fitness: 0.5, rmse_m: 0.02, tilt_deg: 0.1, why: 'matched on walls'});
+    applyAlignAutoResultToLinks(pairs); renderLinks();
+    return sc.map(s => s.i);
+}"""
+_ON_PAIRS = "() => LINKS.filter(L => L.on).map(L => [L.a, L.b, L.fit])"
+_ALL_POSES = "() => S.map(s => [s.x, s.y, s.yaw, s.dz, s.pitch, s.roll])"
+
+
+def _button_count(page, sel):
+    """The count a button shows in brackets, or 0 when it is greyed out with none."""
+    b = page.locator(sel)
+    if b.is_disabled():
+        return 0
+    return int(b.inner_text().split("(")[1].rstrip(")"))
+
+
+def test_unlink_selected_and_unlink_all_forget_matches_move_nothing_and_undo(page):
+    """Unlink selected forgets only the pairs touching the selected scan, Unlink all forgets the rest, both from the
+    Links tab and the Edit menu; both grey out with nothing to unlink, Undo brings the matches back, and no scan moves.
+    The row button's unlink is undoable too."""
+    _goto(page)
+    ids = page.evaluate(_FAKE_RUN_LINKS)
+    assert len(ids) >= 3, "the QA project needs at least 3 scans"
+    n = len(ids) - 1
+    poses = page.evaluate(_ALL_POSES)
+    _show_bottom_tab(page, "links")
+    first = page.evaluate(
+        "(i) => [...document.querySelectorAll('#scanlist .scan')].findIndex(r => +r.dataset.i === i)", ids[0]
+    )
+    _select_scan_row(page, first)  # the end of the chain: one pair touches it
+    assert "selected scan" in page.locator("#bUnlinkSelected").get_attribute("title")
+    assert _button_count(page, "#bUnlinkSelected") == 1 and _button_count(page, "#bUnlinkAll") == n
+    page.locator("#bUnlinkSelected").click()
+    on = page.evaluate(_ON_PAIRS)
+    assert len(on) == n - 1 and all(ids[0] not in p[:2] for p in on), on
+    assert _button_count(page, "#bUnlinkSelected") == 0, "Unlink selected should grey out once its pairs are gone"
+    page.keyboard.press("Control+z")
+    assert len(page.evaluate(_ON_PAIRS)) == n and all(p[2] for p in page.evaluate(_ON_PAIRS)), "undo lost a match"
+
+    page.locator("#bUnlinkAll").click()
+    assert page.evaluate(_ON_PAIRS) == []
+    assert page.locator("#bUnlinkAll").is_disabled() and page.locator("#bUnlinkSelected").is_disabled()
+    page.locator('.menubtn[data-menu="menuEdit"]').click()
+    assert page.locator("#mUnlinkAll").is_disabled() and page.locator("#mUnlinkSelected").is_disabled()
+    page.evaluate("() => window.dispatchEvent(new Event('workspace:closemenus'))")
+    page.keyboard.press("Control+z")
+    assert len(page.evaluate(_ON_PAIRS)) == n, "undo did not bring every match back"
+
+    _menu_item(page, "mUnlinkSelected")
+    assert len(page.evaluate(_ON_PAIRS)) == n - 1, "Edit > Unlink selected"
+    _menu_item(page, "mUnlinkAll")
+    assert page.evaluate(_ON_PAIRS) == [], "Edit > Unlink all"
+    page.keyboard.press("Control+z")
+    page.keyboard.press("Control+z")
+    assert len(page.evaluate(_ON_PAIRS)) == n
+
+    k = page.evaluate("() => LINKS.findIndex(L => L.on)")
+    page.locator(f'[data-link="{k}"]').click()
+    assert not page.evaluate("(k) => LINKS[k].on", k)
+    page.keyboard.press("Control+z")
+    assert page.evaluate("(k) => LINKS[k].on && LINKS[k].fit !== null", k), "undo of the row's unlink"
+    assert page.evaluate(_ALL_POSES) == poses, "unlinking moved a scan"
+    print(
+        f"    {n} pairs: selected forgot 1, all forgot {n}, menus and row button too; undo restored each; no scan moved"
+    )
+
+
+def test_after_unlink_the_next_run_gets_exactly_what_it_got_before(page, project_file):
+    """Unlinking leaves nothing for the next run to read: the run request is the same before and after Unlink all,
+    and the save differs only by the page's own unlinked_pairs list (which keeps rows unlinked after a reload and no
+    run reads), so the run tries those pairs afresh, neither blocked nor reusing the old match. Runs are intercepted
+    (answered as cancelled), never started. Puts the project file back."""
+    _goto(page)
+    page.evaluate(_FAKE_RUN_LINKS)
+    poses = page.evaluate(_ALL_POSES)
+    page.route(
+        "**/api/jobs",
+        lambda route: route.fulfill(json={"id": "fakeunlink"}) if route.request.method == "POST" else route.continue_(),
+    )
+    page.route("**/api/jobs/fakeunlink", lambda route: route.fulfill(json={"id": "fakeunlink", "state": "cancelled"}))
+
+    def run_once():
+        with page.expect_request(lambda r: r.url.endswith("/api/placement") and r.method == "POST") as saved:
+            with page.expect_request(lambda r: r.url.endswith("/api/jobs") and r.method == "POST") as job:
+                page.evaluate("async () => { await runAlignAuto(true, false); }")
+        return saved.value.post_data_json, job.value.post_data_json
+
+    try:
+        before = run_once()
+        page.evaluate("() => unlinkAll()")
+        assert page.evaluate(_ON_PAIRS) == []
+        after = run_once()
+    finally:
+        page.unroute("**/api/jobs")
+        page.unroute("**/api/jobs/fakeunlink")
+    unlinked = after[0].pop("unlinked_pairs", None)
+    assert unlinked and len(unlinked) == len(page.evaluate("() => LINKS.filter(L => L.run)")), unlinked
+    assert after[0] == before[0], "unlinking changed what is saved for the run"
+    assert after[1] == before[1], "unlinking changed what the run is asked to do"
+    was = json.loads(project_file.original).get("excluded_pairs")
+    assert project_file.read().get("excluded_pairs") == was, "unlinking excluded a pair from runs"
+    assert page.evaluate(_ALL_POSES) == poses, "unlinking moved a scan"
+    print(f"    saved placement and run request identical before and after Unlink all ({len(before[1])} run settings)")
+
+
+def test_run_links_survive_save_and_reload_and_so_do_unlink_undo_and_link_again(page, project_file):
+    """A run's stored pair results are still in the Links table after Save and reload; a row unlinked and saved stays
+    unlinked after reload; Undo of an unlink, and link again, both bring the result back and that survives reload too.
+    Writes last_align_pairs into the QA copy (as a run does) and puts the file back."""
+    data = project_file.read()
+    a, b = data["scans"][0], data["scans"][1]
+    pose = lambda s: [s.get("x_m", 0.0), s.get("y_m", 0.0), s.get("yaw_deg", 0.0)]  # noqa: E731
+    row = {
+        "source_name": a["name"],
+        "target_name": b["name"],
+        "accepted": True,
+        "method": "ok",
+        "fitness": 0.5,
+        "rmse_m": 0.02,
+        "tilt_deg": 0.1,
+        "why": "matched on walls",
+        "a_pose_at_align": pose(a),
+        "b_pose_at_align": pose(b),
+    }
+    data["last_align_pairs"] = [row]
+    data.pop("unlinked_pairs", None)
+    project_file.write(data)
+    find = f"() => LINKS.findIndex(L => L.run && L.run.source_name === {json.dumps(a['name'])})"
+
+    def reload_row():
+        _goto(page)
+        k = page.evaluate(find)
+        assert k >= 0, "the stored run pair is gone from the Links table"
+        return k, page.evaluate("(k) => [LINKS[k].on, LINKS[k].state, LINKS[k].fit]", k)
+
+    def save_and_reload():
+        _save(page)
+        return reload_row()
+
+    k, now = reload_row()
+    assert now == [True, "ok", "0.5000"], now
+
+    _show_bottom_tab(page, "links")
+    k, now = save_and_reload()
+    assert now == [True, "ok", "0.5000"], f"a Save wiped the run's links: {now}"
+    assert project_file.read()["last_align_pairs"][0]["source_name"] == a["name"]
+
+    _show_bottom_tab(page, "links")
+    page.locator(f'[data-link="{k}"]').click()
+    k, now = save_and_reload()
+    assert now[0] is False, f"an unlinked row came back after reload: {now}"
+    assert project_file.read().get("unlinked_pairs") == [[a["name"], b["name"]]]
+
+    assert page.locator(f'[data-link="{k}"]').count() == 0, "an unlinked row should be hidden by default"
+    _show_all_links(page, True)
+    page.locator(f'[data-link="{k}"]').click()  # link again: the run's result is shown again
+    _show_all_links(page, False)
+    assert page.evaluate("(k) => [LINKS[k].on, LINKS[k].fit]", k) == [True, "0.5000"]
+    k, now = save_and_reload()
+    assert now == [True, "ok", "0.5000"], f"link again did not survive reload: {now}"
+    assert "unlinked_pairs" not in project_file.read()
+
+    _show_bottom_tab(page, "links")
+    page.locator(f'[data-link="{k}"]').click()
+    page.keyboard.press("Control+z")
+    k, now = save_and_reload()
+    assert now == [True, "ok", "0.5000"], f"undo of an unlink did not survive reload: {now}"
+    print("    run links kept through save and reload; unlink, link again and undo each survived a reload")
+
+
+def test_links_tab_shows_only_links_in_use_until_show_all_is_switched_on(page):
+    """By default the Links tab lists matched, kept placement, fine-tuned and stale rows and hides rejected and
+    never-run ones, with the hidden count on the switch; the switch shows them all and is remembered over a reload.
+    A row unlinked in this session stays listed, so Undo and "link" are in reach."""
+    _goto(page)
+    keep = page.evaluate(r"""() => {
+        const sc = S.filter(s => !s.deleted).slice(0, 4), ix = s => S.indexOf(s);
+        const row = (p, q) => LINKS.findIndex(L => [L.a, L.b].sort().join() === [ix(p), ix(q)].sort().join());
+        const mk = (p, q, accepted, method) => ({source_name: p.name, target_name: q.name, accepted, method,
+                                                fitness: 0.3, rmse_m: 0.02, tilt_deg: 0.1, why: 'test'});
+        applyAlignAutoResultToLinks([mk(sc[0], sc[1], true, 'ok'), mk(sc[1], sc[2], true, 'kept_placement'),
+                                     mk(sc[2], sc[3], false, 'ok')]);
+        renderLinks();
+        return {ok: row(sc[0], sc[1]), kept: row(sc[1], sc[2]), rejected: row(sc[2], sc[3])};
+    }""")
+    _show_all_links(page, False)
+    shown = lambda k: page.locator(f'[data-link="{k}"]').count() == 1  # noqa: E731
+    assert shown(keep["ok"]) and shown(keep["kept"]) and not shown(keep["rejected"]), keep
+    hidden = page.evaluate(
+        "() => LINKS.filter(L => !(L.on && ['ok','declined','refined','stale'].includes(L.state))).length"
+    )
+    label = page.evaluate(
+        "() => [...document.querySelectorAll(\"label[for='cbLinksShowAll']\")].map(l => l.textContent).join(' ')"
+    )
+    assert f"({hidden} hidden)" in label, label
+    assert page.locator("#links tr:not(.linkWhy)").count() == page.evaluate("() => LINKS.length") - hidden
+
+    page.locator(f'[data-link="{keep["ok"]}"]').click()  # unlinked now: stays listed for Undo and link
+    assert shown(keep["ok"]), "a row unlinked just now disappeared"
+    page.keyboard.press("Control+z")
+    assert page.evaluate("(k) => LINKS[k].on", keep["ok"])
+
+    _show_all_links(page, True)
+    try:
+        assert shown(keep["rejected"]) and page.locator("#links tr:not(.linkWhy)").count() == page.evaluate(
+            "() => LINKS.length"
+        )
+        _goto(page)
+        _show_bottom_tab(page, "links")
+        assert page.locator("#cbLinksShowAll").is_checked(), "the switch was not remembered"
+    finally:
+        _show_all_links(page, False)
+    print(f"    {hidden} rejected or unused pairs hidden by default; switch shows all and is remembered")
 
 
 def test_turn_buttons_and_revert_to_my_placement_in_the_selected_panel(page, project_file):

@@ -13,40 +13,55 @@ h2{font-family:var(--font-heading);font-size:11px;font-weight:400;text-transform
 #out{display:none}
 
 /* ---- the workspace grid ---------------------------------------------------------------------------------------
-   Columns: scan list, point view, right sidebar. Rows: top bar, view, bottom tabs, status bar. 210/250/150 px are
+   Columns: scan list, point view, right sidebar. Rows: top bar, dock, view, bottom tabs, status bar. 210/250/150 px are
    first-visit sizes only: the page script applies the sizes you drag to, remembered per project. */
-#app{display:none;grid-template-columns:210px 1fr 250px;grid-template-rows:minmax(var(--topbar-height),auto) 1fr 150px auto;
+#app{display:none;grid-template-columns:210px 1fr 250px;grid-template-rows:minmax(var(--topbar-height),auto) auto 1fr 150px auto;
      height:100vh;column-gap:var(--gap);row-gap:var(--gap);padding:0 var(--gap)}
 #app.open{display:grid}
 
 /* ---- top bar: title and menus (left), view and tool buttons (middle), Run, Save, Undo, Redo (right) ----------- */
+/* One row on a wide window; below that the view and tool buttons get a second row of their own. Narrower still, the
+   right-hand buttons drop their words (icons stay, hover text names them), the title shrinks and the two longest tool
+   names shorten, so the bar never needs a third row and nothing overlaps. The breakpoints are the measured widths. */
 #topbar{grid-column:1/4;grid-row:1;margin:0 calc(-1 * var(--gap));background:var(--panel);border-bottom:1px solid var(--line);
-        display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px;position:relative;
-        min-height:var(--topbar-height)}
-/* The title gives way with an ellipsis, and the middle buttons wrap onto a second row, before either hides a button. */
-#rc-menubar{min-width:0;flex:0 1 auto}
-#tools{display:flex;align-items:center;flex:1;justify-content:center;min-width:0;padding:3px 0}
-.topbar-title{font-family:var(--font-title);font-size:15px;color:var(--ink);margin-right:10px;min-width:0;max-width:20ch;
-              line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
-.topbar-title .topbar-project{display:block;font-family:var(--mono);font-size:10px;color:var(--dim)}
-.topbar-right{display:flex;gap:6px;align-items:center}
+        display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"menu tools right";align-items:center;
+        column-gap:10px;row-gap:2px;padding:3px 10px;position:relative;min-height:var(--topbar-height)}
+#rc-menubar{grid-area:menu;min-width:0}
+#tools{grid-area:tools;display:flex;align-items:center;justify-content:center;min-width:0;padding:2px 0}
+.topbar-right{grid-area:right;justify-self:end;display:flex;gap:6px;align-items:center}
+/* The app name only, on one line; the project name is in the browser tab title. */
+.topbar-title{font-family:var(--font-title);font-size:26px;line-height:1;color:var(--ink);margin-right:14px;
+              white-space:nowrap;flex:0 0 auto;letter-spacing:0.02em}
+@media (max-width:1700px){#topbar{grid-template-columns:auto 1fr;grid-template-areas:"menu right" "tools tools"}}
+@media (max-width:1040px){.tb-word{display:none}}
+@media (max-width:900px){.topbar-title{font-size:18px;margin-right:8px}}
+@media (max-width:760px){.tb-more{display:none}}
+@media (max-width:600px){.topbar-title{display:none}}
 
 /* ---- the panels: scan list (left), point view (middle), right sidebar, bottom tabs, status bar ----------------
    Each panel is a card: border and corner radius on the first rule. */
 #left,#right,#bottom,#stage{border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
-#left{grid-column:1;grid-row:2/4;background:var(--panel);overflow-y:auto;overflow-x:hidden;position:relative}
-#stage{grid-column:2;grid-row:2;position:relative;background:var(--canvas)}
-#right{grid-column:3;grid-row:2/4;background:var(--panel);position:relative;display:flex;flex-direction:column}
-#bottom{grid-column:2;grid-row:3;background:var(--panel);overflow-y:auto}
+#left{grid-column:1;grid-row:2/5;background:var(--panel);overflow-y:auto;overflow-x:hidden;position:relative}
+#stage{grid-column:2;grid-row:3;position:relative;background:var(--canvas)}
+#right{grid-column:3;grid-row:2/5;background:var(--panel);position:relative;display:flex;flex-direction:column}
+#bottom{grid-column:2;grid-row:4;background:var(--panel);overflow:auto}
 /* A shut panel's column is 0 px wide: hide its border too. */
-#left:where([data-shut]),#right:where([data-shut]),#bottom:where([data-shut]){border:0}
-#statusbar{grid-column:1/4;grid-row:4;min-width:0;margin:0 calc(-1 * var(--gap))}
+/* A shut panel's column is 0 px wide: hide its border, and its contents so Tab cannot reach them. */
+#left:where([data-shut]),#right:where([data-shut]),#bottom:where([data-shut]){border:0;visibility:hidden}
+/* Panels docked above the view (the review panel, the notice bars): the view shrinks rather than being covered. */
+#stageDock{grid-column:2;grid-row:2;min-width:0}
+/* An empty dock row still has a row gap above the view; the view reaches up into it (a negative margin cannot
+   shrink the row itself). */
+#app:not(:has(#stageDock > #reviewBar:not([style*="display: none"]), #stageNotices > :not([style*="display: none"]))) #stage{margin-top:calc(-1 * var(--gap))}
+#statusbar{grid-column:1/4;grid-row:5;min-width:0;margin:0 calc(-1 * var(--gap))}
 /* The view's two drawing layers: points (cvgl) behind, labels and outlines (cv) in front, stacked by page order. */
 #cv,#cvgl{position:absolute;top:0;left:0}
 
 /* ---- right sidebar: two zones, each resizable and each hideable ----------------------------------------------
-   Zone A (Selected) takes the height the page script gives it; zone B (Move step and messages) the rest. A hidden
-   zone shrinks to its title bar, whose button brings it back. #zoneSplit is the grab bar between them. */
+   Zone A (Selected) takes the height the page script gives it, zone B (Move step) the rest; a hidden zone shrinks
+   to its title bar. #zoneSplit, the grab bar, lies over the top of Move step's title bar so it never covers
+   Selected's last row. Scrollbars are in the accent colour, and a glow at the top or bottom edge shows there is more
+   that way (the cover gradients scroll with the content and hide the glow at either end). */
 #rc-right-root{display:flex;flex-direction:column;flex:1;min-height:0}
 .side-zone{display:flex;flex-direction:column;min-height:0;overflow:hidden}
 #zoneA{flex:0 0 auto}
@@ -56,16 +71,21 @@ h2{font-family:var(--font-heading);font-size:11px;font-weight:400;text-transform
 .side-zone-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px 6px 12px;
                 border-bottom:1px solid var(--line);background:var(--panel);flex:none}
 .side-zone-head h2{padding:0}
-.side-zone-body{overflow-y:auto;overflow-x:hidden;flex:1;min-height:0}
+.side-zone-body{overflow-y:auto;overflow-x:hidden;flex:1;min-height:0;
+                scrollbar-width:thin;scrollbar-color:var(--accent) transparent;
+                background:linear-gradient(var(--panel) 40%,transparent) top/100% 28px no-repeat local,
+                  linear-gradient(transparent,var(--panel) 60%) bottom/100% 28px no-repeat local,
+                  linear-gradient(color-mix(in srgb,var(--accent) 45%,transparent),transparent) top/100% 14px no-repeat scroll,
+                  linear-gradient(transparent,color-mix(in srgb,var(--accent) 45%,transparent)) bottom/100% 14px no-repeat scroll}
 #zoneB .side-zone-head{border-top:1px solid var(--line)}
-#zoneSplit{height:6px;margin:-3px 0;position:relative;z-index:5;cursor:row-resize;flex:none}
+#zoneSplit{height:6px;margin:0 0 -6px;position:relative;z-index:5;cursor:row-resize;flex:none}
 #zoneSplit:hover,#zoneSplit.active,#zoneSplit:focus-visible{background:var(--accent);opacity:.5;outline:none}
 #zoneSplit[hidden]{display:none}
 
 /* ---- grab strips to resize the side panels and bottom tabs, and the arrow tabs that shut them -----------------
    Strips light up in the accent colour on hover, while dragging, or when picked with Tab; width/height is the grab
    area. They are siblings of the panels, so a panel's scrollbar never covers them. */
-.resize-handle{position:relative;grid-row:2/4;width:6px;cursor:col-resize;z-index:15}
+.resize-handle{position:relative;grid-row:2/5;width:6px;cursor:col-resize;z-index:15}
 #leftResize{grid-column:1;justify-self:end}
 #rightResize{grid-column:3;justify-self:start}
 .resize-handle:hover,.resize-handle.active,.resize-handle:focus-visible{background:var(--accent);opacity:.5;outline:none}
@@ -81,4 +101,4 @@ h2{font-family:var(--font-heading);font-size:11px;font-weight:400;text-transform
 /* ---- text size ------------------------------------------------------------------------------------------------
    Settings > Appearance > Text size scales the panels, not the view, whose maths is in pixels. */
 :root{--ui-zoom:1}
-#left,#right,#hud,#links,.scan,.row{zoom:var(--ui-zoom)}
+#left,#right,#links,.scan,.row{zoom:var(--ui-zoom)}

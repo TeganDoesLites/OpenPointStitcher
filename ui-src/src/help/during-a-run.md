@@ -3,7 +3,7 @@
 A run can take a while on a full venue. While it works:
 
 - The **status bar** shows what it is doing and how long it has been going. Click it to see the job's messages.
-- The **Messages** panel on the right shows each step as it reports.
+- The **Progress** window shows each step as it reports, with a bar and **Cancel run**. It opens in the middle of the window. Drag its title bar to move it and its bottom-right corner to resize it; the tool remembers both, keeps it on screen when the browser gets smaller, and **↺** (or a double-click on the title) puts it back. **Hide** puts it away; the job keeps running. The same lines go to the **Messages** tab at the bottom.
 - **Scans cannot be moved.** The run's result replaces every position when it lands, so an edit made meanwhile would be lost.
 - The Resources settings are greyed out.
 - The status bar shows **GPU busy** while a job that uses the graphics card runs.

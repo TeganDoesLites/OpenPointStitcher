@@ -61,7 +61,7 @@ function AxisRow({ a, s, dis }) {
         onChange={(v) => { applyAxisDelta(a, v); notifyUI(true); draw(); }}
       />
       {a.nudges && (
-        <Group gap={4} justify="flex-end" wrap="nowrap">
+        <Group gap={4} justify="flex-end" wrap="wrap">
           {a.nudges.map((n) => (
             <Button
               key={n}

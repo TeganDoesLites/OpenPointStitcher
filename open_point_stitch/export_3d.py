@@ -236,9 +236,10 @@ def _label(kind: str, sloped: bool, n: np.ndarray, outlines: list[np.ndarray]) -
     return f"{kind} {metres(float(np.median(z)))} m"
 
 
-def _join_walls(walls: list[Surface]) -> list[Surface]:
+def _join_walls(walls: list[Surface], may_compare=None) -> list[Surface]:
     """Wall faces from different scans on the same line, facing the same way, that overlap or nearly touch, become
-    one face from the lowest bottom to the highest top."""
+    one face from the lowest bottom to the highest top. may_compare(a, b), if given, keeps faces from scans that may
+    not be compared (two floors, say) apart unless a scan already in the face is joined to one of b's."""
     used = [False] * len(walls)
     out = []
     for i, a in enumerate(walls):
@@ -253,6 +254,10 @@ def _join_walls(walls: list[Surface]) -> list[Surface]:
                 if used[j] or b.wall_kind != a.wall_kind or geometry.angle_between(a.normal, b.normal) > SAME_TILT_DEG:
                     continue
                 if abs(float(a.normal @ b.outlines[0][0]) - a.offset) > SAME_PLANE_M:
+                    continue
+                if may_compare and not any(
+                    x == y or may_compare(x, y) for s in group for x in s.scans for y in b.scans
+                ):
                     continue
                 if _gap_along(group, b, a.normal) <= WALL_JOIN_GAP_M:
                     used[j] = True
@@ -292,11 +297,11 @@ def _gap_along(group: list[Surface], b: Surface, normal: np.ndarray) -> float:
     return max(0.0, max(tb.min() - tg.max(), tg.min() - tb.max()))
 
 
-def venue_surfaces(per_scan: dict[str, list[Surface]]) -> list[Surface]:
-    """Every scan's surfaces joined across scans: what the 3D file draws."""
+def venue_surfaces(per_scan: dict[str, list[Surface]], may_compare=None) -> list[Surface]:
+    """Every scan's surfaces joined across scans: what the 3D file draws. may_compare as in _join_walls."""
     flat = [s for ss in per_scan.values() for s in ss if s.kind != "wall"]
     walls = [s for ss in per_scan.values() for s in ss if s.kind == "wall"]
-    joined = _join_flat(flat) + _join_walls(walls)
+    joined = _join_flat(flat) + _join_walls(walls, may_compare)
     order = {"floor": 0, "surface": 1, "ceiling": 2, "wall": 3}
     return sorted(joined, key=lambda s: (order[s.kind], s.label))
 

@@ -1,6 +1,7 @@
 import { Button, Checkbox, Group, Paper, Text, Title } from "@mantine/core";
 import { useUI } from "./bridge.js";
 import SettingSlider from "./SettingSlider.jsx";
+import FloatingPanel from "./FloatingPanel.jsx";
 
 // The workspace's own small windows (suggested tilt, line up floors, backups, before the first run) and the
 // held-back move panel. The page script shows and hides each window by its outer element's display and fills the
@@ -44,6 +45,35 @@ function BackupsList() {
   ));
 }
 
+// Scans to clean: the page hands over {rows, picked} (openReviewPicker) and reads picked back when Start is pressed.
+function ReviewPickList() {
+  const { rows, picked } = useUI("reviewPick") || { rows: [], picked: [] };
+  const pick = (ids) => window.opsUI.set("reviewPick", { rows, picked: ids });
+  const pickWhere = (test) => pick(rows.filter((r) => r.ready && test(r)).map((r) => r.i));
+  return (
+    <>
+      <Group gap={6} mb={8}>
+        <Ghost data-pick="all" onClick={() => pickWhere(() => true)}>All</Ghost>
+        <Ghost data-pick="todo" onClick={() => pickWhere((r) => !r.reviewed)}>Not reviewed yet</Ghost>
+        <Ghost data-pick="done" onClick={() => pickWhere((r) => r.reviewed)}>Already reviewed</Ghost>
+        <Ghost data-pick="none" onClick={() => pick([])}>None</Ghost>
+        <Text component="span" size="xs" c="dimmed" id="reviewPickCount">{picked.length} of {rows.length} picked</Text>
+      </Group>
+      {rows.map((r) => (
+        <Checkbox key={r.i} size="xs" mb={6} data-pickscan={r.i} disabled={!r.ready} checked={picked.includes(r.i)}
+          onChange={(e) => pick(e.currentTarget.checked ? [...picked, r.i] : picked.filter((k) => k !== r.i))}
+          label={<>{r.name}<Text component="span" size="xs" c="dimmed">
+            {r.layer ? ` · ${r.layer}` : ""}{r.ready ? (r.reviewed ? " · ✓ reviewed" : "") : " · preview not ready"}</Text></>} />
+      ))}
+    </>
+  );
+}
+function ReviewPickGo() {
+  const { picked } = useUI("reviewPick") || { picked: [] };
+  return <Main id="reviewPickGo" disabled={!picked.length}>
+    {picked.length > 1 ? `Clean these ${picked.length} scans` : "Clean this scan"}</Main>;
+}
+
 export function Dialogs() {
   return (
     <>
@@ -71,6 +101,12 @@ export function Dialogs() {
         <div id="backupsList"><BackupsList /></div>
         <div id="backupsTidyPreview" className="note" style={{ display: "none", marginTop: 10 }}></div>
       </Window>
+      <Window id="reviewPickModal" title="Choose scans to clean" width={520}
+        buttons={<><ReviewPickGo /><Ghost id="reviewPickCancel">Cancel</Ghost></>}>
+        <Text className="note" mb={10}>Tick as many as you like, including scans you have already reviewed. They open
+          one after another, and nothing you removed before is lost.</Text>
+        <ReviewPickList />
+      </Window>
       <Window id="reviewNudgeModal" title="Before the first run" width={520}
         buttons={<>
           <Main id="reviewNudgeReview">Review scans first</Main>
@@ -84,17 +120,18 @@ export function Dialogs() {
   );
 }
 
-// The held-back move panel. The page hands over what to say ({title, about, lines, pos}) and binds the buttons by id
-// after set(); hbTLabel, hbFits and hbAdvice it fills itself.
+// The held-back move panel. The page hands over what to say ({title, about, lines}) and binds the buttons by id after
+// set(); hbTLabel, hbFits and hbAdvice it fills itself. It opens at the top right, over the Selected panel, so the
+// scans being compared, the scan list and the slice bars stay in view; it moves and resizes like the progress window.
 function HeldBackPanel() {
   const hb = useUI("heldBack");
   if (!hb) return null;
   const B = (props) => <Button variant="default" size="compact-sm" fw={400} {...props} />;
   const dim = { color: "var(--dim)", fontSize: 12 };
   return (
-    <div id="hbPanel" style={{ left: hb.pos.left, bottom: hb.pos.bottom }}>
-      <div id="hbTitle" style={{ fontWeight: 600, cursor: "move" }} title="Drag to move this panel">{hb.title}</div>
-      <div style={{ marginTop: 4 }}>{hb.about}</div>
+    <FloatingPanel name="heldBack" id="hbPanel" titleId="hbTitle" title={hb.title} width={sideWidth} minHeight={160} start={topRight}
+      onClose={() => document.getElementById("hbClose")?.click()} closeTitle="Close (Esc)">
+      <div>{hb.about}</div>
       <div style={{ marginTop: 6 }}>
         {hb.lines.length ? hb.lines.map((l, i) => <div key={i} style={{ color: l.color }}>{l.text}</div>)
           : <div>no fit changes recorded</div>}
@@ -122,8 +159,11 @@ function HeldBackPanel() {
         <B id="hbNext" aria-label="Next held-back move">▶</B>
         <B id="hbClose">Close</B>
       </div>
-      <div style={{ ...dim, marginTop: 6 }}>Keys: A / B or Space to flip, Esc to close. Green outline: the scan it fits better at
-        B; red: the one it fits worse. Green fit rows are better than at A, red ones worse.</div>
-    </div>
+      <div style={{ ...dim, marginTop: 6 }} title="Green outline: the scan it fits better at B; red: the one it fits worse. Green fit rows are better than at A, red ones worse.">
+        Keys: A / B or Space to flip, Esc to close.</div>
+    </FloatingPanel>
   );
 }
+// Over the right panel, as wide as it, so it clears the view and its slice bars (unless that panel is shut).
+const sideWidth = () => Math.max(260, (document.getElementById("right")?.offsetWidth || 0) - 8);
+const topRight = (w) => ({ left: innerWidth - w - 8, top: (document.getElementById("topbar")?.offsetHeight || 44) + 8 });

@@ -7,7 +7,7 @@ The list on the left holds every scan in the project.
 - A colour swatch: the scan's own flat colour, used when True colour is off.
 - Its name. Double click it to give the scan a shorter name of your own; hovering shows the real file name.
 - **▲ and a distance** when a run moved the scan away from where you placed it.
-- Under the name: how many points it has, and **building preview...**, **preview failed** (hover for why), or **tilt** in amber when its floor was more than 3 degrees off level.
+- Under the name: how many points it has, and **building preview...**, **preview failed** (hover for why), or **tilt** in amber when its floor was more than 3 degrees off level. A green **✓** marks a scan you have ticked off in review; you can still clean it again.
 - A **lock** button. A locked scan cannot be moved by hand or by a run.
 - An **eye** button to hide or show it.
 

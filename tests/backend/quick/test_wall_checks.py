@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
+from open_point_stitch import layers
 from open_point_stitch.placement import Placement  # noqa: E402
 from open_point_stitch.pts_file import Scan  # noqa: E402
 from open_point_stitch.wall_checks import (  # noqa: E402
@@ -353,13 +354,13 @@ def _scan(seed: int, stand, east_x=6.0, shift=(0.0, 0.0), east_low_only=False, u
     return np.vstack(pts), {"walls": walls}
 
 
-def _run(floor=False, **c_kwargs):
+def _run(floor=False, may_compare=None, **c_kwargs):
     world, placements, payloads = {}, {}, {}
     for k, (name, stand) in enumerate((("A", (2.0, 2.0)), ("B", (3.0, 2.0)), ("C", (4.0, 2.0)))):
         stand = np.array(stand)
         world[name], payloads[name] = _scan(k, stand, floor=floor, **(c_kwargs if name == "C" else {}))
         placements[name] = Placement(name=name, tx=float(stand[0]), ty=float(stand[1]))
-    return {v.scan: v for v in find_bent_scans(world, placements, payloads)}
+    return {v.scan: v for v in find_bent_scans(world, placements, payloads, may_compare=may_compare)}
 
 
 def _wall(rng, a, b, z_top=3.0, n=20000):
@@ -449,6 +450,35 @@ def test_a_real_bend_one_wall_thick_stays_bent_when_the_floor_shows_the_faces():
     v = _run(floor=True, east_x=6.13)
     assert v["C"].kind == "bent", vars(v["C"])
     assert "13 cm off on its east wall (compared with A, B)" in v["C"].text, v["C"].text
+
+
+def _layered(c_layer="Downstairs", links=()):
+    """layers.joined_rule for A and B on the Upstairs layer and C on c_layer, with drawn links between `links`."""
+    data = {
+        "layers": [{"name": "Upstairs"}, {"name": "Downstairs"}],
+        "scans": [
+            {"name": "A", "layer": "Upstairs"},
+            {"name": "B", "layer": "Upstairs"},
+            {"name": "C", "layer": c_layer},
+        ],
+    }
+    anchors = [SimpleNamespace(members=[SimpleNamespace(scan=n) for n in pair]) for pair in links]
+    return layers.joined_rule(data, anchors)
+
+
+def test_walls_are_not_compared_across_layers_unless_a_drawn_link_joins_the_scans():
+    # C's east wall reads 15 cm off A and B, but C is on another floor: nothing to say about it.
+    v = _run(east_x=6.15, may_compare=_layered())
+    assert "C" not in v and v["A"].kind == "" and v["B"].kind == "", {k: x.text for k, x in v.items()}
+    # A drawn link between A and C lets C be compared with A only.
+    v = _run(east_x=6.15, may_compare=_layered(links=[("A", "C")]))
+    assert v["C"].kind == "bent" and "compared with A)" in v["C"].text, v["C"].text
+
+
+def test_with_every_scan_on_one_layer_the_check_is_exactly_as_without_layers():
+    plain, same = _run(east_x=6.15), _run(east_x=6.15, may_compare=_layered(c_layer="Upstairs"))
+    nolayers = _run(east_x=6.15, may_compare=layers.joined_rule({"scans": [{"name": n} for n in "ABC"]}))
+    assert [vars(x) for x in plain.values()] == [vars(x) for x in same.values()] == [vars(x) for x in nolayers.values()]
 
 
 # --- which face a scan saw: two rooms, a 12 cm partition with a doorway ---------------------------------------------

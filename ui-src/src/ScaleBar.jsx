@@ -37,7 +37,7 @@ export default function ScaleBar() {
   return (
     <div
       style={{
-        position: "absolute", left: 134, bottom: 44, zIndex: 5,
+        position: "absolute", left: 230, bottom: 44, zIndex: 5,
         display: "flex", flexDirection: "column", alignItems: "center",
         pointerEvents: "none",
       }}

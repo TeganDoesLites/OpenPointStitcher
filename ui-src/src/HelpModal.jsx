@@ -112,11 +112,12 @@ export default function HelpModal({ opened, onClose, anchor }) {
     if (t.about) return <About />;
     if (t.url) return <Fetched url={t.url} go={go} />;
     if (t.html !== undefined) return <div dangerouslySetInnerHTML={{ __html: t.html }} />;
-    return <MarkdownTopic text={t.md} go={go} />;
+    // The window shows the title; a topic file's own first "# " line would repeat it.
+    return <MarkdownTopic text={t.md.replace(/^\s*# [^\n]*\n/, "")} go={go} />;
   }, [topic]);
 
   return (
-    <MenuModal opened={opened} onClose={onClose} title="Open Point Stitcher Help" id="helpModal" marker="menuHelp" flush size={980}>
+    <MenuModal opened={opened} onClose={onClose} title="Open Point Stitcher Help" id="helpModal" marker="menuHelp" flush size={980} movable>
       <div className="help-layout">
         <ScrollArea className="help-nav" type="auto">
           {SECTIONS.map((s, i) => (

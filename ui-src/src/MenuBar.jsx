@@ -4,11 +4,12 @@ import {
   IconAdjustments, IconAnchorOff, IconBug, IconLicense, IconArrowBackUp, IconArrowForwardUp, IconArrowsMinimize, IconBox, IconCube,
   IconCube3dSphere, IconDeselect, IconDeviceFloppy, IconEye, IconFileDescription, IconFileExport, IconFileImport,
   IconFilePlus, IconFocusCentered, IconFolders, IconHistory, IconInfoCircle, IconKeyboard, IconLayoutGrid,
-  IconListDetails, IconLock, IconNews, IconPalette, IconPlayerPlay, IconPlayerStop, IconRefresh, IconRestore, IconRocket,
+  IconLinkOff, IconListDetails, IconLock, IconNews, IconPalette, IconPlayerPlay, IconPlayerStop, IconRefresh, IconRestore, IconRocket,
   IconRuler, IconRuler2, IconRulerMeasure, IconSelectAll, IconTarget, IconTrash, IconVectorTriangle, IconZoomScan,
 } from "@tabler/icons-react";
 import { Item, Tg, SliderRow, Heading, Pad, openHelpAt } from "./MenuControls.jsx";
 import { workspaceReady } from "./bridge.js";
+import { UNLINK_ALL_TIP, UNLINK_SELECTED_TIP } from "./Panels.jsx";
 import SettingsModal from "./SettingsModal.jsx";
 import HelpModal, { settingsHelpTopic } from "./HelpModal.jsx";
 import RunModal, { ExportLayer } from "./RunModal.jsx";
@@ -65,7 +66,7 @@ const off = (id) => !!document.getElementById(id)?.disabled;
 // Measure items call the page directly; none has a page-script binding.
 function showMeasureList() {
   closeMenus();
-  if (workspaceReady() && bottomCollapsed) click("#bottomCollapseTab");
+  if (workspaceReady() && panelShut("bottom")) click("#bottomCollapseTab");
   window.dispatchEvent(new CustomEvent("workspace:showtab", { detail: "measurements" }));
 }
 
@@ -101,6 +102,12 @@ function EditMenu() {
         <Item id="mRun" icon={IconPlayerPlay} title="Choose a kind of run and start it" disabled={off("bRunMenu")}
           onClick={() => { closeMenus(); click("#bRunMenu"); }}>Run&hellip;</Item>
         <Item id="mHeldBack" icon={IconTarget} title="The last run kept some scans where they were because moving them would have made a good match with a neighbour worse. Step through those moves, flip each scan between where it is (A) and where the run wanted it (B), and accept the ones you like" helpAnchor="heldBack">Review held-back moves&hellip;</Item>
+        <Item id="mUnlinkSelected" icon={IconLinkOff} title={UNLINK_SELECTED_TIP} helpAnchor="unlink"
+          disabled={!workspaceReady() || !linkedRowsTouching(selectedScansList()).length}
+          onClick={() => { closeMenus(); unlinkSelected(); }}>Unlink selected</Item>
+        <Item id="mUnlinkAll" icon={IconLinkOff} title={UNLINK_ALL_TIP} helpAnchor="unlink"
+          disabled={!workspaceReady() || !linkedRowsTouching(null).length}
+          onClick={() => { closeMenus(); unlinkAll(); }}>Unlink all</Item>
         <Item id="mCancelRun" icon={IconPlayerStop} title="Stops the running job at once. Nothing from a stopped run is kept, and your placement is not changed." disabled={off("bCancelJob")}
           onClick={() => { closeMenus(); click("#bCancelJob"); }}>Cancel run</Item>
       </Group_>
@@ -254,10 +261,8 @@ export default function MenuBar() {
 
   return (
     <Group gap={0} wrap="nowrap">
-      {/* Empty of React children on purpose: the vanilla script writes the
-          project name into it (`$('topbarTitle').textContent = ...`). */}
-      <Text component="span" id="topbarTitle" className="topbar-title"
-        ref={(el) => { if (el && !el.dataset.init) { el.textContent = "OpenPointStitcher"; el.dataset.init = "1"; } }} />
+      {/* The app name only; the page script puts the open project's name in the browser tab title. */}
+      <Text component="span" id="topbarTitle" className="topbar-title">OpenPointStitcher</Text>
       {MENUS.map(([id, label, Body, width]) => (
         <Popover
           key={id}
@@ -308,20 +313,25 @@ export default function MenuBar() {
 
 // Undo/Redo, Run, Cancel and Save at the right of the top bar. No disabled props: the page script owns .disabled,
 // and Mantine's disabled prop sets data-disabled, which the script would never clear.
+// Each button keeps its icon; a narrow window hides the words (.tb-word, layout.css), so the hover text names it.
+const TbIcon = ({ icon: Icon }) => <Icon size={14} stroke={1.8} />;
 export function TopBarRight() {
   const [runOpen, setRunOpen] = useState(false);
   return (
     <Group gap={6} wrap="nowrap">
-      <Button id="bRunMenu" size="compact-xs" title="Choose a kind of run and start it"
-        onClick={() => setRunOpen(true)}>Run&hellip;</Button>
-      <Button id="bCancelJob" variant="default" size="compact-xs"
-        title="Stops the running job at once, whatever it is doing. If it is already saving its results it finishes that first, about a second. Nothing from a stopped run is kept, and your placement is not changed.">
-        Cancel run</Button>
-      <Button id="bSave" variant="default" size="compact-xs" title="Save where every scan is, plus your anchors and exclusions">
-        Save placement</Button>
+      <Button id="bRunMenu" size="compact-xs" title="Run: choose a kind of run and start it" leftSection={<TbIcon icon={IconPlayerPlay} />}
+        onClick={() => setRunOpen(true)}><span className="tb-word">Run&hellip;</span></Button>
+      <Button id="bCancelJob" variant="default" size="compact-xs" leftSection={<TbIcon icon={IconPlayerStop} />}
+        title="Cancel run: stops the running job at once, whatever it is doing. If it is already saving its results it finishes that first, about a second. Nothing from a stopped run is kept, and your placement is not changed.">
+        <span className="tb-word">Cancel run</span></Button>
+      <Button id="bSave" variant="default" size="compact-xs" leftSection={<TbIcon icon={IconDeviceFloppy} />}
+        title="Save placement: save where every scan is, plus your anchors and exclusions">
+        <span className="tb-word">Save placement</span></Button>
       <RunModal opened={runOpen} onClose={() => setRunOpen(false)} />
-      <Button id="bUndo" variant="default" size="compact-xs" title="Ctrl+Z">&#8630; Undo</Button>
-      <Button id="bRedo" variant="default" size="compact-xs" title="Ctrl+Shift+Z">&#8631; Redo</Button>
+      <Button id="bUndo" variant="default" size="compact-xs" title="Undo (Ctrl+Z)" leftSection={<TbIcon icon={IconArrowBackUp} />}>
+        <span className="tb-word">Undo</span></Button>
+      <Button id="bRedo" variant="default" size="compact-xs" title="Redo (Ctrl+Shift+Z)" leftSection={<TbIcon icon={IconArrowForwardUp} />}>
+        <span className="tb-word">Redo</span></Button>
     </Group>
   );
 }

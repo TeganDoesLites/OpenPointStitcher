@@ -3,7 +3,7 @@ and each project remembers its sizes."""
 
 from __future__ import annotations
 
-from helpers import _goto
+from helpers import _goto, _reload
 
 KEYS = ("left_width", "right_width", "links_height", "left_shut", "right_shut", "bottom_shut")
 
@@ -87,7 +87,12 @@ def test_a_panel_may_take_forty_percent_of_the_window_and_a_smaller_window_pulls
         wide = _size(page, "#left")
         assert abs(wide - width * 0.4) <= 4, f"the widest scan list is {wide} px of {width}"
         page.set_viewport_size({"width": 900, "height": page.viewport_size["height"]})
-        page.wait_for_timeout(300)
+        try:
+            page.wait_for_function(
+                "() => document.getElementById('left').getBoundingClientRect().width <= 362", timeout=5000
+            )
+        except Exception:
+            pass  # the assert below reports the width
         narrow = _size(page, "#left")
         assert narrow <= 900 * 0.4 + 2, f"after the window shrank the scan list is still {narrow} px"
         page.set_viewport_size({"width": width, "height": page.viewport_size["height"]})
@@ -111,3 +116,81 @@ def test_shut_panels_stay_shut_after_a_reload_and_each_project_keeps_its_own_siz
     finally:
         page.evaluate("() => localStorage.removeItem('openpoint_left_width:some-other-project')")
         _forget(page)
+
+
+ZONE_KEYS = ("zone_a_height", "zone_a_shut", "zone_b_shut")
+
+# Per zone: whether Move step shows all its controls, how far Selected scrolls, and anything poking out sideways.
+_ZONE_STATE = """() => {
+  const body = z => document.querySelector(z + ' .side-zone-body'), a = body('#zoneA'), b = body('#zoneB');
+  const ar = a.getBoundingClientRect();
+  const wide = [...a.querySelectorAll('*')].filter(e => e.offsetParent && e.getBoundingClientRect().right > ar.right + 1)
+    .map(e => e.id || e.textContent.trim().slice(0, 20) || e.tagName);
+  return {aH: document.getElementById('zoneA').getBoundingClientRect().height, aScroll: a.scrollHeight - a.clientHeight,
+          aOverflow: getComputedStyle(a).overflowY, bHidden: b.scrollHeight - b.clientHeight, wide,
+          bSpare: b.clientHeight - [...b.children].reduce((t, c) => t + c.offsetHeight, 0)};
+}"""
+
+
+def _settle(page, keep=None):
+    """Until the page has re-fitted the zones to the new window (its resize event can come a frame or two late)."""
+    fitted = "z => z.bSpare <= 2" if keep is None else f"z => Math.abs(z.aH - {keep}) <= 2"
+    try:
+        page.wait_for_function(f"() => ({fitted})(({_ZONE_STATE})())", timeout=5000)
+    except Exception:  # noqa: BLE001 - the asserts after it say what is wrong
+        pass
+
+
+def _in_view(page, selector):
+    """Scroll selector into view inside Selected and say whether all of it then shows there."""
+    return page.evaluate(
+        """(s) => { const e = document.querySelector(s), a = document.querySelector('#zoneA .side-zone-body');
+        e.scrollIntoView({block: 'nearest'}); const r = e.getBoundingClientRect(), b = a.getBoundingClientRect();
+        return r.top >= b.top - 2 && r.bottom <= b.bottom + 2; }""",
+        selector,
+    )
+
+
+def test_selected_scrolls_and_move_step_keeps_its_room_in_any_window(page):
+    """In a small window the Selected zone scrolls to its last control, Move step shows all of its own, nothing pokes
+    out sideways, and a height dragged for Selected is kept whenever it fits."""
+    _goto(page)
+    page.evaluate("(keys) => { for (const k of keys) localStorage.removeItem(panelKey(k)); }", list(ZONE_KEYS))
+    _reload(page)
+    page.evaluate("() => { selectScan(S[0].i, false, false); draw(); }")
+    page.wait_for_selector("#bResetRot")
+    size = page.viewport_size
+    try:
+        for w, h in ((911, 480), (990, 700), (1280, 800), (1920, 1080)):
+            page.set_viewport_size({"width": w, "height": h})
+            _settle(page)
+            st = page.evaluate(_ZONE_STATE)
+            assert st["bHidden"] <= 1, f"{w}x{h}: Move step hides {st['bHidden']} px of its controls"
+            assert st["bSpare"] <= 2, f"{w}x{h}: Move step holds {st['bSpare']} px of empty room Selected could use"
+            assert st["aOverflow"] == "auto", f"{w}x{h}: Selected does not scroll ({st['aOverflow']})"
+            assert not st["wide"], f"{w}x{h}: wider than the panel: {st['wide']}"
+            for sel in ('[data-nudge-axis="yaw"][data-nudge="90"]', "#bResetRot", "#sl_roll"):
+                assert _in_view(page, sel), f"{w}x{h}: {sel} cannot be scrolled into view in Selected"
+            print(f"    {w}x{h}: Selected {st['aH']:.0f} px, scrolls {st['aScroll']} px; Move step all showing")
+
+        page.set_viewport_size({"width": 1280, "height": 800})
+        _settle(page)
+        page.locator("#zoneSplit").focus()
+        page.keyboard.press("Shift+ArrowUp")
+        page.keyboard.press("Shift+ArrowUp")
+        chosen = page.evaluate(_ZONE_STATE)["aH"]
+        _reload(page)
+        assert abs(page.evaluate(_ZONE_STATE)["aH"] - chosen) <= 2, "a Selected height that fits was not kept"
+        page.set_viewport_size({"width": 911, "height": 480})
+        _settle(page)
+        small = page.evaluate(_ZONE_STATE)
+        assert small["aH"] < chosen and small["bHidden"] <= 1, "a small window did not shrink Selected for Move step"
+        page.set_viewport_size({"width": 1280, "height": 800})
+        _settle(page, keep=chosen)
+        assert abs(page.evaluate(_ZONE_STATE)["aH"] - chosen) <= 2, "the chosen height did not come back"
+        page.locator("#zoneSplit").dblclick()
+        st = page.evaluate(_ZONE_STATE)
+        assert st["aH"] > chosen and st["bSpare"] <= 2, "double-click did not give Selected the room back"
+    finally:
+        page.evaluate("(keys) => { for (const k of keys) localStorage.removeItem(panelKey(k)); }", list(ZONE_KEYS))
+        page.set_viewport_size(size)

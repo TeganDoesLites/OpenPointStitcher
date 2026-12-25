@@ -586,8 +586,6 @@ def test_a_measurement_is_fixed_by_dragging_an_end_retyping_the_distance_and_und
     assert got["ok"], f"the project has no two joined walls on screen, seen by two different scans: {got}"
     before = got["before"]
     state = "() => JSON.stringify(measurements[0] || null)"
-    rect = page.locator("#cv").bounding_box()
-    # Where the first end's handle is, and a spot a fifth of the way along that end's wall copy (viewport pixels).
     spots = """() => { const m = measurements[0], E = measureEnd(m.a), s = S.find(x => x.name === m.a.scan);
       const w = effectiveWalls(s)[findWall(effectiveWalls(s), m.a.wall)], p = place(s, [w.x1, w.y1]), q = place(s, [w.x2, w.y2]);
       return [w2s(E.p), w2s([p[0] + (q[0] - p[0]) * 0.2, p[1] + (q[1] - p[1]) * 0.2])]; }"""
@@ -598,6 +596,8 @@ def test_a_measurement_is_fixed_by_dragging_an_end_retyping_the_distance_and_und
     assert page.locator("#msDrop").is_visible() and page.locator("#msEndA").is_visible()
     assert page.evaluate("() => [tool, view, measureEdit && measureEdit.id]") == ["measure", "plan", "qa-edit"]
     page.wait_for_selector("[data-measure-editing='1']", timeout=5000)
+    page.wait_for_timeout(300)  # the form docks above the view, which then moves
+    rect = page.locator("#cv").bounding_box()
     (hx, hy), (tx, ty) = page.evaluate(spots)
     page.mouse.move(rect["x"] + hx, rect["y"] + hy)
     assert page.evaluate("() => cv.style.cursor") == "grab", "the handle does not show it can be dragged"

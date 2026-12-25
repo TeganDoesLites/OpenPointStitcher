@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 
@@ -51,7 +52,7 @@ def test_run_cancel_and_save_are_on_the_top_bar_and_the_lists_are_bottom_tabs(pa
     right = page.locator("#right")
     for gone in ("#bRunMenu", "#bSave", "#exclusionsList", "#removalsList", "#bClearLinks"):
         assert right.locator(gone).count() == 0, f"{gone} is still in the right panel"
-    assert right.locator("#out").count() == 1, "the run messages left the right panel"
+    assert page.locator("#bottom #out").count() == 1, "the run messages are not on the Messages tab at the bottom"
 
     page.locator("#bRunMenu").click()
     kinds = page.locator("[data-run-kind]")
@@ -64,6 +65,7 @@ def test_run_cancel_and_save_are_on_the_top_bar_and_the_lists_are_bottom_tabs(pa
     labels = page.locator("#bottomTabs [role='tab']").all_inner_texts()
     assert [l.split(" (")[0] for l in labels] == [
         "Links from runs",
+        "Messages",
         "Anchors",
         "Exclusions",
         "Removed in review",
@@ -110,39 +112,50 @@ def test_each_panel_folds_from_a_tab_on_the_view_that_covers_nothing(page):
     assert not page.evaluate(overlap, ["#leftCollapseTab", "#scanlist"]), "the left tab covers the scan list"
 
 
-def test_badges_never_cover_the_toolbar_at_any_width(page, project_file):
-    """The state badges sit in their own row below the tool buttons, so no width or text length makes them cover a
-    button. Checked at a narrow and a wide viewport with #seedSummary showing."""
+def test_no_readout_or_notice_floats_over_the_view(page, project_file):
+    """The placement line, tool hint, job notices and view readout are on the status bar, the seed summary in the
+    Messages tab, and the bars with buttons docked above the view: inside the view only its own controls remain.
+    Checked at a narrow and a wide viewport with the seed summary filled in."""
     project_file.edit(last_run=SEEDED_LAST_RUN)
     _goto(page)
     page.wait_for_function("() => getComputedStyle($('seedSummary')).display !== 'none'", timeout=5000)
-
-    def overlaps(a, b):
-        return a["x0"] < b["x1"] and b["x0"] < a["x1"] and a["y0"] < b["y1"] and b["y0"] < a["y1"]
-
-    n_tools_checked = 0
+    controls = [
+        "cv",
+        "cvgl",
+        "rc-collapse-tabs",
+        "bottomResize",
+        "stageTop",
+        "rc-ctxmenu",
+        "viewcubeScene",
+        "viewcubeAxes",
+        "rc-scalebar-root",
+        "rc-clip-x-root",
+        "rc-clip-y-root",
+        "rc-clip-z-root",
+    ]
     for width, height in ((900, 700), (1920, 1080)):
         page.set_viewport_size({"width": width, "height": height})
-        page.wait_for_timeout(100)  # let layout settle (pure CSS)
-        boxes = page.evaluate("""() => {
-            const rect = el => { const r = el.getBoundingClientRect();
-                return {x0:r.x, y0:r.y, x1:r.x+r.width, y1:r.y+r.height}; };
-            return {
-                stateLine: rect($('stateLine')),
-                seedSummary: rect($('seedSummary')),
-                tools: [...document.querySelectorAll('#tools button')].map(rect),
-            };
-        }""")
-        n_tools_checked = len(boxes["tools"])
-        for name, badge in (("#stateLine", boxes["stateLine"]), ("#seedSummary", boxes["seedSummary"])):
-            for i, tool_box in enumerate(boxes["tools"]):
-                assert not overlaps(badge, tool_box), (
-                    f"at {width}x{height}: {name} {badge} overlaps .tool[{i}] {tool_box}"
-                )
-        assert not overlaps(boxes["stateLine"], boxes["seedSummary"]), (
-            f"at {width}x{height}: #stateLine {boxes['stateLine']} overlaps #seedSummary {boxes['seedSummary']}"
+        page.wait_for_timeout(100)
+        r = page.evaluate(
+            """(controls) => ({
+            extra: [...$('stage').children].map(e => e.id).filter(id => !controls.includes(id)),
+            onTop: [...$('stageTop').querySelectorAll('[id]')].map(e => e.id)
+                .filter(id => id !== 'stageTopRow' && id !== 'stageTopRight' && !id.startsWith('rc-zoomslider')
+                        && !$('rc-zoomslider-root').contains($(id))),
+            where: ['stateLine', 'hint', 'jobNotice', 'staleWarn', 'hud', 'activeToolLabel']
+                .filter(id => !$(id).closest('[data-statusbar]')),
+            seedInMessages: !!$('seedSummary').closest('#bottom'),
+            noticesDocked: !!$('stageNotices').closest('#stageDock'),
+        })""",
+            controls,
         )
-    print(f"    checked {n_tools_checked} tool button(s) against both badges at 900x700 and 1920x1080")
+        assert not r["extra"], f"at {width}x{height}: something new floats on the view: {r['extra']}"
+        assert not r["onTop"], f"at {width}x{height}: readouts along the top of the view: {r['onTop']}"
+        assert not r["where"], f"at {width}x{height}: not on the status bar: {r['where']}"
+        assert r["seedInMessages"] and r["noticesDocked"], f"at {width}x{height}: {r}"
+    state = page.locator("#stateLine").inner_text()
+    assert state and page.locator("#stateLine").is_visible(), f"the placement line is not showing: {state!r}"
+    print(f"    placement line on the status bar: {state!r}; nothing but the view's own controls on the view")
 
 
 OVERLAP_SIZES = ((1024, 768), (1280, 720), (1440, 900), (1920, 1080))
@@ -210,6 +223,88 @@ def test_no_text_or_controls_overlap_at_common_window_sizes(page):
             page.wait_for_timeout(150)
     assert not problems, "text or controls overlap or are cut off:\n  " + "\n  ".join(problems[:12])
     print(f"    {checked} size and state combinations checked, nothing overlapping, covered or cut off")
+
+
+# 911x480 is 1366x720 at 150% browser zoom: zoom shrinks the window measured in CSS pixels by the same factor.
+RESPONSIVE_SIZES = ((800, 600), (990, 700), (1280, 800), (1366, 720), (911, 480), (1920, 1080), (2560, 1440))
+
+_LAYOUT_JS = """() => {
+  const vis = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
+  const box = e => { const r = e.getBoundingClientRect(); return {x0: r.left, y0: r.top, x1: r.right, y1: r.bottom,
+    name: e.id || e.getAttribute('data-tool') || e.getAttribute('data-view') || e.textContent.trim().slice(0, 20)}; };
+  const hit = (a, b) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 1 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 1;
+  const overlaps = list => { const out = [];
+    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++)
+      if (hit(list[i], list[j])) out.push(list[i].name + ' / ' + list[j].name);
+    return out; };
+  const top = [...document.querySelectorAll('#topbar button, #topbarTitle')].filter(vis).map(box);
+  const off = top.filter(b => b.x0 < -1 || b.y0 < -1 || b.x1 > innerWidth + 1 || b.y1 > innerHeight + 1).map(b => b.name);
+  // A control in a strip that scrolls sideways (the bottom tabs) is reached by scrolling it.
+  const scrolls = e => { for (let q = e.parentElement; q; q = q.parentElement) {
+    const o = getComputedStyle(q).overflowX; if ((o === 'auto' || o === 'scroll') && q.scrollWidth > q.clientWidth) return true; }
+    return false; };
+  const appCtl = [...document.querySelectorAll('#app button, #app input, #app [role=slider], #app [role=separator]')]
+    .filter(e => vis(e) && !scrolls(e)).map(box).filter(b => b.x0 < -1 || b.x1 > innerWidth + 1).map(b => b.name);
+  const onView = ['#rc-clip-x-root > div', '#rc-clip-y-root > div', '#rc-clip-z-root > div', '#viewcubeScene',
+    '#leftCollapseTab', '#rightCollapseTab', '#bottomCollapseTab', '#stageTopRight']
+    .map(q => document.querySelector(q)).filter(e => e && vis(e)).map(e => ({...box(e), name: e.id || e.parentElement.id}));
+  const size = id => { const e = document.getElementById(id); return vis(e) ? e.getBoundingClientRect() : {width: 0, height: 0}; };
+  const st = size('stage'), rows = innerHeight - size('topbar').height - size('statusbar').height;
+  return {topOverlaps: overlaps(top), topOff: off, appOff: appCtl, viewOverlaps: overlaps(onView),
+    topH: size('topbar').height, stageW: st.width, stageH: st.height, rows,
+    leftW: size('left').width, rightW: size('right').width, bottomH: size('bottom').height};
+}"""
+
+
+def test_the_workspace_fits_any_window_size(page):
+    """From 800 px wide to 2560, and at 150% zoom: the top bar is at most two rows with no control on another or off
+    screen, no control anywhere is off the side of the window, the view keeps at least half the width (less the
+    gaps), is wider than either side panel and keeps half the height under the top bar, and the slice bars, view cube
+    and panel tabs on the view never land on each other; the shared overlap detector finds nothing. A small window shuts panels for now without forgetting their
+    sizes, and a shut panel's tab opens it. Read only."""
+    _goto(page)
+    before = page.viewport_size
+    problems, seen = [], []
+    try:
+        for width, height in RESPONSIVE_SIZES:
+            page.set_viewport_size({"width": width, "height": height})
+            page.wait_for_timeout(400)
+            r = page.evaluate(_LAYOUT_JS)
+            at = f"{width}x{height}"
+            seen.append(
+                f"{at}: top {r['topH']:.0f}, view {r['stageW']:.0f}x{r['stageH']:.0f}, "
+                f"panels {r['leftW']:.0f}/{r['rightW']:.0f}/{r['bottomH']:.0f}"
+            )
+            if r["topH"] > 96:
+                problems.append(f"{at}: the top bar is {r['topH']:.0f} px tall, more than two rows")
+            problems += [f"{at}: top bar controls overlap: {o}" for o in r["topOverlaps"]]
+            problems += [f"{at}: off screen: {o}" for o in r["topOff"] + r["appOff"]]
+            problems += [f"{at}: on the view: {o}" for o in r["viewOverlaps"]]
+            if r["stageW"] < 0.5 * width - 30 or r["stageW"] <= max(r["leftW"], r["rightW"]):
+                problems.append(
+                    f"{at}: the view is {r['stageW']:.0f} px wide, panels {r['leftW']:.0f}/{r['rightW']:.0f}"
+                )
+            if r["stageH"] < 0.5 * r["rows"] - 20:
+                problems.append(f"{at}: the view is {r['stageH']:.0f} px tall of {r['rows']:.0f}")
+            problems += [f"{at}: {line}" for line in _overlap_findings(page)[1]]
+        # The smallest window shut the right panel for now: its tab opens it, and the saved state is untouched.
+        page.set_viewport_size({"width": 800, "height": 600})
+        with contextlib.suppress(Exception):  # the resize can land late; the check below reports it
+            page.wait_for_function("() => autoShut.right", timeout=5000)
+        if page.evaluate("() => autoShut.right"):
+            page.locator("#rightCollapseTab").click()
+            page.wait_for_timeout(200)
+            opened = page.evaluate("() => [!panelShut('right'), localStorage.getItem(panelKey('right_shut'))]")
+            assert opened[0], "the right panel's tab did not open it on a small window"
+            assert opened[1] != "1", "opening a panel shut for now saved it as shut"
+            page.evaluate("() => { keepSide = 'left'; applySidebarWidths(); }")  # the room back to the scan list
+        else:
+            problems.append("800x600: expected the right panel to be shut for now")
+    finally:
+        page.set_viewport_size(before)
+        page.wait_for_timeout(300)
+    assert not problems, "the layout does not fit:\n  " + "\n  ".join(problems[:20])
+    print("    " + "\n    ".join(seen))
 
 
 def test_console_clean(page):
@@ -336,6 +431,53 @@ def test_menu_bar_opens_and_closes(page):
         page.mouse.click(5, 5)
         assert not panel.is_visible(), f"{menu_id} modal did not close on an outside click"
     print("    Settings and Help modals open individually, show real content, and close")
+
+
+def test_help_shows_each_title_once_opens_centred_moves_resizes_and_scrolls_in_two_parts(page):
+    """Help opens in the middle; each topic's title shows once; dragging the title bar moves it and the corner resizes
+    it, remembered when it opens again; the topic list and the text scroll on their own; a double-click on the title
+    bar puts it back."""
+    _goto(page)
+    page.evaluate("() => localStorage.removeItem('floatingPanel:modal:menuHelp')")
+    box = "() => { const r = document.querySelector('[data-menu-modal=menuHelp]').closest('.mantine-Modal-content').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }"
+    vw, vh = page.viewport_size["width"], page.viewport_size["height"]
+    try:
+        _menu_item(page, "mHelpQuickStart")
+        x, y, w, h = page.evaluate(box)
+        assert abs(x + w / 2 - vw / 2) <= 2 and abs(y + h / 2 - vh / 2) <= 2, f"Help is not centred: {x, y, w, h}"
+        title = page.locator("[data-menu-modal=menuHelp] .help-title").inner_text().strip()
+        same = page.locator("[data-menu-modal=menuHelp] .help-body h1", has_text=title).count()
+        assert same == 1, f"the title {title!r} shows {same} times"
+        head = page.locator(".movableModal .mantine-Modal-header").bounding_box()
+        page.mouse.move(head["x"] + 200, head["y"] + 10)
+        page.mouse.down()
+        page.mouse.move(head["x"] + 120, head["y"] + 60, steps=5)
+        page.mouse.up()
+        x1, y1, _, _ = page.evaluate(box)
+        assert abs(x1 - (x - 80)) <= 2 and abs(y1 - (y + 50)) <= 2, (
+            f"dragging the title bar did not move it: {x, y} -> {x1, y1}"
+        )
+        page.mouse.move(x1 + w - 3, y1 + h - 3)
+        page.mouse.down()
+        page.mouse.move(x1 + w - 103, y1 + h - 83, steps=5)
+        page.mouse.up()
+        x1, y1, w1, h1 = page.evaluate(box)
+        assert w1 < w - 80 and h1 < h - 60, f"dragging the corner did not resize it: {w, h} -> {w1, h1}"
+        parts = page.evaluate("""() => [...document.querySelectorAll('[data-menu-modal=menuHelp] .help-nav, [data-menu-modal=menuHelp] .help-body')].map(e => {
+            const r = e.getBoundingClientRect(), c = e.closest('.mantine-Modal-content').getBoundingClientRect();
+            return r.bottom <= c.bottom + 1; })""")
+        assert parts == [True, True], f"the list and the text do not fit the resized window: {parts}"
+        page.keyboard.press("Escape")
+        _menu_item(page, "mHelpQuickStart")
+        x2, y2, w2, h2 = page.evaluate(box)
+        assert max(abs(x2 - x1), abs(w2 - w1), abs(h2 - h1)) <= 3, "place and size were not remembered"
+        page.locator(".movableModal .mantine-Modal-title").dblclick()
+        x3, _, w3, _ = page.evaluate(box)
+        assert abs(w3 - w) <= 2 and abs(x3 + w3 / 2 - vw / 2) <= 2, "a double-click did not put it back"
+        page.keyboard.press("Escape")
+    finally:
+        page.evaluate("() => localStorage.removeItem('floatingPanel:modal:menuHelp')")
+    print(f"    centred, title once ({title!r}), moved, resized, remembered, reset")
 
 
 def test_every_menu_item_the_page_binds_is_in_a_menu_and_shortcuts_are_real(page):

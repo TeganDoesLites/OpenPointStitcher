@@ -24,7 +24,7 @@ import { alpha, createTheme } from "@mantine/core";
 //   bad        problems: a failed preview, a bad match
 //   good       good states: a match that reads true, the progress log text
 //   measure    the Measure tool's lines and form
-//   review     the border of the review bar while a scan is being reviewed
+//   review     the border of the review panel while a scan is being reviewed
 //   glass      see-through readouts floating on the view
 //   backdrop   the dark veil behind an open window
 

@@ -1,5 +1,5 @@
 import { Fragment, createContext, useContext, useEffect, useState } from "react";
-import { ActionIcon, Box, Button, ColorSwatch, Group, Stack, Table, Tabs, Text, Textarea } from "@mantine/core";
+import { ActionIcon, Box, Button, Checkbox, ColorSwatch, Group, Stack, Table, Tabs, Text, Textarea } from "@mantine/core";
 import { useWorkspaceChanges, workspaceReady } from "./bridge.js";
 import PropsPanel from "./PropsPanel.jsx";
 import SettingSlider from "./SettingSlider.jsx";
@@ -14,7 +14,8 @@ import { FloorBands, ExclusionsList, LandmarksList, LabelsList, MeasurementsList
 // the tests read .note[data-notegroup] nodes whether or not they show.
 const NoteCtx = createContext({ group: null, open: false });
 
-function Section({ title, group, children }) {
+// bare: no title of its own, only the "?" (a zone whose title bar already names it).
+function Section({ title, group, bare = false, children }) {
   const key = group ? `openpoint_note_open_${group}` : null;
   const [open, setOpen] = useState(() => {
     try { return key ? localStorage.getItem(key) === "1" : false; } catch (e) { return false; }
@@ -26,8 +27,9 @@ function Section({ title, group, children }) {
   };
   return (
     <NoteCtx.Provider value={{ group, open }}>
-      <Group justify="space-between" px="sm" pt={10} pb={6} style={{ borderTop: "1px solid var(--line)" }}>
-        <Text component="h2" size="xs" tt="uppercase" c="dimmed" style={{ letterSpacing: ".09em" }}>{title}</Text>
+      <Group justify={bare ? "flex-end" : "space-between"} px="sm" pt={bare ? 6 : 10} pb={bare ? 2 : 6}
+        style={bare ? undefined : { borderTop: "1px solid var(--line)" }}>
+        {!bare && <Text component="h2" size="xs" tt="uppercase" c="dimmed" style={{ letterSpacing: ".09em" }}>{title}</Text>}
         {group && (
           <ActionIcon
             className={`noteToggle${open ? " on" : ""}`}
@@ -72,7 +74,7 @@ function Labelled({ label, labId, labInitial }) {
 }
 
 // ---- right sidebar ----------------------------------------------------------
-// Two zones, A (the selected scan) and B (move steps and messages), each resizable against the other with #zoneSplit
+// Two zones, A (the selected scan) and B (move step), each resizable against the other with #zoneSplit
 // and each hideable with its title bar button. The page script owns their size and hidden state (applyZones).
 function ZoneHead({ zone, title }) {
   return (
@@ -94,9 +96,9 @@ export function RightSidebar() {
         </div>
       </div>
       <div id="zoneSplit" role="separator" aria-orientation="horizontal" tabIndex={0}
-        title="Drag to share the right panel between Selected and Steps and messages, or focus and use the up and down arrows. Double-click for the usual split." />
+        title="Drag to share the right panel between Selected and Move step, or focus and use the up and down arrows. Double-click for the usual split." />
       <div id="zoneB" className="side-zone">
-        <ZoneHead zone="zoneB" title="Steps and messages" />
+        <ZoneHead zone="zoneB" title="Move step" />
         <div className="side-zone-body">
           <ZoneBSections />
         </div>
@@ -120,7 +122,7 @@ function ZoneASections() {
 function ZoneBSections() {
   return (
     <>
-      <Section title="Move step" group="moveStep">
+      <Section title="Move step" group="moveStep" bare>
         <Labelled label="Keyboard step" labId="granLab" labInitial="1 cm" />
         <SettingSlider id="granularity" min={0} max={1000} defaultValue={500} />
         <Note mt={4}>
@@ -137,12 +139,6 @@ function ZoneBSections() {
           Ctrl+Left/Right (yaw) and Alt+arrows (pitch/roll) on the keyboard.
         </Note>
       </Section>
-
-      <Section title="Messages">
-        {/* Run, Cancel and Save are on the top bar. The page script reads and writes this textarea's .value and
-            .style.display. */}
-        <Textarea id="out" readOnly rows={8} styles={{ input: { fontFamily: "var(--mono)", fontSize: 10 } }} />
-      </Section>
     </>
   );
 }
@@ -155,6 +151,8 @@ export function SelBar() {
       <Button id="sbSelectNone" variant="default" size="compact-xs" title="Clear the selection. Clicking empty space in the list does the same">Deselect all</Button>
       <Button id="sbReviewSelected" variant="default" size="compact-xs"
         title="Review and clean up the selected scans one after another (Next scan moves on)">Review selected</Button>
+      <Button id="sbReviewPick" variant="default" size="compact-xs"
+        title="Tick any scans to clean up, including ones you have already reviewed, and go through them one after another">Choose scans to clean…</Button>
       <Text component="span" id="selcount" size="xs" ff="var(--mono)" c="dimmed" />
     </Group>
   );
@@ -168,11 +166,48 @@ const STATE_LABEL = { none: "not run", ok: "matched", weak: "rejected", declined
   stale: "stale - rerun" };
 const STATE_COLOR = { ok: "var(--good)", weak: "var(--warn)", declined: "var(--accent)", refined: "var(--warn)", stale: "var(--dim)" };
 
+// The hover text is shared with the Edit menu's items of the same name.
+export const UNLINK_SELECTED_TIP = "Forget every match a run made that involves a selected scan (a scan highlighted in the "
+  + "scan list or the view), so the next run tries those pairs again from scratch. No scan moves. Undo brings the matches back";
+export const UNLINK_ALL_TIP = "Forget every match in this table, hidden rows included, so the next run tries every pair again from scratch. "
+  + "No scan moves. Undo brings the matches back";
+
+// Shown by default: links a run is using (matched, kept placement, fine-tuned) and stale ones that want a rerun, plus
+// rows unlinked in this session, so Undo and "link" stay in reach. Hidden: rejected, not linked and not run.
+const IN_USE = new Set(["ok", "declined", "refined", "stale"]);
+const linkInUse = (L) => (L.on && IN_USE.has(L.state)) || !!L.recent;
+const SHOW_ALL_KEY = "openpoint_links_show_all";
+
+function UnlinkButtons({ ready, showAll, setShowAll }) {
+  const nSel = ready ? linkedRowsTouching(selectedScansList()).length : 0;
+  const nAll = ready ? linkedRowsTouching(null).length : 0;
+  const nHidden = ready ? LINKS.filter((L) => !linkInUse(L)).length : 0;
+  const toggle = (e) => {
+    const on = e.currentTarget.checked;
+    setShowAll(on);
+    try { localStorage.setItem(SHOW_ALL_KEY, on ? "1" : "0"); } catch (err) { /* private window: just do not persist */ }
+  };
+  return (
+    <Group gap={6} px="sm" pt={6} pb={4} wrap="nowrap">
+      <Checkbox id="cbLinksShowAll" size="xs" checked={showAll} onChange={toggle} mr={6}
+        label={`Show all pairs (${nHidden} ${showAll ? "not in use" : "hidden"})`}
+        title="Off: only the links runs are using (matched, kept placement, fine-tuned, or stale and waiting for a rerun). On: also the pairs a run rejected, unlinked pairs and pairs no run has tried. Remembered in this browser" />
+      <Button id="bUnlinkSelected" variant="default" size="compact-xs" disabled={!nSel} title={UNLINK_SELECTED_TIP}
+        onClick={() => unlinkSelected()}>Unlink selected{nSel ? ` (${nSel})` : ""}</Button>
+      <Button id="bUnlinkAll" variant="default" size="compact-xs" disabled={!nAll} title={UNLINK_ALL_TIP}
+        onClick={() => unlinkAll()}>Unlink all{nAll ? ` (${nAll})` : ""}</Button>
+    </Group>
+  );
+}
+
 // Four tabs. Building a link switches to Anchors, where its finish and cancel buttons are.
 export function BottomPanel() {
   useWorkspaceChanges();
   const ready = workspaceReady();
   const [tab, setTab] = useState("links");
+  const [showAll, setShowAll] = useState(() => {
+    try { return localStorage.getItem(SHOW_ALL_KEY) === "1"; } catch (e) { return false; }
+  });
   const building = ready && !!pendingAnchor;
   useEffect(() => { if (building) setTab("anchors"); }, [building]);
   const measuring = ready && tool === "measure";
@@ -188,6 +223,7 @@ export function BottomPanel() {
     <Tabs id="bottomTabs" value={tab} onChange={setTab} keepMounted>
       <Tabs.List px="sm">
         <Tabs.Tab value="links" title="What each run found between pairs of scans">Links from runs</Tabs.Tab>
+        <Tabs.Tab value="messages" title="Everything the tool has said this session: runs, saves, exports. The newest line is also on the status bar">Messages</Tabs.Tab>
         <Tabs.Tab value="anchors" title="Boxes you drew on the same feature in two or more scans, with the Anchor tool">Anchors ({ready ? anchors.length : 0})</Tabs.Tab>
         <Tabs.Tab value="exclusions" title="Mostly right but flawed areas kept out of alignment">Exclusions ({nOf(false)})</Tabs.Tab>
         <Tabs.Tab value="removals" title="People, drift and other junk removed in review">Removed in review ({nOf(true)})</Tabs.Tab>
@@ -198,7 +234,16 @@ export function BottomPanel() {
         <Tabs.Tab value="measurements" title="Distances you measured on site, against what the layout reads">
           Measurements ({ready ? measurements.length : 0})</Tabs.Tab>
       </Tabs.List>
+      <Tabs.Panel value="messages" px="sm" pb={6}>
+        {/* What the last automatic align was seeded from; the page script fills and shows it (renderSeedSummary). */}
+        <div id="seedSummary" className="mini" style={{ display: "none", padding: "4px 0" }}
+          title="What the last automatic align was seeded from, and how the adjacency filter narrowed the pairs it attempted" />
+        {/* The page script appends to this textarea's .value (appendStatus); the progress window shows its tail. */}
+        <Textarea id="out" readOnly rows={6}
+          styles={{ input: { fontFamily: "var(--mono)", fontSize: 11 } }} aria-label="Messages" />
+      </Tabs.Panel>
       <Tabs.Panel value="links">
+      <UnlinkButtons ready={ready} showAll={showAll} setShowAll={setShowAll} />
       {/* Scans the last automatic run found may be bent. Text comes from the page's describeBentScans. */}
       {ready && bentScanFlags.length > 0 && (
         <Stack id="bentScans" gap={2} px="sm" pb={4}>
@@ -216,6 +261,7 @@ export function BottomPanel() {
         </Table.Thead>
         <Table.Tbody id="links">
           {ready && LINKS.map((L, k) => {
+            if (!showAll && !linkInUse(L)) return null;
             const c = STATE_COLOR[L.state] || "var(--dim)";
             return (
               <Fragment key={`l${k}`}>
@@ -232,7 +278,9 @@ export function BottomPanel() {
                 <Table.Td>{L.tilt ?? "-"}</Table.Td>
                 <Table.Td>{L.moved ?? "-"}</Table.Td>
                 <Table.Td>
-                  <Button size="compact-xs" variant="default" data-link={k} onClick={() => toggleLink(k)}>
+                  <Button size="compact-xs" variant="default" data-link={k} onClick={() => toggleLink(k)}
+                    title={L.on ? "Forget this match so the next run tries the pair again. No scan moves. Undo brings it back"
+                      : "Draw this pair's line again. It holds no result until a run fills it in"}>
                     {L.on ? "unlink" : "link"}
                   </Button>
                 </Table.Td>

@@ -8,7 +8,7 @@
 
 ## On the left: the scan list
 
-Every scan in the project, with its lock and eye buttons. Above it, **Select all**, **Deselect all** and **Review selected**. Below it, **+ New layer**, and **Line up floors** once the project has layers. See [The scan list and selecting scans](help:scan-list).
+Every scan in the project, with its lock and eye buttons. Above it, **Select all**, **Deselect all**, **Review selected** and **Choose scans to clean...**. Below it, **+ New layer**, and **Line up floors** once the project has layers. See [The scan list and selecting scans](help:scan-list).
 
 ## In the middle: the view
 
@@ -24,12 +24,11 @@ Every scan in the project, with its lock and eye buttons. Above it, **Select all
 - **Selected:** the selected scan's name, display colour, position boxes and sliders, and how it was levelled. See [Moving and turning scans](help:moving-scans).
 - **Move step:** how far one arrow key press moves or turns a scan.
 - **Floor height:** the flat levels found in the selected scan, to pick the floor and ceiling. See [Floor, ceiling and stairs](help:floor-and-ceiling).
-- **Messages:** what the tool is doing and what each job reported.
 
 ## Along the bottom
 
-- **Tabs:** Links from runs, Anchors, Exclusions, Removed in review, Landmarks, Labels and Measurements. Each is explained in the topic for its tool.
-- **The status bar:** the running job, the graphics card, how the layout reads against your site measurements, and how many scans are selected. See [The status bar](help:status-bar).
+- **Tabs:** Links from runs, Messages (what the tool is doing and what each job reported), Anchors, Exclusions, Removed in review, Landmarks, Labels and Measurements. Each is explained in the topic for its tool.
+- **The status bar:** the tool in use and what to do next with it, what the layout is (your placement, after an align, unsaved changes), the running job (or, between jobs, the newest message: click it for the Messages tab), the graphics card, how the layout reads against your site measurements, and how many scans are selected. See [The status bar](help:status-bar).
 
 ## Hiding and resizing panels
 
