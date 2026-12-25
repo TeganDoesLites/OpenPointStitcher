@@ -46,7 +46,9 @@ It was built for lighting designers who survey venues, but works for any room-sc
   (Shift for bigger steps). Double-click an edge for the usual size. Each project keeps its own sizes and which panels are shut.
   On a small window the view keeps at least half of it: panels narrow, then shut for now (their arrow tabs open them),
   and come back at their own sizes on a bigger window; the top bar fits in two rows
-- Right sidebar in two zones, Selected and Move step: drag the bar between them to share the height, and hide
+- Right sidebar in two zones, Selected and Move step: Move step keeps the height its controls need and Selected gets
+  the rest, scrolling when it runs out. Drag the bar between them to give Selected a height of your own (kept while
+  it fits; double-click the bar for the automatic split), and hide
   either one to its title bar with the button there (the same button brings it back). Each project remembers both
 - Start screen in two panels: the title (one of three neon styles, Title style at the bottom), project buttons, a
   workspace status line and recent projects on the left, the point-cloud picture on the right. Its New project, Open and
