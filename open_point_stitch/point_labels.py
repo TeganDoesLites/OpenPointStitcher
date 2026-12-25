@@ -14,6 +14,22 @@ from scipy.spatial import cKDTree
 
 from .lib.files import TrainedModel
 
+# The review labels that are a particular kind of furniture (workspace.html LABEL_CLASSES). Whatever asks "is this
+# furniture?" takes them all as furniture, and training does too until a kind has enough points of its own.
+FURNITURE_KINDS = frozenset(
+    {
+        "fridge",
+        "oven",
+        "dishwasher",
+        "washer",
+        "counter top",
+        "bed",
+        "bookshelf",
+        "sofa",
+        "table",
+        "chair",
+    }
+)
 VOXEL_M = 0.04
 NEAR_K, WIDE_K = 16, 48  # neighbours for the local shape, close up and wider
 COLUMN_M = 0.25  # plan cells for the column features
@@ -145,15 +161,38 @@ def probabilities(feats: np.ndarray, model: dict) -> np.ndarray:
     return e / e.sum(axis=1, keepdims=True)
 
 
+def as_furniture(prob: np.ndarray, classes: list[str]) -> tuple[np.ndarray, list[str]]:
+    """(prob, classes) with every FURNITURE_KINDS column added into "furniture", so a point the network splits between
+    a fridge and a table still counts as the furniture it surely is."""
+    kinds = [i for i, c in enumerate(classes) if c in FURNITURE_KINDS]
+    if not kinds:
+        return prob, list(classes)
+    kept = [i for i in range(len(classes)) if i not in kinds]
+    names, out = [classes[i] for i in kept], prob[:, kept]
+    if "furniture" not in names:
+        names, out = names + ["furniture"], np.column_stack([out, np.zeros(len(out))])
+    out[:, names.index("furniture")] += prob[:, kinds].sum(axis=1)
+    return out, names
+
+
 def classify(
-    raw: np.ndarray, colors: np.ndarray | None, level_rotation, floor_z: float | None, model: dict | None = None
+    raw: np.ndarray,
+    colors: np.ndarray | None,
+    level_rotation,
+    floor_z: float | None,
+    model: dict | None = None,
+    furniture_as_one: bool = False,
 ) -> tuple[list[str], np.ndarray, np.ndarray]:
-    """(class names, class index per point of raw, confidence per point)."""
+    """(class names, class index per point of raw, confidence per point). furniture_as_one: every kind of furniture is
+    answered as "furniture"."""
     from .lib.poses import levelled_points
 
     model = model or load_model()
     keep, owner = thin(raw)
     lev = levelled_points(raw[keep], level_rotation, floor_z)
     prob = probabilities(features(lev, None if colors is None else np.asarray(colors)[keep], raw[keep]), model)
+    classes = list(model["classes"])
+    if furniture_as_one:
+        prob, classes = as_furniture(prob, classes)
     best = prob.argmax(axis=1)
-    return list(model["classes"]), best[owner], prob.max(axis=1)[owner]
+    return classes, best[owner], prob.max(axis=1)[owner]

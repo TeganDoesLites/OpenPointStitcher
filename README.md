@@ -51,7 +51,8 @@ It was built for lighting designers who survey venues, but works for any room-sc
   it fits; double-click the bar for the automatic split), and hide
   either one to its title bar with the button there (the same button brings it back). Each project remembers both
 - Start screen in two panels: the title (one of three neon styles, Title style at the bottom), project buttons, a
-  workspace status line and recent projects on the left, the point-cloud picture on the right. Its New project, Open and
+  workspace status line, recent projects, and the version with its build date and UTC time on the left, the
+  point-cloud picture on the right. Its New project, Open and
   Import dialogs close with Escape or Cancel
 - Progress window while a run or export works: its live log, a progress bar and Cancel. It opens by itself in the middle
   of the window, moves by its title bar and resizes from its corner (remembered, kept on screen, ↺ resets); Hide puts it
@@ -71,8 +72,8 @@ It was built for lighting designers who survey venues, but works for any room-sc
   however thin the slice, down to 0.5 cm (Settings > Appearance > Thinnest slice)
 - Help window: topics in sections down the side, from getting started to troubleshooting, all built in (works offline).
   Every control has hover text, and the "?" beside a setting, a menu item or the Measurements tab's buttons opens Help at
-  its topic. Help also has Licences and terms of use (this program's licence, the open-source software and fonts it
-  uses), and Report a bug, which opens a filled-in report on the project's GitHub page in your browser (the workspace
+  its topic. The Help menu also opens windows of their own for Release notes, Licences (this program's
+  licence, the open-source software and fonts it uses), Terms and conditions, and Report a bug, which opens a filled-in report on the project's GitHub page in your browser (the workspace
   itself sends nothing)
 - Wall finder and review tools: correct, label and measure walls; tag doorways and fixtures
 - Review panel docked above the view (never over the scan): tool, that tool's controls, history, then whole-scan jobs,

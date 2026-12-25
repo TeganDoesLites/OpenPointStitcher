@@ -1069,7 +1069,8 @@ def reject_furniture_walls(
     for k in under:
         context |= _beside_wall(xy, walls[k], FURNITURE_CONTEXT_M, along=FURNITURE_CONTEXT_M)
     colors = np.asarray(structure.colors)[context] if structure.has_colors() else None
-    names, cls, _ = classify(pts[context], colors, np.eye(3), floor_z)  # structure is levelled already
+    # structure is levelled already
+    names, cls, _ = classify(pts[context], colors, np.eye(3), floor_z, furniture_as_one=True)
     if "furniture" not in names:
         return walls, []
     furniture = np.zeros(len(pts), bool)

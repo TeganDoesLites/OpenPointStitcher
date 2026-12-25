@@ -19,7 +19,8 @@ const IconHidden = () => (
 function ScanRow({ s, pos, renaming, setRenaming, dragPos }) {
   const cls = s.i === sel ? "sel" : selection.has(s.i) ? "multisel" : "";
   const commitRename = (value) => {
-    s.alias = value.trim();
+    const name = value.trim();
+    s.alias = name === s.name ? "" : name;   // left as the file name, or emptied: no name of its own
     setRenaming(null);
     renderAll();
   };
@@ -29,7 +30,7 @@ function ScanRow({ s, pos, renaming, setRenaming, dragPos }) {
       className={`scan ${cls}`}
       data-i={s.i}
       data-pos={pos}
-      draggable="true"
+      draggable={renaming !== s.i}   // while renaming, a drag selects text in the box
       onClick={(ev) => {
         // The whole row is the click target, name included; a double-click to rename selects first.
         selectScan(s.i, ev.shiftKey, ev.ctrlKey || ev.metaKey);
@@ -65,11 +66,11 @@ function ScanRow({ s, pos, renaming, setRenaming, dragPos }) {
           <TextInput
             autoFocus
             size="xs"
-            defaultValue={s.alias}
+            defaultValue={displayName(s)}
             placeholder={s.name}
             classNames={{ input: "num" }}
             onClick={(ev) => ev.stopPropagation()}
-            onFocus={(ev) => ev.currentTarget.select()}
+            onFocus={(ev) => { const el = ev.currentTarget; el.setSelectionRange(el.value.length, el.value.length); }}
             onBlur={(ev) => commitRename(ev.currentTarget.value)}
             onKeyDown={(ev) => {
               if (ev.key === "Enter") { ev.preventDefault(); ev.currentTarget.blur(); }
