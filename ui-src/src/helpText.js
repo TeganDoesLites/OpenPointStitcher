@@ -57,7 +57,7 @@ export const HELP = {
  "Unlinking matches from runs": {
   "attrs": "",
   "anchor": "unlink",
-  "html": "Unlinking means <i>forget this match and try again</i>. The pair's result and its line in the view are cleared, and the next run looks at the pair afresh from where the scans sit now: it is neither blocked from matching them nor handed the old answer. No scan moves; each stays where the last run put it. <b>unlink</b> on a row of the Links from runs tab forgets that pair. <b>Unlink selected</b> (above the table, and Edit &gt; Runs) forgets every pair that involves a selected scan, meaning one highlighted in the scan list or the view. <b>Unlink all</b> forgets every pair in the table. They are greyed out when there is nothing to unlink, and Undo takes each one back."
+  "html": "Unlinking means <i>forget this match and try again</i>. The pair's result and its line in the view are cleared, and the next run looks at the pair afresh from where the scans sit now: it is neither blocked from matching them nor handed the old answer. No scan moves; each stays where the last run put it. <b>unlink</b> on a row of the Links from runs tab forgets that pair. <b>Unlink selected</b> (above the table, and Edit &gt; Runs) forgets every pair that involves a selected scan, meaning one highlighted in the scan list or the view. <b>Unlink all</b> forgets every pair in the table. They are greyed out when there is nothing to unlink, and Undo takes each one back. Saving keeps the table, unlinked pairs included, for the next time the project opens."
  },
  "Live fit while dragging": {
   "attrs": "",

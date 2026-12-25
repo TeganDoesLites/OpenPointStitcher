@@ -453,9 +453,10 @@ def test_unlink_selected_and_unlink_all_forget_matches_move_nothing_and_undo(pag
 
 
 def test_after_unlink_the_next_run_gets_exactly_what_it_got_before(page, project_file):
-    """Unlinking leaves nothing for the next run to read: the saved placement and the run request are the same before
-    and after Unlink all, so the run tries those pairs afresh, neither blocked nor reusing the old match. Runs are
-    intercepted (answered as cancelled), never started. Puts the project file back."""
+    """Unlinking leaves nothing for the next run to read: the run request is the same before and after Unlink all,
+    and the save differs only by the page's own unlinked_pairs list (which keeps rows unlinked after a reload and no
+    run reads), so the run tries those pairs afresh, neither blocked nor reusing the old match. Runs are intercepted
+    (answered as cancelled), never started. Puts the project file back."""
     _goto(page)
     page.evaluate(_FAKE_RUN_LINKS)
     poses = page.evaluate(_ALL_POSES)
@@ -479,12 +480,111 @@ def test_after_unlink_the_next_run_gets_exactly_what_it_got_before(page, project
     finally:
         page.unroute("**/api/jobs")
         page.unroute("**/api/jobs/fakeunlink")
+    unlinked = after[0].pop("unlinked_pairs", None)
+    assert unlinked and len(unlinked) == len(page.evaluate("() => LINKS.filter(L => L.run)")), unlinked
     assert after[0] == before[0], "unlinking changed what is saved for the run"
     assert after[1] == before[1], "unlinking changed what the run is asked to do"
     was = json.loads(project_file.original).get("excluded_pairs")
     assert project_file.read().get("excluded_pairs") == was, "unlinking excluded a pair from runs"
     assert page.evaluate(_ALL_POSES) == poses, "unlinking moved a scan"
     print(f"    saved placement and run request identical before and after Unlink all ({len(before[1])} run settings)")
+
+
+def test_run_links_survive_save_and_reload_and_so_do_unlink_undo_and_link_again(page, project_file):
+    """A run's stored pair results are still in the Links table after Save and reload; a row unlinked and saved stays
+
+    unlinked after reload; Undo of an unlink, and link again, both bring the result back and that survives reload too.
+
+    Writes last_align_pairs into the QA copy (as a run does) and puts the file back."""
+
+    data = project_file.read()
+
+    a, b = data["scans"][0], data["scans"][1]
+
+    pose = lambda s: [s.get("x_m", 0.0), s.get("y_m", 0.0), s.get("yaw_deg", 0.0)]  # noqa: E731
+
+    row = {
+        "source_name": a["name"],
+        "target_name": b["name"],
+        "accepted": True,
+        "method": "ok",
+        "fitness": 0.5,
+        "rmse_m": 0.02,
+        "tilt_deg": 0.1,
+        "why": "matched on walls",
+        "a_pose_at_align": pose(a),
+        "b_pose_at_align": pose(b),
+    }
+
+    data["last_align_pairs"] = [row]
+
+    data.pop("unlinked_pairs", None)
+
+    project_file.write(data)
+
+    find = f"() => LINKS.findIndex(L => L.run && L.run.source_name === {json.dumps(a['name'])})"
+
+    def reload_row():
+
+        _goto(page)
+
+        k = page.evaluate(find)
+
+        assert k >= 0, "the stored run pair is gone from the Links table"
+
+        return k, page.evaluate("(k) => [LINKS[k].on, LINKS[k].state, LINKS[k].fit]", k)
+
+    def save_and_reload():
+
+        _save(page)
+
+        return reload_row()
+
+    k, now = reload_row()
+
+    assert now == [True, "ok", "0.5000"], now
+
+    _show_bottom_tab(page, "links")
+
+    k, now = save_and_reload()
+
+    assert now == [True, "ok", "0.5000"], f"a Save wiped the run's links: {now}"
+
+    assert project_file.read()["last_align_pairs"][0]["source_name"] == a["name"]
+
+    _show_bottom_tab(page, "links")
+
+    page.locator(f'[data-link="{k}"]').click()
+
+    k, now = save_and_reload()
+
+    assert now[0] is False, f"an unlinked row came back after reload: {now}"
+
+    assert project_file.read().get("unlinked_pairs") == [[a["name"], b["name"]]]
+
+    _show_bottom_tab(page, "links")
+
+    page.locator(f'[data-link="{k}"]').click()  # link again: the run's result is shown again
+
+    assert page.evaluate("(k) => [LINKS[k].on, LINKS[k].fit]", k) == [True, "0.5000"]
+
+    k, now = save_and_reload()
+
+    assert now == [True, "ok", "0.5000"], f"link again did not survive reload: {now}"
+
+    assert "unlinked_pairs" not in project_file.read()
+
+    _show_bottom_tab(page, "links")
+
+    page.locator(f'[data-link="{k}"]').click()
+
+    page.keyboard.press("Control+z")
+
+    k, now = save_and_reload()
+
+    assert now == [True, "ok", "0.5000"], f"undo of an unlink did not survive reload: {now}"
+
+    print("    run links kept through save and reload; unlink, link again and undo each survived a reload")
 
 
 def test_turn_buttons_and_revert_to_my_placement_in_the_selected_panel(page, project_file):

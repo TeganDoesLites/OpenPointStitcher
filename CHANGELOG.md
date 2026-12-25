@@ -7,6 +7,8 @@ patch for fixes. One line per change.
 
 - **Unlink selected** and **Unlink all** on the Links from runs tab and in the Edit menu: the matches are forgotten so
   the next run tries those scans again, and no scan moves. Unlinking, one row or many, can now be undone.
+- Saving no longer empties the Links from runs table: the last run's results, and the pairs you unlinked, are still
+  there after a reload. Linking a row again brings its result back.
 
 ## 0.70.33 (2026-12-24)
 

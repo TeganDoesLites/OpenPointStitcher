@@ -49,7 +49,7 @@ Unlinking a pair means "forget this match and try again". The row's result and i
 - **Unlink selected**, above the table, forgets every pair that involves a selected scan (one highlighted in the scan list or the view).
 - **Unlink all** forgets every pair in the table.
 
-Both buttons are also in the Edit menu, under Runs, and are greyed out when there is nothing to unlink. Each is one step that **Undo** takes back. To stop a run moving a scan, lock it instead; to tie two scans together, draw an anchor.
+Both buttons are also in the Edit menu, under Runs, and are greyed out when there is nothing to unlink. Each is one step that **Undo** takes back, and **link** on an unlinked row brings the run's result back. Saving keeps the table as it is: the run's results, and which pairs you unlinked, are still there after you reopen the project. To stop a run moving a scan, lock it instead; to tie two scans together, draw an anchor.
 
 With **Links between scans** on in the View menu, each matched pair is drawn as a line coloured by how well it matched.
 

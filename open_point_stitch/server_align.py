@@ -49,6 +49,7 @@ from open_point_stitch.server_placement import (
     _anchors_from_placement,
     _project_excluded_pairs,
     _read_placement,
+    _record_run_pairs,
     _stamp_align,
     _stamp_last_run,
     _write_placement_merged,
@@ -931,14 +932,17 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
                     return None
                 return [s.get("x_m", 0.0), s.get("y_m", 0.0), s.get("yaw_deg", 0.0)]
 
-            fresh["last_align_pairs"] = [
-                {
-                    **r.as_row(),
-                    "a_pose_at_align": _pose_at_landing(r.source_name),
-                    "b_pose_at_align": _pose_at_landing(r.target_name),
-                }
-                for r in results
-            ]
+            _record_run_pairs(
+                fresh,
+                [
+                    {
+                        **r.as_row(),
+                        "a_pose_at_align": _pose_at_landing(r.source_name),
+                        "b_pose_at_align": _pose_at_landing(r.target_name),
+                    }
+                    for r in results
+                ],
+            )
             # "align_auto_anchors" only when the links stage actually applied something.
             stamp_kind = "align_auto_anchors" if (anchor_stage and anchor_stage.get("n_anchors")) else "align_auto"
             _stamp_align(fresh, stamp_kind)
