@@ -37,7 +37,9 @@ It was built for lighting designers who survey venues, but works for any room-sc
   positions fit equally well, or when the move is smaller than the walls can tell. Heights are kept; the difference in
   wall thickness between floors is measured, not assumed. Shows the move first, with Preview, Apply and Undo
 - Resizable panels: drag the edge of the scan list, the right panel or the links table, or click it and use the arrow keys
-  (Shift for bigger steps). Double-click an edge for the usual size. Each project keeps its own sizes and which panels are shut
+  (Shift for bigger steps). Double-click an edge for the usual size. Each project keeps its own sizes and which panels are shut.
+  On a small window the view keeps at least half of it: panels narrow, then shut for now (their arrow tabs open them),
+  and come back at their own sizes on a bigger window; the top bar fits in two rows
 - Right sidebar in two zones, Selected and Steps and messages: drag the bar between them to share the height, and hide
   either one to its title bar with the button there (the same button brings it back). Each project remembers both
 - Start screen in two panels: the title (one of three neon styles, Title style at the bottom), project buttons, a

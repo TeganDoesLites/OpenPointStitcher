@@ -108,7 +108,7 @@ def test_status_bar_shows_the_accuracy_live_and_opens_the_measurements_tab(page)
         const after = read();
         document.querySelector('[data-status-accuracy]').click(); await wait();
         const tab = document.querySelector('#bottomTabs-tab-measurements').getAttribute('aria-selected');
-        return {n: found.length, mm, inch, after: s ? after : null, tab, open: !bottomCollapsed};
+        return {n: found.length, mm, inch, after: s ? after : null, tab, open: !panelShut('bottom')};
       } finally {
         if (moved) moved[0].x = moved[1];
         measurements = keep.m; _vwCache = null; notifyUI();

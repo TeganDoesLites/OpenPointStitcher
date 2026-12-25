@@ -5,6 +5,8 @@ patch for fixes. One line per change.
 
 ## Unreleased
 
+- The workspace fits small windows: the view keeps at least half the window, the top bar fits in two rows (icons only
+  when narrow), and side and bottom panels narrow, then shut for now, coming back at their sizes on a bigger window.
 - Slice bars: dragging an end now moves only that end; the other end stays put. Dragging the middle still moves the
   whole slice. Thin slices keep both ends and the middle easy to grab.
 - The app name in the top left is larger and on one line. The open project's name is now in the browser tab title.

@@ -29,13 +29,13 @@ const Sep = () => <span style={{ color: "var(--line)" }}>|</span>;
 // A running job: the progress window. Otherwise the Messages box in the right panel, opening what hides it.
 function openLog() {
   if (jobStatus) { window.dispatchEvent(new Event("workspace:showprogress")); return; }
-  if (rightCollapsed) document.getElementById("rightCollapseTab")?.click();
+  if (panelShut("right")) document.getElementById("rightCollapseTab")?.click();
   if (document.getElementById("zoneB")?.hasAttribute("data-hidden")) document.getElementById("zoneBToggle")?.click();
   const out = document.getElementById("out");
   if (out) { out.style.display = "block"; out.scrollIntoView({ block: "nearest" }); out.focus(); } // hidden until a first message
 }
 function openMeasurements() {
-  if (bottomCollapsed) document.getElementById("bottomCollapseTab")?.click();
+  if (panelShut("bottom")) document.getElementById("bottomCollapseTab")?.click();
   window.dispatchEvent(new CustomEvent("workspace:showtab", { detail: "measurements" }));
 }
 

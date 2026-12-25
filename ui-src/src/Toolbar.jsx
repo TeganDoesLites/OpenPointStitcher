@@ -12,8 +12,8 @@ const TOOLS = [
   ["navigate", "Navigate", "Pan, orbit and zoom only. NEVER moves a scan, whatever is under the cursor."],
   ["move", "Move", "Click and drag a scan to move it."],
   ["spin", "Rotate", "Drag the ring around the selected scan to spin it. The dot at the centre is the pivot it spins about."],
-  ["anchor", "Anchor region", "Click 2 or more scans in the sidebar to solo them, then drag a box on each in turn - it cycles to the next one after every box. Enter commits everything drawn this way, Esc discards it and brings back whatever was visible before."],
-  ["exclude", "Exclude region", "Click one or more scans in the sidebar to solo them, then drag a box on each to leave those mostly right but flawed points out of alignment (still exported unless Settings, Exporting says otherwise). Enter commits, Esc discards. Reversible once committed - see the Exclusions list."],
+  ["anchor", <>Anchor<span className="tb-more">&nbsp;region</span></>, "Click 2 or more scans in the sidebar to solo them, then drag a box on each in turn - it cycles to the next one after every box. Enter commits everything drawn this way, Esc discards it and brings back whatever was visible before."],
+  ["exclude", <>Exclude<span className="tb-more">&nbsp;region</span></>, "Click one or more scans in the sidebar to solo them, then drag a box on each to leave those mostly right but flawed points out of alignment (still exported unless Settings, Exporting says otherwise). Enter commits, Esc discards. Reversible once committed - see the Exclusions list."],
   ["measure", "Measure", "Plan view: click a wall, then the wall at the other end of a run you measured on site, and type the distance. The Measurements tab lists what the layout reads for each one and how far off it is."],
 ];
 const CLIP_TITLE =
@@ -46,7 +46,7 @@ export default function Toolbar() {
   });
 
   return (
-    <Group gap={4} wrap="wrap" justify="center">
+    <Group gap={4} wrap="nowrap" justify="center">
       {VIEWS.map(([id, label, title]) => (
         <ToolButton key={id} on={s.view === id} data-view={id} title={title} onClick={() => chooseView(id)}>
           {label}

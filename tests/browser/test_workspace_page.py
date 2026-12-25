@@ -212,6 +212,87 @@ def test_no_text_or_controls_overlap_at_common_window_sizes(page):
     print(f"    {checked} size and state combinations checked, nothing overlapping, covered or cut off")
 
 
+# 911x480 is 1366x720 at 150% browser zoom: zoom shrinks the window measured in CSS pixels by the same factor.
+RESPONSIVE_SIZES = ((800, 600), (990, 700), (1280, 800), (1366, 720), (911, 480), (1920, 1080), (2560, 1440))
+
+_LAYOUT_JS = """() => {
+  const vis = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
+  const box = e => { const r = e.getBoundingClientRect(); return {x0: r.left, y0: r.top, x1: r.right, y1: r.bottom,
+    name: e.id || e.getAttribute('data-tool') || e.getAttribute('data-view') || e.textContent.trim().slice(0, 20)}; };
+  const hit = (a, b) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 1 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 1;
+  const overlaps = list => { const out = [];
+    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++)
+      if (hit(list[i], list[j])) out.push(list[i].name + ' / ' + list[j].name);
+    return out; };
+  const top = [...document.querySelectorAll('#topbar button, #topbarTitle')].filter(vis).map(box);
+  const off = top.filter(b => b.x0 < -1 || b.y0 < -1 || b.x1 > innerWidth + 1 || b.y1 > innerHeight + 1).map(b => b.name);
+  // A control in a strip that scrolls sideways (the bottom tabs) is reached by scrolling it.
+  const scrolls = e => { for (let q = e.parentElement; q; q = q.parentElement) {
+    const o = getComputedStyle(q).overflowX; if ((o === 'auto' || o === 'scroll') && q.scrollWidth > q.clientWidth) return true; }
+    return false; };
+  const appCtl = [...document.querySelectorAll('#app button, #app input, #app [role=slider], #app [role=separator]')]
+    .filter(e => vis(e) && !scrolls(e)).map(box).filter(b => b.x0 < -1 || b.x1 > innerWidth + 1).map(b => b.name);
+  const onView = ['#rc-clip-x-root > div', '#rc-clip-y-root > div', '#rc-clip-z-root > div', '#viewcubeScene',
+    '#leftCollapseTab', '#rightCollapseTab', '#bottomCollapseTab', '#stageTopRight']
+    .map(q => document.querySelector(q)).filter(e => e && vis(e)).map(e => ({...box(e), name: e.id || e.parentElement.id}));
+  const size = id => { const e = document.getElementById(id); return vis(e) ? e.getBoundingClientRect() : {width: 0, height: 0}; };
+  const st = size('stage'), rows = innerHeight - size('topbar').height - size('statusbar').height;
+  return {topOverlaps: overlaps(top), topOff: off, appOff: appCtl, viewOverlaps: overlaps(onView),
+    topH: size('topbar').height, stageW: st.width, stageH: st.height, rows,
+    leftW: size('left').width, rightW: size('right').width, bottomH: size('bottom').height};
+}"""
+
+
+def test_the_workspace_fits_any_window_size(page):
+    """From 800 px wide to 2560, and at 150% zoom: the top bar is at most two rows with no control on another or off
+    screen, no control anywhere is off the side of the window, the view keeps at least half the width (less the
+    gaps), is wider than either side panel and keeps half the height under the top bar, and the slice bars, view cube
+    and panel tabs on the view never land on each other; the shared overlap detector finds nothing. A small window shuts panels for now without forgetting their
+    sizes, and a shut panel's tab opens it. Read only."""
+    _goto(page)
+    before = page.viewport_size
+    problems, seen = [], []
+    try:
+        for width, height in RESPONSIVE_SIZES:
+            page.set_viewport_size({"width": width, "height": height})
+            page.wait_for_timeout(400)
+            r = page.evaluate(_LAYOUT_JS)
+            at = f"{width}x{height}"
+            seen.append(
+                f"{at}: top {r['topH']:.0f}, view {r['stageW']:.0f}x{r['stageH']:.0f}, "
+                f"panels {r['leftW']:.0f}/{r['rightW']:.0f}/{r['bottomH']:.0f}"
+            )
+            if r["topH"] > 96:
+                problems.append(f"{at}: the top bar is {r['topH']:.0f} px tall, more than two rows")
+            problems += [f"{at}: top bar controls overlap: {o}" for o in r["topOverlaps"]]
+            problems += [f"{at}: off screen: {o}" for o in r["topOff"] + r["appOff"]]
+            problems += [f"{at}: on the view: {o}" for o in r["viewOverlaps"]]
+            if r["stageW"] < 0.5 * width - 30 or r["stageW"] <= max(r["leftW"], r["rightW"]):
+                problems.append(
+                    f"{at}: the view is {r['stageW']:.0f} px wide, panels {r['leftW']:.0f}/{r['rightW']:.0f}"
+                )
+            if r["stageH"] < 0.5 * r["rows"] - 20:
+                problems.append(f"{at}: the view is {r['stageH']:.0f} px tall of {r['rows']:.0f}")
+            problems += [f"{at}: {line}" for line in _overlap_findings(page)[1]]
+        # The smallest window shut the right panel for now: its tab opens it, and the saved state is untouched.
+        page.set_viewport_size({"width": 800, "height": 600})
+        page.wait_for_timeout(300)
+        if page.evaluate("() => autoShut.right"):
+            page.locator("#rightCollapseTab").click()
+            page.wait_for_timeout(200)
+            opened = page.evaluate("() => [!panelShut('right'), localStorage.getItem(panelKey('right_shut'))]")
+            assert opened[0], "the right panel's tab did not open it on a small window"
+            assert opened[1] != "1", "opening a panel shut for now saved it as shut"
+            page.evaluate("() => { keepSide = 'left'; applySidebarWidths(); }")  # the room back to the scan list
+        else:
+            problems.append("800x600: expected the right panel to be shut for now")
+    finally:
+        page.set_viewport_size(before)
+        page.wait_for_timeout(300)
+    assert not problems, "the layout does not fit:\n  " + "\n  ".join(problems[:20])
+    print("    " + "\n    ".join(seen))
+
+
 def test_console_clean(page):
     errors = _goto(page)
     # A /favicon.ico 404 is a browser network log, not the page's script; matched by the real response (_goto).

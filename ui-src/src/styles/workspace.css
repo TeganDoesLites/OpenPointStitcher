@@ -40,11 +40,15 @@ td{padding:4px 10px;border-bottom:1px solid var(--row)}
    #hud is the grey build/view line, #hint and #jobNotice the accent-coloured notices, #staleWarn the warning one. */
 #stageTop{position:absolute;top:8px;left:10px;right:10px;z-index:6;display:flex;flex-direction:column;gap:6px;pointer-events:none}
 #stageTopRow{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
-#stageTopRight{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
-#rc-zoomslider-root{width:200px;pointer-events:auto}
-#stageNotices{display:flex;flex-direction:column;align-items:center;gap:6px;width:calc(100% - 88px);align-self:center}
+#stageTopRight{flex:0 1 auto;min-width:0;max-width:40cqw;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+#rc-zoomslider-root{width:min(200px,40cqw);pointer-events:auto}
+#stageNotices{display:flex;flex-direction:column;align-items:center;gap:6px;width:max(160px,calc(100% - 250px));align-self:center}
 #stageNotices>div{text-align:center;max-width:100%}
 @media (max-width:1150px){#hudBuild,#hud br{display:none}}
+/* A small view drops two readouts, the grey build and view line and the last run's seed summary, so the notices and
+   slice bars keep their room. !important: the page script shows #seedSummary with an inline display. */
+#stage{container:stage / size}
+@container stage (max-width:620px) or (max-height:440px){#hud,#seedSummary{display:none !important}}
 #hud{flex:0 1 auto;min-width:0;overflow-wrap:anywhere;font-family:var(--mono);font-size:10px;color:var(--dim);background:var(--glass);
      border:1px solid var(--line);border-radius:var(--radius-small);padding:4px 8px;pointer-events:none}
 #hint{font-family:var(--mono);font-size:11px;color:var(--on-accent);background:var(--accent);border-radius:var(--radius-small);
@@ -55,7 +59,7 @@ td{padding:4px 10px;border-bottom:1px solid var(--row)}
            padding:5px 10px;font-weight:600}
 /* Active-tool readout: neutral for Navigate, accent colour when a tool can change something. */
 #activeToolLabel{font-size:10.5px;font-family:var(--mono);color:var(--dim);background:var(--glass);border:1px solid var(--line);
-                 border-radius:var(--radius-small);padding:4px 9px;pointer-events:none;white-space:nowrap}
+                 border-radius:var(--radius-small);padding:4px 9px;pointer-events:none;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 #activeToolLabel.editing{color:var(--on-accent);background:var(--accent);border-color:var(--accent);font-weight:600}
 /* Whether the view shows hand placement, an alignment result or a mix. A readout, never a control. */
 #stateLine{padding:4px 12px;border-radius:var(--radius-small);font-size:11px;background:var(--glass);border:1px solid var(--line);
@@ -97,7 +101,7 @@ td{padding:4px 10px;border-bottom:1px solid var(--row)}
 
 /* ---- view cube (bottom left of the view) ----------------------------------------------------------------------
    Its rotation follows the camera, so it is a readout as well as a set of jump buttons. */
-#viewcubeScene{position:absolute;left:14px;bottom:44px;width:64px;height:64px;perspective:400px;z-index:5;user-select:none}
+#viewcubeScene{position:absolute;left:110px;bottom:44px;width:64px;height:64px;perspective:400px;z-index:5;user-select:none}
 #vcCube{width:100%;height:100%;position:relative;transform-style:preserve-3d;transition:transform .12s ease-out}
 .vc-face{position:absolute;width:64px;height:64px;background:var(--glass);border:1px solid var(--line);color:var(--dim);font-size:9px;
          display:flex;align-items:center;justify-content:center;cursor:pointer;letter-spacing:.04em;text-transform:uppercase}
@@ -112,7 +116,7 @@ td{padding:4px 10px;border-bottom:1px solid var(--row)}
 .vc-hot{position:absolute;top:50%;left:50%;background:color-mix(in srgb,var(--accent) 10%,transparent);
         border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);border-radius:2px;cursor:pointer}
 .vc-hot:hover{background:color-mix(in srgb,var(--accent) 40%,transparent);border-color:var(--accent)}
-#viewcubeAxes{position:absolute;left:84px;bottom:44px;width:40px;height:40px;z-index:5;transform-origin:20px 20px;overflow:visible}
+#viewcubeAxes{position:absolute;left:180px;bottom:44px;width:40px;height:40px;z-index:5;transform-origin:20px 20px;overflow:visible}
 
 /* ---- the workspace's small windows (suggested tilt, line up floors, backups, before the first run) ------------
    The veil behind them, the window box, its title, and buttons in a backup row keeping their size. */
