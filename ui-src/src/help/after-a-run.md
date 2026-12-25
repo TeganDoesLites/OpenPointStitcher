@@ -2,16 +2,16 @@
 
 A run that succeeds numerically can still be visually wrong, so always look.
 
-## The notice at the top of the view
+## The placement line on the status bar
 
-It says what the layout is right now:
+The status bar along the bottom of the window says what the layout is right now:
 
 - **As imported**: scans laid out separately, nothing placed or aligned.
 - **My placement - not aligned.**
 - **After auto align** or **After align from links**: every scan was moved by a run.
 - **Mixed: N of M scan(s) moved by align.**
 
-It adds the time of the last align, and **unsaved changes** when there are any.
+It adds **unsaved changes** when there are any. Hold the mouse over it for the time of the last align; click it for the Messages tab, which starts with what the last automatic align was seeded from and how many pairs it tried.
 
 ## The scan list and the Selected panel
 

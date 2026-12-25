@@ -58,9 +58,10 @@ It was built for lighting designers who survey venues, but works for any room-sc
 - Colours and adjustments (Settings > Appearance): Synthwave, Dark, Light or Solarized dark, Higher contrast, and a
   Colour-blind mode (Okabe-Ito colours in the panels and on the view, with line styles on match lines and walls; scan
   colours and exports never change). Text size too. All remembered in the browser
-- Status bar along the bottom: the running job and how long it has run (amber if it looks stuck), the graphics card
-  and whether a job is using it, how the layout reads against your site measurements (updated as you move scans), and
-  how many scans are selected and locked
+- Status bar along the bottom: the tool in use and its hint, what the placement is (Mixed, unsaved changes), the
+  running job and how long it has run (amber if it looks stuck), the graphics card and whether a job is using it, how
+  the layout reads against your site measurements (updated as you move scans), how many scans are selected and locked,
+  and the view readout. Nothing floats over the scan: notices with buttons sit above the view, which shrinks for them
 - Menus: File, Edit, View, Settings and Help, with each item's keyboard shortcut shown beside it; Run, Cancel run, Save
   placement, Undo and Redo sit at the top right
 - X, Y and Z slices: a bar on each edge of the view keeps the points between its ends. Drag the middle to move the

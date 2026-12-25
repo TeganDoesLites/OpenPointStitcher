@@ -5,10 +5,20 @@ patch for fixes. One line per change.
 
 ## Unreleased
 
+## 0.70.35
+
 - Floors that do not line up are kept apart: walls on different layers are no longer measured as one thick wall in the
   wall thickness report (and so in the wall thickness settling uses), joined into one tall face in the 3D drawing and
   the wall pictures, or paired as two sides of one wall in the plan, unless an anchor joins their scans. A plan of
   every layer cuts each floor 1.0 to 1.6 m above its own floor. Projects without layers are unchanged.
+- Nothing floats over the scan any more. What the placement is (Mixed, unsaved changes), the tool hint, job notices
+  and the view readout moved to the status bar; the last automatic align's seed summary heads the Messages tab; the
+  version is in the view readout's hover text. Notices with buttons (review the next one, floor preview, scans that
+  did not connect, the measure form) sit above the view, under the review panel.
+- In a small window the review panel is shorter: short labels (More, Reviewed) with the full wording on hover, and the
+  tools and history share a row, so the scan name and buttons are no longer cut off. With the review panel open the
+  bottom tabs give way first, and the Y and Z slice bars sit between the zoom slider and the X bar at a usable length.
+- The right panel shows MOVE STEP once.
 
 ## 0.70.34
 

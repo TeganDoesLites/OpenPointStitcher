@@ -48,11 +48,11 @@ h2{font-family:var(--font-heading);font-size:11px;font-weight:400;text-transform
 /* A shut panel's column is 0 px wide: hide its border too. */
 /* A shut panel's column is 0 px wide: hide its border, and its contents so Tab cannot reach them. */
 #left:where([data-shut]),#right:where([data-shut]),#bottom:where([data-shut]){border:0;visibility:hidden}
-/* Panels docked above the view (the review panel): the view shrinks rather than being covered. */
+/* Panels docked above the view (the review panel, the notice bars): the view shrinks rather than being covered. */
 #stageDock{grid-column:2;grid-row:2;min-width:0}
 /* An empty dock row still has a row gap above the view; the view reaches up into it (a negative margin cannot
    shrink the row itself). */
-#app:not(:has(#stageDock > #reviewBar:not([style*="display: none"]))) #stage{margin-top:calc(-1 * var(--gap))}
+#app:not(:has(#stageDock > #reviewBar:not([style*="display: none"]), #stageNotices > :not([style*="display: none"]))) #stage{margin-top:calc(-1 * var(--gap))}
 #statusbar{grid-column:1/4;grid-row:5;min-width:0;margin:0 calc(-1 * var(--gap))}
 /* The view's two drawing layers: points (cvgl) behind, labels and outlines (cv) in front, stacked by page order. */
 #cv,#cvgl{position:absolute;top:0;left:0}
@@ -94,4 +94,4 @@ h2{font-family:var(--font-heading);font-size:11px;font-weight:400;text-transform
 /* ---- text size ------------------------------------------------------------------------------------------------
    Settings > Appearance > Text size scales the panels, not the view, whose maths is in pixels. */
 :root{--ui-zoom:1}
-#left,#right,#hud,#links,.scan,.row{zoom:var(--ui-zoom)}
+#left,#right,#links,.scan,.row{zoom:var(--ui-zoom)}

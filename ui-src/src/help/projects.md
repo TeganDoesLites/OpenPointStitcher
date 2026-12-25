@@ -21,7 +21,7 @@ A name must start with a letter or a digit and can hold letters, digits, spaces,
 
 ## Switching projects
 
-Use the File menu to start a new project or open another one. Nothing in the open project is lost; it is all on disk. Save placement first if the notices at the top of the view say there are unsaved changes.
+Use the File menu to start a new project or open another one. Nothing in the open project is lost; it is all on disk. Save placement first if the status bar says there are unsaved changes.
 
 If a run is still working in another project, opening a project asks first: **Keep waiting**, or **Stop it and open**. Stopping keeps the pairs already finished in the run report and does not change that project's placement.
 

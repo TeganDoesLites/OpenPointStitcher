@@ -111,39 +111,50 @@ def test_each_panel_folds_from_a_tab_on_the_view_that_covers_nothing(page):
     assert not page.evaluate(overlap, ["#leftCollapseTab", "#scanlist"]), "the left tab covers the scan list"
 
 
-def test_badges_never_cover_the_toolbar_at_any_width(page, project_file):
-    """The state badges sit in their own row below the tool buttons, so no width or text length makes them cover a
-    button. Checked at a narrow and a wide viewport with #seedSummary showing."""
+def test_no_readout_or_notice_floats_over_the_view(page, project_file):
+    """The placement line, tool hint, job notices and view readout are on the status bar, the seed summary in the
+    Messages tab, and the bars with buttons docked above the view: inside the view only its own controls remain.
+    Checked at a narrow and a wide viewport with the seed summary filled in."""
     project_file.edit(last_run=SEEDED_LAST_RUN)
     _goto(page)
     page.wait_for_function("() => getComputedStyle($('seedSummary')).display !== 'none'", timeout=5000)
-
-    def overlaps(a, b):
-        return a["x0"] < b["x1"] and b["x0"] < a["x1"] and a["y0"] < b["y1"] and b["y0"] < a["y1"]
-
-    n_tools_checked = 0
+    controls = [
+        "cv",
+        "cvgl",
+        "rc-collapse-tabs",
+        "bottomResize",
+        "stageTop",
+        "rc-ctxmenu",
+        "viewcubeScene",
+        "viewcubeAxes",
+        "rc-scalebar-root",
+        "rc-clip-x-root",
+        "rc-clip-y-root",
+        "rc-clip-z-root",
+    ]
     for width, height in ((900, 700), (1920, 1080)):
         page.set_viewport_size({"width": width, "height": height})
-        page.wait_for_timeout(100)  # let layout settle (pure CSS)
-        boxes = page.evaluate("""() => {
-            const rect = el => { const r = el.getBoundingClientRect();
-                return {x0:r.x, y0:r.y, x1:r.x+r.width, y1:r.y+r.height}; };
-            return {
-                stateLine: rect($('stateLine')),
-                seedSummary: rect($('seedSummary')),
-                tools: [...document.querySelectorAll('#tools button')].map(rect),
-            };
-        }""")
-        n_tools_checked = len(boxes["tools"])
-        for name, badge in (("#stateLine", boxes["stateLine"]), ("#seedSummary", boxes["seedSummary"])):
-            for i, tool_box in enumerate(boxes["tools"]):
-                assert not overlaps(badge, tool_box), (
-                    f"at {width}x{height}: {name} {badge} overlaps .tool[{i}] {tool_box}"
-                )
-        assert not overlaps(boxes["stateLine"], boxes["seedSummary"]), (
-            f"at {width}x{height}: #stateLine {boxes['stateLine']} overlaps #seedSummary {boxes['seedSummary']}"
+        page.wait_for_timeout(100)
+        r = page.evaluate(
+            """(controls) => ({
+            extra: [...$('stage').children].map(e => e.id).filter(id => !controls.includes(id)),
+            onTop: [...$('stageTop').querySelectorAll('[id]')].map(e => e.id)
+                .filter(id => id !== 'stageTopRow' && id !== 'stageTopRight' && !id.startsWith('rc-zoomslider')
+                        && !$('rc-zoomslider-root').contains($(id))),
+            where: ['stateLine', 'hint', 'jobNotice', 'staleWarn', 'hud', 'activeToolLabel']
+                .filter(id => !$(id).closest('[data-statusbar]')),
+            seedInMessages: !!$('seedSummary').closest('#bottom'),
+            noticesDocked: !!$('stageNotices').closest('#stageDock'),
+        })""",
+            controls,
         )
-    print(f"    checked {n_tools_checked} tool button(s) against both badges at 900x700 and 1920x1080")
+        assert not r["extra"], f"at {width}x{height}: something new floats on the view: {r['extra']}"
+        assert not r["onTop"], f"at {width}x{height}: readouts along the top of the view: {r['onTop']}"
+        assert not r["where"], f"at {width}x{height}: not on the status bar: {r['where']}"
+        assert r["seedInMessages"] and r["noticesDocked"], f"at {width}x{height}: {r}"
+    state = page.locator("#stateLine").inner_text()
+    assert state and page.locator("#stateLine").is_visible(), f"the placement line is not showing: {state!r}"
+    print(f"    placement line on the status bar: {state!r}; nothing but the view's own controls on the view")
 
 
 OVERLAP_SIZES = ((1024, 768), (1280, 720), (1440, 900), (1920, 1080))

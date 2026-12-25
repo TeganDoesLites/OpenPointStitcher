@@ -14,7 +14,8 @@ import { FloorBands, ExclusionsList, LandmarksList, LabelsList, MeasurementsList
 // the tests read .note[data-notegroup] nodes whether or not they show.
 const NoteCtx = createContext({ group: null, open: false });
 
-function Section({ title, group, children }) {
+// bare: no title of its own, only the "?" (a zone whose title bar already names it).
+function Section({ title, group, bare = false, children }) {
   const key = group ? `openpoint_note_open_${group}` : null;
   const [open, setOpen] = useState(() => {
     try { return key ? localStorage.getItem(key) === "1" : false; } catch (e) { return false; }
@@ -26,8 +27,9 @@ function Section({ title, group, children }) {
   };
   return (
     <NoteCtx.Provider value={{ group, open }}>
-      <Group justify="space-between" px="sm" pt={10} pb={6} style={{ borderTop: "1px solid var(--line)" }}>
-        <Text component="h2" size="xs" tt="uppercase" c="dimmed" style={{ letterSpacing: ".09em" }}>{title}</Text>
+      <Group justify={bare ? "flex-end" : "space-between"} px="sm" pt={bare ? 6 : 10} pb={bare ? 2 : 6}
+        style={bare ? undefined : { borderTop: "1px solid var(--line)" }}>
+        {!bare && <Text component="h2" size="xs" tt="uppercase" c="dimmed" style={{ letterSpacing: ".09em" }}>{title}</Text>}
         {group && (
           <ActionIcon
             className={`noteToggle${open ? " on" : ""}`}
@@ -120,7 +122,7 @@ function ZoneASections() {
 function ZoneBSections() {
   return (
     <>
-      <Section title="Move step" group="moveStep">
+      <Section title="Move step" group="moveStep" bare>
         <Labelled label="Keyboard step" labId="granLab" labInitial="1 cm" />
         <SettingSlider id="granularity" min={0} max={1000} defaultValue={500} />
         <Note mt={4}>
@@ -231,6 +233,9 @@ export function BottomPanel() {
           Measurements ({ready ? measurements.length : 0})</Tabs.Tab>
       </Tabs.List>
       <Tabs.Panel value="messages" px="sm" pb={6}>
+        {/* What the last automatic align was seeded from; the page script fills and shows it (renderSeedSummary). */}
+        <div id="seedSummary" className="mini" style={{ display: "none", padding: "4px 0" }}
+          title="What the last automatic align was seeded from, and how the adjacency filter narrowed the pairs it attempted" />
         {/* The page script appends to this textarea's .value (appendStatus); the progress window shows its tail. */}
         <Textarea id="out" readOnly rows={6}
           styles={{ input: { fontFamily: "var(--mono)", fontSize: 11 } }} aria-label="Messages" />
