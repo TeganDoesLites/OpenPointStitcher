@@ -18,6 +18,7 @@
     .\stitch.ps1 workspace
     .\stitch.ps1 workspace -Dev
     .\stitch.ps1 workspace-update
+    .\stitch.ps1 update           get the newest version from GitHub, then rebuild and restart the workspace
     .\stitch.ps1 workspace-stop
     .\stitch.ps1 workspace-logs
     .\stitch.ps1 gpu-info
@@ -68,6 +69,27 @@ function Invoke-Build {
 
 if ($Command -eq 'build') {
   Invoke-Build
+  exit $LASTEXITCODE
+}
+
+# The only command that fetches a new version, and only when a person runs it. --ff-only never merges or overwrites
+# edits: it either moves to the newest version or changes nothing. The new stitch.ps1 then does the rebuild.
+if ($Command -eq 'update') {
+  if (-not (Test-Path (Join-Path $root '.git')) -or -not (Get-Command git -ErrorAction SilentlyContinue)) {
+    Write-Host "This copy cannot update itself: that needs git, and a folder made with 'git clone'."
+    Write-Host "Instead, download the ZIP from https://github.com/TeganDoesLites/OpenPointStitcher (Code, Download ZIP), unpack it over this folder, then run: .\stitch.ps1 workspace-update"
+    Write-Host "The ZIP has no projects, scans or out folder in it, so yours stay as they are."
+    exit 1
+  }
+  Write-Host "Step 1 of 2: getting the newest version from GitHub (you have $stitchVersion)..."
+  $ErrorActionPreference = 'Continue'
+  git -C $root pull --ff-only
+  if ($LASTEXITCODE -ne 0) {
+    Write-Host "Step 1 failed: the messages above say why. Nothing was changed, and a running workspace carries on as it was." -ForegroundColor Red
+    exit 1
+  }
+  Write-Host "Step 2 of 2: rebuilding and restarting the workspace..."
+  & $PSCommandPath workspace-update @Rest
   exit $LASTEXITCODE
 }
 
@@ -281,6 +303,7 @@ if ($Command -in @('qa-quick', 'qa-medium', 'qa-slow') -or ($suite -and -not $fr
            '-v', "$(Join-Path $root 'pyproject.toml'):/app/pyproject.toml:ro",
            '-v', "$(Join-Path $root 'workspace.html'):/app/workspace.html:ro",
            '-v', "$(Join-Path $root 'stitch.ps1'):/app/stitch.ps1:ro", '-v', "$(Join-Path $root 'stitch.sh'):/app/stitch.sh:ro",
+           '-v', "$(Join-Path $root 'uninstall.ps1'):/app/uninstall.ps1:ro", '-v', "$(Join-Path $root 'uninstall.sh'):/app/uninstall.sh:ro",
            '-v', "$(Join-Path $root 'docker-entrypoint.sh'):/app/docker-entrypoint.sh:ro",
            '-v', "$(Join-Path $root 'README.md'):/app/README.md:ro")
   # The outer @() matters: a one-item result would otherwise be a string, splatted letter by letter.

@@ -73,8 +73,9 @@ It was built for lighting designers who survey venues, but works for any room-sc
 - Help window: topics in sections down the side, from getting started to troubleshooting, all built in (works offline).
   Every control has hover text, and the "?" beside a setting, a menu item or the Measurements tab's buttons opens Help at
   its topic. Help also has Licences and terms of use (this program's licence, the open-source software and fonts it
-  uses), and Report a bug, which opens a filled-in report on the project's GitHub page in your browser (the workspace
-  itself sends nothing)
+  uses), Software update, which opens the list of versions on GitHub and shows the command that updates your copy, and
+  Report a bug, which opens a filled-in report on the project's GitHub page. Both open in your browser when you press
+  them (the workspace itself sends nothing and never checks by itself)
 - Wall finder and review tools: correct, label and measure walls; tag doorways and fixtures
 - Review panel docked above the view (never over the scan): tool, that tool's controls, history, then whole-scan jobs,
   with Reviewed, Next scan and Done always top right
@@ -201,6 +202,8 @@ Docker Compose runs the same image if you prefer it; set your folders in a `.env
 | stop the workspace | `.\stitch.ps1 workspace-stop` | `./stitch.sh workspace-stop` | `docker compose down` |
 | stitch from the command line | `.\stitch.ps1 stitch` | `./stitch.sh stitch` | `docker compose run --rm stitcher stitch` |
 | GPU check | `.\stitch.ps1 gpu-info` | `./stitch.sh gpu-info` | `docker compose run --rm gpu gpu-info` |
+| update to the newest version | `.\stitch.ps1 update` | `./stitch.sh update` | `git pull`, then `docker compose up --build workspace` |
+| uninstall | `.\uninstall.ps1` | `./uninstall.sh` | (use the script) |
 | rebuild the interface after editing `ui-src/` | `.\stitch.ps1 ui` | `./stitch.sh ui` | (use a launcher) |
 
 The workspace was called the "bench" before 0.70.0. `stitch.ps1 bench`, `bench-stop`, `bench-logs` and `bench-update` still work for one release: they print a warning and run the renamed command.
@@ -218,6 +221,17 @@ On Windows, Docker Desktop gives its Linux VM half your RAM by default. For larg
 [wsl2]
 memory=24GB
 ```
+
+## Uninstalling
+
+Run `.\uninstall.ps1` on Windows or `./uninstall.sh` on Linux, with Docker running. It asks one question at a time, and
+pressing Enter always means no.
+
+- **The container** is what it offers to remove first. Your projects and scans are ordinary folders, so they stay.
+- **The images** (the built program, several GB) are a separate question.
+- **Your project and scan files** are deleted only if you type `delete my files`. Folders kept somewhere else with
+  `SCANS`, `PROJECTS` or `OUT` are never touched.
+- **Docker** is kept. On Windows it is uninstalled only if you type `remove docker`; on Linux the script never does it.
 
 ## Folders
 

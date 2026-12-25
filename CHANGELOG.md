@@ -8,7 +8,8 @@ each. A release with one small change is a single sentence or two.
 
 You can now go back and clean any scans you like, at any time, whether or not you have reviewed them before. While you
 clean one, the rest of the aligned scans can show faintly behind it, so you can see where it sits in the building. The
-start screen now says when your copy was built.
+start screen now says when your copy was built. There is a Software update window in the Help menu, and a script that
+uninstalls the tool without touching your files.
 
 - Choosing scans to clean
   - Highlight several scans, right-click and pick **Review and clean up ... scans** to go through them in turn.
@@ -23,6 +24,13 @@ start screen now says when your copy was built.
 - Start screen
   - The date and time of the build, in UTC, is under the version number.
   - It is the time the copy was made, not the time you open it. A copy with no recorded time says so.
+- Updating
+  - **Help > Software update** shows your version, opens the list of versions on GitHub, and gives you the one command
+    that updates your copy. The workspace still never goes online by itself.
+  - `stitch.ps1 update` and `stitch.sh update` get the newest version, then rebuild and restart the workspace.
+- Uninstalling
+  - `uninstall.ps1` (Windows) and `uninstall.sh` (Linux) remove the tool's container. Enter means no at every question.
+  - The built images, your project and scan files, and Docker Desktop all stay unless you ask for them to go.
 
 ## 0.70.36
 
