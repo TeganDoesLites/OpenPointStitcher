@@ -455,6 +455,37 @@ def test_any_scans_can_be_chosen_to_clean_again_reviewed_or_not(page):
     print("    two reviewed scans picked and opened again, Previous and Next, and a closed layer's scan kept")
 
 
+def test_remove_buttons_look_grey_with_nothing_picked_and_lit_with_something(page):
+    """Remove selected and Remove wall look like the greyed-out Previous button until points or a wall are picked, then
+    like the lit Done button, and go grey again after."""
+    order = _all_ready(page)
+    page.evaluate("(o) => enterReview(o[0], [o[0], o[1]])", order)
+
+    def look(button):
+        page.mouse.move(5, 5)
+        page.wait_for_timeout(250)
+        return page.evaluate(
+            "(b) => { const c = getComputedStyle($(b)); return [c.backgroundColor, c.color, $(b).disabled]; }", button
+        )
+
+    grey, lit = look("rvPrev"), look("rvDone")
+    assert grey != lit
+    assert look("rvRemove") == grey, "Remove selected looks usable with nothing selected"
+    page.evaluate(
+        "() => { const m = new Uint8Array(nPoints(S[review.i])); m[0] = 1; "
+        "review.sel = {shapes: [], mask: m, n: 1}; reviewRefreshBar(); }"
+    )
+    assert look("rvRemove") == lit, "Remove selected looks greyed out with points selected"
+    page.locator("#rvClearSel").click()
+    assert look("rvRemove") == grey, "Remove selected stayed lit after Clear selection"
+
+    page.locator('[data-rvtool="walls"]').click()
+    assert look("rvWallRemove") == grey, "Remove wall looks usable with no wall picked"
+    page.evaluate("() => { review.wallSel = wallAt(effectiveWalls(S[review.i])[0]); reviewRefreshBar(); }")
+    assert look("rvWallRemove") == lit, "Remove wall looks greyed out with a wall picked"
+    print(f"    grey {grey[:2]} with nothing picked, lit {lit[:2]} with something")
+
+
 def _pixels(page):
     """How many pixels of the points canvas are not background, and the brightest channel among them."""
     return page.evaluate("""() => { draw(); const gl = glr.gl, w = cvgl.width, h = cvgl.height, a = new Uint8Array(w*h*4);

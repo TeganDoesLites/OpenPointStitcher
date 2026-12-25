@@ -15,6 +15,8 @@ start screen now says when your copy was built.
   - **Previous** joins Next scan in the review panel, and the scans you picked stay selected after Done.
   - A green tick in the scan list marks the scans you have reviewed.
   - Review selected no longer skips selected scans that sit inside a closed layer.
+  - **Remove selected** and **Remove wall** light up when there is something to remove. Before, they always looked
+    greyed out even though they worked.
 - Seeing the other scans
   - **show other scans** in the review panel draws the rest of the placed scans faintly, with a slider for how strongly.
   - They are only for looking at: selecting and removing still touch one scan only.
