@@ -78,8 +78,8 @@ It was built for lighting designers who survey venues, but works for any room-sc
 - Review panel docked above the view (never over the scan): tool, that tool's controls, history, then whole-scan jobs,
   with Reviewed, Next scan and Done always top right
   Furniture the point classifier recognises (a TV, a cabinet) is left out of the walls; a setting turns this off
-- Clean any scans at any time: **Choose scans to clean...** ticks any number of them, already reviewed or not, and goes
-  through them with Previous and Next. **show other scans** in the review panel shows the rest of the placed scans
+- Clean any scans at any time: highlight any number of them, already reviewed or not, right-click and pick **Review and
+  clean up ... scans**, then go through them with Previous and Next. **show other scans** in the review panel shows the rest of the placed scans
   faintly behind the one being cleaned; they are only for looking at
 - Tape-measure check: enter distances measured on site and compare them with the model. Each scan's copy of a wall
   is put on the side whose floor that scan saw, and Measure mode shows that side with a small arrow.

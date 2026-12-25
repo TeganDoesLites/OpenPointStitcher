@@ -23,6 +23,7 @@ function WallTags() {
 
 // Docked above the view (#stageDock), never over it. Rows in the order a person works: the scan and the finishing
 // buttons; the tool, the controls for that tool only, and history; then whole-scan jobs (or the labelling tools).
+// The page script owns the two Remove buttons' .disabled: no disabled prop here, or Mantine keeps them grey for good.
 // The page script sets data-tool and data-has-sel on #reviewBar; layout.css hides the sections that do not apply.
 const Sec = ({ label, className = "", children, ...rest }) => (
   <Group gap={6} wrap="wrap" className={`rvSection ${className}`} {...rest}>
@@ -82,11 +83,11 @@ export function ReviewBar() {
           <span id="rvBrushWrap" style={{ width: 90 }} title="Brush size">
             <SettingSlider id="rvBrush" min={4} max={80} defaultValue={20} title="Brush size" />
           </span>
-          <B id="rvRemove" disabled title="Leave the selected points out of alignment and export (Delete)">Remove selected</B>
+          <B id="rvRemove" variant="filled" title="Leave the selected points out of alignment and export (Delete)">Remove selected</B>
           <B id="rvClearSel" title="Escape">Clear selection</B>
         </Sec>
         <Sec label="Wall" className="rv-walls">
-          <B id="rvWallRemove" disabled title="Remove the wall you picked (Delete does the same). Undo puts it back">Remove wall</B>
+          <B id="rvWallRemove" variant="filled" title="Remove the wall you picked (Delete does the same). Undo puts it back">Remove wall</B>
           <Group id="rvWallTags" gap={12} wrap="wrap" style={hidden}
             title="What the picked wall has in it, somewhere along it: kept with your corrections, and used to score how well the tool finds them">
             <Text component="span" size="xs" c="dimmed">contains:</Text><WallTags />
@@ -194,8 +195,7 @@ function StageNotices() {
   return (
     <div id="stageNotices">
       <div id="reviewNudge" className="stage-bar" style={hidden}><span id="reviewNudgeText"></span>
-        <B id="reviewNudgeGo" color="workspace" variant="outline">Review the next one</B>
-        <B id="reviewNudgePick" title="Pick any scans to clean, reviewed or not">Choose scans…</B></div>
+        <B id="reviewNudgeGo" color="workspace" variant="outline">Review the next one</B></div>
       <ConnectNudge />
       <div id="layerPreview" className="stage-bar" style={hidden}><span>Previewing the floor move.</span>
         <B id="layerPreviewApply" color="workspace" variant="outline">Apply</B>
