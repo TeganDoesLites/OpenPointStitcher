@@ -28,7 +28,7 @@ It was built for lighting designers who survey venues, but works for any room-sc
 - Layers, such as the floors of a building: **+ New layer** under the scan list, then drag scans onto a layer or
   right-click a selection and pick **Move to layer**. A run only matches scans in the same layer, so the basement is
   never lined up with the ground floor; an anchor drawn between two layers (a stairwell) is the one way across, and the
-  run's report marks it. Each layer has a name (double click), a colour (View > Colour scans by layer), an eye that hides
+  run's report marks it. The check for bent scans also compares walls only within a layer (or across an anchor). Each layer has a name (double click), a colour (View > Colour scans by layer), an eye that hides
   it in every view and a lock that holds it still while you place the others. Deleting a layer moves its scans to the
   layer above. Site measurements join the copies of a wall only within one layer; one taken across two layers on purpose
   is kept and marked. **Exports draw**, in the File menu and the Run window, chooses whether the merged points, the

@@ -975,7 +975,9 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
         app.jobs.set_progress(job_id, "checking for bent scans", "")
         with app._lock:
             payloads_now = wall_checks.with_wall_edits(dict(app.payloads), wall_checks.edits_by_scan(data))
-        bent_report = _bent_scan_report(scans, _final_placements(placements, pose_updates), payloads_now)
+        bent_report = _bent_scan_report(
+            scans, _final_placements(placements, pose_updates), payloads_now, layers.joined_rule(data, drawn)
+        )
         marks.append(("bent-scan check", time.time()))
         app.jobs.commit(job_id)  # writing results from here; Cancel waits
         _write_placement_merged(app.out_dir, _apply)

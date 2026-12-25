@@ -5,6 +5,8 @@ patch for fixes. One line per change.
 
 ## Unreleased
 
+- The check for bent scans compares a scan's walls only with scans on the same layer, or joined to it by an anchor,
+  so floors that do not line up are no longer reported as bent. Projects without layers are checked as before.
 - **Unlink selected** and **Unlink all** on the Links from runs tab and in the Edit menu: the matches are forgotten so
   the next run tries those scans again, and no scan moves. Unlinking, one row or many, can now be undone.
 - Saving no longer empties the Links from runs table: the last run's results, and the pairs you unlinked, are still

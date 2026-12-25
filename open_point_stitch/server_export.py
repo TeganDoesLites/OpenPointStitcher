@@ -45,6 +45,7 @@ from open_point_stitch.pts_file import load_folder
 from open_point_stitch.server_jobs import _finish_cancelled, _job, _thread_cap
 from open_point_stitch.server_measurements import project_layout
 from open_point_stitch.server_placement import (
+    _anchors_from_placement,
     _placement_path,
     _read_placement,
     _stamp_last_run,
@@ -425,7 +426,8 @@ def _run_wall_report(app: App, job_id: str, params: dict) -> None:
     app.wait_for_all()
     scans = load_folder(app.scans_dir)
     with open(placement_path) as fh:
-        hand_walls = wall_checks.edits_by_scan(json.load(fh))
+        saved = json.load(fh)
+    hand_walls = wall_checks.edits_by_scan(saved)
     with app._lock:
         payloads = wall_checks.with_wall_edits(dict(app.payloads), hand_walls)
     try:
@@ -443,7 +445,9 @@ def _run_wall_report(app: App, job_id: str, params: dict) -> None:
     rows = [dataclasses.asdict(r) for r in reports]
     model = wall_checks.wall_model(reports)
     app.jobs.set_progress(job_id, "checking for bent scans", "")
-    bent = _bent_scan_report(scans, loaded.placements, payloads)
+    bent = _bent_scan_report(
+        scans, loaded.placements, payloads, layers.joined_rule(saved, _anchors_from_placement(saved))
+    )
     app.jobs.commit(job_id)  # writing results from here; Cancel waits
     path = os.path.join(project_mod.reports_dir(app.out_dir), "wall_thickness.json")
     write_json_atomic(
