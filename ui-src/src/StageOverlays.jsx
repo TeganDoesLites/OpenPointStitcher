@@ -54,10 +54,17 @@ export function ReviewBar() {
             title="Show or fold away the jobs for the whole scan: floor, ceiling, stairs, landmarks, labels, re-process">
             <span className="rvLong">{more ? "Fewer jobs" : "Floor, ceiling, more"}</span>
             <span className="rvShort">{more ? "Less" : "More"}</span>&nbsp;{more ? "\u25B4" : "\u25BE"}</B>
+          <Tick id="rvOthers" style={{ whiteSpace: "nowrap" }} title="Show the other scans faintly behind this one"
+            label={<><span className="rvLong">show other scans</span><span className="rvShort">Others</span></>} />
+          <span id="rvOthersWrap" style={{ width: 80, flex: "none", display: "none" }} title="How strongly the other scans show">
+            <SettingSlider id="rvOthersLevel" min={10} max={80} step={5} defaultValue={35} title="How strongly the other scans show" />
+          </span>
         </Group>
         <Group gap={8} wrap="nowrap" className="rvFinish">
           <Tick id="rvReviewed" title="I have reviewed this scan"
             label={<><span className="rvLong">I have reviewed this scan</span><span className="rvShort">Reviewed</span></>} />
+          <B id="rvPrev" style={hidden} title="Back to the one before it in the scans you picked">
+            <span className="rvLong">Previous</span><span className="rvShort">Prev</span></B>
           <B id="rvNext" title="On to the next of the scans you picked, or, reviewing one, the next scan you have not reviewed yet">
             <span className="rvLong">Next scan</span><span className="rvShort">Next</span></B>
           <B id="rvDone" variant="filled" title="Leave review and bring back the scans you had showing">Done</B>
@@ -187,7 +194,8 @@ function StageNotices() {
   return (
     <div id="stageNotices">
       <div id="reviewNudge" className="stage-bar" style={hidden}><span id="reviewNudgeText"></span>
-        <B id="reviewNudgeGo" color="workspace" variant="outline">Review the next one</B></div>
+        <B id="reviewNudgeGo" color="workspace" variant="outline">Review the next one</B>
+        <B id="reviewNudgePick" title="Pick any scans to clean, reviewed or not">Choose scans…</B></div>
       <ConnectNudge />
       <div id="layerPreview" className="stage-bar" style={hidden}><span>Previewing the floor move.</span>
         <B id="layerPreviewApply" color="workspace" variant="outline">Apply</B>

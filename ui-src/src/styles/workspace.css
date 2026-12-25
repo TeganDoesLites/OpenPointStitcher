@@ -96,6 +96,7 @@ td{padding:4px 10px;border-bottom:1px solid var(--row)}
 @container dock (max-width:760px){
   #reviewBar .rvLong{display:none}
   #reviewBar .rvShort{display:inline}
+  #reviewBar #rvOthersWrap{display:none !important}
   #reviewBar{gap:3px;padding:4px 8px}
   #reviewBar .rvTitle{font-size:12px}
   #reviewBar .rvRow{column-gap:8px !important;row-gap:3px}
@@ -107,6 +108,7 @@ td{padding:4px 10px;border-bottom:1px solid var(--row)}
   #reviewBar .rvTools>:not(:first-child):not(.rvHistory){order:2}
 }
 #rvInfo:hover{white-space:normal}
+.scan .reviewed{color:var(--good)}
 
 /* ---- right-click menu: width, corners and shadow; its buttons are Mantine ----------------------------------- */
 .ctxmenu{position:fixed;background:var(--panel);border:1px solid var(--line);border-radius:6px;z-index:60;width:220px;

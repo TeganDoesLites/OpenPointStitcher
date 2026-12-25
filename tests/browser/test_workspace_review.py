@@ -115,8 +115,10 @@ def test_review_panel_sits_above_the_view_and_shows_only_the_picked_tools_contro
     _select_scan_row(page, 0)
     page.locator('[data-view="plan"]').click()
     view_h = page.evaluate("() => $('stage').getBoundingClientRect().height")
+    page.locator("#sbSelectAll").click()  # the fullest top row: Previous and the slider for the other scans too
     _menu_item(page, "mReviewScan")
     page.wait_for_function("() => getComputedStyle($('reviewBar')).display !== 'none'")
+    page.locator("#rvOthers").check()
     shown = {
         "navigate": (False, False),
         "box": (True, False),
@@ -146,6 +148,7 @@ def test_review_panel_sits_above_the_view_and_shows_only_the_picked_tools_contro
                   const track = ax => document.querySelector(`#rc-clip-${ax}-root [role=slider]`).parentElement.getBoundingClientRect().height;
                   return {barBottom: b.bottom, viewTop: v.top, sel: on('#reviewBar .rv-select'), wall: on('#reviewBar .rv-walls'),
                     done: [Math.round(f.left), Math.round(f.top)], moreOut: m.right > f.left || m.right > b.right,
+                    othersOut: $('rvOthersWrap').getBoundingClientRect().right > $('rvReviewed').getBoundingClientRect().left,
                     hits, tracks: [track('y'), track('z')]};
                 }""")
                 at = f"{width}x{height} {tool}"
@@ -154,6 +157,7 @@ def test_review_panel_sits_above_the_view_and_shows_only_the_picked_tools_contro
                     f"{at}: sections shown (selection, wall) {r['sel'], r['wall']}"
                 )
                 assert not r["moreOut"], f"{at}: the More button is cut off or under the finishing buttons"
+                assert not r["othersOut"], f"{at}: the other scans slider runs under the finishing buttons"
                 assert not r["hits"], f"{at}: slice bars collide: {r['hits']}"
                 assert min(r["tracks"]) >= 80, f"{at}: Y and Z slice bars are {r['tracks']} px long, under 80"
                 finish = finish or r["done"]
@@ -413,6 +417,107 @@ def test_review_selected_walks_through_exactly_the_picked_scans(page):
     page.locator("#rvDone").click()
     assert rows.count() >= 3
     print(f"    all {len(order)} scans in list order, then a picked pair of 2 and a stop after it")
+
+
+def _all_ready(page):
+    _goto(page)
+    page.wait_for_function(
+        "() => S && S.filter(s => !s.deleted).length >= 3 && S.every(s => s.deleted || s.ready)", timeout=120_000
+    )
+    return page.evaluate("() => scanListOrder()")
+
+
+def test_any_scans_can_be_chosen_to_clean_again_reviewed_or_not(page):
+    """Choose scans to clean lists every scan with those already reviewed marked; the ticked ones open in list order
+    with Previous and Next; Done leaves them selected; selected scans in a closed layer are not skipped."""
+    order = _all_ready(page)
+    page.evaluate("(o) => { S[o[0]].reviewed = S[o[2]].reviewed = true; renderAll(); }", order)
+    assert page.locator("#scanlist .reviewed").count() == 2, "the list does not mark the two reviewed scans"
+
+    page.locator("#sbReviewPick").click()
+    assert page.locator("[data-pickscan]").count() == len(order)
+    assert page.locator("#reviewPickGo").is_disabled(), "nothing ticked, yet the window can start"
+    page.locator('[data-pick="done"]').click()
+    assert page.evaluate("() => opsUI.get('reviewPick').picked") == [order[0], order[2]]
+    page.locator('[data-pick="none"]').click()
+    for i in (order[2], order[1], order[0]):
+        page.locator(f'[data-pickscan="{i}"]').check()
+    page.locator(f'[data-pickscan="{order[1]}"]').uncheck()
+    page.locator("#reviewPickGo").click()
+    assert page.evaluate("() => review.i") == order[0], "a scan already reviewed did not open"
+    assert page.locator("#rvReviewed").is_checked() and page.locator("#rvPrev").is_disabled()
+    page.locator("#rvNext").click()
+    assert page.evaluate("() => review.i") == order[2]
+    page.locator("#rvPrev").click()
+    assert page.evaluate("() => review.i") == order[0], "Previous did not go back"
+    page.locator("#rvDone").click()
+    assert page.evaluate("() => [...selection].sort()") == sorted([order[0], order[2]]), "Done dropped the picked set"
+
+    page.evaluate("(i) => { newLayer([S[i]]); scanLayers[0].open = false; renderAll(); }", order[0])
+    page.evaluate("(o) => { selection = new Set([o[0], o[2]]); renderAll(); }", order)
+    page.locator("#sbReviewSelected").click()
+    assert page.evaluate("() => review.queue") == [order[2], order[0]], "a scan in a closed layer was skipped"
+    print("    two reviewed scans picked and opened again, Previous and Next, and a closed layer's scan kept")
+
+
+def _pixels(page):
+    """How many pixels of the points canvas are not background, and the brightest channel among them."""
+    return page.evaluate("""() => { draw(); const gl = glr.gl, w = cvgl.width, h = cvgl.height, a = new Uint8Array(w*h*4);
+        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, a); const bg = themeCanvas.rgb.map(v => v*255); let n = 0, top = 0;
+        for (let k = 0; k < a.length; k += 4) if ([0,1,2].some(d => Math.abs(a[k+d]-bg[d]) > 4)) { n++;
+          top = Math.max(top, a[k], a[k+1], a[k+2]); }
+        return {n, top}; }""")
+
+
+def test_other_scans_show_faintly_in_review_and_are_never_cut(page):
+    """ "show other scans" draws the placed neighbours behind the reviewed one, faint even with glow on, and stays on for the
+    next scan; a box over everything still selects only the reviewed scan's points; a hidden scan stays hidden; the
+    tick box is off limits while the scans are as imported."""
+    order = _all_ready(page)
+    page.locator('[data-view="plan"]').click()
+    page.evaluate("(o) => { S[o[2]].vis = false; $('cbAdd').checked = true; glRebuildPoints(); renderAll(); }", order)
+    page.evaluate("(o) => enterReview(o[0], [o[0], o[1]])", order)
+    alone, points_alone = _pixels(page), page.evaluate("() => glr.nPoints")
+    page.locator("#rvOthers").check()
+    both = _pixels(page)
+    assert both["n"] > alone["n"], f"no neighbour drawn: {alone} then {both}"
+    faint = page.evaluate("() => S.filter(isFaint).map(s => s.i)")
+    assert order[1] in faint and order[0] not in faint and order[2] not in faint, f"faint scans: {faint}"
+    assert page.evaluate("() => glr.nPoints - glr.nFaint") == points_alone, "the reviewed scan's own points changed"
+
+    page.evaluate("() => { glr.nPoints = glr.nFaint; }")  # the neighbours on their own
+    only = _pixels(page)
+    limit = page.evaluate("() => Math.max(...faintColour(), ...themeCanvas.rgb.map(v => v*255))")
+    assert 0 < only["n"] and only["top"] <= limit + 2, f"neighbours drawn at {only['top']}, meant to stay under {limit}"
+    page.evaluate("() => { glRebuildPoints(); draw(); }")
+
+    before = page.evaluate("() => exclusions.length")
+    page.locator('[data-rvtool="box"]').click()
+    x0, y0 = _to_viewport(_canvas_rect(page), (60, 60))
+    x1, y1 = page.evaluate("() => { const r = cv.getBoundingClientRect(); return [r.right - 80, r.bottom - 80]; }")
+    page.mouse.move(x0, y0)
+    page.mouse.down()
+    page.mouse.move(x1, y1, steps=5)
+    page.mouse.up()
+    picked = page.evaluate("() => [review.sel.n, review.sel.mask.length, nPoints(S[review.i])]")
+    assert 0 < picked[0] <= picked[1] == picked[2], f"selection is not the reviewed scan's alone: {picked}"
+    page.locator("#rvRemove").click()
+    cut = page.evaluate("(n) => exclusions.slice(n).map(e => e.scan)", before)
+    assert cut == [page.evaluate("() => S[review.i].name")], f"the cut touched {cut}"
+
+    page.locator("#rvUndo").click()
+    assert order[1] in page.evaluate("() => S.filter(isFaint).map(s => s.i)"), "Undo dropped the faint scans"
+    page.locator("#rvNext").click()
+    assert order[0] in page.evaluate("() => S.filter(isFaint).map(s => s.i)"), "the next scan lost the faint scans"
+    page.locator("#rvDone").click()
+    assert page.evaluate("() => glr.nFaint") == 0 and not page.evaluate("(i) => S[i].vis", order[2])
+
+    page.evaluate("""() => { for (const s of S) { asImported[s.name] = {x_m: s.x, y_m: s.y, z_m: s.dz};
+        Object.assign(asImported[s.name], {yaw_deg: 0, pitch_deg: 0, roll_deg: 0});
+        s.yaw = s.pitch = s.roll = 0; } enterReview(0); }""")
+    assert page.locator("#rvOthers").is_disabled(), "offered before any scan is placed"
+    assert page.evaluate("() => glr.nFaint") == 0
+    print(f"    neighbours {only['n']} px, brightest {only['top']} (limit {limit:.0f}); a box cut one scan only")
 
 
 def test_as_imported_view_round_trip(page):
