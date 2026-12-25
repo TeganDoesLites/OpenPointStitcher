@@ -151,8 +151,6 @@ export function SelBar() {
       <Button id="sbSelectNone" variant="default" size="compact-xs" title="Clear the selection. Clicking empty space in the list does the same">Deselect all</Button>
       <Button id="sbReviewSelected" variant="default" size="compact-xs"
         title="Review and clean up the selected scans one after another (Next scan moves on)">Review selected</Button>
-      <Button id="sbReviewPick" variant="default" size="compact-xs"
-        title="Tick any scans to clean up, including ones you have already reviewed, and go through them one after another">Choose scans to clean…</Button>
       <Text component="span" id="selcount" size="xs" ff="var(--mono)" c="dimmed" />
     </Group>
   );

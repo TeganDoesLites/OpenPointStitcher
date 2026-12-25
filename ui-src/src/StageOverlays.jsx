@@ -194,8 +194,7 @@ function StageNotices() {
   return (
     <div id="stageNotices">
       <div id="reviewNudge" className="stage-bar" style={hidden}><span id="reviewNudgeText"></span>
-        <B id="reviewNudgeGo" color="workspace" variant="outline">Review the next one</B>
-        <B id="reviewNudgePick" title="Pick any scans to clean, reviewed or not">Choose scans…</B></div>
+        <B id="reviewNudgeGo" color="workspace" variant="outline">Review the next one</B></div>
       <ConnectNudge />
       <div id="layerPreview" className="stage-bar" style={hidden}><span>Previewing the floor move.</span>
         <B id="layerPreviewApply" color="workspace" variant="outline">Apply</B>

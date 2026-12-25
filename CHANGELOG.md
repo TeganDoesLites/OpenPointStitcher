@@ -10,7 +10,7 @@ You can now go back and clean any scans you like, at any time, whether or not yo
 clean one, the rest of the aligned scans can show faintly behind it, so you can see where it sits in the building.
 
 - Choosing scans to clean
-  - **Choose scans to clean...** above the scan list lets you tick any number of scans and go through them in turn.
+  - Highlight several scans, right-click and pick **Review and clean up ... scans** to go through them in turn.
   - **Previous** joins Next scan in the review panel, and the scans you picked stay selected after Done.
   - A green tick in the scan list marks the scans you have reviewed.
   - Review selected no longer skips selected scans that sit inside a closed layer.

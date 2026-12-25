@@ -567,12 +567,12 @@ def test_context_menu_right_click(page):
 
     # Empty space: found with the page's own hit() function rather than a
     # guessed pixel, so this does not depend on how 14 real scans happen to
-    # be laid out on screen.
+    # be laid out on screen. Starts 20 px in: the view's rounded corner is not part of it.
     empty = page.evaluate(
         """() => {
             const r = cv.getBoundingClientRect();
-            for (let x = 0; x < r.width; x += 20)
-                for (let y = 0; y < r.height; y += 20)
+            for (let x = 20; x < r.width; x += 20)
+                for (let y = 20; y < r.height; y += 20)
                     if (hit(x, y) === null) return {x, y};
             return null;
         }"""

@@ -428,22 +428,17 @@ def _all_ready(page):
 
 
 def test_any_scans_can_be_chosen_to_clean_again_reviewed_or_not(page):
-    """Choose scans to clean lists every scan with those already reviewed marked; the ticked ones open in list order
+    """Reviewed scans are marked in the list; several highlighted scans open from the right-click menu in list order,
     with Previous and Next; Done leaves them selected; selected scans in a closed layer are not skipped."""
     order = _all_ready(page)
     page.evaluate("(o) => { S[o[0]].reviewed = S[o[2]].reviewed = true; renderAll(); }", order)
     assert page.locator("#scanlist .reviewed").count() == 2, "the list does not mark the two reviewed scans"
 
-    page.locator("#sbReviewPick").click()
-    assert page.locator("[data-pickscan]").count() == len(order)
-    assert page.locator("#reviewPickGo").is_disabled(), "nothing ticked, yet the window can start"
-    page.locator('[data-pick="done"]').click()
-    assert page.evaluate("() => opsUI.get('reviewPick').picked") == [order[0], order[2]]
-    page.locator('[data-pick="none"]').click()
-    for i in (order[2], order[1], order[0]):
-        page.locator(f'[data-pickscan="{i}"]').check()
-    page.locator(f'[data-pickscan="{order[1]}"]').uncheck()
-    page.locator("#reviewPickGo").click()
+    # Highlighted bottom one first, then right-clicked: the menu keeps the highlight and names how many.
+    page.locator(f"#scanlist .scan[data-i='{order[2]}']").click()
+    page.locator(f"#scanlist .scan[data-i='{order[0]}']").click(modifiers=["Control"])
+    page.locator(f"#scanlist .scan[data-i='{order[2]}']").click(button="right")
+    page.locator("#ctxMenu button", has_text="Review and clean up 2 scans").click()
     assert page.evaluate("() => review.i") == order[0], "a scan already reviewed did not open"
     assert page.locator("#rvReviewed").is_checked() and page.locator("#rvPrev").is_disabled()
     page.locator("#rvNext").click()
