@@ -14,6 +14,7 @@ from open_point_stitch import (
     find_corners,
     find_floors_ceilings,
     find_landmarks,
+    find_open_doors,
     find_openings,
     layers,
     learn_choices,
@@ -93,6 +94,10 @@ def _attach_openings_and_landmarks(app: App, features, scan, prepared) -> None:
     find_landmarks.build_scan_landmarks(features, prepared.down, level, floor_z)
 
 
+def _open_door_progress(app: App, job_id: str):
+    return lambda done, total, name: app.jobs.set_progress(job_id, "looking for open doors", f"{done}/{total}: {name}")
+
+
 # How far a link may move a scan (Links button, and links as a run's second stage) unless the page says.
 LINKS_MAX_SHIFT_M = 1.5
 
@@ -143,6 +148,14 @@ def _run_align(app: App, job_id: str, params: dict) -> None:
         app.jobs.set_progress(job_id, "aligning", f"{done}/{total} anchor(s)")
 
     exclusions = [Exclusion.from_dict(e) for e in data.get("exclusions", [])]
+    open_doors = []
+    if params.get("leave_out_open_doors", True):
+        linked = {m.scan for a in anchors for m in a.members}
+        scans = [s for s in load_folder(app.scans_dir) if s.name in linked]
+        door_regions, open_doors = find_open_doors.open_door_regions(
+            filter_scans(scans, exclusions), app.payloads, _open_door_progress(app, job_id)
+        )
+        exclusions = exclusions + door_regions
     with app._lock:
         align_payloads = {n: payload_without_excluded(p, exclusions) for n, p in app.payloads.items()}
     with cap:
@@ -222,6 +235,7 @@ def _run_align(app: App, job_id: str, params: dict) -> None:
         "skipped_anchors": result.skipped,
         "n_anchors": len(anchors),
         "n_anchors_completed": result.n_anchors_completed,
+        "open_doors": open_doors,
     }
     _write_align_anchors_report(app.out_dir, report)
     app.jobs.finish(job_id, report)
@@ -285,6 +299,14 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
                 len(exclusions),
                 len({e.scan for e in exclusions}),
             )
+        # Doors standing open move between scans: this run aligns on their frames. Never saved, so exports keep them.
+        open_doors = []
+        if params.get("leave_out_open_doors", True):
+            door_regions, open_doors = find_open_doors.open_door_regions(
+                scans, app.payloads, _open_door_progress(app, job_id)
+            )
+            exclusions = exclusions + door_regions
+            scans = filter_scans(scans, door_regions)
         # Every later step that reads preview points (links, height settle) sees them with the same cuts.
         with app._lock:
             align_payloads = {n: payload_without_excluded(p, exclusions) for n, p in app.payloads.items()}
@@ -1006,6 +1028,7 @@ def _run_align_auto(app: App, job_id: str, params: dict) -> None:
             # The links stage's report, or None when use_anchors was not set. {"n_anchors": 0} means it was set but
             # nothing was saved to apply.
             "anchor_stage": anchor_stage,
+            "open_doors": open_doors,  # doors this run left out, one row each
             "height_stage": height_stage,  # None when turned off or the run was declined
             "noise_mm": noise_stage,  # each scan's flat-wall noise when noise_trust was on, else None
             "moves": move_report["moves"],  # one plain-language account per moved scan

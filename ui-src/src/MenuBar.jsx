@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Button, Group, Popover, Text } from "@mantine/core";
 import {
   IconAdjustments, IconAnchorOff, IconBug, IconLicense, IconFileText, IconArrowBackUp, IconArrowForwardUp, IconArrowsMinimize, IconBox, IconCube,
-  IconCube3dSphere, IconDeselect, IconDeviceFloppy, IconEye, IconFileDescription, IconFileExport, IconFileImport,
+  IconCube3dSphere, IconDeselect, IconDeviceFloppy, IconDownload, IconEye, IconFileDescription, IconFileExport, IconFileImport,
   IconFilePlus, IconFocusCentered, IconFolders, IconHistory, IconInfoCircle, IconKeyboard, IconLayoutGrid,
   IconLinkOff, IconListDetails, IconLock, IconNews, IconPalette, IconPlayerPlay, IconPlayerStop, IconRefresh, IconRestore, IconRocket,
   IconRuler, IconRuler2, IconRulerMeasure, IconSelectAll, IconTarget, IconTrash, IconVectorTriangle, IconZoomScan,
@@ -14,6 +14,7 @@ import SettingsModal from "./SettingsModal.jsx";
 import HelpModal, { settingsHelpTopic } from "./HelpModal.jsx";
 import RunModal, { ExportLayer } from "./RunModal.jsx";
 import { BugReportModal, LicencesModal, ReleaseNotesModal, TermsModal } from "./AboutWindows.jsx";
+import SoftwareUpdateModal from "./SoftwareUpdate.jsx";
 
 // Top bar menus: File, Edit, View, Settings, Help. React owns markup and open/close; the page script owns what most
 // items do and binds to the ids here. Popovers stay mounted (keepMounted) because the page script clicks menu items
@@ -145,6 +146,8 @@ function HelpMenu({ openHelp, openWindow }) {
       </Group_>
       <Group_ label="Application">
         <Item id="mReleaseNotes" icon={IconNews} title="What changed in each version" onClick={show("releaseNotes")}>Release notes</Item>
+        <Item id="mSoftwareUpdate" icon={IconDownload} title="See whether there is a newer version, and how to get it. Nothing is checked or downloaded by itself"
+          onClick={show("update")}>Software update&hellip;</Item>
         <Item id="mAbout" icon={IconInfoCircle} title="Version, licence and the people whose work this is built on" onClick={go("about")}>About Open Point Stitcher</Item>
         <Item id="mLicences" icon={IconLicense} title="This program's licence, and the open-source software and fonts it is built on"
           onClick={show("licences")}>Licences</Item>
@@ -245,7 +248,7 @@ export default function MenuBar() {
   const [settingsTab, setSettingsTab] = useState("resources");
   const [helpOpen, setHelpOpen] = useState(false);
   const [helpAnchor, setHelpAnchor] = useState(null);
-  const [windowOpen, setWindowOpen] = useState(null);   // "releaseNotes", "licences", "terms" or "bug"
+  const [windowOpen, setWindowOpen] = useState(null);   // "releaseNotes", "licences", "terms", "update" or "bug"
   const openSettings = (tab) => { setSettingsTab(tab); setSettingsOpen(true); };
   const openHelp = (anchor) => { setHelpAnchor(anchor); setHelpOpen(true); };
 
@@ -311,6 +314,7 @@ export default function MenuBar() {
       <ReleaseNotesModal opened={windowOpen === "releaseNotes"} onClose={() => setWindowOpen(null)} />
       <TermsModal opened={windowOpen === "terms"} onClose={() => setWindowOpen(null)} />
       <LicencesModal opened={windowOpen === "licences"} onClose={() => setWindowOpen(null)} />
+      <SoftwareUpdateModal opened={windowOpen === "update"} onClose={() => setWindowOpen(null)} />
       <BugReportModal opened={windowOpen === "bug"} onClose={() => setWindowOpen(null)} />
     </Group>
   );

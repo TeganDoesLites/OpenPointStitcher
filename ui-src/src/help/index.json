@@ -13,6 +13,11 @@
     "file": "starting-the-workspace.md"
    },
    {
+    "id": "updating-and-uninstalling",
+    "title": "Updating and uninstalling",
+    "file": "updating-and-uninstalling.md"
+   },
+   {
     "id": "first-project",
     "title": "Your first project, step by step",
     "file": "first-project.md"

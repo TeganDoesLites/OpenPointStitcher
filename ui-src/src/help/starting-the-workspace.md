@@ -18,7 +18,7 @@ Run `.\stitch.ps1 workspace-stop`. Your projects stay on disk.
 ## Good to know
 
 - The workspace only listens on your own computer. Another computer on your network cannot reach it, by design.
-- It never connects to the internet.
+- It never connects to the internet. Getting a new version is something you do yourself: see [Updating and uninstalling](help:updating-and-uninstalling).
 - Your projects live in the `projects` folder beside the tool, one folder per project. Scans you want to import can go in the `scans` folder; the tool only ever reads from it.
 - No NVIDIA graphics card? Set `OPENPOINT_NO_GPU=1` before running the script and everything runs on the processor, with the same results.
 

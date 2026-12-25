@@ -98,6 +98,17 @@ def test_height_settle_setting_is_on_by_default_and_reaches_the_run(page):
     print("    on by default, unticking reached the server and the run's request, put back on")
 
 
+def test_open_doors_setting_is_on_by_default_and_reaches_the_run(page):
+    """Settings > Aligning > Leave open doors out: on by default, saved, and sent with a run; the messages after a run
+    name each door left out."""
+    _goto(page)
+    _setting_reaches_run(page, "Aligning", "cbOpenDoors", "leave_out_open_doors", default=True)
+    lines = page.evaluate("() => describeOpenDoors([{scan:S[0].name, text:'door 0.80 m wide, open 45 degrees'}])")
+    assert len(lines) == 2 and "open 45 degrees" in lines[1], lines
+    assert page.evaluate("() => describeOpenDoors([])") == []
+    print("    on by default, unticking reached the server and the run's request, put back on")
+
+
 @pytest.mark.timeout(120)
 def test_plan_clutter_layers_setting_is_on_by_default_saves_and_has_help(page):
     """Settings > Exporting: furniture and clutter on their own plan layers is on by default, saved when changed,

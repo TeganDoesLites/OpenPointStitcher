@@ -10,6 +10,7 @@
 #   ./stitch.sh place-merge        merge using a saved placement, no alignment
 #   ./stitch.sh hunt --runs 40
 #   ./stitch.sh workspace | workspace-update | workspace-stop | workspace-logs   (add -Dev for dev mode)
+#   ./stitch.sh update             get the newest version from GitHub, then rebuild and restart the workspace
 #   ./stitch.sh gpu-info
 #   ./stitch.sh ml-status
 #   ./stitch.sh accuracy "My Project"   check a project's layout against its tape measurements
@@ -58,6 +59,23 @@ do_build() {
 has_flag() { local f="$1"; shift; for a in "$@"; do [ "$a" = "$f" ] && return 0; done; return 1; }
 
 if [ "$cmd" = "build" ]; then do_build; exit 0; fi
+
+# The only command that fetches a new version, and only when a person runs it. --ff-only never merges or overwrites
+# edits: it either moves to the newest version or changes nothing. The new stitch.sh then does the rebuild.
+if [ "$cmd" = "update" ]; then
+  if [ ! -e "$root/.git" ] || ! command -v git >/dev/null 2>&1; then
+    echo "This copy cannot update itself: that needs git, and a folder made with 'git clone'." >&2
+    echo "Instead, download the ZIP from https://github.com/TeganDoesLites/OpenPointStitcher (Code, Download ZIP), unpack it over this folder, then run: ./stitch.sh workspace-update" >&2
+    echo "The ZIP has no projects, scans or out folder in it, so yours stay as they are." >&2
+    exit 1
+  fi
+  echo "Step 1 of 2: getting the newest version from GitHub (you have $version)..."
+  if ! git -C "$root" pull --ff-only; then
+    echo "Step 1 failed: the messages above say why. Nothing was changed, and a running workspace carries on as it was." >&2; exit 1
+  fi
+  echo "Step 2 of 2: rebuilding and restarting the workspace..."
+  exec bash "$root/stitch.sh" workspace-update "${rest[@]+"${rest[@]}"}"
+fi
 
 if [ "$cmd" = "help" ]; then sed -n '/^set -euo/q;2,$p' "$0"; exit 0; fi
 
@@ -210,6 +228,7 @@ case "$action" in
          -v "$root/tests:/app/tests:ro" -v "$root/pyproject.toml:/app/pyproject.toml:ro" -v "$root/ui-src/src:/app/ui-src/src:ro"
          -v "$root/workspace.html:/app/workspace.html:ro" -v "$root/README.md:/app/README.md:ro"
          -v "$root/stitch.ps1:/app/stitch.ps1:ro" -v "$root/stitch.sh:/app/stitch.sh:ro"
+         -v "$root/uninstall.ps1:/app/uninstall.ps1:ro" -v "$root/uninstall.sh:/app/uninstall.sh:ro"
          -v "$root/docker-entrypoint.sh:/app/docker-entrypoint.sh:ro")
     if [ -n "$suite" ]; then qa_args=(--suite "$suite"); else qa_args=("--$speed"); fi
     qa_args+=("${extra[@]+"${extra[@]}"}")

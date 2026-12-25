@@ -171,6 +171,26 @@ def test_report_a_bug_builds_a_github_link_and_sends_nothing(page):
     print("    prefilled GitHub link checked, long text shortened with a note, nothing sent")
 
 
+def test_software_update_shows_the_version_and_checks_nothing_by_itself(page):
+    """Help > Software update: this copy's version, a link to the versions on GitHub that opens in a new tab, and the
+    launcher's update command for this computer. Opening the window makes no request outside the workspace."""
+    _goto(page)
+    sent = []
+    page.on("request", lambda r: sent.append(r.url) if "github" in r.url else None)
+    _menu_item(page, "mSoftwareUpdate")
+    assert page.locator('[data-menu-modal="softwareUpdate"]').is_visible(), "Help > Software update did not open"
+    version = page.evaluate("() => (window.BUILD_INFO || {}).version")
+    assert version in page.locator("#updateVersion").inner_text(), "the window does not show this copy's version"
+    link = page.locator("#updateOpenGitHub")
+    assert link.get_attribute("href") == "https://github.com/TeganDoesLites/OpenPointStitcher/blob/main/CHANGELOG.md"
+    assert link.get_attribute("target") == "_blank", "the link does not open in the person's own browser tab"
+    windows = page.evaluate("() => navigator.userAgent.includes('Windows')")
+    want = ".\\stitch.ps1 update" if windows else "./stitch.sh update"
+    assert page.locator("#updateCommand").inner_text() == want
+    assert not sent, f"the window made a request to GitHub: {sent}"
+    page.keyboard.press("Escape")
+
+
 def test_contrast_and_colour_blind_switches_change_the_look_not_the_data(page):
     """Settings > Appearance > Higher contrast strengthens borders; Colour-blind mode swaps the good/warn/bad colours
     for the Okabe-Ito ones, in the panels and on the view, and gives weak and bad match lines a dash. Both are

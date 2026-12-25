@@ -32,7 +32,7 @@ const click = (id) => () => document.getElementById(id)?.click();
 const when = (iso) => window._fmtWhen(iso);
 // When this copy was built, always in UTC whatever the computer's time zone. A copy built without the launchers has no
 // time recorded, and says so.
-function builtText(stamp) {
+export function builtText(stamp) {
   const m = /^(\d{4}-\d\d-\d\d)T(\d\d:\d\d)(:\d\d)?Z$/.exec(stamp || "");
   return m ? `built ${m[1]} ${m[2]} UTC` : "build time not recorded";
 }
