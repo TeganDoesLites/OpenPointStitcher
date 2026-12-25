@@ -282,7 +282,15 @@ def _write_placement_merged(out_dir: str, apply, backup_first: bool = True) -> d
     return fresh
 
 
-_SERVER_OWNED_KEYS = ("settings", "last_run", "excluded_pairs", "wall_model")  # the page never sends these
+# The page never sends these, so a Save keeps them. last_align_pairs is the last run's per-pair results.
+_SERVER_OWNED_KEYS = ("settings", "last_run", "excluded_pairs", "wall_model", "last_align_pairs")
+
+
+def _record_run_pairs(data: dict, rows: list) -> None:
+    """Store a run's per-pair results. The run tried every pair afresh, so pairs the user unlinked before it are
+    no longer unlinked ("unlinked_pairs" is the page's list of [name, name] it hid; runs never read it)."""
+    data["last_align_pairs"] = rows
+    data.pop("unlinked_pairs", None)
 
 
 def _project_excluded_pairs(data: dict) -> frozenset:

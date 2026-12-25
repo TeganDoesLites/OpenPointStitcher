@@ -273,7 +273,9 @@ def take_scan_out(data: dict, name: str) -> dict:
     _split("pins", lambda p: name in (p.get("a"), p.get("b")))  # pre-link point pins, still read on load
     # A run's pair table: only a record of the last run, so it is dropped and not put back.
     _split("last_align_pairs", lambda r: name in (r.get("source_name"), r.get("target_name")))
+    _split("unlinked_pairs", lambda p: name in p)  # the page's unlinked rows of that table, dropped with it
     removed.pop("last_align_pairs", None)
+    removed.pop("unlinked_pairs", None)
     if isinstance(data.get("anchors"), list):
         kept, touched = [], []
         for a in data["anchors"]:

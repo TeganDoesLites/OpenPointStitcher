@@ -30,6 +30,7 @@ To join two floors at a stairwell or a landing, draw an anchor between a scan on
 ## What else stays within a layer
 
 - Settling heights on shared floors.
+- The check for bent scans after a run (and in the wall thickness report): a scan's walls are compared only with scans on the same layer, or joined to it by an anchor, so a floor that does not sit exactly over the one below is not reported as bent.
 - Site measurements: the Measure tool joins the scans' copies of a wall only within one layer, and for the second end it picks a wall on the first end's layer over a nearby one on another layer. A measurement you take across two layers on purpose (a stair landing to the floor below) is kept and marked **across layers** in the Measurements tab. Walls of hidden scans are not offered, so hiding the other floors is the easy way to measure one.
 
 ## Exporting one floor

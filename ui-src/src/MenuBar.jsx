@@ -4,11 +4,12 @@ import {
   IconAdjustments, IconAnchorOff, IconBug, IconLicense, IconArrowBackUp, IconArrowForwardUp, IconArrowsMinimize, IconBox, IconCube,
   IconCube3dSphere, IconDeselect, IconDeviceFloppy, IconEye, IconFileDescription, IconFileExport, IconFileImport,
   IconFilePlus, IconFocusCentered, IconFolders, IconHistory, IconInfoCircle, IconKeyboard, IconLayoutGrid,
-  IconListDetails, IconLock, IconNews, IconPalette, IconPlayerPlay, IconPlayerStop, IconRefresh, IconRestore, IconRocket,
+  IconLinkOff, IconListDetails, IconLock, IconNews, IconPalette, IconPlayerPlay, IconPlayerStop, IconRefresh, IconRestore, IconRocket,
   IconRuler, IconRuler2, IconRulerMeasure, IconSelectAll, IconTarget, IconTrash, IconVectorTriangle, IconZoomScan,
 } from "@tabler/icons-react";
 import { Item, Tg, SliderRow, Heading, Pad, openHelpAt } from "./MenuControls.jsx";
 import { workspaceReady } from "./bridge.js";
+import { UNLINK_ALL_TIP, UNLINK_SELECTED_TIP } from "./Panels.jsx";
 import SettingsModal from "./SettingsModal.jsx";
 import HelpModal, { settingsHelpTopic } from "./HelpModal.jsx";
 import RunModal, { ExportLayer } from "./RunModal.jsx";
@@ -101,6 +102,12 @@ function EditMenu() {
         <Item id="mRun" icon={IconPlayerPlay} title="Choose a kind of run and start it" disabled={off("bRunMenu")}
           onClick={() => { closeMenus(); click("#bRunMenu"); }}>Run&hellip;</Item>
         <Item id="mHeldBack" icon={IconTarget} title="The last run kept some scans where they were because moving them would have made a good match with a neighbour worse. Step through those moves, flip each scan between where it is (A) and where the run wanted it (B), and accept the ones you like" helpAnchor="heldBack">Review held-back moves&hellip;</Item>
+        <Item id="mUnlinkSelected" icon={IconLinkOff} title={UNLINK_SELECTED_TIP} helpAnchor="unlink"
+          disabled={!workspaceReady() || !linkedRowsTouching(selectedScansList()).length}
+          onClick={() => { closeMenus(); unlinkSelected(); }}>Unlink selected</Item>
+        <Item id="mUnlinkAll" icon={IconLinkOff} title={UNLINK_ALL_TIP} helpAnchor="unlink"
+          disabled={!workspaceReady() || !linkedRowsTouching(null).length}
+          onClick={() => { closeMenus(); unlinkAll(); }}>Unlink all</Item>
         <Item id="mCancelRun" icon={IconPlayerStop} title="Stops the running job at once. Nothing from a stopped run is kept, and your placement is not changed." disabled={off("bCancelJob")}
           onClick={() => { closeMenus(); click("#bCancelJob"); }}>Cancel run</Item>
       </Group_>

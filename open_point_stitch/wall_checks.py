@@ -504,9 +504,11 @@ def find_bent_scans(
     payloads: dict[str, dict],
     label=lambda name: name,
     info: dict | None = None,
+    may_compare=None,
 ) -> list[ScanVerdict]:
     """One verdict per scan that shares at least one wall with another scan. `world` holds each scan's full-resolution
-    points already placed in the layout. Read only. `info`, if given, receives the measured wall thicknesses."""
+    points already placed in the layout. Read only. `info`, if given, receives the measured wall thicknesses.
+    may_compare(a, b), if given, says which two scans' copies of a wall are compared (layers.joined_rule)."""
     groups = group_walls(_segments(payloads, placements), placements, world)
     measured = wall_thicknesses(groups)
     thick = thickness_range(measured)
@@ -529,11 +531,14 @@ def find_bent_scans(
         }
         mid = np.mean([(s["a"] + s["b"]) / 2 for s in g], axis=0)
         angle = float(np.degrees(np.arctan2(u[1], u[0])) % 180)
-        # Three or more scans: the middle one is the reference, so one bent scan cannot drag it. Two: the other scan.
-        middle = float(np.median(list(level.values()))) if len(level) >= 3 else None
-        sure = all(s["face_by"] == "points" for s in own.values())
         for k, v in level.items():
-            others = [x for j, x in level.items() if j != k]
+            peers = [j for j in names if j != k and (may_compare is None or may_compare(k, j))]
+            if not peers:
+                continue
+            others = [level[j] for j in peers]
+            sure = all(own[j]["face_by"] == "points" for j in (k, *peers))
+            # Three or more scans: the middle one is the reference, so one bent scan cannot drag it. Two: the other.
+            middle = float(np.median([v, *others])) if len(others) >= 2 else None
             per_scan.setdefault(k, []).append(
                 WallOffset(
                     wall=gi,
@@ -542,7 +547,7 @@ def find_bent_scans(
                     off_cm=round((v - (others[0] if middle is None else middle)) * 100, 1),
                     bands_cm=[round(b * 100, 1) for b in bands[k]],
                     other_scans=len(others),
-                    compared=[j for j in names if j != k],
+                    compared=peers,
                     faces_sure=sure,
                 )
             )

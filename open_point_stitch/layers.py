@@ -42,10 +42,19 @@ def same_layer_pairs(
     """(pairs kept, pairs skipped): a pair across two layers is skipped unless a drawn link joins its two scans."""
     kept, skipped = [], []
     for i, j in pairs:
-        a, b = names[i], names[j]
-        same = layer_of.get(a, DEFAULT_LAYER) == layer_of.get(b, DEFAULT_LAYER)
-        (kept if same or frozenset((a, b)) in linked else skipped).append((i, j))
+        (kept if joined(names[i], names[j], layer_of, linked) else skipped).append((i, j))
     return kept, skipped
+
+
+def joined(a: str, b: str, layer_of: dict[str, str], linked: set[frozenset] = frozenset()) -> bool:
+    """Whether scans a and b may be compared: the same layer, or a drawn link between them."""
+    return layer_of.get(a, DEFAULT_LAYER) == layer_of.get(b, DEFAULT_LAYER) or frozenset((a, b)) in linked
+
+
+def joined_rule(data: dict, anchors: Iterable = ()):
+    """joined() for this placement file and its drawn links, as a two-name function."""
+    layer_of, linked = scan_layers(data), linked_scan_pairs(anchors)
+    return lambda a, b: joined(a, b, layer_of, linked)
 
 
 def mark_cross_layer(rows: list[dict], layer_of: dict[str, str]) -> list[dict]:

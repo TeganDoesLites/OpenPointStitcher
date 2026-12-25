@@ -135,6 +135,27 @@ def test_a_save_keeps_the_projects_settings_and_last_run():
         assert now["scans"] == [{"name": "a"}]
 
 
+def test_a_save_keeps_the_last_runs_pairs_and_the_pages_unlinked_list_and_a_run_clears_that_list():
+    """A Save keeps last_align_pairs (the page never sends it) and stores the page's unlinked_pairs as sent; a run's
+    new pair table drops unlinked_pairs, since the run tried those pairs again."""
+    from open_point_stitch.server_placement import _record_run_pairs, _write_whole_placement
+
+    pairs = [{"source_name": "a", "target_name": "b", "accepted": True}]
+    with tempfile.TemporaryDirectory() as d:
+        _write_placement(d, {"schema": "x", "scans": [], "last_align_pairs": pairs})
+        _write_whole_placement(d, {"schema": "x", "scans": [{"name": "a"}], "unlinked_pairs": [["a", "b"]]})
+        with open(_placement_path(d)) as fh:
+            now = json.load(fh)
+        assert now["last_align_pairs"] == pairs and now["unlinked_pairs"] == [["a", "b"]], now
+        _write_whole_placement(d, {"schema": "x", "scans": [{"name": "a"}]})  # linked again, then saved
+        with open(_placement_path(d)) as fh:
+            now = json.load(fh)
+        assert now["last_align_pairs"] == pairs and "unlinked_pairs" not in now, now
+    data = {"last_align_pairs": [], "unlinked_pairs": [["a", "b"]]}
+    _record_run_pairs(data, pairs)
+    assert data == {"last_align_pairs": pairs}
+
+
 def _plant_old_versions(d, n):
     folder = os.path.join(d, "backups")
     os.makedirs(folder, exist_ok=True)

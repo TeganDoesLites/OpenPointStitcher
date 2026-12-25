@@ -18,8 +18,9 @@ from open_point_stitch.server_moves import _final_placements
 log = logging.getLogger(__name__)
 
 
-def _bent_scan_report(scans: list, placements: dict[str, Placement], payloads: dict) -> dict:
-    """The bent-scan check on placed full-resolution scans. Reports only; a failure here never fails the job."""
+def _bent_scan_report(scans: list, placements: dict[str, Placement], payloads: dict, may_compare=None) -> dict:
+    """The bent-scan check on placed full-resolution scans. Reports only; a failure here never fails the job.
+    may_compare: which two scans' walls are compared (layers.joined_rule); None compares every two."""
     try:
         world = {}
         for s in scans:
@@ -28,7 +29,7 @@ def _bent_scan_report(scans: list, placements: dict[str, Placement], payloads: d
                 m = p.matrix()
                 world[s.name] = (s.points @ m[:3, :3].T + m[:3, 3]).astype(np.float32)
         info: dict = {}
-        verdicts = wall_checks.find_bent_scans(world, placements, payloads, info=info)
+        verdicts = wall_checks.find_bent_scans(world, placements, payloads, info=info, may_compare=may_compare)
         return wall_checks.as_report(verdicts, info)
     except Exception as exc:  # noqa: BLE001 - a report section must not cost the user their run
         log.exception("bent-scan check failed")

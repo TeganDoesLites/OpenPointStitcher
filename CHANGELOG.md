@@ -5,6 +5,8 @@ patch for fixes. One line per change.
 
 ## Unreleased
 
+## 0.70.34
+
 - The Progress window opens centred, moves and resizes (remembered, kept on screen, with a reset); so does the
   held-back move panel, which now opens at the top right, clear of the slice bars and the scan list. Every dialog opens
   centred; Help shows each topic's title once and moves and resizes too. Messages moved to a bottom tab beside Links from runs, and the newest one shows on the status bar; the
@@ -16,6 +18,14 @@ patch for fixes. One line per change.
 - Slice bars: dragging an end now moves only that end; the other end stays put. Dragging the middle still moves the
   whole slice. Thin slices keep both ends and the middle easy to grab.
 - The app name in the top left is larger and on one line. The open project's name is now in the browser tab title.
+- The check for bent scans compares a scan's walls only with scans on the same layer, or joined to it by an anchor,
+  so floors that do not line up are no longer reported as bent. Projects without layers are checked as before.
+- **Unlink selected** and **Unlink all** on the Links from runs tab and in the Edit menu: the matches are forgotten so
+  the next run tries those scans again, and no scan moves. Unlinking, one row or many, can now be undone.
+- Saving no longer empties the Links from runs table: the last run's results, and the pairs you unlinked, are still
+  there after a reload. Linking a row again brings its result back.
+- The Links from runs tab lists only links in use (matched, kept placement, fine-tuned, stale); rejected, unlinked and
+  untried pairs show with **Show all pairs**, which is remembered.
 
 ## 0.70.33 (2026-12-24)
 
