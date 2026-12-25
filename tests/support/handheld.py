@@ -79,7 +79,7 @@ class Handheld:
     texture: float = 0.06
     flat_keep: float = 0.5  # floors and ceilings keep at least this share of pixels at any range up to max_range_m
     tall_room_m: float = 3.5  # above this the operator looks up at the ceiling on purpose
-    look_up_share: float = 0.25  # about this share of the time, in sweeps of a few seconds
+    look_up_share: float = 0.6  # how often, in sweeps of a few seconds (real scans keep far more points up high)
     look_round_share: float = 0.3  # corner and wall scans: share of aims turned 60-180 degrees away, across the room
     drift_luck_sigma: float = 0.7  # each scan's drift scaled by a log-normal factor of this spread (median 1)
     seed_salt: int = field(default=0, repr=False)
