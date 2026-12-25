@@ -5,11 +5,16 @@ patch for fixes. One line per change.
 
 ## Unreleased
 
-- More things to label in review: fridge, oven, dishwasher, washer, counter top, bed, bookshelf, sofa, table and chair.
-  The list is grouped into the building, what usually stays put, and what can move between scans; "furniture" now reads
-  "other furniture". Labels already drawn are unchanged.
-- Training counts a kind of furniture with too few labelled points as furniture instead of leaving it out, and "Leave
-  furniture out of the walls" treats every kind as furniture.
+You can now label ten more things in review, from fridges to chairs, picked from a list grouped by what is likely to
+move between scans.
+
+- More things to label
+  - New: fridge, oven, dishwasher, washer, counter top, bed, bookshelf, sofa, table and chair.
+  - The list has three groups: the building, usually stays put, and can move between scans.
+  - "Furniture" now reads "other furniture". Labels already drawn are unchanged.
+- Learning from the labels
+  - A kind with too few labelled points to learn by itself is learned as furniture, so no label is wasted.
+  - "Leave furniture out of the walls" treats every kind as furniture.
 
 ## 0.70.36
 
