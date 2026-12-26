@@ -102,12 +102,12 @@ export default function HelpModal({ opened, onClose, anchor }) {
   }, [topic]);
 
   return (
-    <MenuModal opened={opened} onClose={onClose} title="Open Point Stitcher Help" id="helpModal" marker="menuHelp" flush size={980} movable>
+    <MenuModal opened={opened} onClose={onClose} title="Open Point Stitcher Help" id="helpModal" marker="menuHelp" flush size={1100} movable>
       <div className="help-layout">
         <ScrollArea className="help-nav" type="auto">
           {SECTIONS.map((s, i) => (
             <NavLink key={s.section} label={s.section} defaultOpened={i === 0 || s.topics.some((x) => x.id === topic)}
-              childrenOffset={10} className="help-section" data-help-section={s.section}>
+              childrenOffset={18} className="help-section" data-help-section={s.section}>
               {s.topics.map((x) => (
                 <NavLink key={x.id} label={x.title} active={x.id === topic} onClick={() => setTopic(x.id)}
                   data-help-topic={x.id} id={`help-${x.id}`} />

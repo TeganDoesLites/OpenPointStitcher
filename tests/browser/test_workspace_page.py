@@ -480,6 +480,27 @@ def test_help_shows_each_title_once_opens_centred_moves_resizes_and_scrolls_in_t
     print(f"    centred, title once ({title!r}), moved, resized, remembered, reset")
 
 
+def test_help_text_is_large_and_section_names_stand_apart_from_their_pages(page):
+    """In Help, section names and the open topic's title are bold and underlined, the pages under a section are not, and
+    the text is at least 15px in the list and 16px in the topic, the shortcut list included."""
+    _goto(page)
+    _menu_item(page, "mHelpQuickStart")
+    look = """(sel) => { const e = document.querySelector('[data-menu-modal=menuHelp] ' + sel), c = getComputedStyle(e);
+        return { bold: +c.fontWeight >= 700, underlined: c.textDecorationLine === 'underline', size: parseFloat(c.fontSize) }; }"""
+    section = page.evaluate(look, "[data-help-section] .mantine-NavLink-label")
+    topic = page.evaluate(look, "[data-help-topic] .mantine-NavLink-label")
+    title = page.evaluate(look, ".help-title")
+    text = page.evaluate(look, ".help-body p")
+    shortcuts = page.evaluate(look, "#hotkeyHelp")
+    assert section["bold"] and section["underlined"], f"section names do not stand out: {section}"
+    assert title["bold"] and title["underlined"], f"the topic's title does not stand out: {title}"
+    assert not topic["bold"] and not topic["underlined"], f"pages look like section names: {topic}"
+    assert min(section["size"], topic["size"]) >= 15, f"the topic list is too small: {section, topic}"
+    assert min(text["size"], shortcuts["size"]) >= 16, f"the topic text is too small: {text, shortcuts}"
+    page.keyboard.press("Escape")
+    print(f"    sections {section['size']}px bold underlined, pages {topic['size']}px, text {text['size']}px")
+
+
 def test_every_menu_item_the_page_binds_is_in_a_menu_and_shortcuts_are_real(page):
     """Every menu item id the page script binds is in the DOM, inside a top-bar menu. Each shortcut shown beside an item
     is one the page really has: letters come from its HOTKEYS table, and the Ctrl chords work. The items React drives

@@ -74,7 +74,7 @@ export function LicencesModal({ opened, onClose }) {
   const [page, setPage] = useState("licence");
   const p = PAGES.find((x) => x.id === page);
   return (
-    <MenuModal opened={opened} onClose={onClose} title="Licences" id="licencesModal" marker="licences" flush size={980}>
+    <MenuModal opened={opened} onClose={onClose} title="Licences" id="licencesModal" marker="licences" flush size={1100}>
       <div className="help-layout">
         <div className="help-nav">
           {PAGES.map((x) => (
