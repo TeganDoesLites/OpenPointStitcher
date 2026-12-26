@@ -4,6 +4,11 @@ All notable changes, newest first. Versions follow `major.minor.patch`: a new mi
 patch for fixes. Each release is a short paragraph of highlights, then bullets with sub-bullets, a sentence or two
 each. A release with one small change is a single sentence or two.
 
+## Unreleased
+
+You can now label points as clutter in review: bags, boxes, and odds and ends. It sits with the things that can move
+between scans.
+
 ## 0.71.0 (2026-12-25)
 
 You can now go back and clean any scans you like, at any time, whether or not you have reviewed them before. While you

@@ -14,8 +14,9 @@ from scipy.spatial import cKDTree
 
 from .lib.files import TrainedModel
 
-# The review labels that are a particular kind of furniture (workspace.html LABEL_CLASSES). Whatever asks "is this
-# furniture?" takes them all as furniture, and training does too until a kind has enough points of its own.
+# The review labels that are a particular kind of furniture, loose clutter included (workspace.html LABEL_CLASSES).
+# Whatever asks "is this furniture?" takes them all as furniture, and training does too until a kind has enough points
+# of its own.
 FURNITURE_KINDS = frozenset(
     {
         "fridge",
@@ -28,6 +29,7 @@ FURNITURE_KINDS = frozenset(
         "sofa",
         "table",
         "chair",
+        "clutter",
     }
 )
 VOXEL_M = 0.04

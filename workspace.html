@@ -1260,11 +1260,11 @@ The kinds come in three groups:\r
 \r
 - **The building:** wall; half wall; hanging wall, beam or duct; floor; ceiling; door; doorway (the opening); window; curtain or blind.\r
 - **Usually stays put:** cabinet; counter top; sink; tub or shower; toilet; fridge or freezer; oven or stove; dishwasher; washer or dryer; bed; bookshelf.\r
-- **Can move between scans:** sofa; table or desk; chair or stool; other furniture; person; pet or other animal.\r
+- **Can move between scans:** sofa; table or desk; chair or stool; other furniture; clutter (bags, boxes, odds and ends); person; pet or other animal.\r
 \r
 The groups are only there to help you choose. The ones that stay put are the most useful to label. To line up two scans on something that stays put, such as a fridge, give it the same name in both as a landmark: see [Named landmarks](help:landmarks).\r
 \r
-A kind needs a fair number of labelled points before the tool learns it by itself. Until then a fridge, a bed or a chair is learned as plain furniture, so nothing you label is wasted.\r
+A kind needs a fair number of labelled points before the tool learns it by itself. Until then a fridge, a bed, a chair or clutter is learned as plain furniture, so nothing you label is wasted.\r
 \r
 ## The Labels tab\r
 \r
@@ -9390,11 +9390,12 @@ const LABEL_CLASSES=[['wall','wall',[255,214,0]],['half wall','half wall',[90,23
   ['fridge','fridge or freezer',[150,170,200]],['oven','oven or stove',[200,60,90]],
   ['dishwasher','dishwasher',[0,150,150]],['washer','washer or dryer',[110,110,220]],
   ['counter top','counter top',[230,190,230]],['bed','bed',[150,60,170]],['bookshelf','bookshelf',[150,110,50]],
-  ['sofa','sofa',[120,150,60]],['table','table or desk',[255,190,130]],['chair','chair or stool',[255,110,110]]];
+  ['sofa','sofa',[120,150,60]],['table','table or desk',[255,190,130]],['chair','chair or stool',[255,110,110]],
+  ['clutter','clutter (bags, boxes, odds and ends)',[120,140,120]]];
 // How the picker groups them. A label's group changes nothing else.
 const LABEL_GROUPS=[['The building',['wall','half wall','hanging','floor','ceiling','door','doorway','window','curtain']],
   ['Usually stays put',['cabinet','counter top','sink','tub','toilet','fridge','oven','dishwasher','washer','bed','bookshelf']],
-  ['Can move between scans',['sofa','table','chair','furniture','person','animal']]];
+  ['Can move between scans',['sofa','table','chair','furniture','clutter','person','animal']]];
 function labelSelection(cls){
   if(!review||!review.sel.n){ appendStatus('select the points first (slice off the ceiling to see the room from above), then pick a label.'); return; }
   const s=S[review.i], n=review.sel.n;
