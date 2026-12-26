@@ -39,9 +39,10 @@
               background:color-mix(in srgb,var(--canvas) 85%,var(--good) 15%);border:1px solid var(--line);
               border-radius:var(--radius-small);padding:10px 12px;flex:1 1 60px;min-height:60px;overflow:auto}
 
-/* ---- Help and Licences windows: topic list on the left (270px wide), the topic on the right; the window is 72%
-   of the screen tall. Then the topic's headings, code, links and tables. */
-.help-layout{display:grid;grid-template-columns:270px 1fr;height:72vh}
+/* ---- Help and Licences windows: topic list on the left (310px wide), the topic on the right; the window is 72%
+   of the screen tall. Section names and the topic's title are bold and underlined, so they stand apart from the pages
+   and text under them. Then the topic's headings, code, links and tables. Text sizes: SIZES in theme.js. */
+.help-layout{display:grid;grid-template-columns:310px 1fr;height:72vh}
 /* A movable dialog (MenuModal movable): resized from its corner, moved by its title bar. Once given a height, its body
    fills it and the Help topic list and text each scroll on their own inside. */
 .movableModal .mantine-Modal-content{flex:0 0 auto;width:var(--modal-size);resize:both;overflow:hidden;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px)}
@@ -50,15 +51,17 @@
 .movableModal .mantine-Modal-content[data-sized] .mantine-Modal-body{flex:1;min-height:0}
 .movableModal [data-sized] [data-menu-modal],.movableModal [data-sized] .help-layout{height:100%}
 .help-nav{border-right:1px solid var(--line);background:var(--panel)}
-.help-section .mantine-NavLink-label{font-family:var(--font-heading)}
-.help-body{font-size:13px;line-height:1.6;overflow-y:auto;padding:4px 22px 20px}
-.help-title{font-family:var(--font-heading);font-size:22px;margin:14px 0 6px;color:var(--ink)}
-.help-body h1,.help-body h2,.help-body h3{font-family:var(--font-heading);font-weight:400;color:var(--ink);text-transform:none;
+.help-nav .mantine-NavLink-label{font-size:var(--text-reading-list);line-height:1.4}
+.help-section .mantine-NavLink-label{font-family:var(--font-heading);font-weight:700;text-decoration:underline;text-underline-offset:4px}
+.help-body{font-size:var(--text-reading);line-height:1.6;overflow-y:auto;padding:4px 22px 20px}
+.help-body .help-title{font-size:24px;margin:14px 0 10px;text-decoration:underline;text-underline-offset:6px}
+.help-body h1,.help-body h2,.help-body h3{font-family:var(--font-heading);font-weight:700;color:var(--ink);text-transform:none;
   letter-spacing:0;padding:0;margin:1em 0 .4em}
-.help-body h1{font-size:20px}.help-body h2{font-size:16px}.help-body h3{font-size:14px}
-.help-body code{font-family:var(--mono);font-size:12px;background:var(--field);padding:0 4px;border-radius:3px}
+.help-body h1{font-size:22px}.help-body h2{font-size:19px}.help-body h3{font-size:17px}
+.help-body code{font-family:var(--mono);font-size:15px;background:var(--field);padding:0 4px;border-radius:3px}
 .help-body a{color:var(--accent2)}
-.help-body table{font-family:var(--font-body);font-size:12px}
+.help-body table{font-family:var(--font-body);font-size:15px}
+.help-body .note{font-size:inherit;color:inherit}
 .help-body th,.help-body td{border-bottom:1px solid var(--line);padding:3px 8px;text-align:left;vertical-align:top}
 /* release notes and terms windows: one text, no topic list */
 .about-window{max-height:72vh}

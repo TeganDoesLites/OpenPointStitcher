@@ -430,4 +430,8 @@ them are compatible with the AGPL.
 
 ## Coming next
 
-Finished, but not in a numbered release yet: nothing right now.
+Finished, but not in a numbered release yet:
+
+- Help window
+  - The text is larger, and section names and page titles are bold and underlined.
+  - Release notes, Licences, and Terms and conditions use the same larger text.

@@ -132,6 +132,8 @@ export const FONT_FILES = [
 // ---- sizes and spacing ----------------------------------------------------------------------------------------------
 export const SIZES = {
   "text-base": "13px",    // body text
+  "text-reading": "16px", // longer text to read: the Help window's topics and the other windows in the Help menu
+  "text-reading-list": "15px", // the topic list beside it
   gap: "6px",             // space between the workspace's panels
   pad: "10px",            // space inside a panel
   radius: "8px",          // panel corners
