@@ -305,7 +305,8 @@ if ($Command -in @('qa-quick', 'qa-medium', 'qa-slow') -or ($suite -and -not $fr
            '-v', "$(Join-Path $root 'stitch.ps1'):/app/stitch.ps1:ro", '-v', "$(Join-Path $root 'stitch.sh'):/app/stitch.sh:ro",
            '-v', "$(Join-Path $root 'uninstall.ps1'):/app/uninstall.ps1:ro", '-v', "$(Join-Path $root 'uninstall.sh'):/app/uninstall.sh:ro",
            '-v', "$(Join-Path $root 'docker-entrypoint.sh'):/app/docker-entrypoint.sh:ro",
-           '-v', "$(Join-Path $root 'README.md'):/app/README.md:ro")
+           '-v', "$(Join-Path $root 'README.md'):/app/README.md:ro",
+           '-v', "$(Join-Path $root 'CHANGELOG.md'):/app/CHANGELOG.md:ro")
   # The outer @() matters: a one-item result would otherwise be a string, splatted letter by letter.
   $qaArgs = @(if ($suite) { '--suite'; $suite } else { "--$speed" }) + $extra
   if ($Rest -contains '-Changed') {

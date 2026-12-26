@@ -1,5 +1,7 @@
 # OpenPointStitcher
 
+**Version 0.71.0** · [what changed](CHANGELOG.md) · [coming next](#coming-next)
+
 Stitch a set of indoor LiDAR scans into one accurately placed model of a building, and turn it into drawings.
 
 OpenPointStitcher takes many separate scans of a space, the kind an iPhone or iPad LiDAR app produces room by
@@ -402,6 +404,14 @@ in registration.
 Issues and pull requests are welcome. Please run `qa fast` before sending a change, and `qa all` for anything that
 touches alignment.
 
+While you work, add a line to [Coming next](#coming-next) for anything a user would notice. A release then raises the
+version in three places at once, and `qa fast` fails if they differ:
+
+1. `__version__` in `open_point_stitch/__init__.py`
+2. the version at the top of this README
+3. a new section at the top of `CHANGELOG.md`, which takes over the lines from Coming next: a short paragraph of
+   highlights, then bullets with sub-bullets, a sentence or two each
+
 By submitting a contribution you agree that it may be distributed under the AGPL and under any other license the
 project maintainer offers OpenPointStitcher under.
 
@@ -417,3 +427,9 @@ Commercial licenses for use outside the AGPL's terms may be available from the m
 
 Third-party components and their licenses are listed in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md); all of
 them are compatible with the AGPL.
+
+## Coming next
+
+Finished, but not in a numbered release yet:
+
+- Messages in the Progress window stay on one line. The window opens wider, and longer messages scroll sideways.
