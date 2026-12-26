@@ -7,8 +7,8 @@ import time
 import pytest
 
 from helpers import (
-    WORKSPACE_URL,
     LOAD_TIMEOUT_MS,
+    WORKSPACE_URL,
     _draw_anchor_boxes,
     _goto,
     _menu_item,
@@ -16,6 +16,7 @@ from helpers import (
     _pose,
     _press_run,
     _restore_and_rebuild_plain,
+    _review_finish,
     _select_scan_row,
     call,
 )
@@ -198,7 +199,7 @@ def test_a_re_check_where_no_link_held_says_so_and_moves_nothing(page, project_f
         lambda route: route.fulfill(json={"id": "fakejob", "state": "done", "progress": None, "result": result}),
     )
     _menu_item(page, "mReviewScan")
-    page.locator("#rvRecheck").click()
+    _review_finish(page, "rvRecheck")
     page.wait_for_function("() => /held up, so nothing moved/.test($('out').value)", timeout=30_000)
     out = page.locator("#out").input_value()
     assert f"none of the 1 link(s) of {shown} held up" in out and "FAILED" not in out, out[-600:]
@@ -250,7 +251,7 @@ def test_reprocess_a_scan_says_what_changed_and_rechecks_only_its_links(page, pr
         page.mouse.up()
         page.keyboard.press("Delete")
 
-        page.locator("#rvReprocess").click()
+        _review_finish(page, "rvReprocess")
         page.wait_for_function("() => /^re-processed:|^could not/.test($('rvInfo').textContent)", timeout=240_000)
         info = page.locator("#rvInfo").inner_text()
         assert info.startswith("re-processed:") and "points kept" in info and "walls:" in info, info
@@ -263,7 +264,7 @@ def test_reprocess_a_scan_says_what_changed_and_rechecks_only_its_links(page, pr
 
         _menu_item(page, "mReviewScan")
         with page.expect_response(lambda r: r.url.endswith("/api/jobs") and r.request.method == "POST") as started:
-            page.locator("#rvRecheck").click()
+            _review_finish(page, "rvRecheck")
         job_id = started.value.json()["id"]
         # Read the pairs it works on from its progress, then cancel: running them all proves nothing more.
         n_scans, seen, total = page.evaluate("() => S.length"), set(), None

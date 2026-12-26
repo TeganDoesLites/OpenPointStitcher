@@ -436,7 +436,7 @@ def test_unlink_selected_and_unlink_all_forget_matches_move_nothing_and_undo(pag
     page.locator("#bUnlinkAll").click()
     assert page.evaluate(_ON_PAIRS) == []
     assert page.locator("#bUnlinkAll").is_disabled() and page.locator("#bUnlinkSelected").is_disabled()
-    page.locator('.menubtn[data-menu="menuEdit"]').click()
+    page.locator('.menubtn[data-menu="menuRun"]').click()
     assert page.locator("#mUnlinkAll").is_disabled() and page.locator("#mUnlinkSelected").is_disabled()
     page.evaluate("() => window.dispatchEvent(new Event('workspace:closemenus'))")
     page.keyboard.press("Control+z")

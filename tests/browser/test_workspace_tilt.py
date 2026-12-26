@@ -10,6 +10,7 @@ from helpers import (
     _menu_item,
     _pick_run,
     _press_run,
+    _review_step,
     _select_scan_row,
 )
 
@@ -86,6 +87,7 @@ def test_keep_the_iphones_level_rebuilds_that_scan_saves_it_and_unticking_levels
     _goto(page)
     scan_i = _select_scan_row(page, 0)
     _menu_item(page, "mReviewScan")
+    _review_step(page, "floor")
     assert not page.locator("#rvKeepLevel").is_checked(), "a scan should be levelled to its floor by default"
     page.locator("#rvKeepLevel").check()
     page.wait_for_function("() => /keeps the iPhone's level|could not/.test($('rvInfo').textContent)", timeout=240_000)

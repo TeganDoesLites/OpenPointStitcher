@@ -445,8 +445,8 @@ def test_projection_is_orthographic(page):
     }""")
     assert len(ws) >= 2, f"could not find the vertex shader's gl_Position assignments: {ws}"
     assert all(w.endswith(",1.0") for w in ws), f"a gl_Position has a w other than 1.0 (a perspective divide): {ws}"
-    hud = page.locator("#hudCam").inner_text()
-    assert "orthographic" in hud, f"the HUD does not say the view is orthographic: {hud!r}"
+    hud = page.locator("#activeToolLabel").get_attribute("title")
+    assert "orthographic" in hud, f"the status bar's hover text does not say the view is orthographic: {hud!r}"
     print(
         f"    linear in 5 views (worst error {worst:.1e} px), {len(ws)} shader gl_Position(s) all w=1.0, HUD says orthographic"
     )

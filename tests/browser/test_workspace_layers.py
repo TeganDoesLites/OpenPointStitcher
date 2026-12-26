@@ -109,10 +109,10 @@ def test_layers_made_assigned_hidden_locked_deleted_and_kept_through_reload(page
     page.unroute("**/api/jobs/fakelayer")
     assert sent and sent[0]["kind"] == "export" and sent[0]["layer"] == "Basement", sent
     assert "only the layer Basement; 1 scan(s) in other layers left out" in page.locator("#out").input_value()
-    page.locator("#bRunMenu").click()
+    page.locator("#bExportMenu").click()
     options = page.locator("#exportLayer option").all_inner_texts()
     assert "Only the layer Basement" in options and "Every layer" in options, options
-    assert page.locator("#exportLayer").input_value() == "Basement", "the Run window shows a different export choice"
+    assert page.locator("#exportLayer").input_value() == "Basement", "the Export window shows a different export choice"
     page.locator("#exportLayer").select_option("")
     assert page.evaluate("() => exportLayer()") == ""
     page.keyboard.press("Escape")

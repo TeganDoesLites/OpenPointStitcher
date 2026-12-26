@@ -97,7 +97,7 @@ def test_every_help_entry_is_shown_and_a_menus_help_link_opens_its_entry(page):
     _goto(page)
     for menu, anchor, topic in (
         ("menuView", "cbLiveFit", "wall-snapping"),
-        ("menuEdit", "heldBack", "held-back-moves"),
+        ("menuRun", "heldBack", "held-back-moves"),
     ):
         page.locator(f'.menubtn[data-menu="{menu}"]').click()
         page.locator(f'[data-setting="{anchor}"] .mc-help-link').click()

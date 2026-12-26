@@ -6,7 +6,16 @@ import json
 import os
 import pytest
 
-from helpers import _save, PROJECT_DIR, _MADE_UP_SCAN_JS, _goto, _menu_item, _scan_point_screen_pos, _select_scan_row
+from helpers import (
+    PROJECT_DIR,
+    _MADE_UP_SCAN_JS,
+    _goto,
+    _menu_item,
+    _review_step,
+    _save,
+    _scan_point_screen_pos,
+    _select_scan_row,
+)
 
 
 def test_floor_and_ceiling_marks_drag_type_select_and_survive_a_reload(page, project_file):
@@ -34,6 +43,7 @@ def test_floor_and_ceiling_marks_drag_type_select_and_survive_a_reload(page, pro
         f"floor dragged to {dragged}, expected {30 / per_m:.3f}"
     )
 
+    _review_step(page, "floor")
     page.locator("#rvCeil").fill("2.4")
     page.locator("#rvCeil").press("Enter")
     assert page.evaluate("(i) => S[i].ceiling_h_m", scan_i) == 2.4, "typing the ceiling did not set it"

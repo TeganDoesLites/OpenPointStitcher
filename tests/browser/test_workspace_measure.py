@@ -7,12 +7,13 @@ import os
 import pytest
 
 from helpers import (
-    _save,
     PROJECT_DIR,
     _MADE_UP_SCAN_JS,
     _goto,
     _pick_run,
     _press_run,
+    _review_step,
+    _save,
     _select_scan_row,
     _show_bottom_tab,
 )
@@ -33,6 +34,7 @@ def test_a_landmark_named_in_two_scans_links_them_in_a_run(page, project_file):
         page.mouse.move(cx0 + 30, cy0 + 30, steps=5)
         page.mouse.up()
         assert page.evaluate("() => review.sel.n") > 0, "the box selected nothing"
+        _review_step(page, "labels")
         page.locator("#rvLandmark").click()
         assert page.locator("#rvLandmarkForm").is_visible(), "the name form did not open"
         page.locator("#rvLmName").fill(name)

@@ -6,12 +6,13 @@ import math
 import re
 
 from helpers import (
-    _reload,
     LOAD_TIMEOUT_MS,
     _assert_finite,
     _canvas_rect,
+    _clip_on,
     _goto,
     _pose,
+    _reload,
     _select_scan_row,
     _to_viewport,
 )
@@ -21,6 +22,7 @@ def test_react_clip_sliders_all_visible_and_independent(page):
     """All three clip edge sliders are visible at once, and dragging one axis's slider changes only that axis, in the JS
     model and with a real mouse drag. Persistence is covered by test_clip_state_survives_a_reload."""
     _goto(page)
+    _clip_on(page)
     for axis in ("x", "y", "z"):
         page.wait_for_function(
             f"() => document.querySelectorAll('#rc-clip-{axis}-root [role=slider]').length === 2",
@@ -110,7 +112,7 @@ def _points_bbox_in_band(page, scan_i, target_h, band):
 def _set_clip(page, axis, lo_cm, hi_cm, on=True):
     """Set one clip band on the shared `clip` state, then redraw."""
     page.evaluate(
-        "(a) => { clip[a.ax].lo = a.lo; clip[a.ax].hi = a.hi; clip[a.ax].on = a.on; draw(); }",
+        "(a) => { clip[a.ax].lo = a.lo; clip[a.ax].hi = a.hi; clip[a.ax].on = a.on; if (a.on) clipMasterOn = true; draw(); }",
         {"ax": axis, "lo": int(lo_cm), "hi": int(hi_cm), "on": on},
     )
 
@@ -118,6 +120,7 @@ def _set_clip(page, axis, lo_cm, hi_cm, on=True):
 def test_clip_range_reaches_below_zero_on_the_real_venue(page):
     """The Z clip range comes from the real scans and the Z slider uses the same bounds."""
     _goto(page)
+    _clip_on(page)
     page.wait_for_function("() => clip.z.rangeMin != null && clip.z.rangeMax != null", timeout=LOAD_TIMEOUT_MS)
     lo, hi = page.evaluate("() => [clip.z.rangeMin, clip.z.rangeMax]")
     assert lo < 0 < hi, f"expected the real venue's Z range to straddle zero, got [{lo}, {hi}] (cm)"
@@ -140,6 +143,7 @@ def test_clip_range_reaches_below_zero_on_the_real_venue(page):
 def test_clip_vertical_thumbs_cannot_cross(page):
     """Dragging the lower edge past the upper one clamps instead of crossing, and leaves the upper edge put."""
     _goto(page)
+    _clip_on(page)
     page.wait_for_function(
         "() => document.querySelectorAll('#rc-clip-y-root [role=slider]').length === 2", timeout=LOAD_TIMEOUT_MS
     )
@@ -168,6 +172,7 @@ def test_clip_vertical_thumbs_cannot_cross(page):
 def test_clip_sliders_are_long_keep_a_thin_slice_and_step_like_a_ct_scan(page):
     """Clip slice controls."""
     _goto(page)
+    _clip_on(page)
     page.wait_for_function("() => clip.y.rangeMin != null && clip.x.rangeMin != null", timeout=LOAD_TIMEOUT_MS)
     stage = page.locator("#stage").bounding_box()
     for axis, edge in (("x", stage["width"]), ("y", stage["height"]), ("z", stage["height"])):
@@ -222,6 +227,7 @@ def test_slice_bars_stay_put_while_their_numbers_change(page):
     """Each slice bar's box on screen is the same whatever its readout says: short, long, negative and half
     centimetre values."""
     _goto(page)
+    _clip_on(page)
     page.wait_for_function("() => clip.z.rangeMin != null && clip.x.rangeMin != null", timeout=LOAD_TIMEOUT_MS)
     before = page.evaluate("() => ['x','y','z'].map(a => [clip[a].lo, clip[a].hi])")
 
@@ -245,6 +251,7 @@ def test_thin_slice_bar_moves_and_resizes_by_mouse_at_the_thinnest_setting(page)
     its thickness and the view cuts while dragging, no press jumps the slice, and the cursor over each zone says what
     it does. The three zones do not overlap."""
     _goto(page)
+    _clip_on(page)
     page.wait_for_function("() => clip.z.rangeMin != null && clip.x.rangeMin != null", timeout=LOAD_TIMEOUT_MS)
     master_before = page.evaluate("() => clipMasterOn")
     page.evaluate("() => { const s = $('clipMinGap'); s.value = '0.5'; s.dispatchEvent(new Event('change')); }")
@@ -564,6 +571,7 @@ def test_link_and_exclusion_markers_hide_with_x_y_slices_and_a_hidden_scan(page)
 def test_clip_state_survives_a_reload(page):
     """Save, reload: clip bands and on-states come back, and the edge checkboxes show them."""
     _goto(page)
+    _clip_on(page)
     page.wait_for_function("() => clip.x.rangeMin != null && clip.z.rangeMin != null", timeout=LOAD_TIMEOUT_MS)
     xr, zr = page.evaluate("() => [clip.x.rangeMin, clip.z.rangeMin]")
     x_lo, x_hi, z_lo, z_hi = xr + 100, xr + 400, zr + 20, zr + 150

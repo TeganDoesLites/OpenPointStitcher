@@ -3,7 +3,7 @@ and each project remembers its sizes."""
 
 from __future__ import annotations
 
-from helpers import _goto, _reload
+from helpers import _goto, _open_tilt_and_details, _reload
 
 KEYS = ("left_width", "right_width", "links_height", "left_shut", "right_shut", "bottom_shut")
 
@@ -159,6 +159,7 @@ def test_selected_scrolls_and_move_step_keeps_its_room_in_any_window(page):
     _reload(page)
     page.evaluate("() => { selectScan(S[0].i, false, false); draw(); }")
     page.wait_for_selector("#bResetRot")
+    _open_tilt_and_details(page)
     size = page.viewport_size
     try:
         for w, h in ((911, 480), (990, 700), (1280, 800), (1920, 1080)):

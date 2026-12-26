@@ -208,11 +208,41 @@ def _pick_run(page, kind):
     page.evaluate("(k) => { $('runKind').value = k; }", kind)
 
 
+EXPORT_KINDS = ("export", "plan_dxf", "surfaces_3d", "surfaces_obj")
+
+
 def _press_run(page):
-    """Open the top bar's Run window and click the chosen kind, the way a person starts a run."""
+    """Open the top bar's Run window (Export window for an export) and click the chosen kind, the way a person does."""
     kind = page.evaluate("() => $('runKind').value")
-    page.locator("#bRunMenu").click()
+    page.locator("#bExportMenu" if kind in EXPORT_KINDS else "#bRunMenu").click()
     page.locator(f'[data-run-kind="{kind}"]').click()
+
+
+def _clip_on(page):
+    """Turn Clip on, which shows the three slice bars, without cutting anything yet."""
+    page.evaluate("() => { clipMasterOn = true; draw(); }")
+    page.wait_for_function(
+        "() => ['x','y','z'].every(a => document.querySelectorAll(`#rc-clip-${a}-root [role=slider]`).length === 2)",
+        timeout=LOAD_TIMEOUT_MS,
+    )
+
+
+def _open_tilt_and_details(page):
+    """Unfold "Tilt and details" in the Selected panel (pitch, roll and the scan's facts), if it is folded."""
+    fold = page.locator("#selectedMore")
+    if fold.get_attribute("aria-expanded") != "true":
+        fold.click()
+
+
+def _review_step(page, step):
+    """Open one of the review panel's three steps: "clean", "floor" or "labels"."""
+    page.locator(f'#reviewBar [data-rvstep="{step}"]').click()
+
+
+def _review_finish(page, item_id):
+    """Click an item of the review panel's When finished menu."""
+    page.locator("#rvAfter").click()
+    page.locator(f"#{item_id}").click()
 
 
 def _open_settings(page, tab=None):

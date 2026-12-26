@@ -9,15 +9,16 @@ import re
 import pytest
 
 from helpers import (
-    _open_settings,
-    WORKSPACE_URL,
     SEEDED_LAST_RUN,
+    WORKSPACE_URL,
     _canvas_rect,
+    _clip_on,
     _goto,
+    _menu_item,
+    _open_settings,
     _pose,
     _scan_point_screen_pos,
     _select_scan_row,
-    _menu_item,
     _show_bottom_tab,
     _to_viewport,
     call,
@@ -47,20 +48,23 @@ def test_run_cancel_and_save_are_on_the_top_bar_and_the_lists_are_bottom_tabs(pa
     """Run, Cancel and Save on the top bar, and the bottom tabs."""
     _goto(page)
     top = page.locator("#topbar")
-    for sel in ("#bRunMenu", "#bCancelJob", "#bSave"):
+    for sel in ("#bRunMenu", "#bCancelJob", "#bSave", "#bExportMenu"):
         assert top.locator(sel).count() == 1 and page.locator(sel).is_visible(), f"{sel} is not on the top bar"
     right = page.locator("#right")
     for gone in ("#bRunMenu", "#bSave", "#exclusionsList", "#removalsList", "#bClearLinks"):
         assert right.locator(gone).count() == 0, f"{gone} is still in the right panel"
     assert page.locator("#bottom #out").count() == 1, "the run messages are not on the Messages tab at the bottom"
 
-    page.locator("#bRunMenu").click()
-    kinds = page.locator("[data-run-kind]")
-    assert kinds.count() == 11, f"the Run window lists {kinds.count()} kinds of run, expected 11"
-    for k in range(kinds.count()):
-        assert len(kinds.nth(k).inner_text().split("\n")) >= 2, "a kind of run has no description under its name"
-    page.keyboard.press("Escape")
-    assert not page.locator('[data-menu-modal="runModal"]').is_visible(), "Escape did not close the Run window"
+    for button, marker, n in (("#bRunMenu", "runModal", 7), ("#bExportMenu", "exportModal", 4)):
+        page.locator(button).click()
+        window = page.locator(f'[data-menu-modal="{marker}"]')
+        window.wait_for(state="visible")
+        kinds = page.locator("[data-run-kind]")
+        assert kinds.count() == n, f"{marker} lists {kinds.count()} kinds of run, expected {n}"
+        for k in range(n):
+            assert len(kinds.nth(k).inner_text().split("\n")) >= 2, "a kind of run has no description under its name"
+        page.keyboard.press("Escape")
+        window.wait_for(state="hidden")
 
     labels = page.locator("#bottomTabs [role='tab']").all_inner_texts()
     assert [l.split(" (")[0] for l in labels] == [
@@ -89,6 +93,7 @@ def test_each_panel_folds_from_a_tab_on_the_view_that_covers_nothing(page):
         const r = document.querySelector(a).getBoundingClientRect(), s = document.querySelector(b).getBoundingClientRect();
         return r.left < s.right && s.left < r.right && r.top < s.bottom && s.top < r.bottom;
     }"""
+    _clip_on(page)
     stage = page.locator("#stage").bounding_box()
     for tab, panel, dim, slider in (
         ("#leftCollapseTab", "#left", "width", "#rc-clip-y-root > div"),
@@ -140,9 +145,9 @@ def test_no_readout_or_notice_floats_over_the_view(page, project_file):
             """(controls) => ({
             extra: [...$('stage').children].map(e => e.id).filter(id => !controls.includes(id)),
             onTop: [...$('stageTop').querySelectorAll('[id]')].map(e => e.id)
-                .filter(id => id !== 'stageTopRow' && id !== 'stageTopRight' && !id.startsWith('rc-zoomslider')
+                .filter(id => id !== 'stageTopRow' && id !== 'stageTopRight' && !id.startsWith('rc-') && !$('displayPanel').contains($(id)) && id !== 'displayToggle'
                         && !$('rc-zoomslider-root').contains($(id))),
-            where: ['stateLine', 'hint', 'jobNotice', 'staleWarn', 'hud', 'activeToolLabel']
+            where: ['stateLine', 'hint', 'jobNotice', 'staleWarn', 'activeToolLabel']
                 .filter(id => !$(id).closest('[data-statusbar]')),
             seedInMessages: !!$('seedSummary').closest('#bottom'),
             noticesDocked: !!$('stageNotices').closest('#stageDock'),
@@ -264,6 +269,7 @@ def test_the_workspace_fits_any_window_size(page):
     sizes, and a shut panel's tab opens it. Read only."""
     _goto(page)
     before = page.viewport_size
+    _clip_on(page)  # the slice bars take the most room
     problems, seen = [], []
     try:
         for width, height in RESPONSIVE_SIZES:
@@ -334,8 +340,8 @@ def test_scan_list_matches_api(page):
 
 def test_webgl_renderer(page):
     _goto(page)
-    text = page.locator("#hudBuild").inner_text()
-    assert "WebGL" in text, f"HUD build line does not report WebGL: {text!r}"
+    text = page.locator("#statusbar").get_attribute("title")
+    assert "WebGL" in text, f"the status bar's hover text does not report WebGL: {text!r}"
 
 
 def test_build_info_matches_server(page):
@@ -399,7 +405,7 @@ def test_menu_bar_opens_and_closes(page):
     """Each top-bar menu (File, Edit, View, Settings, Help) opens its own panel with real content and closes on an
     outside click. Settings > Preferences and Help > Quick start open modals, found by their [data-menu-modal] marker."""
     _goto(page)
-    popovers = ["menuFile", "menuEdit", "menuView", "menuSettings", "menuHelp"]
+    popovers = ["menuFile", "menuEdit", "menuView", "menuMeasure", "menuRun", "menuSettings", "menuHelp"]
     for menu_id in popovers:
         page.locator(f'.menubtn[data-menu="{menu_id}"]').click()
         panel = page.locator(f"#{menu_id}")
@@ -556,8 +562,8 @@ def test_every_menu_item_the_page_binds_is_in_a_menu_and_shortcuts_are_real(page
     _menu_item(page, "mRun")
     assert page.locator('[data-menu-modal="runModal"]').is_visible(), "Run > Run... did not open the run window"
     page.keyboard.press("Escape")
-    page.locator('.menubtn[data-menu="menuEdit"]').click()
-    assert page.locator("#mCancelRun").is_disabled(), "Edit > Cancel run is live with nothing running"
+    page.locator('.menubtn[data-menu="menuRun"]').click()
+    assert page.locator("#mCancelRun").is_disabled(), "Run > Cancel run is live with nothing running"
     held = page.locator("#mHeldBack")
     assert "Review held-back moves" in held.inner_text() and held.locator("svg").count() == 1, (
         "the page's held-back label rewrite lost the item's icon or text"
