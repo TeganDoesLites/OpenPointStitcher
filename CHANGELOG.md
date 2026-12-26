@@ -2,10 +2,17 @@
 
 All notable changes, newest first.
 
-## Unreleased
+## 0.71.1 (2026-12-26)
 
-You can now label points as clutter in review: bags, boxes, and odds and ends. It sits with the things that can move
-between scans.
+You can now label points as clutter in review, and messages in the Progress window stay on one line.
+
+- Clutter label
+  - Use it for bags, boxes, and odds and ends. It sits with the things that can move between scans.
+  - Until there is enough of it to learn by itself, the tool learns it as furniture.
+- Progress window
+  - It opens wider, and longer messages scroll sideways instead of wrapping.
+- README
+  - The version is at the top, and finished work waiting for a release is listed at the end under Coming next.
 
 ## 0.71.0 (2026-12-25)
 

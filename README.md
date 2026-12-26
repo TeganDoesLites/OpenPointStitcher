@@ -1,6 +1,6 @@
 # OpenPointStitcher
 
-**Version 0.71.0** · [what changed](CHANGELOG.md) · [coming next](#coming-next)
+**Version 0.71.1** · [what changed](CHANGELOG.md) · [coming next](#coming-next)
 
 Stitch a set of indoor LiDAR scans into one accurately placed model of a building, and turn it into drawings.
 
@@ -430,6 +430,4 @@ them are compatible with the AGPL.
 
 ## Coming next
 
-Finished, but not in a numbered release yet:
-
-- Messages in the Progress window stay on one line. The window opens wider, and longer messages scroll sideways.
+Finished, but not in a numbered release yet: nothing right now.
