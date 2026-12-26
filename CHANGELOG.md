@@ -1,8 +1,18 @@
 # Changelog
 
-All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
-patch for fixes. Each release is a short paragraph of highlights, then bullets with sub-bullets, a sentence or two
-each. A release with one small change is a single sentence or two.
+All notable changes, newest first.
+
+## 0.71.1 (2026-12-26)
+
+You can now label points as clutter in review, and messages in the Progress window stay on one line.
+
+- Clutter label
+  - Use it for bags, boxes, and odds and ends. It sits with the things that can move between scans.
+  - Until there is enough of it to learn by itself, the tool learns it as furniture.
+- Progress window
+  - It opens wider, and longer messages scroll sideways instead of wrapping.
+- README
+  - The version is at the top, and finished work waiting for a release is listed at the end under Coming next.
 
 ## 0.71.0 (2026-12-25)
 

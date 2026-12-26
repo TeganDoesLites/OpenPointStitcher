@@ -33,10 +33,11 @@
               color:var(--dim);cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center}
 .mc-help-link:hover{color:var(--on-accent);background:var(--accent);border-color:var(--accent)}
 
-/* ---- progress window: the log box, green text on a dark tint; it takes whatever height the window has ------- */
-.progress-log{font-family:var(--mono);font-size:11px;line-height:1.5;white-space:pre-wrap;color:var(--good);
+/* ---- progress window: the log box, green text on a dark tint; it takes whatever height the window has. One message
+   is one line: a longer one scrolls sideways ------------------------------------------------------------------- */
+.progress-log{font-family:var(--mono);font-size:11px;line-height:1.5;white-space:pre;color:var(--good);
               background:color-mix(in srgb,var(--canvas) 85%,var(--good) 15%);border:1px solid var(--line);
-              border-radius:var(--radius-small);padding:10px 12px;flex:1 1 60px;min-height:60px;overflow-y:auto}
+              border-radius:var(--radius-small);padding:10px 12px;flex:1 1 60px;min-height:60px;overflow:auto}
 
 /* ---- Help and Licences windows: topic list on the left (270px wide), the topic on the right; the window is 72%
    of the screen tall. Then the topic's headings, code, links and tables. */

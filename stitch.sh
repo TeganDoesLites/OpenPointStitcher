@@ -227,6 +227,7 @@ case "$action" in
     src=(-v "$root/open_point_stitch:/app/open_point_stitch:ro" -v "$root/tools:/app/tools:ro"
          -v "$root/tests:/app/tests:ro" -v "$root/pyproject.toml:/app/pyproject.toml:ro" -v "$root/ui-src/src:/app/ui-src/src:ro"
          -v "$root/workspace.html:/app/workspace.html:ro" -v "$root/README.md:/app/README.md:ro"
+         -v "$root/CHANGELOG.md:/app/CHANGELOG.md:ro"
          -v "$root/stitch.ps1:/app/stitch.ps1:ro" -v "$root/stitch.sh:/app/stitch.sh:ro"
          -v "$root/uninstall.ps1:/app/uninstall.ps1:ro" -v "$root/uninstall.sh:/app/uninstall.sh:ro"
          -v "$root/docker-entrypoint.sh:/app/docker-entrypoint.sh:ro")
