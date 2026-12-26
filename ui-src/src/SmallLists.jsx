@@ -21,12 +21,12 @@ export function FloorBands() {
           <Group key={k} gap={4} wrap="nowrap" data-b={k}>
             <div className={`band ${isFloor || isCeil ? "pick" : ""}`} style={{ flex: 1, minWidth: 0 }}>
               <div className="bfill" style={{ width: `${((b.n / max) * 100).toFixed(0)}%` }} />
-              <div className="blab">{b.h.toFixed(2)} m{isFloor ? "  ← floor" : ""}{isCeil ? "  ← ceiling" : ""}</div>
+              <div className="blab">{b.h.toFixed(2)} m</div>
             </div>
-            <UnstyledButton className="bandset" data-set="floor" title="This height is the floor"
-                            onClick={() => setMark(s, "floor_h_m", b.h)}>floor</UnstyledButton>
-            <UnstyledButton className="bandset" data-set="ceiling" title="This height is the ceiling"
-                            onClick={() => setMark(s, "ceiling_h_m", b.h)}>ceiling</UnstyledButton>
+            <UnstyledButton className="bandset" data-set="floor" aria-pressed={isFloor} title="This height is the floor"
+                            onClick={() => setMark(s, "floor_h_m", b.h)}>Floor</UnstyledButton>
+            <UnstyledButton className="bandset" data-set="ceiling" aria-pressed={isCeil} title="This height is the ceiling"
+                            onClick={() => setMark(s, "ceiling_h_m", b.h)}>Ceiling</UnstyledButton>
           </Group>
         );
       })}
@@ -38,7 +38,7 @@ export function FloorBands() {
 export function LandmarksList() {
   useWorkspaceChanges();
   if (!workspaceReady()) return null;
-  if (!landmarks.length) return <Text size="xs" c="dimmed" py={4}>none yet</Text>;
+  if (!landmarks.length) return <Text size="xs" c="dimmed" py={4}>No landmarks yet. In Review, select a window, door or column, open the Labels step and press Name selected. The same name in two scans links them.</Text>;
   const groups = new Map();
   for (const e of landmarks) {
     const k = landmarkKey(e.name);
@@ -52,9 +52,9 @@ export function LandmarksList() {
         return (
           <Group key={g.name} className="projectRow" justify="space-between" wrap="nowrap" gap={8} data-landmark={g.name}>
             <div style={{ minWidth: 0, flex: 1 }}>
-              <Text size="xs" fw={600} style={{ color: "rgb(120,230,160)" }}>{g.name} ({g.kind})</Text>
+              <Text size="xs" fw={600} c="var(--good)">{g.name} ({g.kind})</Text>
               <Text size="xs" c="dimmed">
-                {scans.length > 1 ? `links ${scans.length} scans: ` : "in one scan only, name it in another to link them: "}
+                {scans.length > 1 ? `Links ${scans.length} scans: ` : "In one scan only, name it in another to link them: "}
                 {scans.map(shownScan).join(", ")}
               </Text>
             </div>
@@ -62,7 +62,7 @@ export function LandmarksList() {
               {g.marks.map((e) => (
                 <Button key={e.id} size="compact-xs" variant="default" data-droplandmark={e.id}
                   title={`Take this name off ${shownScan(e.scan)}. Undo puts it back`}
-                  onClick={() => removeLandmark(e.id)}>drop from {shownScan(e.scan)}</Button>
+                  onClick={() => removeLandmark(e.id)}>Drop from {shownScan(e.scan)}</Button>
               ))}
             </Group>
           </Group>
@@ -76,7 +76,7 @@ export function LandmarksList() {
 export function LabelsList() {
   useWorkspaceChanges();
   if (!workspaceReady()) return null;
-  if (!labels.length) return <Text size="xs" c="dimmed" py={4}>none yet</Text>;
+  if (!labels.length) return <Text size="xs" c="dimmed" py={4}>No labels yet, and you do not need any to align or export. In Review, select points, open the Labels step and press Label selected.</Text>;
   const nameOf = (cls) => (LABEL_CLASSES.find((c) => c[0] === cls) || [cls, cls, [200, 200, 200]]);
   return (
     <Stack gap={4}>
@@ -87,17 +87,18 @@ export function LabelsList() {
           <Group key={e.id} className="projectRow" justify="space-between" wrap="nowrap" gap={8} data-label-row={e.cls}
             data-suggested={suggested ? "1" : undefined}>
             <Text size="xs" style={{ flex: 1, minWidth: 0 }}>
-              {suggested && <span style={{ fontStyle: "italic" }}>suggested </span>}
-              <span style={{ color: `rgb(${c})`, fontWeight: 600 }}>{name}</span>
+              {suggested && <span style={{ fontStyle: "italic" }}>Suggested: </span>}
+              <span className="sw" style={{ display: "inline-block", marginRight: 6, background: `rgb(${c})` }} />
+              <span style={{ fontWeight: 600 }}>{name}</span>
               {` in ${shownScan(e.scan)}, ${e.n_points.toLocaleString()} preview points`}
               {suggested && e.confidence != null && `, ${Math.round(e.confidence * 100)}% sure`}
             </Text>
             {suggested && (
               <Button size="compact-xs" variant="default" data-keeplabel={e.id}
-                title="Right: make it an ordinary label, which training then uses" onClick={() => keepLabel(e.id)}>keep</Button>
+                title="Right: make it an ordinary label, which training then uses" onClick={() => keepLabel(e.id)}>Keep</Button>
             )}
             <Button size="compact-xs" variant="default" data-droplabel={e.id} title="Take this label off. Undo puts it back"
-              onClick={() => removeLabel(e.id)}>drop</Button>
+              onClick={() => removeLabel(e.id)}>Drop</Button>
           </Group>
         );
       })}
@@ -115,11 +116,11 @@ function typical(rows) {
 // "check accuracy": the layout against the tape as it stands, and with each measurement left out of the settle in turn.
 const median = (s) => (s ? `${(s.median_m * 1000).toFixed(1)} mm` : "n/a");
 function accuracyLine(a) {
-  if (!a.diff) return "no measurement between two scans to check";
+  if (!a.diff) return "No measurement between two scans to check";
   const within = (s) => `${s.within} of ${s.n} within ¼ in`;
   const loo = a.loo ? `left out of the settle: median ${median(a.loo)}, 90% within ${(a.loo.p90_m * 1000).toFixed(1)} mm, ${within(a.loo)}`
     : "needs at least two measurements between scans to leave one out";
-  return `as placed: median ${median(a.diff)}, ${within(a.diff)};  ${loo}`;
+  return `As placed: median ${median(a.diff)}, ${within(a.diff)};  ${loo}`;
 }
 export function MeasurementsList() {
   useWorkspaceChanges();
@@ -131,27 +132,27 @@ export function MeasurementsList() {
     if (accuracy && accuracy.sig !== sig && !editing) setAccuracy({ sig, a: accuracyReport() });
   }, [sig, editing]);
   if (!workspaceReady()) return null;
-  if (!measurements.length) return <Text size="xs" c="dimmed" py={4}>none yet</Text>;
+  if (!measurements.length) return <Text size="xs" c="dimmed" py={4}>No measurements yet. Pick Measure on the toolbar in the Plan view, click a wall, then the wall at the other end, and type what the tape read.</Text>;
   // Both ends pinned to one scan: saved before the two-scan rule. Kept, but it checks only that scan, not how the
   // scans were put together, and settling leaves it out.
   const rows = measurements.map((m) => ({ m, r: measureReading(m), one: m.a.scan === m.b.scan }));
   const ok = rows.filter(({ r }) => !r.gone && !r.sameWall);
-  const groups = [["across scans", ok.filter((x) => !x.one).map((x) => x.r)], ["one scan", ok.filter((x) => x.one).map((x) => x.r)]];
+  const groups = [["Across scans", ok.filter((x) => !x.one).map((x) => x.r)], ["One scan", ok.filter((x) => x.one).map((x) => x.r)]];
   return (
     <Stack gap={4}>
       <Group gap={8} wrap="nowrap">
         <Button size="compact-xs" variant="default" data-settle-measurements onClick={() => settleToMeasurements()}
           title="Move scans (turn and x, y) so these measurements read as taped, keeping each wall's copies from different scans together. The reference scan and locked scans stay still. Undo puts them back; the workspace saves it a few seconds later, as after any move">
-          settle to measurements</Button>
+          Settle to measurements</Button>
         <HelpLink anchor="settle" onHelp={openHelpAt} />
         {settleStale() && <Text size="xs" c="var(--dim)" data-settle-stale
           title="A measurement changed since the last settle, so the scans are settled to the old figures">
-          last settle: stale - rerun</Text>}
+          Out of date: settle again</Text>}
       </Group>
       <Group gap={8} wrap="nowrap">
         <Button size="compact-xs" variant="default" data-check-accuracy onClick={() => setAccuracy({ sig, a: accuracyReport() })}
           title="How close the layout is to your tape measurements, judged fairly: each measurement is also read after settling to all the others, so one the settle fitted cannot mark its own work. Moves nothing.">
-          check accuracy
+          Check accuracy
         </Button>
         <HelpLink anchor="checkAccuracy" onHelp={openHelpAt} />
         {accuracy && <Text size="xs" c="dimmed" data-accuracy-summary>{accuracyLine(accuracy.a)}</Text>}
@@ -160,11 +161,11 @@ export function MeasurementsList() {
         {groups.filter(([, g]) => g.length).map(([name, g]) =>
           `${name}: ${g.length}, typically ${(typical(g) * 1000).toFixed(0)} mm off`).join(";  ")}
       </Text>
-      <Table verticalSpacing={3} horizontalSpacing="sm" fz="xs" ff="var(--mono)">
+      <Table verticalSpacing={3} horizontalSpacing="sm" fz="xs">
         <Table.Thead>
           <Table.Tr>
-            <Table.Th>#</Table.Th><Table.Th>between</Table.Th><Table.Th>on site</Table.Th><Table.Th>layout</Table.Th>
-            <Table.Th>difference</Table.Th><Table.Th>pinned to</Table.Th><Table.Th>note</Table.Th><Table.Th />
+            <Table.Th>#</Table.Th><Table.Th>Between</Table.Th><Table.Th>On site</Table.Th><Table.Th>Layout</Table.Th>
+            <Table.Th>Difference</Table.Th><Table.Th>Pinned to</Table.Th><Table.Th>Note</Table.Th><Table.Th />
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
@@ -172,28 +173,28 @@ export function MeasurementsList() {
             <Table.Tr key={m.id} data-measure-row={i} data-measure-editing={editing && measureEdit.id === m.id ? "1" : undefined}
               style={editing && measureEdit.id === m.id ? { outline: "1px solid #4dd0e1" } : undefined}>
               <Table.Td>M{i + 1}</Table.Td>
-              <Table.Td style={{ fontFamily: "var(--sans)" }} title="The scans that saw each wall">
+              <Table.Td title="The scans that saw each wall">
                 {r.gone ? `${shownScan(m.a.scan)} to ${shownScan(m.b.scan)}`
                   : `${r.scansA.map(shownScan).join(" + ")}  to  ${r.scansB.map(shownScan).join(" + ")}`}
               </Table.Td>
-              <Table.Td title={`typed as ${m.entered}`}>{m.site_m.toFixed(3)} m ({feetInches(m.site_m)})</Table.Td>
+              <Table.Td className="numeric" title={`Typed as ${m.entered}`}>{m.site_m.toFixed(3)} m ({feetInches(m.site_m)})</Table.Td>
               {r.gone ? (
                 <Table.Td colSpan={3} style={{ color: "var(--warn)" }}>
-                  a wall it was pinned to is gone (deleted in review, or its scan was removed)
+                  A wall it was pinned to is gone (deleted in review, or its scan was removed)
                 </Table.Td>
               ) : r.sameWall ? (
-                <Table.Td colSpan={3} style={{ color: "var(--warn)" }}>both ends are now on one joined wall</Table.Td>
+                <Table.Td colSpan={3} style={{ color: "var(--warn)" }}>Both ends are now on one joined wall</Table.Td>
               ) : (
                 <>
-                  <Table.Td>{r.layout_m.toFixed(3)} m</Table.Td>
-                  <Table.Td data-measure-diff title={r.parallel ? "" : `the two walls are ${r.angle.toFixed(1)} degrees apart, so the distance depends on where along the wall you clicked`}
+                  <Table.Td className="numeric">{r.layout_m.toFixed(3)} m</Table.Td>
+                  <Table.Td className="numeric" data-measure-diff title={r.parallel ? "" : `the two walls are ${r.angle.toFixed(1)} degrees apart, so the distance depends on where along the wall you clicked`}
                     style={{ color: r.parallel ? undefined : "var(--warn)" }}>
                     {mm(r.diff_m)} ({inch(r.diff_m)}, {((r.diff_m / m.site_m) * 100).toFixed(1)}%){r.parallel ? "" : ` walls ${r.angle.toFixed(0)}° apart`}
                   </Table.Td>
-                  <Table.Td style={{ fontFamily: "var(--sans)" }}>
+                  <Table.Td>
                     {one ? <span data-measure-one-scan="1" style={{ color: "var(--warn)" }}
                       title="Both ends are on walls of one scan, so this checks only that scan, not how the scans were put together. Settle leaves it out. Measure it again between walls of two scans">
-                      one scan: doesn't check placement</span> : `${shownScan(m.a.scan)} and ${shownScan(m.b.scan)}`}
+                      One scan: doesn't check placement</span> : `${shownScan(m.a.scan)} and ${shownScan(m.b.scan)}`}
                     {r.crossLayer && <span data-measure-cross-layer="1"
                       title="The two walls are in different layers (floors). That is fine when you meant it, such as a stair landing to the floor below; settle then pulls the two layers together">
                       , across layers</span>}
@@ -204,13 +205,13 @@ export function MeasurementsList() {
                       , copies disagree by {(r.spread_m * 1000).toFixed(0)} mm</span>}</Table.Td>
                 </>
               )}
-              <Table.Td style={{ fontFamily: "var(--sans)" }}>{m.note}</Table.Td>
+              <Table.Td>{m.note}</Table.Td>
               <Table.Td style={{ whiteSpace: "nowrap" }}>
                 <Button size="compact-xs" variant="default" data-editmeasure={m.id} mr={4}
                   title="Fix this measurement: drag either end to another spot or wall in the Plan view, pick which scan each end is pinned to, or change the distance. Enter keeps it, Esc puts it back"
-                  onClick={() => startMeasureEdit(m.id)}>edit</Button>
+                  onClick={() => startMeasureEdit(m.id)}>Edit</Button>
                 <Button size="compact-xs" variant="default" data-dropmeasure={m.id} title="Take this measurement off. Undo puts it back"
-                  onClick={() => removeMeasurement(m.id)}>drop</Button>
+                  onClick={() => removeMeasurement(m.id)}>Drop</Button>
               </Table.Td>
             </Table.Tr>
           ))}
@@ -227,15 +228,17 @@ export function ExclusionsList({ removals = false }) {
   if (!workspaceReady()) return null;
   const rows = exclusions.map((e, i) => [e, i]).filter(([e]) => (e.source === "review") === removals);
   if (!rows.length) {
-    return <Text size="xs" c="dimmed" py={4}>none yet</Text>;
+    return <Text size="xs" c="dimmed" py={4}>
+      {removals ? "Nothing removed yet. Right-click a scan and choose Review to take out people, reflections and stray points."
+        : "No exclusions yet. Pick Exclude region on the toolbar, click a scan in the list, then drag a box over the part to leave out."}</Text>;
   }
   return (
     <Stack gap={4}>
       {rows.map(([e, i]) => (
         <Group key={e.id} className="projectRow" justify="space-between" wrap="nowrap" gap={8}>
           <div style={{ minWidth: 0, flex: 1 }}>
-            <Text size="xs" fw={600} c="red.4">{e.scan}</Text>
-            <Text size="xs" ff="var(--mono)" c="dimmed">
+            <Text size="xs" fw={600} c="var(--bad)">{e.scan}</Text>
+            <Text size="xs" c="dimmed">
               {removals
                 ? `${e.n_points.toLocaleString()} preview pt(s) removed`
                 : `${e.n_points.toLocaleString()} pt(s), ${e.extent.map((v) => v.toFixed(2)).join(" x ")} m`}
@@ -249,7 +252,7 @@ export function ExclusionsList({ removals = false }) {
             title={removals ? "Put these points back" : "Use this region for alignment again"}
             onClick={() => { pushUndo(); removeExclusion(e.id); }}
           >
-            restore
+            Restore
           </Button>
         </Group>
       ))}

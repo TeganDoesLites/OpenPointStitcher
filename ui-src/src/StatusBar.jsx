@@ -3,7 +3,8 @@ import { useQuietState, useWorkspaceChanges, workspaceReady } from "./bridge.js"
 import { HelpLink, openHelpAt } from "./MenuControls.jsx";
 
 // One line under everything: the active tool and its hint, what the placement is, the running job, the GPU, how the
-// layout reads against the site measurements, the selection and the view readout. Each part hides when it has nothing to say. Job and GPU are polled from the page's jobStatus and
+// layout reads against the site measurements, and the selection. The scale and angle of the view are in the first part's
+// hover text. Each part hides when it has nothing to say. Job and GPU are polled from the page's jobStatus and
 // gpuStatus; the accuracy figure is worked out again at most every TICK_MS after the page changes (drags included).
 const TICK_MS = 250;
 const GOOD_M = 0.00635; // a quarter inch, the accuracy target
@@ -38,7 +39,8 @@ function openLog() {
   if (out) { out.style.display = "block"; out.scrollTop = out.scrollHeight; } // hidden until a first message
 }
 const openMeasurements = () => showTab("measurements");
-const newestLine = () => (document.getElementById("out")?.value || "").trimEnd().split("\n").pop().trim();
+const capital = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const newestLine = () => capital((document.getElementById("out")?.value || "").trimEnd().split("\n").pop().trim());
 
 export default function StatusBar() {
   useWorkspaceChanges();
@@ -99,16 +101,14 @@ export default function StatusBar() {
   // The page script fills these by id (text, hover text, classes, display); React never gives them children or a
   // changing prop, so a re-render leaves them alone. workspace.css styles them and draws their separators.
   return (
-    <div data-statusbar style={{ display: "flex", alignItems: "center", gap: 10, height: 22, padding: "0 10px",
-      overflow: "hidden", background: "var(--panel)", borderTop: "1px solid var(--line)", fontFamily: "var(--mono)",
-      fontSize: 11, boxShadow: "inset 0 1px 0 color-mix(in srgb, var(--accent) 30%, transparent)" }}>
-      <span id="activeToolLabel" className="sbPage" title="The active tool - Escape always returns to Navigate" />
+    <div data-statusbar style={{ display: "flex", alignItems: "center", gap: 10, height: 26, padding: "0 10px",
+      overflow: "hidden", background: "var(--panel)", borderTop: "1px solid var(--line)", fontSize: 13, boxShadow: "inset 0 1px 0 color-mix(in srgb, var(--accent) 30%, transparent)" }}>
+      <span id="activeToolLabel" className="sbPage" />
       <span id="hint" className="sbPage" />
       <span id="jobNotice" className="sbPage" />
       <span id="staleWarn" className="sbPage" />
       <button type="button" id="stateLine" className="sbPage" onClick={openLog} />
       {parts.map((p) => [<Sep key={`s${p.key}`} />, p])}
-      <span id="hud" className="sbPage"><span id="hudBuild" /><span id="hudCam" /></span>
       <span style={{ marginLeft: "auto", flex: "none" }}><HelpLink anchor="statusBar" onHelp={openHelpAt} /></span>
     </div>
   );

@@ -18,7 +18,7 @@ import MenuBar, { TopBarRight } from "./MenuBar.jsx";
 import { RightSidebar, SelBar, BottomPanel } from "./Panels.jsx";
 import StartScreen from "./StartScreen.jsx";
 import StatusBar from "./StatusBar.jsx";
-import { StageDock, CollapseTabs, ContextMenu } from "./StageOverlays.jsx";
+import { StageDock, DisplayPanel, CollapseTabs, ContextMenu } from "./StageOverlays.jsx";
 import { Dialogs } from "./Dialogs.jsx";
 import ProgressModal from "./ProgressModal.jsx";
 
@@ -51,6 +51,7 @@ mount("selbar", SelBar);
 mount("rc-right-root", RightSidebar);
 mount("bottom", BottomPanel);
 mount("stageDock", StageDock);
+mount("rc-display-root", DisplayPanel);
 mount("rc-collapse-tabs", CollapseTabs);
 mount("rc-ctxmenu", ContextMenu);
 // ... then the dynamic pieces.

@@ -56,7 +56,7 @@ export default function ProgressModal() {
         <Group gap={6}>
           <Button variant="default" size="xs" onClick={hide}
             title="Hide this window; the job keeps running. Click the job in the status bar to see it again">Hide</Button>
-          <Button id="progressCancel" size="xs" color="red" disabled={job.cancelOff}
+          <Button id="progressCancel" size="xs" variant="default" disabled={job.cancelOff}
             title="Stops the running job at once. Nothing from a stopped run is kept, and your placement is not changed."
             onClick={() => document.getElementById("bCancelJob")?.click()}>Cancel run</Button>
         </Group>

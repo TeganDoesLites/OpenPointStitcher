@@ -3,47 +3,51 @@
    mantine.css. */
 
 /* ---- scan list (left panel): one row per scan, its colour square, name, point count and lock/eye buttons ------
-   .sel is the scan being edited (accent edge); .multisel every other selected row; .chip the small toggle tags. */
+   .sel is the scan being edited (accent edge); .multisel every other selected row. */
 .scan{padding:7px 12px;border-bottom:1px solid var(--line);cursor:pointer;display:flex;align-items:center;gap:7px}
 .scan.sel{background:var(--sel);box-shadow:inset 3px 0 0 var(--accent)}
 .scan.multisel{background:var(--sel2);box-shadow:inset 3px 0 0 color-mix(in srgb,var(--accent) 45%,transparent)}
 .sw{width:9px;height:9px;border-radius:2px;flex:none}
-.nm{flex:1;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mini{font-family:var(--mono);font-size:10px;color:var(--dim)}
-.chip{font-family:var(--mono);font-size:9px;border:1px solid var(--line);border-radius:3px;padding:1px 4px;color:var(--dim);
-      cursor:pointer;background:none}
-.chip.on{color:var(--warn);border-color:var(--warn)}
+.nm{flex:1;font-size:var(--text-base);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mini{font-size:var(--text-small);color:var(--dim)}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:7px}
-.note{font-size:10.5px;color:var(--dim);line-height:1.5}
-.scan-moved-badge{color:var(--warn);font-size:9.5px;margin-left:4px}
+.note{font-size:var(--text-small);color:var(--dim);line-height:1.5}
+.scan-moved-badge{color:var(--warn);font-size:var(--text-small);font-family:var(--mono);margin-left:4px}
 
 /* ---- floor height bars (right sidebar, Floor height): one bar per height band, filled by how many points ------- */
-.band{height:13px;position:relative;margin-bottom:2px;background:var(--field);border-radius:2px;cursor:pointer}
+.band{height:18px;position:relative;margin-bottom:2px;background:var(--field);border-radius:2px;cursor:pointer}
 .band.pick{outline:1px solid var(--accent)}
 .bfill{position:absolute;left:0;top:0;bottom:0;background:var(--fill);border-radius:2px}
-.blab{position:absolute;left:5px;top:0;line-height:13px;font-family:var(--mono);font-size:9.5px}
-.bandset{font-size:9.5px;font-family:var(--mono);color:var(--dim);border:1px solid var(--line);border-radius:3px;
-         padding:0 4px;line-height:12px;margin-bottom:2px}
-.bandset:hover{color:var(--accent);border-color:var(--accent)}
+.blab{position:absolute;left:5px;top:0;line-height:18px;font-family:var(--mono);font-size:var(--text-small);white-space:nowrap}
+.bandset{font-size:var(--text-small);color:var(--dim);border:1px solid var(--line);border-radius:3px;
+         padding:0 4px;line-height:16px;margin-bottom:2px}
+.bandset:hover{color:var(--ink);border-color:var(--accent)}
+.bandset[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 
-/* ---- tables (bottom tabs and windows): mono text, sticky header row, a line between rows ----------------------- */
-table{width:100%;border-collapse:collapse;font-size:11px;font-family:var(--mono)}
+/* ---- tables (bottom tabs and windows): body text with .numeric cells for figures, sticky header row, a line between rows ----------------------- */
+table{width:100%;border-collapse:collapse;font-size:13px}
 /* z-index, or rows scrolling under a sticky header paint over its text. */
 th{text-align:left;color:var(--dim);font-weight:400;padding:5px 10px;position:sticky;top:0;z-index:2;background:var(--panel);
-   border-bottom:1px solid var(--line);font-size:10px}
+   border-bottom:1px solid var(--line);font-size:var(--text-small)}
 td{padding:4px 10px;border-bottom:1px solid var(--row)}
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px}
 
-/* ---- the view's top corners: the zoom slider (right). Nothing else floats on the view: readouts are on the status
-   bar, and bars with buttons are docked above the view (#stageDock). */
+/* ---- the view's top corners: the Display button and its sliders (left, StageOverlays.jsx) and the zoom slider (right).
+   Nothing else floats on the view: readouts are on the status bar, and bars with buttons are docked above the view
+   (#stageDock). */
 #stageTop{position:absolute;top:8px;left:10px;right:10px;z-index:6;display:flex;flex-direction:column;gap:6px;pointer-events:none}
-#stageTopRow{display:flex;justify-content:flex-end;align-items:flex-start;gap:12px}
+#stageTopRow{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 #stageTopRight{flex:0 1 auto;min-width:0;max-width:40cqw;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
-#rc-zoomslider-root{width:min(200px,40cqw);pointer-events:auto}
+#rc-zoomslider-root{width:min(220px,40cqw);pointer-events:auto}
+#rc-display-root{pointer-events:auto}
+#displayPanel{width:250px;margin-top:6px;padding:4px 12px 12px;background:var(--panel);border:1px solid var(--line);
+              border-radius:var(--radius);color:var(--ink);max-height:calc(100cqh - 60px);overflow-y:auto}
+/* With Clip on, the Y slice bar runs down the left edge: the sliders open beside it. */
+#stage:has([data-clip-bar="y"]:not([style*="display: none"])) #displayPanel{margin-left:84px}
 #stage{container:stage / size}
 
 /* ---- readouts the page script fills on the status bar (StatusBar.jsx): the active tool, its hint, job notices,
-   what the placement is, and the view readout. Hidden while empty; each but the first draws its own separator. */
+   and what the placement is. Hidden while empty; each but the first draws its own separator. */
 [data-statusbar] .sbPage{flex:none;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink);
                          background:none;border:0;padding:0;font:inherit;text-align:left}
 [data-statusbar] .sbPage:empty,[data-statusbar] .sbPage[style*="display: none"]{display:none}
@@ -53,59 +57,56 @@ td{padding:4px 10px;border-bottom:1px solid var(--row)}
 #hint,#jobNotice{flex:0 1 auto;color:var(--accent);font-weight:600}
 #staleWarn{flex:0 1 auto;color:var(--warn);font-weight:600}
 #stateLine{flex:0 1 auto;min-width:120px;max-width:45%;cursor:pointer}
-/* When the bar is too short, the newest message and the view readout give way first, then the placement line. */
+/* When the bar is too short, the newest message gives way first, then the placement line. */
 [data-statusbar] :is([data-status-message],[data-status-job]){flex-shrink:100 !important;min-width:60px !important}
 #stateLine.moved{color:var(--warn)}
 /* Unsaved work is more urgent than "mixed align", so this wins when both apply (later rule, same specificity). */
 #stateLine.unsaved{color:var(--accent)}
-#hud{flex:0 100 auto;color:var(--dim)}
-#hudBuild{display:none}
 
 /* ---- notice bars with buttons, docked above the view under the review panel (review nudge, floor preview, scans
    that did not connect, measure form). The border colour marks which kind. */
 #stageDock{display:flex;flex-direction:column;gap:6px;container:dock / inline-size}
 #stageNotices{display:flex;flex-direction:column;gap:6px}
 #stageNotices:not(:has(> :not([style*="display: none"]))){display:none}
-.stage-bar{pointer-events:auto;font-size:11px;padding:4px 10px;border-radius:var(--radius-small);background:var(--panel);
+.stage-bar{pointer-events:auto;font-size:13px;padding:4px 10px;border-radius:var(--radius-small);background:var(--panel);
            border:1px solid var(--line);color:var(--ink);display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
 #connectNudge{border-color:var(--warn)}
 #measureForm{border-color:var(--measure);gap:6px}
 
-/* ---- review panel: docked above the view (#stageDock) while one scan is reviewed; border in the --review colour --
-   Rows of labelled sections. Only the sections for the picked tool show: the page script sets data-tool, and
-   data-has-sel while points are selected. Its hint is one line; hovering shows all of it. */
-#reviewBar{display:flex;flex-direction:column;gap:6px;background:var(--panel);border:1px solid var(--review);
-           border-radius:var(--radius);padding:6px 10px;font-size:11.5px;color:var(--ink)}
+/* ---- review panel: docked above the view (#stageDock) while one scan is reviewed -------------------------------
+   Three steps (Clean up, Floor and ceiling, Labels); data-step picks whose controls show (.rvStep-...). Within them,
+   only the sections for the picked tool show: the page script sets data-tool, and data-has-sel while points are
+   selected. Its hint is one line; hovering shows all of it. */
+#reviewBar{display:flex;flex-direction:column;gap:6px;background:var(--panel);border:1px solid var(--line);
+           border-top:2px solid var(--accent);border-radius:var(--radius);padding:6px 10px;font-size:13px;color:var(--ink)}
 #reviewBar .rvRow{row-gap:6px}
 #reviewBar .rvSection{align-items:center}
-#reviewBar .rvHeading{font-family:var(--font-heading);font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);
-                      min-width:0}
+#reviewBar .rvHeading{font-family:var(--font-heading);font-size:var(--text-small);color:var(--dim);min-width:0}
+#reviewBar:not([data-step="clean"]) .rvStep-clean,#reviewBar:not([data-step="floor"]) .rvStep-floor,
+#reviewBar:not([data-step="labels"]) .rvStep-labels{display:none}
 #reviewBar[data-tool="walls"] .rv-select,#reviewBar[data-tool="navigate"]:not([data-has-sel]) .rv-select{display:none}
 #reviewBar:not([data-tool="walls"]) .rv-walls{display:none}
 /* The wall tags keep their room while no wall is picked (the page script hides them), so picking one never changes
    the panel's height and moves the view under the pointer. */
 #reviewBar #rvWallTags[style*="display: none"]{display:flex !important;visibility:hidden}
 /* The tool picked: the page script sets .on. */
-#reviewBar button.on{background:var(--review);border-color:var(--review);color:#fff}
-/* While labelling, the labelling tools take the place of the row's other jobs. */
-#reviewBar.labelling .rvNotLabel{display:none}
+#reviewBar button.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 #rvInfo{color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* A narrow dock (a small window) uses the short labels, closer rows and smaller gaps, so nothing is cut off and the
    view keeps its height. The long wording stays in the hover text. */
 #reviewBar .rvShort{display:none}
-@container dock (max-width:760px){
+@container dock (max-width:980px){
   #reviewBar .rvLong{display:none}
   #reviewBar .rvShort{display:inline}
+}
+@container dock (max-width:760px){
   #reviewBar #rvOthersWrap{display:none !important}
   #reviewBar{gap:3px;padding:4px 8px}
-  #reviewBar .rvTitle{font-size:12px}
   #reviewBar .rvRow{column-gap:8px !important;row-gap:3px}
   #reviewBar .rvSection{gap:4px !important}
   #reviewBar #rvWallTags{gap:4px 8px !important}
   #reviewBar .mantine-Checkbox-label{padding-inline-start:4px}
-  /* The tool row drops its headings and puts History beside the tools, saving a row. */
   #reviewBar .rvTools .rvHeading{display:none}
-  #reviewBar .rvTools>:not(:first-child):not(.rvHistory){order:2}
 }
 #rvInfo:hover{white-space:normal}
 .scan .reviewed{color:var(--good)}
@@ -125,16 +126,16 @@ td{padding:4px 10px;border-bottom:1px solid var(--row)}
 .floatingPanelBody{flex:1;min-height:0;overflow:auto;padding:4px 12px 12px;display:flex;flex-direction:column}
 
 /* ---- held-back move panel (Edit > Review held-back moves): the floating A/B panel; .hbOn is the side shown ------ */
-#hbPanel{font-size:12.5px}
+#hbPanel{font-size:13px}
 #hbPanel .hbRow{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center}
 #hbPanel button.hbOn{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 
 /* ---- view cube (bottom left of the view) ----------------------------------------------------------------------
    Its rotation follows the camera, so it is a readout as well as a set of jump buttons. */
-#viewcubeScene{position:absolute;left:110px;bottom:44px;width:64px;height:64px;perspective:400px;z-index:5;user-select:none}
+#viewcubeScene{position:absolute;left:110px;bottom:56px;width:64px;height:64px;perspective:400px;z-index:5;user-select:none}
 #vcCube{width:100%;height:100%;position:relative;transform-style:preserve-3d;transition:transform .12s ease-out}
-.vc-face{position:absolute;width:64px;height:64px;background:var(--glass);border:1px solid var(--line);color:var(--dim);font-size:9px;
-         display:flex;align-items:center;justify-content:center;cursor:pointer;letter-spacing:.04em;text-transform:uppercase}
+.vc-face{font-weight:600;position:absolute;width:64px;height:64px;background:var(--glass);border:1px solid var(--line);color:var(--dim);font-size:12px;
+         display:flex;align-items:center;justify-content:center;cursor:pointer;letter-spacing:0}
 .vc-face:hover{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--ink);border-color:var(--accent)}
 .vc-top{transform:rotateX(90deg) translateZ(32px)}
 .vc-bottom{transform:rotateX(-90deg) translateZ(32px)}
@@ -146,7 +147,7 @@ td{padding:4px 10px;border-bottom:1px solid var(--row)}
 .vc-hot{position:absolute;top:50%;left:50%;background:color-mix(in srgb,var(--accent) 10%,transparent);
         border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);border-radius:2px;cursor:pointer}
 .vc-hot:hover{background:color-mix(in srgb,var(--accent) 40%,transparent);border-color:var(--accent)}
-#viewcubeAxes{position:absolute;left:180px;bottom:44px;width:40px;height:40px;z-index:5;transform-origin:20px 20px;overflow:visible}
+#viewcubeAxes{position:absolute;left:184px;bottom:56px;width:40px;height:40px;z-index:5;transform-origin:20px 20px;overflow:visible}
 
 /* ---- the workspace's small windows (suggested tilt, line up floors, backups, before the first run) ------------
    The veil behind them, the window box, its title, and buttons in a backup row keeping their size. */

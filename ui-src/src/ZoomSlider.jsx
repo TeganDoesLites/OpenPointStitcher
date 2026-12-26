@@ -1,5 +1,6 @@
 import { useRef } from "react";
-import { Slider } from "@mantine/core";
+import { ActionIcon, Group, Slider } from "@mantine/core";
+import { IconMinus, IconPlus } from "@tabler/icons-react";
 import { useEveryFrame, useQuietState } from "./bridge.js";
 
 // On-screen zoom, docked on the stage. Polls the page's CAM_S_MIN/MAX: that script runs after this bundle, and
@@ -29,9 +30,16 @@ export default function ZoomSlider() {
     zoomTo(v, cv.width / 2, cv.height / 2);
   };
 
+  const step = (by, Icon, name) => (
+    <ActionIcon variant="default" size="sm" title={name} aria-label={name} data-zoomstep={by}
+      onClick={() => applyZoom(Math.max(MIN_S, Math.min(MAX_S, cam.s * by)))}><Icon size={14} stroke={2} /></ActionIcon>
+  );
   return (
-    <div style={{ width: 200 }}>
+    <Group gap={8} wrap="nowrap">
+      {step(1 / 1.25, IconMinus, "Zoom out")}
       <Slider
+        style={{ flex: 1 }}
+        thumbLabel="Zoom"
         min={MIN_S}
         max={MAX_S}
         step={0.5}
@@ -47,6 +55,7 @@ export default function ZoomSlider() {
         }}
         size="sm"
       />
-    </div>
+      {step(1.25, IconPlus, "Zoom in")}
+    </Group>
   );
 }
