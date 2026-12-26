@@ -68,6 +68,7 @@ Everything you removed is listed on the **Removed in review** tab at the bottom,
 - **I have reviewed this scan** ticks it off the count.
 - **Previous** goes back to the one before, when you picked several scans.
 - **Next scan** goes on to the next scan you picked, or, reviewing one, the next scan you have not reviewed yet.
+- **A** and **S** on the keyboard open the previous or next scan without leaving review: the ones you picked, or, reviewing one, the scans you had showing before review.
 - **Done** leaves review and brings back the scans you had showing.
 
 ## Not the same as an exclude region

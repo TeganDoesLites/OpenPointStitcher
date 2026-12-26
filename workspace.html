@@ -1192,7 +1192,7 @@ Shortcuts never fire while you are typing in a box. Hovering a control shows its
 \r
 | key | what it does |\r
 |---|---|\r
-| A / S | Previous / next scan in the list |\r
+| A / S | Previous / next scan that is showing (hidden scans and layers are skipped); in review, opens it for review |\r
 | Ctrl+A | Select all scans |\r
 | Ctrl+D or Escape | Back to just the scan in focus |\r
 \r
@@ -1612,6 +1612,7 @@ Everything you removed is listed on the **Removed in review** tab at the bottom,
 - **I have reviewed this scan** ticks it off the count.\r
 - **Previous** goes back to the one before, when you picked several scans.\r
 - **Next scan** goes on to the next scan you picked, or, reviewing one, the next scan you have not reviewed yet.\r
+- **A** and **S** on the keyboard open the previous or next scan without leaving review: the ones you picked, or, reviewing one, the scans you had showing before review.\r
 - **Done** leaves review and brings back the scans you had showing.\r
 \r
 ## Not the same as an exclude region\r
@@ -1783,7 +1784,7 @@ Dragging rows up and down changes only the drawing order and which scan is the r
 | **Select all** button, or Ctrl+A | Selects every scan in view |\r
 | **Deselect all** button, or click empty space in the list | Clears the selection |\r
 | Ctrl+D or Escape | Back to just the one scan in focus |\r
-| A and S | Step to the previous or next scan in the list |\r
+| A and S | Step to the previous or next scan that is showing, skipping hidden scans and hidden layers |\r
 \r
 Moves, locks, hiding and the Edit menu commands act on every selected scan. The status bar shows how many are selected and how many of those are locked.\r
 \r
@@ -9493,6 +9494,16 @@ function scanListOrder(){
   const live=drawOrder.filter(k=>S[k]&&!S[k].deleted);
   return scanLayers.length?['',...scanLayers.map(l=>l.name)].flatMap(name=>live.filter(k=>S[k].layer===name)):live;
 }
+// The scan A (dir -1) or S (dir 1) steps to: the nearest one showing, in scan-list order, wrapping round at the ends.
+// Null when none is. Review hides every scan but its own, so there it goes by what was showing before review opened,
+// or walks the picked set when several were picked.
+function nextShownScan(dir){
+  const order=review&&review.queue||scanListOrder(), n=order.length;
+  const shown=i=>review?!!review.queue||review.savedVis[i]:S[i].vis;
+  const at=order.indexOf(review?review.i:sel), from=at<0&&dir<0?0:at;   // selection not in the list: start at an end
+  for(let k=1;k<=n;k++){ const i=order[(from+dir*k+n)%n]; if(shown(i)) return i; }
+  return null;
+}
 // The selected scans in scan-list order, when more than one is selected: review walks through exactly those.
 function reviewQueueFromSelection(){
   const q=scanListOrder().filter(k=>selection.has(k));
@@ -10378,12 +10389,10 @@ addEventListener('keydown',e=>{
 
   if(!ctrl && !alt && (k==='a'||k==='s')){
     e.preventDefault();
-    // Cycle by position in drawOrder (the visual order), skipping removed-from-view scans.
-    const cyclable=drawOrder.filter(i=>!S[i].deleted);
-    if(!cyclable.length)return;
-    const pos=cyclable.indexOf(sel);
-    const nextPos=(pos+(k==='s'?1:-1)+cyclable.length)%cyclable.length;
-    sel=cyclable[nextPos];
+    const next=nextShownScan(k==='s'?1:-1);
+    if(next===null)return;
+    if(review){ if(!drag&&next!==review.i) enterReview(next,review.queue,reviewKeep()); return; }
+    sel=next;
     selection=new Set([sel]); selAnchor=sel; // navigating collapses back to a single selection
     // Same commit-on-change rule as a sidebar click: this sets selection directly, not through selectScan().
     const key=JSON.stringify([...selection].sort());

@@ -430,4 +430,7 @@ them are compatible with the AGPL.
 
 ## Coming next
 
-Finished, but not in a numbered release yet: nothing right now.
+Finished, but not in a numbered release yet:
+
+- The A and S keys step through the scans that are showing, and skip hidden scans and hidden layers. They also switch
+  scans while you are cleaning one up in review.
