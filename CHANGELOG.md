@@ -1,8 +1,6 @@
 # Changelog
 
-All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
-patch for fixes. Each release is a short paragraph of highlights, then bullets with sub-bullets, a sentence or two
-each. A release with one small change is a single sentence or two.
+All notable changes, newest first.
 
 ## 0.71.0 (2026-12-25)
 

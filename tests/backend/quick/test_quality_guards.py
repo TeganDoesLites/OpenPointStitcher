@@ -157,3 +157,24 @@ def test_no_code_or_doc_credits_the_owner_by_name():
         if shape.search(line)
     ]
     assert not found, "credit the reason, not the person:\n" + "\n".join(found)
+
+
+def test_readme_and_changelog_show_the_current_version():
+    """Raising the version means the README's top line and a new CHANGELOG section too. Work with no number yet is
+    listed at the end of the README, never in the changelog."""
+
+    def read(path):
+        with open(os.path.join(dupscan.ROOT, path), encoding="utf-8") as f:
+            return f.read()
+
+    version = re.search(r'^__version__ = "([^"]+)"', read("open_point_stitch/__init__.py"), re.MULTILINE).group(1)
+    readme, releases = read("README.md"), re.findall(r"^## (.+)$", read("CHANGELOG.md"), re.MULTILINE)
+    assert re.findall(r"^\*\*Version (\S+)\*\*", readme, re.MULTILINE) == [version], (
+        f"the line under the README's title should say **Version {version}**"
+    )
+    unnumbered = [title for title in releases if not re.match(r"\d+\.\d+\.\d+", title)]
+    assert not unnumbered, f"CHANGELOG.md holds numbered releases only; move to the README's Coming next: {unnumbered}"
+    assert releases[0].split()[0] == version, f"the newest section in CHANGELOG.md should be ## {version}"
+    assert re.findall(r"^## (.+)$", readme, re.MULTILINE)[-1] == "Coming next", (
+        "Coming next is the README's last section"
+    )
