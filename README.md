@@ -435,3 +435,5 @@ Finished, but not in a numbered release yet:
 - Help window
   - The text is larger, and section names and page titles are bold and underlined.
   - Release notes, Licences, and Terms and conditions use the same larger text.
+- The A and S keys step through the scans that are showing, and skip hidden scans and hidden layers. They also switch
+  scans while you are cleaning one up in review.

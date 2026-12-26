@@ -42,7 +42,7 @@ Shortcuts never fire while you are typing in a box. Hovering a control shows its
 
 | key | what it does |
 |---|---|
-| A / S | Previous / next scan in the list |
+| A / S | Previous / next scan that is showing (hidden scans and layers are skipped); in review, opens it for review |
 | Ctrl+A | Select all scans |
 | Ctrl+D or Escape | Back to just the scan in focus |
 

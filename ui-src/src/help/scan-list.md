@@ -27,7 +27,7 @@ Dragging rows up and down changes only the drawing order and which scan is the r
 | **Select all** button, or Ctrl+A | Selects every scan in view |
 | **Deselect all** button, or click empty space in the list | Clears the selection |
 | Ctrl+D or Escape | Back to just the one scan in focus |
-| A and S | Step to the previous or next scan in the list |
+| A and S | Step to the previous or next scan that is showing, skipping hidden scans and hidden layers |
 
 Moves, locks, hiding and the Edit menu commands act on every selected scan. The status bar shows how many are selected and how many of those are locked.
 
