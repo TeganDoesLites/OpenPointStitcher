@@ -59,6 +59,45 @@ def test_status_bar_follows_a_job_and_says_when_it_is_stuck(page):
     print(f"    {text!r}, {gpu!r}; amber 'Stuck?' when stalled, gone when done; its '?' opens Help at The status bar")
 
 
+def test_progress_log_keeps_each_message_on_one_line(page):
+    """A dummy job (server answer faked) with a line naming a scan as a scanner app does, and one far too long. At its
+    first size the progress window shows the first whole; the second scrolls sideways instead of wrapping, inside the
+    log only, and the newest line stays in view."""
+    _goto(page)
+    named = "  finding features: finding walls: 12/17: Point Cloud 2026-12-17 13-18-54 upstairs bath"
+    job = {"id": "fakelog", "state": "running", "progress": {"phase": "walls", "detail": "12/17"}, "stalled": None}
+    page.route("**/api/jobs/fakelog", lambda route: route.fulfill(json=job))
+    size = "el => ({w: el.scrollWidth - el.clientWidth, below: el.scrollHeight - el.clientHeight - el.scrollTop})"
+    fill = """line => { const out = document.getElementById('out');
+        out.value = Array(60).fill(line).join('\\n'); }"""
+    shown = "line => document.getElementById('progressLog')?.textContent.endsWith(line)"
+    before = page.evaluate(
+        "() => { localStorage.removeItem('floatingPanel:progress'); return document.getElementById('out').value; }"
+    )
+    try:
+        page.evaluate("() => { window._qaJob = pollJob('fakelog', () => {}, true); }")
+        page.locator("#progressWindow").wait_for(state="visible", timeout=5000)
+        log = page.locator("#progressLog")
+        page.evaluate(fill, named)
+        page.wait_for_function(shown, arg=named, timeout=5000)
+        fits = log.evaluate(size)
+        assert fits["w"] <= 0, f"a line with an ordinary scan name does not fit the window: {fits}"
+        page.evaluate(fill, named * 3)
+        page.wait_for_function(shown, arg=named * 3, timeout=5000)
+        long = log.evaluate(size)
+        assert long["w"] > 100 and long["below"] <= 2, f"a long line does not scroll sideways: {long}"
+        lines = log.evaluate("el => (el.scrollHeight - 20) / parseFloat(getComputedStyle(el).lineHeight)")
+        assert 59 <= lines <= 61, f"60 messages take {lines:.1f} lines"
+        outside = page.locator("#progressWindow").evaluate("el => el.scrollWidth - el.clientWidth")
+        assert outside <= 0, f"the whole window scrolls sideways, not just the log: {outside}"
+        job["state"] = "done"
+        assert page.evaluate("async () => (await window._qaJob).state") == "done"
+    finally:
+        page.unroute("**/api/jobs/fakelog")
+        page.evaluate("v => { document.getElementById('out').value = v; }", before)
+    print(f"    {len(named)} characters fit; {len(named) * 3} scroll sideways by {long['w']} px")
+
+
 def test_status_bar_shows_the_accuracy_live_and_opens_the_measurements_tab(page):
     """The status bar's Measurements part on the project's own scans: up to three measurements between joined walls of
     two scans, each typed as the layout reads it, so the as-placed median is 0.0 mm. It matches accuracyReport()

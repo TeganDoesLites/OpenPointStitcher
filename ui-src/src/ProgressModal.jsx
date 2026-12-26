@@ -43,7 +43,7 @@ export default function ProgressModal() {
   if (!open || !job) return null;
   const hide = () => { hiddenFor.current = job.id; setOpen(false); };
   return (
-    <FloatingPanel name="progress" id="progressWindow" title="Progress" width={520} height={420} minHeight={220}
+    <FloatingPanel name="progress" id="progressWindow" title="Progress" width={760} height={420} minHeight={220}
       onClose={hide} closeTitle="Hide this window; the job keeps running" data-progress-window>
       <Text size="sm" mb={6} c={job.stalled ? "var(--warn)" : undefined}>
         {`${job.stalled ? "Stuck? " : ""}${job.phase}${job.detail ? `: ${job.detail}` : ""}`}
