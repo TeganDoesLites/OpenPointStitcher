@@ -409,7 +409,7 @@ def test_clip_bounded_region_works_outside_plan_view(page):
 
     if page.locator("#bCancelAnchor").count():
         page.locator("#bCancelAnchor").click()
-    page.evaluate("() => { clip.z.on = false; }")
+    page.evaluate("() => { clip.z.on = false; clipMasterOn = false; }")
     page.locator('[data-view="plan"]').click()
 
 
@@ -420,7 +420,7 @@ def test_clip_bounded_hits_report_world_height_even_when_the_scan_is_lifted(page
     res = page.evaluate(r"""() => {
         const s = S.find(q => !q.deleted && q.xy && q.xy.length);
         s.dz = 1.25;                       // lift the scan; its points keep their local heights
-        clip.z.on = true; clip.z.lo = 175; clip.z.hi = 225; draw();   // world 1.75 to 2.25 m = local 0.5 to 1.0 m
+        clipMasterOn = true; clip.z.on = true; clip.z.lo = 175; clip.z.hi = 225; draw();   // world 1.75 to 2.25 m = local 0.5 to 1.0 m
         const h = collectBoxHits(s, {x0: 0, y0: 0, x1: cv.width, y1: cv.height});
         return h ? {zmin: h.hitZMin, zmax: h.hitZMax, n: h.n} : null;
     }""")

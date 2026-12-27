@@ -99,6 +99,13 @@ td{padding:4px 10px;border-bottom:1px solid var(--row)}
   #reviewBar .rvLong{display:none}
   #reviewBar .rvShort{display:inline}
 }
+@container dock (max-width:530px){
+  #reviewBar .rvRow{flex-wrap:wrap !important}   /* the finishing buttons take a line of their own */
+  #reviewBar .rvTitle{flex:1 1 40px !important}
+  #reviewBar .rvFinish{margin-left:auto}
+  #reviewBar #rvBrushWrap{width:60px !important}
+  #reviewBar #rvWallTags[style*="display: none"]{display:none !important}   /* no room to hold their place */
+}
 @container dock (max-width:760px){
   #reviewBar #rvOthersWrap{display:none !important}
   #reviewBar{gap:3px;padding:4px 8px}

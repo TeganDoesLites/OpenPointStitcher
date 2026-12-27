@@ -4,7 +4,7 @@ Writes every placed scan (or every scan in the layer chosen in **Exports draw**)
 
 ## Running it
 
-Press **Run** and pick **Export merged points (.pts)**, or use **Export merged points** in the File menu. It saves the placement first, then reads every point of every scan, which can take a while.
+Press **Export** and pick **Export merged points (.pts)**, or use **Export merged points** in the File menu. It saves the placement first, then reads every point of every scan, which can take a while.
 
 When it finishes, the messages give the number of points and the file's path in the project's exports folder.
 

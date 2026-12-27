@@ -142,7 +142,7 @@ def test_review_panel_sits_above_the_view_and_shows_only_the_picked_tools_contro
                 r = page.evaluate("""() => {
                   const b = $('reviewBar').getBoundingClientRect(), v = $('stage').getBoundingClientRect();
                   const on = q => { const e = document.querySelector(q); return !!e && e.getClientRects().length > 0; };
-                  const f = $('rvDone').getBoundingClientRect(), m = $('rvAfter').getBoundingClientRect();
+                  const f = $('rvDone').getBoundingClientRect(), m = document.querySelector('[data-rvafter]').getBoundingClientRect();
                   const box = q => { const e = document.querySelector(q); if (!e) return null;
                     const r = e.getBoundingClientRect(); return r.width ? [r.left, r.top, r.right, r.bottom] : null; };
                   const hit = (a, c) => a && c && a[0] < c[2] && c[0] < a[2] && a[1] < c[3] && c[1] < a[3];
@@ -302,6 +302,7 @@ def test_stairs_marked_in_review_survive_a_reload_and_re_processing_flags_the_sa
         page.mouse.move(cx0 + 30, cy0 + 30, steps=4)
         page.mouse.up()
         n_sel = page.evaluate("() => review.sel.n")
+        _review_step(page, "floor")
         page.locator("#rvStairs").click()
         marked = page.evaluate("(i) => S[i]._stairs.reduce((a, v) => a + v, 0)", scan_i)
         assert marked == n_sel > 0 and page.evaluate("() => glr.nPoints") == drawn, (
@@ -664,7 +665,8 @@ def test_review_opens_in_true_colour_and_turning_it_off_there_makes_the_scan_one
     page.locator("#sbReviewSelected").click()
     # The ceiling sliced off (the review bar's own button) with the slice's bottom moved back down to the floor, as
     # its message says: a white ceiling seen from above is one colour in true colour too.
-    page.evaluate("""() => { $('cbGrid').checked = false; sliceOffCeiling(); clip.z.lo = clip.z.rangeMin;
+    # Solid points: see-through ones blend with the background into many shades of one colour.
+    page.evaluate("""() => { $('cbGrid').checked = false; $('opacity').value = 100; sliceOffCeiling(); clip.z.lo = clip.z.rangeMin;
                              renderAll(); draw(); }""")
     assert page.evaluate("() => $('cbCol').checked"), "review did not open in True colour"
     first = page.evaluate("() => review.i")

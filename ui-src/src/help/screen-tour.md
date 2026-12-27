@@ -2,9 +2,9 @@
 
 ## Along the top
 
-- **Menus:** File, Edit, View, Settings and Help.
-- **Run, Cancel run, Save placement, Undo and Redo** at the top right. See [Choosing a run](help:run-kinds) and [Saving, undo and saved versions](help:saving-and-backups).
-- **The view and tool buttons:** Plan, Iso and Side pick the view; Clip turns slicing on and off; Navigate, Move, Rotate, Anchor region, Exclude region and Measure pick what a drag in the view does. See [Views and moving around](help:views-and-camera) and [Moving and turning scans](help:moving-scans).
+- **Menus:** File, Edit, View, Measure, Run, Settings and Help.
+- **Run, Cancel run, Save placement, Export, Undo and Redo** at the top right. In a narrow window they shrink to pictures; hold the mouse over one for its name. See [Choosing a run](help:run-kinds), [What you can export](help:exporting-overview) and [Saving, undo and saved versions](help:saving-and-backups).
+- **The view and tool buttons:** Plan, Iso and Side pick the view; Clip shows the slice bars and turns slicing on and off; Navigate, Move, Rotate, Anchor region, Exclude region and Measure pick what a drag in the view does. See [Views and moving around](help:views-and-camera) and [Moving and turning scans](help:moving-scans).
 
 ## On the left: the scan list
 
@@ -12,17 +12,16 @@ Every scan in the project, with its lock and eye buttons. Above it, **Select all
 
 ## In the middle: the view
 
-- Top left: the build of the tool and where the camera is.
-- Top right: the zoom slider and the name of the active tool (Escape always goes back to Navigate).
-- Under those, short notices: whether the layout is your own placement or a run's result, whether there are unsaved changes, what the active tool wants next, and any job message.
+- Top left: **Display**, which opens the sliders for how the points look: opacity, point size and grid brightness. See [Display options](help:display-options).
+- Top right: the zoom slider, with a minus and a plus button.
+- Above the view, notices that have buttons, such as how many scans you have reviewed.
 - The **view cube** in a corner shows which way you are looking. Click a face to jump to it.
 - A **scale bar**, right in every view.
-- **Slice bars** on three edges: X along the bottom, Y on the left, Z on the right. See [Slicing with X, Y and Z](help:slicing).
+- **Slice bars** on three edges while **Clip** is on: X along the bottom, Y on the left, Z on the right. See [Slicing with X, Y and Z](help:slicing).
 
 ## On the right
 
-- **Selected:** the selected scan's name, display colour, position boxes and sliders, and how it was levelled. See [Moving and turning scans](help:moving-scans).
-- **Move step:** how far one arrow key press moves or turns a scan.
+- **Selected:** the selected scan's name and display colour, its X, Y, height and yaw, and how far one arrow key press moves or turns it. **Tilt and details** unfolds pitch, roll and how the scan was levelled. See [Moving and turning scans](help:moving-scans).
 - **Floor height:** the flat levels found in the selected scan, to pick the floor and ceiling. See [Floor, ceiling and stairs](help:floor-and-ceiling).
 
 ## Along the bottom

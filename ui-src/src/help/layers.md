@@ -38,7 +38,7 @@ To join two floors at a stairwell or a landing, draw an anchor between a scan on
 
 ## Exporting one floor
 
-**Exports draw**, shown in the Run window once a project has layers, picks every layer or just one for the merged points (.pts), the plan view and the 3D drawing. One layer's merged points are still every point of those scans, in full colour. See [What you can export](help:exporting-overview).
+**Exports draw**, shown in the Export window once a project has layers, picks every layer or just one for the merged points (.pts), the plan view and the 3D drawing. One layer's merged points are still every point of those scans, in full colour. See [What you can export](help:exporting-overview).
 
 ## Lining floors up with each other
 

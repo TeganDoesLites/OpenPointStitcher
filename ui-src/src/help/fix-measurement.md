@@ -12,6 +12,6 @@ A measurement picked on the wrong spot or the wrong wall can be fixed without st
 
 The reading updates as you go. The same rules as a new measurement apply: the two ends must be on two different walls, seen by two different scans, and a move that breaks a rule is refused with the reason.
 
-If you had already pressed **settle to measurements**, the Measurements tab then says **last settle: stale - rerun**: press it again to settle to the new figures.
+If you had already pressed **Settle to measurements**, the Measurements tab then says **Out of date: settle again**: press it again to settle to the new figures.
 
 See [Measuring the venue](help:site-measurements).

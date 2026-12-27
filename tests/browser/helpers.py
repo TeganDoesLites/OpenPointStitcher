@@ -72,10 +72,10 @@ PAGE_LOADS: list = []
 
 
 def _wait_previews(page):
-    """Until every scan in the list has its preview (none still says "building preview")."""
+    """Until every scan in the list has its preview (none still says "Building preview")."""
     page.wait_for_function(
         """() => { const rows = document.querySelectorAll('#scanlist .scan');
-        return rows.length > 0 && [...rows].every(r => !r.textContent.includes('building preview')); }""",
+        return rows.length > 0 && [...rows].every(r => !r.textContent.includes('Building preview')); }""",
         timeout=LOAD_TIMEOUT_MS,
     )
 
@@ -241,7 +241,7 @@ def _review_step(page, step):
 
 def _review_finish(page, item_id):
     """Click an item of the review panel's When finished menu."""
-    page.locator("#rvAfter").click()
+    page.locator("[data-rvafter]").click()
     page.locator(f"#{item_id}").click()
 
 

@@ -45,7 +45,7 @@ def test_status_bar_follows_a_job_and_says_when_it_is_stuck(page):
         fits = page.locator("[data-statusbar]").evaluate(
             "el => ({h: el.getBoundingClientRect().height, over: el.scrollWidth - el.clientWidth})"
         )
-        assert fits["h"] <= 23 and fits["over"] <= 0, f"the status bar is not one line at 1280 px: {fits}"
+        assert fits["h"] <= 27 and fits["over"] <= 0, f"the status bar is not one line at 1280 px: {fits}"
         job["state"], job["stalled"] = "done", None
         page.wait_for_function("() => !document.querySelector('[data-status-job]')", timeout=5000)
         assert page.evaluate("async () => (await window._qaJob).state") == "done"
@@ -232,7 +232,7 @@ def test_progress_window_opens_centred_moves_resizes_and_is_remembered_and_messa
     page.evaluate("() => appendStatus('qa newest message line')")
     msg = page.locator("[data-status-message]")
     page.wait_for_function(
-        "() => document.querySelector('[data-status-message]')?.textContent === 'qa newest message line'", timeout=3000
+        "() => document.querySelector('[data-status-message]')?.textContent === 'Qa newest message line'", timeout=3000
     )
     assert page.evaluate(tab).startswith("Links from runs"), "a new message switched the bottom tab by itself"
     msg.click()

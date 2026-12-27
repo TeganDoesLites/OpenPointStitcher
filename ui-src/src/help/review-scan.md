@@ -14,11 +14,13 @@ Any of these:
 - Before a project's first run, the tool asks whether to review first: **Review scans first**, **Run anyway**, or **Don't ask again for this project**.
 - After a run, a scan that did not connect to the others gets a **Review it** button.
 
-Review shows the one scan on its own, in true colour, with a review panel docked above the view (the view gets shorter to make room, so the panel never covers the scan). The panel reads in the order you work:
+Review shows the one scan on its own, in true colour, with a review panel docked above the view (the view gets shorter to make room, so the panel never covers the scan). The panel has three steps. Do them in order, or skip the ones you do not need:
 
-- **Top row:** the scan's name, **show other scans**, and the finishing buttons, always in the same place: **I have reviewed this scan**, **Previous** (when you picked several scans), **Next scan**, **Done**.
-- **Second row:** **Tool** (View, Box, Lasso, Brush, Walls), then the controls for that tool only (**Selection** for Box, Lasso and Brush; **Wall** for Walls), then **History** (Undo, Redo, show removed).
-- **Third row:** jobs for the whole scan: **Floor**, **Ceiling**, **Mark** (stairs, landmark), **Labels**, and **Scan** (Re-process, keep the iPhone's level, Re-check its links). Opening the labelling tools puts them in place of the other jobs until you close them. On a window narrower than 1280 pixels this row is folded away until you open it with **Floor, ceiling, more** beside the scan's name; **Fewer jobs** folds it again. Once you have chosen, the tool remembers it.
+- **Top row:** the scan's name, the three steps, **Show other scans**, and the finishing buttons, always in the same place: **I have reviewed this scan**, **Previous** (when you picked several scans), **Next scan**, **Done**.
+- **1. Clean up:** pick points and remove them, or fix the walls.
+- **2. Floor and ceiling:** set the floor and ceiling heights, mark stairs, and keep the iPhone's level.
+- **3. Labels:** name landmarks and label points. Optional.
+- **Second row:** the tools that pick points (View, Box, Lasso, Brush), the controls for the step you are on, **Undo** and **Redo**, and **When finished** (**After** in a small window), which holds **Re-process this scan** and **Re-check its links**.
 - **Bottom line:** a one-line hint for the tool. Hold the mouse over it to read all of it.
 
 ## Reviewing a scan again
@@ -29,7 +31,7 @@ If you clean a scan after a run, run again (or press **Re-check its links**) so 
 
 ## Seeing the other scans faintly
 
-Tick **show other scans** (**Others** in a small window) to show the rest of the building faintly behind the scan you are cleaning, where each scan is placed now. The slider beside it sets how strongly they show (a small window has no room for the slider and keeps the strength you set). The tool remembers both.
+Tick **Show other scans** (**Others** in a small window) to show the rest of the building faintly behind the scan you are cleaning, where each scan is placed now. The slider beside it sets how strongly they show (a small window has no room for the slider and keeps the strength you set). The tool remembers both.
 
 - They are only for looking at. Box, Lasso, Brush, Remove and Walls only ever touch the scan you are reviewing.
 - Only the scans that were showing before you opened review appear. Hide a scan or a layer with its eye button first to leave it out.
@@ -52,19 +54,19 @@ Hold **Shift** to add to the selection. Slicing works here too, and only points 
 - **Remove selected** (or Delete) leaves the selected points out of alignment and export.
 - **Clear selection** (or Escape) drops the selection.
 - **Undo** and **Redo** in the bar step back and forward.
-- **show removed** draws removed points in grey instead of hiding them.
+- **Show removed** draws removed points in grey instead of hiding them.
 
-Everything you removed is listed on the **Removed in review** tab at the bottom, with **restore** to put it back. The scan file is never touched.
+Everything you removed is listed on the **Removed in review** tab at the bottom, with **Restore** to put it back. The scan file is never touched.
 
 ## The rest of the review panel
 
-- **Walls:** fix the walls the tool found. See [Fixing walls in review](help:review-walls).
-- **floor**, **ceiling** and **stairs:** see [Floor, ceiling and stairs](help:floor-and-ceiling).
-- **selected points are a landmark...:** see [Named landmarks](help:landmarks).
-- **label points...:** see [Labelling points](help:labels).
-- **Re-process this scan** saves, then finds this scan's level, floor heights and walls again with the removed points left out, and says what changed.
-- **keep the iPhone's level:** see [Floor, ceiling and stairs](help:floor-and-ceiling).
-- **Re-check its links** runs Run from my alignment on this scan's links only; every other scan stays where it is.
+- **Walls** (step 1): fix the walls the tool found. See [Fixing walls in review](help:review-walls).
+- **Floor**, **Ceiling** and **Stairs** (step 2): see [Floor, ceiling and stairs](help:floor-and-ceiling).
+- **Landmark** (step 3): see [Named landmarks](help:landmarks).
+- **Label as** (step 3): see [Labelling points](help:labels).
+- **When finished > Re-process this scan** saves, then finds this scan's level, floor heights and walls again with the removed points left out, and says what changed.
+- **Keep the iPhone's level** (step 2): see [Floor, ceiling and stairs](help:floor-and-ceiling).
+- **When finished > Re-check its links** runs Run from my alignment on this scan's links only; every other scan stays where it is.
 - **I have reviewed this scan** ticks it off the count.
 - **Previous** goes back to the one before, when you picked several scans.
 - **Next scan** goes on to the next scan you picked, or, reviewing one, the next scan you have not reviewed yet.

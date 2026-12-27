@@ -12,7 +12,7 @@ See [Slicing with X, Y and Z](help:slicing).
 
 ## Running it
 
-Press **Run** and pick **Export plan view (DXF)**. It saves the placement first. When it finishes, the messages give how many outlines it drew, the height of the cut, and the paths of the drawing and its picture, plus how many doors and windows it drew and how many wall faces were seen from one side only.
+Press **Export** and pick **Export plan view (DXF)**. It saves the placement first. When it finishes, the messages give how many outlines it drew, the height of the cut, and the paths of the drawing and its picture, plus how many doors and windows it drew and how many wall faces were seen from one side only.
 
 ## Layers in the drawing
 

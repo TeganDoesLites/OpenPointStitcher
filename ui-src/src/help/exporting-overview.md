@@ -11,7 +11,7 @@
 ## How to export
 
 1. Save placement (the export saves it too, first).
-2. Press **Run** at the top right and pick the export. The merged points export is also in the File menu.
+2. Press **Export** at the top right and pick what to write. The exports are also in the File menu.
 3. Watch the Progress window (or the Messages tab at the bottom). When it finishes, it gives the path of each file written.
 
 ## Where the files go
@@ -20,7 +20,7 @@ Every export goes into the project's **exports** folder (the `exports` folder in
 
 ## One floor or all of them
 
-Once a project has layers, **Exports draw**, at the top of the Run window, picks **Every layer** or **Only the layer ...** for the merged points, the plan view and the 3D drawing. One layer's merged points are still every point of those scans, in full colour. The surfaces export always takes every scan.
+Once a project has layers, **Exports draw**, at the top of the Export window, picks **Every layer** or **Only the layer ...** for the merged points, the plan view and the 3D drawing. One layer's merged points are still every point of those scans, in full colour. The surfaces export always takes every scan.
 
 ## Lossless by default
 

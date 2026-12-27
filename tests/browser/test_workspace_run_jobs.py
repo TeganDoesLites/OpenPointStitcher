@@ -155,7 +155,7 @@ def test_a_scan_that_did_not_connect_is_pointed_at_review(page):
         f"five scans: not one compact line ({h} px)"
     )
     note.locator("[data-connect-pick]").click()
-    items = page.locator("[role=menuitem]")
+    items = page.locator("[role=menuitem]:visible")
     items.first.wait_for()  # the menu is drawn a moment after the click
     assert items.count() == 5, f"the list offers {items.count()} scans, not 5"
     items.nth(1).click()

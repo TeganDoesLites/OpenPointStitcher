@@ -31,9 +31,9 @@ The Plan view is the place for sliding and spinning; the Side view is the place 
 | Alt+arrows | Tilt by hand: pitch on Up/Down, roll on Left/Right |
 | Alt+R | Sets yaw, pitch and roll of the selected scans to exactly 0 |
 
-How far one key press goes is set in the **Move step** panel on the right:
+How far one key press goes is set with **Move step** and **Turn step**, in the Selected panel on the right:
 
-- **Keyboard step** sets how far arrow keys and Ctrl+Up/Down move. Its low end is fine millimetre nudges, its high end a metre at a time.
+- **Move step** sets how far arrow keys and Ctrl+Up/Down move. Its low end is fine millimetre nudges, its high end a metre at a time.
 - **Turn step** has seven fixed steps, coarse to fine: 10, 5, 1, 0.5, 0.25, 0.1 and 0.05 degrees. Fixed on purpose, so a turn can be repeated exactly. It sets Ctrl+Left/Right, Alt+arrows and the turn buttons.
 
 Alt+arrows correct the small leftover tilt a real scan can have, on top of its own automatic levelling.
@@ -44,13 +44,14 @@ The turn and tilt keys also turn several selected scans as one piece.
 
 The **Selected** panel on the right shows the selected scan:
 
-- **x**, **y**, **height offset**, **yaw**, **pitch** and **roll**, each with a box and a slider. Type a number and press Enter (or leave the box) to apply it. Tab steps through the boxes.
+- **X**, **Y**, **Height offset** and **Yaw**, each with a box and a slider. Type a number and press Enter (or leave the box) to apply it. Tab steps through the boxes.
+- **Tilt and details** unfolds **Pitch** and **Roll**, the facts about the scan, and **Revert to as imported**. It stays the way you left it.
 - Buttons beside yaw turn by -90, -15, -1, +1, +15 and +90 degrees; beside pitch and roll by 1 and 0.1 degrees.
 - With several scans selected, a change here is made to all of them, and an angle turns them as one piece.
 - **Reset rotation (0°)** sets yaw, pitch and roll to 0 for every selected scan. Each scan turns about its own centre, so this one does not keep a group together.
-- **levelled by**: how far the scan was tipped to level it to its floor. **walls found** and **footprint** in square metres.
-- When a run has moved the scan: **moved by align** with the distance and turn, and **Revert this scan to my placement**.
-- **Revert this scan to as imported** goes all the way back to how the scan came in.
+- **Levelled by**: how far the scan was tipped to level it to its floor. **Walls found** and **Footprint** in square metres.
+- When a run has moved the scan: **Moved by align** with the distance and turn, and **Revert to my placement**.
+- **Revert to as imported** goes all the way back to how the scan came in.
 
 The boxes are greyed out for a locked scan, and while Show as imported is on.
 

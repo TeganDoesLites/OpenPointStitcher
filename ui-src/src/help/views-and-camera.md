@@ -43,7 +43,7 @@ The number keys jump the camera (the number pad works whether or not Num Lock is
 
 ## Zoom slider and scale bar
 
-The zoom slider at the top right of the view zooms about the middle of the view. The scale bar shows a round distance at the current zoom and is right in every view.
+The zoom slider at the top right of the view, with a minus and a plus button at its ends, zooms about the middle of the view. The scale bar shows a round distance at the current zoom and is right in every view.
 
 ## Slicing
 
@@ -51,4 +51,4 @@ To see inside the building, cut it with the X, Y and Z slice bars. See [Slicing 
 
 ## How the points look
 
-Colour, glow, opacity, point size and the overlays are in the View menu. See [Display options](help:display-options).
+Colour, glow and the overlays are in the View menu; opacity and point size are under **Display**, at the top left of the view. See [Display options](help:display-options).

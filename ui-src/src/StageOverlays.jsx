@@ -130,7 +130,7 @@ export function ReviewBar() {
         <Sec className="rvHistory" style={{ marginLeft: "auto" }}>
           <B id="rvUndo" title="Undo (Ctrl+Z)">Undo</B><B id="rvRedo" title="Redo (Ctrl+Shift+Z)">Redo</B>
           <Menu position="bottom-end" shadow="md" withinPortal keepMounted transitionProps={{ duration: 0 }}>
-            <Menu.Target><B id="rvAfter" title="What to do with this scan once it is cleaned and marked">When finished ▾</B></Menu.Target>
+            <Menu.Target><B data-rvafter title="What to do with this scan once it is cleaned and marked"><LongShort long="When finished ▾" short="After ▾" /></B></Menu.Target>
             <Menu.Dropdown>
               <Menu.Item id="rvReprocess" title="Save, then find this scan's level, floor heights and walls again with the removed points left out, and say what changed">Re-process this scan</Menu.Item>
               <Menu.Item id="rvRecheck" title="Run from my alignment on this scan's links only; every other scan stays where it is">Re-check its links</Menu.Item>

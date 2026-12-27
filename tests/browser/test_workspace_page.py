@@ -59,7 +59,7 @@ def test_run_cancel_and_save_are_on_the_top_bar_and_the_lists_are_bottom_tabs(pa
         page.locator(button).click()
         window = page.locator(f'[data-menu-modal="{marker}"]')
         window.wait_for(state="visible")
-        kinds = page.locator("[data-run-kind]")
+        kinds = window.locator("[data-run-kind]")
         assert kinds.count() == n, f"{marker} lists {kinds.count()} kinds of run, expected {n}"
         for k in range(n):
             assert len(kinds.nth(k).inner_text().split("\n")) >= 2, "a kind of run has no description under its name"
@@ -600,7 +600,7 @@ def test_context_menu_right_click(page):
             const r = cv.getBoundingClientRect();
             for (let x = 20; x < r.width; x += 20)
                 for (let y = 20; y < r.height; y += 20)
-                    if (hit(x, y) === null) return {x, y};
+                    if (hit(x, y) === null && document.elementFromPoint(r.x + x, r.y + y) === cv) return {x, y};
             return null;
         }"""
     )
