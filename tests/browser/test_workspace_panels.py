@@ -3,7 +3,7 @@ and each project remembers its sizes."""
 
 from __future__ import annotations
 
-from helpers import _goto, _open_tilt_and_details, _reload
+from helpers import _goto, _open_tilt_and_details, _pose, _reload, _select_scan_row, _type_x
 
 KEYS = ("left_width", "right_width", "links_height", "left_shut", "right_shut", "bottom_shut")
 
@@ -202,3 +202,30 @@ def test_selected_scrolls_and_floor_height_keeps_its_room_in_any_window(page):
     finally:
         page.evaluate("(keys) => { for (const k of keys) localStorage.removeItem(panelKey(k)); }", list(ZONE_KEYS))
         page.set_viewport_size(size)
+
+
+def test_revert_to_as_imported(page):
+    """A per-scan revert all the way back to the as-imported pose (the scan's grid slot), distinct from "revert to my
+    placement", which only undoes an automatic align."""
+    _goto(page)
+    scan_i = _select_scan_row(page, 0)
+    expected = page.evaluate(
+        "(i) => { const r = asImported[S[i].name]; "
+        "return {x:r.x_m, y:r.y_m, yaw:r.yaw_deg*Math.PI/180, dz:r.z_m, "
+        "pitch:r.pitch_deg*Math.PI/180, roll:r.roll_deg*Math.PI/180}; }",
+        scan_i,
+    )
+    _type_x(page, "1.5")
+    moved = _pose(page, scan_i)
+    assert abs(moved["x"] - 1.5) < 1e-4, "setup: typing into the x box did not move the scan"
+
+    _open_tilt_and_details(page)
+    btn = page.locator("#bRevertAsImported")
+    assert btn.is_visible(), "the revert-to-as-imported button did not appear after moving the scan"
+    btn.click()
+
+    reverted = _pose(page, scan_i)
+    assert all(abs(reverted[k] - expected[k]) < 1e-9 for k in expected), (
+        f"revert to as imported did not return to the recorded grid slot: reverted={reverted} expected={expected}"
+    )
+    print(f"    moved scan to x=1.5, 'revert to as imported' brought it back to its grid slot {reverted}")

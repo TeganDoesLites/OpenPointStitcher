@@ -14,9 +14,7 @@ from helpers import (
     _clip_on,
     _goto,
     _menu_item,
-    _open_tilt_and_details,
     _pick_run,
-    _pose,
     _press_run,
     _reload,
     _restore_and_rebuild_plain,
@@ -598,33 +596,6 @@ def test_as_imported_view_round_trip(page):
     print(
         f"    {len(before)} scan(s): as-imported view drew every one at its recorded grid slot, then restored exactly"
     )
-
-
-def test_revert_to_as_imported(page):
-    """A per-scan revert all the way back to the as-imported pose (the scan's grid slot), distinct from "revert to my
-    placement", which only undoes an automatic align."""
-    _goto(page)
-    scan_i = _select_scan_row(page, 0)
-    expected = page.evaluate(
-        "(i) => { const r = asImported[S[i].name]; "
-        "return {x:r.x_m, y:r.y_m, yaw:r.yaw_deg*Math.PI/180, dz:r.z_m, "
-        "pitch:r.pitch_deg*Math.PI/180, roll:r.roll_deg*Math.PI/180}; }",
-        scan_i,
-    )
-    _type_x(page, "1.5")
-    moved = _pose(page, scan_i)
-    assert abs(moved["x"] - 1.5) < 1e-4, "setup: typing into the x box did not move the scan"
-
-    _open_tilt_and_details(page)
-    btn = page.locator("#bRevertAsImported")
-    assert btn.is_visible(), "the revert-to-as-imported button did not appear after moving the scan"
-    btn.click()
-
-    reverted = _pose(page, scan_i)
-    assert all(abs(reverted[k] - expected[k]) < 1e-9 for k in expected), (
-        f"revert to as imported did not return to the recorded grid slot: reverted={reverted} expected={expected}"
-    )
-    print(f"    moved scan to x=1.5, 'revert to as imported' brought it back to its grid slot {reverted}")
 
 
 def _point_colour_sameness(page) -> tuple[float, int]:
