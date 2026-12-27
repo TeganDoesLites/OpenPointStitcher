@@ -79,7 +79,9 @@
   for (const el of document.querySelectorAll('.mantine-Slider-root, .mantine-RangeSlider-root, .mantine-Checkbox-inner, [role=slider]')) {
     if (shown(el)) consider(el, boxOf(el.getBoundingClientRect()), '', 'control');
   }
-  const drawn = items.filter(it => it.seen > 0);
+  // A control scrolled away but for a line or two of pixels counts as scrolled away, not as covered by what is next to it.
+  const sliver = it => it.clips.some(c => c.scrolls) && it.full.y1 - it.full.y0 >= 6 && it.box.y1 - it.box.y0 < 3;
+  const drawn = items.filter(it => it.seen > 0 && !sliver(it));
 
   // Is `el` actually seen at this point, or is something opaque, not part of it, painted above it? Text under a
   // sticky header, a dropdown or a dialog is hidden, not jumbled. (elementsFromPoint skips pointer-events:none

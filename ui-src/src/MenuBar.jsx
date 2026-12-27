@@ -7,16 +7,16 @@ import {
   IconLinkOff, IconListDetails, IconLock, IconNews, IconPalette, IconPlayerPlay, IconPlayerStop, IconRefresh, IconRestore, IconRocket,
   IconRuler, IconRuler2, IconRulerMeasure, IconSelectAll, IconTarget, IconTrash, IconVectorTriangle, IconZoomScan,
 } from "@tabler/icons-react";
-import { Item, Tg, SliderRow, Heading, Pad, openHelpAt } from "./MenuControls.jsx";
+import { Item, Tg, Heading, Pad, openHelpAt } from "./MenuControls.jsx";
 import { workspaceReady } from "./bridge.js";
 import { UNLINK_ALL_TIP, UNLINK_SELECTED_TIP } from "./Panels.jsx";
 import SettingsModal from "./SettingsModal.jsx";
 import HelpModal, { settingsHelpTopic } from "./HelpModal.jsx";
-import RunModal, { ExportLayer } from "./RunModal.jsx";
+import RunModal, { ExportModal, ExportLayer } from "./RunModal.jsx";
 import { BugReportModal, LicencesModal, ReleaseNotesModal, TermsModal } from "./AboutWindows.jsx";
 import SoftwareUpdateModal from "./SoftwareUpdate.jsx";
 
-// Top bar menus: File, Edit, View, Settings, Help. React owns markup and open/close; the page script owns what most
+// Top bar menus: File, Edit, View, Measure, Run, Settings, Help. React owns markup and open/close; the page script owns what most
 // items do and binds to the ids here. Popovers stay mounted (keepMounted) because the page script clicks menu items
 // from code. Settings and Help items open SettingsModal.jsx and HelpModal.jsx; Run... opens RunModal.jsx.
 
@@ -90,18 +90,38 @@ function EditMenu() {
         <Item id="mReviewScan" icon={IconZoomScan} title="Look at the selected scan on its own and take out what does not belong: people, pets, mirror reflections, glass, stray points. With several scans selected, review walks through them one after another">Review and clean up scan&hellip;</Item>
         <Item id="mClearLinks" icon={IconAnchorOff} title="Remove every anchor you drew. Undo brings them back">Clear all anchors</Item>
       </Group_>
-      <Group_ label="Measure">
+    </>
+  );
+}
+
+function MeasureMenu() {
+  return (
+    <>
+      <Group_ label="Site measurements" first>
         <Item id="mMeasureTool" icon={IconRuler} title="Plan view: click a wall, then the wall at the other end of a run you measured on site, and type the distance"
           onClick={() => { closeMenus(); click('[data-tool="measure"]'); }}>Measure tool</Item>
         <Item id="mSettle" icon={IconArrowsMinimize} title="Move scans (turn and x, y) so your site measurements read as taped. The reference scan and locked scans stay still. One Undo puts every scan back" helpAnchor="settle"
           onClick={() => { closeMenus(); if (workspaceReady()) settleToMeasurements(); }}>Settle to measurements</Item>
         <Item id="mMeasureList" icon={IconListDetails} title="Open the Measurements tab under the view: each distance you measured, against what the layout reads"
           onClick={showMeasureList}>Show measurements list</Item>
+      </Group_>
+      <Group_ label="Check">
         <Item id="mWallReport" icon={IconRulerMeasure} title="Measures how thick each wall reads where several scans saw it, in inches, and which scan is off by how much. Uses every point of the saved placement. A wall that reads under 2 inches is one sheet you can draw on; a thick band means the scans disagree." helpAnchor="wallReport">Check wall thickness (inches)</Item>
       </Group_>
-      <Group_ label="Runs">
+    </>
+  );
+}
+
+function RunMenu() {
+  return (
+    <>
+      <Group_ label="Start and stop" first>
         <Item id="mRun" icon={IconPlayerPlay} title="Choose a kind of run and start it" disabled={off("bRunMenu")}
           onClick={() => { closeMenus(); click("#bRunMenu"); }}>Run&hellip;</Item>
+        <Item id="mCancelRun" icon={IconPlayerStop} title="Stops the running job at once. Nothing from a stopped run is kept, and your placement is not changed." disabled={off("bCancelJob")}
+          onClick={() => { closeMenus(); click("#bCancelJob"); }}>Cancel run</Item>
+      </Group_>
+      <Group_ label="After a run">
         <Item id="mHeldBack" icon={IconTarget} title="The last run kept some scans where they were because moving them would have made a good match with a neighbour worse. Step through those moves, flip each scan between where it is (A) and where the run wanted it (B), and accept the ones you like" helpAnchor="heldBack">Review held-back moves&hellip;</Item>
         <Item id="mUnlinkSelected" icon={IconLinkOff} title={UNLINK_SELECTED_TIP} helpAnchor="unlink"
           disabled={!workspaceReady() || !linkedRowsTouching(selectedScansList()).length}
@@ -109,8 +129,6 @@ function EditMenu() {
         <Item id="mUnlinkAll" icon={IconLinkOff} title={UNLINK_ALL_TIP} helpAnchor="unlink"
           disabled={!workspaceReady() || !linkedRowsTouching(null).length}
           onClick={() => { closeMenus(); unlinkAll(); }}>Unlink all</Item>
-        <Item id="mCancelRun" icon={IconPlayerStop} title="Stops the running job at once. Nothing from a stopped run is kept, and your placement is not changed." disabled={off("bCancelJob")}
-          onClick={() => { closeMenus(); click("#bCancelJob"); }}>Cancel run</Item>
       </Group_>
     </>
   );
@@ -161,83 +179,81 @@ function HelpMenu({ openHelp, openWindow }) {
 }
 
 // View menu checkboxes: menu-sized labels.
-const MenuTg = (props) => <Tg fz={13} {...props} />;
+const MenuTg = (props) => <Tg fz={14} {...props} />;
 
 function ViewMenu({ openSettings }) {
   const k = (id) => hotkey(`#${id}`);
   return (
-    <>
-      <Group_ label="Orientation" first>
-        {[["plan", "Plan view", IconLayoutGrid], ["iso", "Isometric view", IconCube3dSphere], ["side", "Side view", IconBox]].map(([v, l, Icon]) => (
-          <Item key={v} data-menuview={v} icon={Icon} title={`Switch to the ${l}`}>{l}</Item>
-        ))}
-      </Group_>
-      <Group_ label="Display">
-        <Item id="mFitAll" icon={IconFocusCentered} title="Zoom and pan so every scan you can see fits in the view"
-          onClick={() => { closeMenus(); if (workspaceReady()) { fitAll(); draw(); } }}>Fit scan bounds</Item>
-        <Item id="mAppearance" icon={IconPalette} title="Colours and text size of the panels and menus (Settings, Appearance)"
-          onClick={() => { closeMenus(); openSettings("appearance"); }}>Appearance&hellip;</Item>
-      </Group_>
-      <Pad>
-        <MenuTg id="cbGrid" label="Show grid (1 m, on the floor)" defaultChecked
-          title="Lines one metre apart on the floor plane, for judging distances by eye." />
-      </Pad>
-      <Heading>Scans</Heading>
-      <Pad>
-        <MenuTg id="cbCol" label="True colour" shortcut={k("cbCol")}
-          title="On: each point in the colour the phone recorded. Off: each scan in its own flat colour, so you can tell the scans apart. Display only." />
-        <MenuTg id="cbLayerCol" label="Colour scans by layer" title="With True colour off, each scan draws in its layer's colour instead of its own, so you can tell the floors apart. Display only. Scans in no layer keep their own colour." />
-        <MenuTg id="cbAdd" label="Glow where scans agree" defaultChecked shortcut={k("cbAdd")}
-          title="Overlapping points add their light together, so where scans lie on top of each other the view glows brighter. Display only." />
-        <MenuTg id="cbDepthCue" label="Depth cue (fade points farther from you)" title="Points farther from the viewer fade, so near and far are easier to tell apart in an angled view. Display only: nothing about the scans changes. With 'Glow where scans agree' on, heavily overlapped points still add up to white, so turn the glow off to see the fade fully." />
-        <SliderRow label="Opacity (everything)" labId="opLab" labInitial="55%" id="opacity" min={8} max={100} defaultValue={55}
-          title="How see-through the points draw, for every scan at once. Display only." />
-        <SliderRow label="Point size" labId="ptSizeLab" labInitial="1.4 px" id="pointSize" min={5} max={50} defaultValue={14}
-          title="How big each point draws on screen; the selected scan draws a little bigger. Display only." />
-        <SliderRow label="Brightness outside the clip slice" labId="outOfClipLab" labInitial="0%" id="outOfClipOpacity" min={0} max={100} defaultValue={0}
-          title="With the X/Y/Z clip tool on, points outside the active slice are hidden by default (0%). Raise this to show them dimly instead, as a ghost of the rest of the building." />
-      </Pad>
-      <Heading>Overlays</Heading>
-      <Pad>
-        <MenuTg id="cbWall" label="Detected walls" defaultChecked shortcut={k("cbWall")}
-          title="Draws the walls the tool found in the selected scan, the ones you correct in review and that alignment and the drawings use." />
-        <MenuTg id="cbWallAll" label={"… on every scan, not just selected"} indent
-          title="Draws every scan's walls, not only the selected scan's." />
-        <MenuTg id="cbFloorsCeil" label="Floors and ceilings (each piece and its height)"
-          title="Outlines every floor and ceiling piece the tool found in the selected scan, with its height: several floor levels, flat, lowered and sloped ceiling sections. Blue is floor, orange is ceiling, grey is a counter, table or step. Found once from every point of the scan, the first time you turn this on." />
-        <MenuTg id="cbFloorsCeilAll" label={"… on every scan, not just selected"} indent
-          title="Outlines every scan's floor and ceiling pieces, not only the selected scan's." />
-        <MenuTg id="cbLandmarks" label="Named landmarks" defaultChecked
-          title="The features you named in review (windows, doorways, columns...), with a dashed line between the same name in different scans: those scans are linked on it." />
-        <MenuTg id="cbLink" label="Links between scans" defaultChecked shortcut={k("cbLink")}
-          title="A line between each pair of scans a run matched, coloured by how well they matched (the Links from runs table)." />
-        <MenuTg id="cbBoxes" label="Bounding boxes (subtle)" title="A faint box around each scan you can see, showing how far it reaches." />
-        <SliderRow label="Grid brightness" labId="gridOpLab" labInitial="100%" id="gridOpacity" min={0} max={100} defaultValue={100}
-          title="How bright the floor grid draws. Display only, does not change the grid itself." />
-        <MenuTg id="cbOrigin" label="Origin marker" defaultChecked mt={6}
-          title="Short red, green and blue lines at the layout's zero point, along X, Y and height." />
-      </Pad>
-      <Heading>Quality</Heading>
-      <Pad>
-        <MenuTg id="cbCompareOriginal" label="Compare: show my original placement" shortcut={k("cbCompareOriginal")}
-          title="Draws every scan where you last placed it by hand instead of where it is now, to see what a run changed. Look only: nothing moves, and heights stay as they are now." />
-        <MenuTg id="cbAsImported" label="Show as imported (read-only)" title="Read-only: draws every scan the way it looked the moment it came in, before any placement or align. Nothing moves. Turn it off to come back exactly where you were." />
-        <MenuTg id="cbHeatmap" label="Deviation heatmap (how good is the merge?)" shortcut={k("cbHeatmap")} title="Colours every point by distance to the nearest point in another scan: green tight, red drifting. Needs a saved placement with at least two scans built." />
-        <MenuTg id="cbLiveFit" label="Live fit while dragging" helpAnchor="cbLiveFit" onHelp={openHelpAt} title="While you drag or spin a scan, dots on it show how far each part sits from the nearest point of another scan (green where they meet, red 15 cm or more), and a badge says how much of the overlap is within 5 cm. Worked out in the browser from the preview points; nothing is saved." />
-      </Pad>
-      <Heading>Snapping</Heading>
-      <Pad>
-        <MenuTg id="cbWallSnap" label="Magnetic wall snapping" helpAnchor="cbWallSnap" onHelp={openHelpAt} title="While you drag a scan in Plan view, a wall of it that comes within 15 cm and 3 degrees of another scan's wall snaps flush to it, and a second wall at an angle locks the other direction; spinning snaps the turn to the nearest matching wall direction. A dashed line shows what it snapped to. Hold Alt to drag freely." />
-      </Pad>
-    </>
+    <div className="menu-columns">
+      <div>
+        <Group_ label="Orientation" first>
+          {[["plan", "Plan view", IconLayoutGrid], ["iso", "Isometric view", IconCube3dSphere], ["side", "Side view", IconBox]].map(([v, l, Icon]) => (
+            <Item key={v} data-menuview={v} icon={Icon} title={`Switch to the ${l}`}>{l}</Item>
+          ))}
+        </Group_>
+        <Group_ label="Display">
+          <Item id="mFitAll" icon={IconFocusCentered} title="Zoom and pan so every scan you can see fits in the view"
+            onClick={() => { closeMenus(); if (workspaceReady()) { fitAll(); draw(); } }}>Fit scan bounds</Item>
+          <Item id="mAppearance" icon={IconPalette} title="Colours and text size of the panels and menus (Settings, Appearance)"
+            onClick={() => { closeMenus(); openSettings("appearance"); }}>Appearance&hellip;</Item>
+        </Group_>
+        <Pad>
+          <MenuTg id="cbGrid" label="Show grid (1 m, on the floor)" defaultChecked
+            title="Lines one metre apart on the floor plane, for judging distances by eye." />
+        </Pad>
+        <Heading>Scans</Heading>
+        <Pad>
+          <MenuTg id="cbCol" label="True colour" shortcut={k("cbCol")}
+            title="On: each point in the colour the phone recorded. Off: each scan in its own flat colour, so you can tell the scans apart. Display only." />
+          <MenuTg id="cbLayerCol" label="Colour scans by layer" title="With True colour off, each scan draws in its layer's colour instead of its own, so you can tell the floors apart. Display only. Scans in no layer keep their own colour." />
+          <MenuTg id="cbAdd" label="Glow where scans agree" shortcut={k("cbAdd")}
+            title="Overlapping points add their light together, so where scans lie on top of each other the view glows brighter. Many scans in one place turn white, so turn it on for a check, not to work in. Display only." />
+          <MenuTg id="cbDepthCue" label="Depth cue (fade points farther from you)" title="Points farther from the viewer fade, so near and far are easier to tell apart in an angled view. Display only: nothing about the scans changes. With 'Glow where scans agree' on, heavily overlapped points still add up to white, so turn the glow off to see the fade fully." />
+        </Pad>
+      </div>
+      <div>
+        <Heading first>Overlays</Heading>
+        <Pad>
+          <MenuTg id="cbWall" label="Detected walls" defaultChecked shortcut={k("cbWall")}
+            title="Draws the walls the tool found in the selected scan, the ones you correct in review and that alignment and the drawings use." />
+          <MenuTg id="cbWallAll" label={"… on every scan, not just selected"} indent
+            title="Draws every scan's walls, not only the selected scan's." />
+          <MenuTg id="cbFloorsCeil" label="Floors and ceilings (each piece and its height)"
+            title="Outlines every floor and ceiling piece the tool found in the selected scan, with its height: several floor levels, flat, lowered and sloped ceiling sections. Blue is floor, orange is ceiling, grey is a counter, table or step. Found once from every point of the scan, the first time you turn this on." />
+          <MenuTg id="cbFloorsCeilAll" label={"… on every scan, not just selected"} indent
+            title="Outlines every scan's floor and ceiling pieces, not only the selected scan's." />
+          <MenuTg id="cbLandmarks" label="Named landmarks" defaultChecked
+            title="The features you named in review (windows, doorways, columns...), with a dashed line between the same name in different scans: those scans are linked on it." />
+          <MenuTg id="cbLink" label="Links between scans" defaultChecked shortcut={k("cbLink")}
+            title="A line between each pair of scans a run matched, coloured by how well they matched (the Links from runs table)." />
+          <MenuTg id="cbBoxes" label="Bounding boxes (subtle)" title="A faint box around each scan you can see, showing how far it reaches." />
+          <MenuTg id="cbOrigin" label="Origin marker" defaultChecked mt={6}
+            title="Short red, green and blue lines at the layout's zero point, along X, Y and height." />
+        </Pad>
+        <Heading>Quality</Heading>
+        <Pad>
+          <MenuTg id="cbCompareOriginal" label="Compare: show my original placement" shortcut={k("cbCompareOriginal")}
+            title="Draws every scan where you last placed it by hand instead of where it is now, to see what a run changed. Look only: nothing moves, and heights stay as they are now." />
+          <MenuTg id="cbAsImported" label="Show as imported (read-only)" title="Read-only: draws every scan the way it looked the moment it came in, before any placement or align. Nothing moves. Turn it off to come back exactly where you were." />
+          <MenuTg id="cbHeatmap" label="Deviation heatmap (how good is the merge?)" shortcut={k("cbHeatmap")} title="Colours every point by distance to the nearest point in another scan: green tight, red drifting. Needs a saved placement with at least two scans built." />
+          <MenuTg id="cbLiveFit" label="Live fit while dragging" helpAnchor="cbLiveFit" onHelp={openHelpAt} title="While you drag or spin a scan, dots on it show how far each part sits from the nearest point of another scan (green where they meet, red 15 cm or more), and a badge says how much of the overlap is within 5 cm. Worked out in the browser from the preview points; nothing is saved." />
+        </Pad>
+        <Heading>Snapping</Heading>
+        <Pad>
+          <MenuTg id="cbWallSnap" label="Magnetic wall snapping" helpAnchor="cbWallSnap" onHelp={openHelpAt} title="While you drag a scan in Plan view, a wall of it that comes within 15 cm and 3 degrees of another scan's wall snaps flush to it, and a second wall at an angle locks the other direction; spinning snaps the turn to the nearest matching wall direction. A dashed line shows what it snapped to. Hold Alt to drag freely." />
+        </Pad>
+      </div>
+    </div>
   );
 }
 
-// [id, label, body, dropdown width]: the View menu holds sliders, so it gets a fixed width; the rest fit their labels.
+// [id, label, body, dropdown width]: the View menu has two columns, so it gets a fixed width; the rest fit their labels.
 const MENUS = [
   ["menuFile", "File", FileMenu],
   ["menuEdit", "Edit", EditMenu],
-  ["menuView", "View", ViewMenu, 350],
+  ["menuView", "View", ViewMenu, 700],
+  ["menuMeasure", "Measure", MeasureMenu],
+  ["menuRun", "Run", RunMenu],
   ["menuSettings", "Settings", SettingsMenu],
   ["menuHelp", "Help", HelpMenu],
 ];
@@ -291,15 +307,16 @@ export default function MenuBar() {
               variant={open === id ? "light" : "subtle"}
               color="gray"
               size="compact-sm"
-              px={4}
+              px={6}
               onClick={() => setOpen((cur) => (cur === id ? null : id))}
             >
               {label}
             </Button>
           </Popover.Target>
-          <Popover.Dropdown id={id} data-menu-panel p={0} w={width ?? "max-content"} miw={220}
-            style={{ maxHeight: "75vh", overflowY: "auto", zoom: "var(--ui-zoom)" }}>
-            <Body openSettings={openSettings} openHelp={openHelp} openWindow={setWindowOpen} />
+          <Popover.Dropdown id={id} data-menu-panel p={0} w={width ? `calc(${width}px * var(--ui-zoom))` : "max-content"} miw={220}
+            style={{ maxHeight: "calc(100vh - 60px)", maxWidth: "calc(100vw - 16px)", overflowY: "auto" }}>
+            {/* The text size zooms what is inside: Mantine places the panel itself, in window pixels. */}
+            <div style={{ zoom: "var(--ui-zoom)" }}><Body openSettings={openSettings} openHelp={openHelp} openWindow={setWindowOpen} /></div>
           </Popover.Dropdown>
         </Popover>
       ))}
@@ -320,12 +337,13 @@ export default function MenuBar() {
   );
 }
 
-// Undo/Redo, Run, Cancel and Save at the right of the top bar. No disabled props: the page script owns .disabled,
+// Run, Cancel, Save, Export, Undo and Redo at the right of the top bar. No disabled props: the page script owns .disabled,
 // and Mantine's disabled prop sets data-disabled, which the script would never clear.
 // Each button keeps its icon; a narrow window hides the words (.tb-word, layout.css), so the hover text names it.
 const TbIcon = ({ icon: Icon }) => <Icon size={14} stroke={1.8} />;
 export function TopBarRight() {
   const [runOpen, setRunOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   return (
     <Group gap={6} wrap="nowrap">
       <Button id="bRunMenu" size="compact-xs" title="Run: choose a kind of run and start it" leftSection={<TbIcon icon={IconPlayerPlay} />}
@@ -336,7 +354,11 @@ export function TopBarRight() {
       <Button id="bSave" variant="default" size="compact-xs" leftSection={<TbIcon icon={IconDeviceFloppy} />}
         title="Save placement: save where every scan is, plus your anchors and exclusions">
         <span className="tb-word">Save placement</span></Button>
+      <Button id="bExportMenu" variant="default" size="compact-xs" leftSection={<TbIcon icon={IconFileExport} />}
+        title="Export: write the placed scans as points, a plan drawing or 3D surfaces" onClick={() => setExportOpen(true)}>
+        <span className="tb-word">Export&hellip;</span></Button>
       <RunModal opened={runOpen} onClose={() => setRunOpen(false)} />
+      <ExportModal opened={exportOpen} onClose={() => setExportOpen(false)} />
       <Button id="bUndo" variant="default" size="compact-xs" title="Undo (Ctrl+Z)" leftSection={<TbIcon icon={IconArrowBackUp} />}>
         <span className="tb-word">Undo</span></Button>
       <Button id="bRedo" variant="default" size="compact-xs" title="Redo (Ctrl+Shift+Z)" leftSection={<TbIcon icon={IconArrowForwardUp} />}>

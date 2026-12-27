@@ -16,7 +16,7 @@ Good, warning and problem colours that stay apart for red-green and blue-yellow 
 
 ## Interface text size
 
-Small, Normal, Large or Extra large. Applies to the sidebars, menus and the bottom tabs, not the point cloud itself.
+Small, Normal, Large or Extra large. Applies to everything around the view: menus, buttons, both side panels, the bottom tabs, the status bar and the windows. The view itself keeps its size.
 
 ## Thinnest slice
 

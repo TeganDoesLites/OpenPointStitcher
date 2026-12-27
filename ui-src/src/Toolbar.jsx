@@ -17,11 +17,11 @@ const TOOLS = [
   ["measure", "Measure", "Plan view: click a wall, then the wall at the other end of a run you measured on site, and type the distance. The Measurements tab lists what the layout reads for each one and how far off it is."],
 ];
 const CLIP_TITLE =
-  "Clip on/off: hides the points outside the X, Y and Z slice bars along the edges of the view, for each bar whose box is ticked. Works in any view; it is not a camera mode. Drag a bar's ends to cut a slice.";
+  "Clip on/off (V): shows the X, Y and Z slice bars along the edges of the view. Tick a bar's box and drag its ends to see only that slice. Works in any view.";
 
 function readState() {
   if (!workspaceReady()) return { view: "plan", tool: "navigate", clip: false };
-  return { view, tool, clip: clipMasterOn && anyClipAxisOn() };
+  return { view, tool, clip: clipMasterOn };
 }
 
 function ToolButton({ on, className = "", children, ...rest }) {

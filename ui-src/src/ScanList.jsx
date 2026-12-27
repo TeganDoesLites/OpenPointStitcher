@@ -96,13 +96,13 @@ function ScanRow({ s, pos, renaming, setRenaming, dragPos }) {
           </span>
         )}
         <div className="mini">
-          {s.points.toLocaleString()} pts{" "}
+          <span className="numeric">{s.points.toLocaleString()}</span> pts{" "}
           {s.buildError ? (
-            <span style={{ color: "var(--bad)" }} title={s.buildError}>preview failed</span>
+            <span style={{ color: "var(--bad)" }} title={s.buildError}>Preview failed</span>
           ) : !s.ready ? (
-            <span style={{ color: "var(--accent)" }}>building preview&hellip;</span>
+            <span style={{ color: "var(--accent)" }}>Building preview&hellip;</span>
           ) : s.tilt > 3 ? (
-            <span style={{ color: "var(--warn)" }}>tilt {s.tilt}&deg;</span>
+            <span style={{ color: "var(--warn)" }}>Tilt <span className="numeric">{s.tilt}&deg;</span></span>
           ) : null}
           {s.reviewed && <span className="reviewed" title="You have reviewed this scan. You can still clean it again at any time">{" "}&#10003;</span>}
         </div>
@@ -151,7 +151,7 @@ function LayerHeader({ name, open, toggleOpen, renaming, setRenaming, dragPos })
       }}
       title={name ? "A layer: scans meant to line up with each other, such as one floor. Click to select its scans, drop scans here to move them in" : "Scans in no layer of their own. Click to select them, drop scans here to take them out of a layer"}
       style={{ display: "flex", alignItems: "center", gap: 6, padding: "5px 8px", borderBottom: "1px solid var(--line)",
-        background: "var(--panel2, rgba(255,255,255,.04))", fontSize: 11, cursor: "pointer" }}>
+        background: "var(--panel2, rgba(255,255,255,.04))", fontSize: 13, cursor: "pointer" }}>
       <ActionIcon variant="subtle" color="gray" size="sm" aria-label={open ? "Close layer" : "Open layer"} data-layer-open={label}
         onClick={(ev) => { ev.stopPropagation(); toggleOpen(); }}>
         <IconChevron open={open} />

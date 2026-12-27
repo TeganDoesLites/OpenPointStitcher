@@ -37,12 +37,12 @@ export default function ScaleBar() {
   return (
     <div
       style={{
-        position: "absolute", left: 230, bottom: 44, zIndex: 5,
+        position: "absolute", left: 236, bottom: 56, zIndex: 5,
         display: "flex", flexDirection: "column", alignItems: "center",
         pointerEvents: "none",
       }}
     >
-      <Text size="xs" c="dimmed" mb={2} ff="var(--sans, sans-serif)">
+      <Text size="xs" c="dimmed" mb={2} ff="var(--mono)">
         {formatLength(m)}
       </Text>
       <div style={{ width: px, height: 0, position: "relative" }}>

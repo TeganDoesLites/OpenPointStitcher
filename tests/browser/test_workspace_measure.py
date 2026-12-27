@@ -7,12 +7,13 @@ import os
 import pytest
 
 from helpers import (
-    _save,
     PROJECT_DIR,
     _MADE_UP_SCAN_JS,
     _goto,
     _pick_run,
     _press_run,
+    _review_step,
+    _save,
     _select_scan_row,
     _show_bottom_tab,
 )
@@ -20,7 +21,7 @@ from helpers import (
 
 @pytest.mark.timeout(320)
 def test_a_landmark_named_in_two_scans_links_them_in_a_run(page, project_file):
-    """In review, name selected points; the same name (any case) in a second scan shows as "links 2 scans" on the
+    """In review, name selected points; the same name (any case) in a second scan shows as "Links 2 scans" on the
     Landmarks tab, survives Save and reload, and "Align from my anchors only" runs on it with no drawn link: the
     server's report has one link joining exactly those two scans. Restores the file."""
 
@@ -33,6 +34,7 @@ def test_a_landmark_named_in_two_scans_links_them_in_a_run(page, project_file):
         page.mouse.move(cx0 + 30, cy0 + 30, steps=5)
         page.mouse.up()
         assert page.evaluate("() => review.sel.n") > 0, "the box selected nothing"
+        _review_step(page, "labels")
         page.locator("#rvLandmark").click()
         assert page.locator("#rvLandmarkForm").is_visible(), "the name form did not open"
         page.locator("#rvLmName").fill(name)
@@ -56,12 +58,10 @@ def test_a_landmark_named_in_two_scans_links_them_in_a_run(page, project_file):
     page.locator("#rvDone").click()
     _show_bottom_tab(page, "landmarks")
     row = page.locator("#landmarksList").inner_text()
-    assert "QA Column (column)" in row and "links 2 scans" in row, row
-
+    assert "QA Column (column)" in row and "Links 2 scans" in row, row
     _save(page)
     _goto(page)
     assert page.evaluate("() => landmarks.length") == 2, "the landmarks did not survive a reload"
-
     reports = os.path.join(PROJECT_DIR, "reports")
     before = set(os.listdir(reports)) if os.path.isdir(reports) else set()
     _pick_run(page, "align")
@@ -549,7 +549,7 @@ def test_check_accuracy_button_writes_the_summary_and_moves_nothing(page):
     assert not got.get("noButton"), "the Measurements tab has no check accuracy button"
     assert got["same"], "the button moved a scan"
     # The page's own wording, either way: the numbers are checked on made-up scans above.
-    assert got["text"] and got["text"].startswith(("as placed: median", "no measurement between two scans")), got
+    assert (got["text"] or "").lower().startswith(("as placed: median", "no measurement between two scans")), got
     assert got["help"] and "check accuracy" in got["help"], f"the button's '?' did not open Help at its entry: {got}"
     page.keyboard.press("Escape")
     print("    " + got["text"] + "; its '?' opens Help at Check accuracy")
@@ -592,7 +592,7 @@ def test_a_measurement_is_fixed_by_dragging_an_end_retyping_the_distance_and_und
 
     _show_bottom_tab(page, "measurements")
     page.locator("[data-editmeasure='qa-edit']").click()
-    assert page.locator("#measureForm").is_visible() and page.locator("#msAdd").inner_text() == "keep"
+    assert page.locator("#measureForm").is_visible() and page.locator("#msAdd").inner_text() == "Keep"
     assert page.locator("#msDrop").is_visible() and page.locator("#msEndA").is_visible()
     assert page.evaluate("() => [tool, view, measureEdit && measureEdit.id]") == ["measure", "plan", "qa-edit"]
     page.wait_for_selector("[data-measure-editing='1']", timeout=5000)

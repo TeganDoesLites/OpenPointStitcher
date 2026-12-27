@@ -1,7 +1,7 @@
 import { Fragment, createContext, useContext, useEffect, useState } from "react";
 import { ActionIcon, Box, Button, Checkbox, ColorSwatch, Group, Stack, Table, Tabs, Text, Textarea } from "@mantine/core";
 import { useWorkspaceChanges, workspaceReady } from "./bridge.js";
-import PropsPanel from "./PropsPanel.jsx";
+import { AxisRows, SelectedMore, SelectedName } from "./PropsPanel.jsx";
 import SettingSlider from "./SettingSlider.jsx";
 import { FloorBands, ExclusionsList, LandmarksList, LabelsList, MeasurementsList } from "./SmallLists.jsx";
 
@@ -14,11 +14,11 @@ import { FloorBands, ExclusionsList, LandmarksList, LabelsList, MeasurementsList
 // the tests read .note[data-notegroup] nodes whether or not they show.
 const NoteCtx = createContext({ group: null, open: false });
 
-// bare: no title of its own, only the "?" (a zone whose title bar already names it).
-function Section({ title, group, bare = false, children }) {
-  const key = group ? `openpoint_note_open_${group}` : null;
+// One of the right sidebar's two zones: a title bar with the zone's "?" and its hide button, and the scrolling part.
+function Zone({ id, title, group, children }) {
+  const key = `openpoint_note_open_${group}`;
   const [open, setOpen] = useState(() => {
-    try { return key ? localStorage.getItem(key) === "1" : false; } catch (e) { return false; }
+    try { return localStorage.getItem(key) === "1"; } catch (e) { return false; }
   });
   const toggle = () => {
     const next = !open;
@@ -27,24 +27,17 @@ function Section({ title, group, bare = false, children }) {
   };
   return (
     <NoteCtx.Provider value={{ group, open }}>
-      <Group justify={bare ? "flex-end" : "space-between"} px="sm" pt={bare ? 6 : 10} pb={bare ? 2 : 6}
-        style={bare ? undefined : { borderTop: "1px solid var(--line)" }}>
-        {!bare && <Text component="h2" size="xs" tt="uppercase" c="dimmed" style={{ letterSpacing: ".09em" }}>{title}</Text>}
-        {group && (
-          <ActionIcon
-            className={`noteToggle${open ? " on" : ""}`}
-            data-notegroup={group}
-            variant={open ? "filled" : "default"}
-            size="xs"
-            radius="xl"
-            title="Show/hide the explanation"
-            onClick={toggle}
-          >
-            ?
-          </ActionIcon>
-        )}
-      </Group>
-      <div style={{ padding: "0 12px 10px" }}>{children}</div>
+      <div id={id} className="side-zone">
+        <div className="side-zone-head">
+          <h2>{title}</h2>
+          <Group gap={6} wrap="nowrap">
+            <ActionIcon className={`noteToggle${open ? " on" : ""}`} data-notegroup={group} variant={open ? "filled" : "default"}
+              size="xs" radius="xl" title="Show/hide the explanation" onClick={toggle}>?</ActionIcon>
+            <ActionIcon id={`${id}Toggle`} variant="default" size="xs" title={`Hide ${title}`} aria-label={`Hide ${title}`}>▾</ActionIcon>
+          </Group>
+        </div>
+        <div className="side-zone-body"><div style={{ padding: "10px 12px" }}>{children}</div></div>
+      </div>
     </NoteCtx.Provider>
   );
 }
@@ -61,7 +54,7 @@ function Note({ children, mt, mb }) {
 function Labelled({ label, labId, labInitial }) {
   return (
     <Group justify="space-between" mb={2}>
-      <Text size="xs" ff="var(--mono)" c="dimmed">{label}</Text>
+      <Text size="xs">{label}</Text>
       <Text
         component="span"
         id={labId}
@@ -74,71 +67,59 @@ function Labelled({ label, labId, labInitial }) {
 }
 
 // ---- right sidebar ----------------------------------------------------------
-// Two zones, A (the selected scan) and B (move step), each resizable against the other with #zoneSplit
+// Two zones, A (the selected scan, with the move and turn steps beside what they step) and B (floor height), each resizable against the other with #zoneSplit
 // and each hideable with its title bar button. The page script owns their size and hidden state (applyZones).
-function ZoneHead({ zone, title }) {
-  return (
-    <div className="side-zone-head">
-      <h2>{title}</h2>
-      <ActionIcon id={`${zone}Toggle`} variant="default" size="xs" title={`Hide ${title}`} aria-label={`Hide ${title}`}>▾</ActionIcon>
-    </div>
-  );
-}
-
 export function RightSidebar() {
   return (
     <>
-      <div id="zoneA" className="side-zone">
-        <ZoneHead zone="zoneA" title="Selected" />
-        <div className="side-zone-body">
-          <Box id="props" px={12} pt={8} pb={10}><PropsPanel /></Box>
-          <ZoneASections />
-        </div>
-      </div>
+      <Zone id="zoneA" title="Selected" group="moveStep"><SelectedSections /></Zone>
       <div id="zoneSplit" role="separator" aria-orientation="horizontal" tabIndex={0}
-        title="Drag to share the right panel between Selected and Move step, or focus and use the up and down arrows. Double-click for the usual split." />
-      <div id="zoneB" className="side-zone">
-        <ZoneHead zone="zoneB" title="Move step" />
-        <div className="side-zone-body">
-          <ZoneBSections />
-        </div>
-      </div>
+        title="Drag to share the right panel between Selected and Floor height, or focus and use the up and down arrows. Double-click for the usual split." />
+      <Zone id="zoneB" title="Floor height" group="floorHeight"><FloorHeightSection /></Zone>
     </>
   );
 }
 
-function ZoneASections() {
+// The step sliders sit beside the values they step. They are drawn from the start, scans or not: the page script binds
+// them once at load.
+function SelectedSections() {
   return (
-    <Section title="Floor height" group="floorHeight">
+    <Box id="props">
+      <SelectedName />
+      <div style={{ marginTop: 10 }}>
+        <Labelled label="Move step" labId="granLab" labInitial="1 cm" />
+        <SettingSlider id="granularity" min={0} max={1000} defaultValue={500}
+          title="How far one press of an arrow key moves the selected scans" />
+      </div>
+      <Note mt={4}>
+        How far arrow keys / Ctrl+Up/Down move the selected scan(s) per key press.
+        Logarithmic: the low end is fine millimetre nudges, the high end is a metre at a time.
+      </Note>
+      <AxisRows keys={["x", "y", "dz"]} />
+      <div style={{ marginTop: 14 }}>
+        <Labelled label="Turn step" labId="rotGranLab" labInitial={"1\u00B0"} />
+        <SettingSlider id="rotGranularity" min={0} max={6} step={1} defaultValue={2}
+          title="How far one key press turns the selected scans" />
+      </div>
+      <Note mt={4}>
+        Seven fixed steps, coarse to fine: 10, 5, 1, 0.5, 0.25, 0.1, 0.05 degrees. Not continuous
+        on purpose, so a turn can be repeated exactly. Drives
+        Ctrl+Left/Right (yaw) and Alt+arrows (pitch/roll) on the keyboard.
+      </Note>
+      <AxisRows keys={["yaw"]} />
+      <SelectedMore />
+    </Box>
+  );
+}
+
+function FloorHeightSection() {
+  return (
+    <>
       <Note mb={7}>
         Flat surfaces found in this scan, by height. The tool picked the lowest strong one as the
         floor. Click another if it guessed wrong.
       </Note>
       <Box id="bands"><FloorBands /></Box>
-    </Section>
-  );
-}
-
-function ZoneBSections() {
-  return (
-    <>
-      <Section title="Move step" group="moveStep" bare>
-        <Labelled label="Keyboard step" labId="granLab" labInitial="1 cm" />
-        <SettingSlider id="granularity" min={0} max={1000} defaultValue={500} />
-        <Note mt={4}>
-          How far arrow keys / Ctrl+Up/Down move the selected scan(s) per key press.
-          Logarithmic: the low end is fine millimetre nudges, the high end is a metre at a time.
-        </Note>
-        <div style={{ marginTop: 10 }}>
-          <Labelled label="Turn step" labId="rotGranLab" labInitial={"1°"} />
-          <SettingSlider id="rotGranularity" min={0} max={6} step={1} defaultValue={2} />
-        </div>
-        <Note mt={4}>
-          Seven fixed steps, coarse to fine: 10, 5, 1, 0.5, 0.25, 0.1, 0.05 degrees. Not continuous
-          on purpose, so a turn can be repeated exactly. Drives the yaw nudge buttons below, and
-          Ctrl+Left/Right (yaw) and Alt+arrows (pitch/roll) on the keyboard.
-        </Note>
-      </Section>
     </>
   );
 }
@@ -151,7 +132,7 @@ export function SelBar() {
       <Button id="sbSelectNone" variant="default" size="compact-xs" title="Clear the selection. Clicking empty space in the list does the same">Deselect all</Button>
       <Button id="sbReviewSelected" variant="default" size="compact-xs"
         title="Review and clean up the selected scans one after another (Next scan moves on)">Review selected</Button>
-      <Text component="span" id="selcount" size="xs" ff="var(--mono)" c="dimmed" />
+      <Text component="span" id="selcount" size="xs" c="dimmed" />
     </Group>
   );
 }
@@ -160,8 +141,8 @@ export function SelBar() {
 // 'declined' (the tool looked and kept the placement, a success), 'stale' (a scan on this row moved since the
 // number was measured) and 'refined' (the placement was nudged and the result failed a quality check) each get
 // their own look.
-const STATE_LABEL = { none: "not run", ok: "matched", weak: "rejected", declined: "kept placement", refined: "kept, fine-tuned",
-  stale: "stale - rerun" };
+const STATE_LABEL = { none: "Not run", ok: "Matched", weak: "Rejected", declined: "Kept placement", refined: "Kept, fine-tuned",
+  stale: "Out of date, run again" };
 const STATE_COLOR = { ok: "var(--good)", weak: "var(--warn)", declined: "var(--accent)", refined: "var(--warn)", stale: "var(--dim)" };
 
 // The hover text is shared with the Edit menu's items of the same name.
@@ -238,7 +219,7 @@ export function BottomPanel() {
           title="What the last automatic align was seeded from, and how the adjacency filter narrowed the pairs it attempted" />
         {/* The page script appends to this textarea's .value (appendStatus); the progress window shows its tail. */}
         <Textarea id="out" readOnly rows={6}
-          styles={{ input: { fontFamily: "var(--mono)", fontSize: 11 } }} aria-label="Messages" />
+          styles={{ input: { fontFamily: "var(--mono)", fontSize: 13 } }} aria-label="Messages" />
       </Tabs.Panel>
       <Tabs.Panel value="links">
       <UnlinkButtons ready={ready} showAll={showAll} setShowAll={setShowAll} />
@@ -250,14 +231,23 @@ export function BottomPanel() {
           ))}
         </Stack>
       )}
-      <Table verticalSpacing={3} horizontalSpacing="sm" fz="xs" ff="var(--mono)">
+      <Table verticalSpacing={3} horizontalSpacing="sm" fz="xs" >
         <Table.Thead>
           <Table.Tr>
-            <Table.Th>pair</Table.Th><Table.Th>state</Table.Th><Table.Th>fit</Table.Th><Table.Th>rmse</Table.Th>
-            <Table.Th>tilt</Table.Th><Table.Th>moved from where you put it</Table.Th><Table.Th />
+            <Table.Th>Pair</Table.Th><Table.Th>State</Table.Th>
+            <Table.Th title="How much of the two scans lies on top of each other, from 0 to 1. Higher is better">Fit</Table.Th>
+            <Table.Th title="How far apart the matching surfaces of the two scans sit, in metres. Smaller is better">Typical gap</Table.Th>
+            <Table.Th title="How far the match would tilt the scan, in degrees">Tilt</Table.Th><Table.Th>Moved from where you put it</Table.Th><Table.Th />
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody id="links">
+          {ready && !LINKS.some((L) => showAll || linkInUse(L)) && (
+            <Table.Tr data-links-empty><Table.Td colSpan={7} style={{ color: "var(--dim)" }}>
+              {LINKS.some((L) => L.state !== "none")
+                ? "No match is in use. Tick Show all pairs to see what the last run turned down, and why."
+                : "No run yet. Move the scans roughly into place, then press Run and choose Run from my alignment. What it finds between each pair of scans shows here."}
+            </Table.Td></Table.Tr>
+          )}
           {ready && LINKS.map((L, k) => {
             if (!showAll && !linkInUse(L)) return null;
             const c = STATE_COLOR[L.state] || "var(--dim)";
@@ -270,23 +260,23 @@ export function BottomPanel() {
                     <span>{S[L.a].name} &rarr; {S[L.b].name}</span>
                   </Group>
                 </Table.Td>
-                <Table.Td style={{ color: L.on ? c : "var(--dim)" }}>{L.on ? (STATE_LABEL[L.state] || L.state) : "not linked"}</Table.Td>
-                <Table.Td>{L.fit ?? "-"}</Table.Td>
-                <Table.Td>{L.rmse ?? "-"}</Table.Td>
-                <Table.Td>{L.tilt ?? "-"}</Table.Td>
-                <Table.Td>{L.moved ?? "-"}</Table.Td>
+                <Table.Td style={{ color: L.on ? c : "var(--dim)" }}>{L.on ? (STATE_LABEL[L.state] || L.state) : "Not linked"}</Table.Td>
+                <Table.Td className="numeric">{L.fit ?? "-"}</Table.Td>
+                <Table.Td className="numeric">{L.rmse != null ? `${L.rmse} m` : "-"}</Table.Td>
+                <Table.Td className="numeric">{L.tilt ?? "-"}</Table.Td>
+                <Table.Td className="numeric">{L.moved ?? "-"}</Table.Td>
                 <Table.Td>
                   <Button size="compact-xs" variant="default" data-link={k} onClick={() => toggleLink(k)}
                     title={L.on ? "Forget this match so the next run tries the pair again. No scan moves. Undo brings it back"
                       : "Draw this pair's line again. It holds no result until a run fills it in"}>
-                    {L.on ? "unlink" : "link"}
+                    {L.on ? "Unlink" : "Link"}
                   </Button>
                 </Table.Td>
               </Table.Tr>
               {/* What happened to this pair, in plain words. */}
               {L.on && L.why && (
                 <Table.Tr className="linkWhy" style={{ opacity: 0.85 }}>
-                  <Table.Td colSpan={7} style={{ paddingTop: 0, color: "var(--dim)", whiteSpace: "normal", fontFamily: "var(--sans)" }}>
+                  <Table.Td colSpan={7} style={{ paddingTop: 0, color: "var(--dim)", whiteSpace: "normal" }}>
                     {L.why}
                   </Table.Td>
                 </Table.Tr>
@@ -299,31 +289,33 @@ export function BottomPanel() {
       </Tabs.Panel>
       <Tabs.Panel value="anchors">
         <Group justify="space-between" px="sm" pt={6} pb={4} wrap="nowrap">
-          <Text size="xs" c="dimmed">Two boxes on the same feature in two scans, drawn with the Anchor tool.</Text>
+          <Text size="xs" c="dimmed">{ready && !anchors.length && !pendingAnchor
+            ? "No anchors yet. Pick Anchor region on the toolbar, click two scans in the list, then drag a box on the same feature in each."
+            : "Two boxes on the same feature in two scans, drawn with the Anchor region tool."}</Text>
           {/* No `disabled`: the vanilla script owns it (job running / as-imported). */}
           <Button id="bClearLinks" variant="default" size="compact-xs" style={{ flexShrink: 0 }}
             title="Remove every anchor you drew. Undo brings them back">Clear all anchors</Button>
         </Group>
-        <Table verticalSpacing={3} horizontalSpacing="sm" fz="xs" ff="var(--mono)">
+        <Table verticalSpacing={3} horizontalSpacing="sm" fz="xs">
         <Table.Tbody id="anchorsList">
           {ready && anchors.map((a, i) => (
             <Table.Tr key={`a${i}`}>
               <Table.Td>
                 <Group gap={6} wrap="nowrap">
-                  <ColorSwatch size={8} color="#fff" />
-                  <span>anchor {i + 1}{a.label ? ` (${a.label})` : ""}: {a.members.map((m) => m.scan).join(" + ")}</span>
+                  <ColorSwatch size={8} color="var(--ink)" />
+                  <span>Anchor {i + 1}{a.label ? ` (${a.label})` : ""}: {a.members.map((m) => m.scan).join(" + ")}</span>
                 </Group>
               </Table.Td>
-              <Table.Td style={{ color: "#fff" }}>manual</Table.Td>
+              <Table.Td >Drawn by you</Table.Td>
               <Table.Td>-</Table.Td><Table.Td>-</Table.Td><Table.Td>-</Table.Td><Table.Td>-</Table.Td>
               <Table.Td>
                 <Group gap={4} wrap="nowrap">
                   {a.members.map((m, k) => (
                     <Button key={k} size="compact-xs" variant="default" data-redraw={`${i}:${k}`}
                       title={`Redraw ${m.scan}'s end of this anchor: drag a new box over the right place; the rest of the anchor is kept`}
-                      onClick={() => redrawAnchorMember(i, k)}>redraw {k + 1}</Button>
+                      onClick={() => redrawAnchorMember(i, k)}>Redraw {k + 1}</Button>
                   ))}
-                  <Button size="compact-xs" variant="default" data-delanchor={i} onClick={() => dropAnchor(i)}>drop</Button>
+                  <Button size="compact-xs" variant="default" data-delanchor={i} onClick={() => dropAnchor(i)}>Drop</Button>
                 </Group>
               </Table.Td>
             </Table.Tr>
@@ -331,12 +323,12 @@ export function BottomPanel() {
           {ready && pendingAnchor && (
             <Table.Tr key="pending" style={{ opacity: 0.65 }}>
               <Table.Td colSpan={5}>
-                building anchor: {pendingAnchor.members.map((m) => m.scan).join(" + ") || "(drag a box on the selected scan)"}
+                Building anchor: {pendingAnchor.members.map((m) => m.scan).join(" + ") || "(drag a box on the selected scan)"}
               </Table.Td>
               <Table.Td colSpan={2}>
                 <Group gap={4} wrap="nowrap">
-                  <Button id="bFinishAnchor" size="compact-xs" variant="default" disabled={pendingAnchor.members.length < 2} onClick={() => finishPendingAnchor()}>finish</Button>
-                  <Button id="bCancelAnchor" size="compact-xs" variant="default" onClick={() => cancelPendingAnchor()}>cancel</Button>
+                  <Button id="bFinishAnchor" size="compact-xs" variant="default" disabled={pendingAnchor.members.length < 2} onClick={() => finishPendingAnchor()}>Finish</Button>
+                  <Button id="bCancelAnchor" size="compact-xs" variant="default" onClick={() => cancelPendingAnchor()}>Cancel</Button>
                 </Group>
               </Table.Td>
             </Table.Tr>
@@ -361,14 +353,14 @@ export function BottomPanel() {
       </Tabs.Panel>
       <Tabs.Panel value="landmarks" px="sm" pt={6}>
         <Text size="xs" c="dimmed" mb={6}>
-          Features you named in review (select the points, then "selected points are a landmark..."). The same name in
+          Features you named in review (select the points, then the Labels step, "Name selected"). The same name in
           two or more scans links those scans on it, in every run that uses anchors.
         </Text>
         <Box id="landmarksList"><LandmarksList /></Box>
       </Tabs.Panel>
       <Tabs.Panel value="labels" px="sm" pt={6}>
         <Text size="xs" c="dimmed" mb={6}>
-          What you said points really are (review: select, then a "label as" button). They change nothing about
+          What you said points really are (review: select, then the Labels step, "Label selected"). They change nothing about
           alignment or export; they are the answer key the tool's wall, door, window and furniture finding is scored on.
         </Text>
         <Box id="labelsList"><LabelsList /></Box>

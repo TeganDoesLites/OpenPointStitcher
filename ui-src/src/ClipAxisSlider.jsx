@@ -31,6 +31,8 @@ function useEdgeLength(vertical) {
 // One clip axis (slider pair) per instance, mounted on a viewport edge; a view onto the shared clip global.
 export default function ClipAxisSlider({ axis, orientation, style = {} }) {
   const length = useEdgeLength(orientation === "vertical");
+  // The bars show only while Clip is on (the toolbar button, V, or turning an axis on with X, Y or Z).
+  const [shown, setShown] = useQuietState(() => (typeof clipMasterOn !== "undefined" ? clipMasterOn : false));
   const [on, setOn] = useQuietState(() => (typeof clip !== "undefined" ? clip[axis].on : false));
   const [range, setRange] = useQuietState(() => {
     if (typeof clip === "undefined") return [0, 100];
@@ -47,6 +49,7 @@ export default function ClipAxisSlider({ axis, orientation, style = {} }) {
   const draggingRef = useRef(false);
 
   useEveryFrame(() => {
+    if (typeof clipMasterOn !== "undefined") setShown(clipMasterOn);
     if (!draggingRef.current && typeof clip !== "undefined") {
       const c = clip[axis];
       setOn(c.on);
@@ -76,7 +79,7 @@ export default function ClipAxisSlider({ axis, orientation, style = {} }) {
   const toMetres = (cm) => (cm / 100).toFixed(cm % 1 ? 3 : 2);  // a half-centimetre end shows its third decimal
 
   return (
-    <div style={{ position: "absolute", zIndex: 6, ...style }}>
+    <div data-clip-bar={axis} style={{ position: "absolute", zIndex: 6, ...style, display: shown ? undefined : "none" }}>
       <div
         style={{
           display: "flex",
@@ -91,7 +94,7 @@ export default function ClipAxisSlider({ axis, orientation, style = {} }) {
           size="xs"
           label={axis.toUpperCase()}
           title={`Clip along ${axis.toUpperCase()} on or off (shortcut: ${axis.toUpperCase()})`}
-          styles={{ label: { color: "var(--ink, #e6e9ee)", fontSize: 11 } }}
+          styles={{ label: { color: "var(--ink)", fontSize: 13, fontWeight: 600 } }}
         />
         <ClipRangeTrack
           min={bounds[0]}
@@ -109,9 +112,9 @@ export default function ClipAxisSlider({ axis, orientation, style = {} }) {
           dimmed={!on}
           format={(v) => `${toMetres(v)} m`}
         />
-        {/* A fixed width with equal-width digits, so the bar centred on this box never shifts as the numbers change. */}
-        <Text size="xs" c="dimmed" ff="var(--sans, sans-serif)" ta="center" w={orientation === "vertical" ? "11ch" : "21ch"}
-          style={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
+        {/* A fixed width with the number font, so the bar centred on this box never shifts as the numbers change. */}
+        <Text size="xs" c="dimmed" ff="var(--mono)" ta="center" w={orientation === "vertical" ? "11ch" : "21ch"}
+          style={{ whiteSpace: "nowrap" }}>
           {toMetres(range[0])} to{orientation === "vertical" ? <br /> : " "}{toMetres(range[1])} m
         </Text>
       </div>

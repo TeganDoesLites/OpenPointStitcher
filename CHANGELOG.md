@@ -2,6 +2,38 @@
 
 All notable changes, newest first.
 
+## 0.72.0 (2026-12-27)
+
+The whole screen is easier to read and calmer to look at. Text is larger, every colour set is readable, and the busiest
+panels show what you need first and keep the rest one click away. The A and S keys now skip scans you have hidden.
+
+- Text and colours
+  - Normal text is larger and nothing is smaller than 12 px. The Help window is larger again, with section names and page
+    titles bold and underlined.
+  - Every button can be read in Dark, Light, Solarized and Synthwave. In Light, some labels could not be seen before.
+  - **Text size** now changes every bar, menu and window by the same amount. Before, it changed the scan list twice and
+    skipped the top bar and the tabs.
+- The view
+  - Scan names have a dark edge, so they read over any colour, and there are twelve scan colours instead of six.
+  - **Glow where scans agree** is off until you turn it on, because many scans in one place washed out to white.
+  - The slice bars show only while **Clip** is on. The zoom slider has minus and plus buttons.
+  - Opacity, point size and grid brightness are under **Display** at the top left of the view.
+- Running and exporting
+  - The Run window has one large button for the usual run, with the other ways to align under it.
+  - Exports have their own **Export** button, and there are new Measure and Run menus.
+- Cleaning up a scan
+  - The review panel has three steps: clean up, floor and ceiling, labels. Each shows only its own buttons.
+  - **Re-process this scan** and **Re-check its links** are under **When finished**.
+- Selected panel and lists
+  - Position, height and turn show first, with the step sizes beside them. Pitch, roll and the scan's facts are under
+    **Tilt and details**.
+  - Empty tabs say what to do next, and "rmse" in the links table is now **Typical gap**.
+- Start screen
+  - **Continue** comes first, with a picture of the project you had open last.
+- Stepping through scans
+  - The A and S keys go through the scans that are showing, and skip hidden scans and hidden layers. They also switch
+    scans while you are cleaning one up in review.
+
 ## 0.71.1 (2026-12-26)
 
 You can now label points as clutter in review, and messages in the Progress window stay on one line.

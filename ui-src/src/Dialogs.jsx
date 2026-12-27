@@ -99,7 +99,7 @@ function HeldBackPanel() {
       <div>{hb.about}</div>
       <div style={{ marginTop: 6 }}>
         {hb.lines.length ? hb.lines.map((l, i) => <div key={i} style={{ color: l.color }}>{l.text}</div>)
-          : <div>no fit changes recorded</div>}
+          : <div>No fit changes recorded</div>}
       </div>
       <div style={{ ...dim, marginTop: 4 }}>Fits as measured when the run finished.</div>
       <div className="hbRow"><span>A</span>
@@ -111,7 +111,7 @@ function HeldBackPanel() {
         <B id="hbHalf" title="Halfway between A and B">50/50</B>
         <B id="hbBest" title="The pose between A and B that fits the neighbours best, trusting crisp surfaces more than thick, fuzzy ones">Best blend</B>
         <B id="hbB" title="Where the run wanted it">B</B>
-        <Checkbox id="hbFlip" size="xs" label="flip A/B every second" />
+        <Checkbox id="hbFlip" size="xs" label="Flip A/B every second" />
       </div>
       <div style={{ fontSize: 12, marginTop: 6 }}>Fit at this pose, now:</div>
       <div id="hbFits" style={{ fontSize: 12 }}></div>

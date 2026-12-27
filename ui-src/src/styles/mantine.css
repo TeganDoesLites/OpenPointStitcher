@@ -6,21 +6,29 @@
 /* ---- menus and windows: heading font on the top bar's menu names and window titles; window border, header line
    and the veil behind an open window ------------------------------------------------------------------------- */
 .menubtn,.mantine-Modal-title,.mantine-Tabs-tab,.side-zone-head h2,[data-menu-panel] h2{font-family:var(--font-heading)}
-.menubtn{font-size:14px;letter-spacing:.02em}
+.menubtn{flex:none;font-size:15px;letter-spacing:.02em}
 .mantine-Modal-title{font-size:18px}
 .mantine-Modal-header{border-bottom:1px solid var(--line)}
 .mantine-Modal-content{border:1px solid var(--line);background:var(--bg)}
 .mantine-Modal-header{background:var(--bg)}
 .mantine-Modal-overlay{background:var(--backdrop)}
 
+.mantine-Menu-item{font-size:calc(var(--text-base) * var(--ui-zoom))}
+
 /* ---- tab rows (bottom tabs under the view, Settings tabs): the heading font is wide, so tabs stay on one row
    and scroll sideways rather than wrapping; font-size and padding set how many fit -------------------------- */
-.mantine-Tabs-tab{font-size:12px;padding:8px 12px}
+.mantine-Tabs-tab{font-size:13px;padding:8px 12px}
 .mantine-Tabs-list[data-orientation="horizontal"]{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
 .mantine-Tabs-list[data-orientation="horizontal"] .mantine-Tabs-tab{flex:none}
 
 /* ---- numbers line up: the body font's digits are different widths --------------------------------------------- */
 .mantine-NumberInput-input,input[type=number],.numeric{font-family:var(--mono)}
+
+/* ---- text and ticks on the highlight colour, and slider knobs that show on every background ------------------ */
+/* a button written without a variant is a filled one and carries no data-variant */
+:is(.mantine-Button-root,.mantine-ActionIcon-root):is([data-variant="filled"],:not([data-variant])):not(:disabled,[data-disabled]){color:var(--on-accent)}
+.mantine-Checkbox-icon{color:var(--on-accent)}
+.mantine-Slider-thumb{background:var(--accent);border-color:var(--accent)}
 
 /* ---- the Run button, top right: its glow (blur size and strength) ------------------------------------------ */
 #bRunMenu:not(:disabled){box-shadow:0 0 10px color-mix(in srgb,var(--accent) 45%,transparent)}
@@ -29,13 +37,13 @@
 .stage-bar .mantine-Button-root,#reviewBar .mantine-Button-root{font-weight:400}
 
 /* ---- the round "?" beside a setting or menu item, which opens its Help topic ------------------------------- */
-.mc-help-link{font-size:9.5px;line-height:1;width:13px;height:13px;border-radius:50%;border:1px solid var(--line);background:transparent;
+.mc-help-link{font-size:var(--text-small);line-height:1;width:17px;height:17px;flex:none;border-radius:50%;border:1px solid var(--line);background:transparent;
               color:var(--dim);cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center}
 .mc-help-link:hover{color:var(--on-accent);background:var(--accent);border-color:var(--accent)}
 
 /* ---- progress window: the log box, green text on a dark tint; it takes whatever height the window has. One message
    is one line: a longer one scrolls sideways ------------------------------------------------------------------- */
-.progress-log{font-family:var(--mono);font-size:11px;line-height:1.5;white-space:pre;color:var(--good);
+.progress-log{font-family:var(--mono);font-size:13px;line-height:1.5;white-space:pre;color:var(--good);
               background:color-mix(in srgb,var(--canvas) 85%,var(--good) 15%);border:1px solid var(--line);
               border-radius:var(--radius-small);padding:10px 12px;flex:1 1 60px;min-height:60px;overflow:auto}
 
@@ -66,12 +74,18 @@
 /* release notes and terms windows: one text, no topic list */
 .about-window{max-height:72vh}
 /* licences window: the licence texts, and one fold-out row per package built into the page */
-.licence-text{font-family:var(--mono);font-size:11px;white-space:pre-wrap;color:var(--dim)}
+.licence-text{font-family:var(--mono);font-size:var(--text-small);white-space:pre-wrap;color:var(--dim)}
 .licence-package summary{cursor:pointer;font-family:var(--mono);font-size:12px;padding:2px 0}
 
 /* ---- group titles in menus and windows (PROJECT, HISTORY, Resources ...): small capitals with a line above;
    in the drop-down menus they take the second highlight colour --------------------------------------------- */
-.section-heading{font-family:var(--font-heading);font-size:11px;font-weight:400;text-transform:uppercase;letter-spacing:.09em;
+.section-heading{font-family:var(--font-heading);font-size:var(--text-small);font-weight:400;text-transform:uppercase;letter-spacing:.09em;
   color:var(--dim);margin:6px 0 0;padding:10px 12px 6px;border-top:1px solid var(--line)}
 .section-heading[data-first]{margin-top:0;padding-top:8px;border-top:0}
 [data-menu-panel] .section-heading{color:var(--accent2)}
+/* the View menu: two columns, one on a narrow window */
+.menu-columns{display:grid;grid-template-columns:1fr 1fr}
+.menu-columns>div+div{border-left:1px solid var(--line)}
+@media (max-width:760px){.menu-columns{grid-template-columns:1fr}}
+/* titles between the groups of buttons in the Run window */
+.run-heading{padding:0;margin:18px 0 8px}

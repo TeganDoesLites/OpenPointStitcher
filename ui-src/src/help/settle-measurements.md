@@ -25,7 +25,7 @@ The **settle to measurements** button in the Measurements tab nudges scans so yo
 
 Afterwards each measurement it used is listed in the messages with its difference before and after. One marked **WORSE** is fighting the others, so check its two ends.
 
-If you change a measurement after settling, the tab says **last settle: stale - rerun**.
+If you change a measurement after settling, the tab says **Out of date: settle again**.
 
 ## After every run, too
 

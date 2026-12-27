@@ -218,6 +218,68 @@ def test_a_and_s_cycle_scan_list_not_wasd_move(page):
     print(f"    s: {start_i}->{after_s}, a: {after_s}->{after_a} (back to start), w/d confirmed no-ops")
 
 
+def test_a_and_s_skip_hidden_scans_and_hidden_layers(page):
+    """A/S step only through scans that are showing: a hidden scan and a hidden layer's scans are passed over, both ways
+    and round the ends, also when the selected scan is itself hidden. With nothing showing the selection stays put."""
+    _focus_first_scan(page)
+    page.wait_for_function("() => S.filter(s => !s.deleted).length >= 3 && S.every(s => s.deleted || s.ready)")
+
+    def walk(key, start, steps):
+        page.evaluate("(i) => { sel = i; selection = new Set([i]); renderAll(); }", start)
+        seen = []
+        for _ in range(steps):
+            page.keyboard.press(key)
+            seen.append(page.evaluate("() => sel"))
+        return seen
+
+    first, hidden, *rest = page.evaluate("() => scanListOrder()")
+    page.evaluate("(i) => { S[i].vis = false; renderAll(); }", hidden)
+    showing = [first, *rest]
+    assert walk("s", first, len(showing)) == [*rest, first], "S did not walk exactly the showing scans and wrap"
+    assert walk("a", first, len(showing)) == [*reversed(rest), first], "A did not walk them backwards and wrap"
+    assert walk("s", hidden, 1) == [rest[0]], "S from a hidden scan should go to the next one showing"
+    assert walk("a", hidden, 1) == [first], "A from a hidden scan should go to the one showing before it"
+
+    # The layer's own eye button hides its scans.
+    page.evaluate("(i) => { S.forEach(s => { s.vis = true; }); newLayer([S[i]]); }", rest[0])
+    page.evaluate("() => { toggleLayer(scanLayers[0].name, 'vis'); }")
+    others = [i for i in (first, hidden, *rest) if i != rest[0]]
+    assert walk("s", first, len(others)) == [*others[1:], first], "S stopped on a scan in a hidden layer"
+
+    page.evaluate("() => { S.forEach(s => { s.vis = false; }); renderAll(); }")
+    assert walk("s", first, 1) == [first] and walk("a", first, 1) == [first], "A/S moved with nothing showing"
+    print(f"    {len(showing)} showing scans walked both ways, hidden scan {hidden} and a hidden layer skipped")
+
+
+def test_a_and_s_switch_scans_in_review(page):
+    """In review, A and S open the previous and next scan for review: the ones that were showing before it opened, or
+    the picked set. The tool in use is kept, no scan is marked reviewed, and Done brings back what was showing."""
+    _goto(page)
+    page.wait_for_function("() => S.filter(s => !s.deleted).length >= 3 && S.every(s => s.deleted || s.ready)")
+    first, hidden, third = page.evaluate("() => scanListOrder().slice(0, 3)")
+    page.evaluate("([h, f]) => { S[h].vis = false; renderAll(); enterReview(f); }", [hidden, first])
+    page.locator("#reviewBar [data-rvtool='lasso']").click()
+    page.locator("#reviewBar [data-rvtool='lasso']").evaluate("el => el.blur()")
+
+    def press(key):
+        page.keyboard.press(key)
+        return page.evaluate("() => [review.i, sel, review.tool, S.filter(s => s.vis).map(s => s.i)]")
+
+    assert press("s") == [third, third, "lasso", [third]], "S did not open the next showing scan for review"
+    assert press("a") == [first, first, "lasso", [first]], "A did not go back to the first scan"
+    assert page.evaluate("() => S.filter(s => s.reviewed).length") == 0, "switching marked a scan as reviewed"
+    page.locator("#rvDone").click()
+    assert page.evaluate("() => S.filter(s => !s.deleted && !s.vis).map(s => s.i)") == [hidden], (
+        "Done did not bring back exactly the scans that were showing"
+    )
+
+    # A picked set is walked as picked, a hidden scan in it included.
+    page.evaluate("(q) => enterReview(q[0], q)", [first, hidden])
+    assert press("s")[0] == hidden and press("s")[0] == first, "S left the picked set"
+    page.locator("#rvDone").click()
+    print(f"    review switched {first} -> {third} -> {first} past hidden {hidden}, then round a picked pair")
+
+
 def test_numpad_5_jumps_to_plan_view(page):
     """Numpad 5 lands on plan, and a cardinal key still lands on side."""
     _goto(page)

@@ -1,6 +1,6 @@
 # OpenPointStitcher
 
-**Version 0.71.1** · [what changed](CHANGELOG.md) · [coming next](#coming-next)
+**Version 0.72.0** · [what changed](CHANGELOG.md) · [coming next](#coming-next)
 
 Stitch a set of indoor LiDAR scans into one accurately placed model of a building, and turn it into drawings.
 
@@ -34,7 +34,7 @@ It was built for lighting designers who survey venues, but works for any room-sc
   run's report marks it. The check for bent scans also compares walls only within a layer (or across an anchor). Each layer has a name (double click), a colour (View > Colour scans by layer), an eye that hides
   it in every view and a lock that holds it still while you place the others. Deleting a layer moves its scans to the
   layer above. Site measurements join the copies of a wall only within one layer; one taken across two layers on purpose
-  is kept and marked. **Exports draw**, in the File menu and the Run window, chooses whether the merged points, the
+  is kept and marked. **Exports draw**, in the File menu and the Export window, chooses whether the merged points, the
   plan and the 3D exports take one layer or every layer (one layer's points stay full resolution and full colour).
   Walls on different layers are never measured or joined as one in the wall thickness report, the 3D drawing, the plan
   or the wall pictures unless an anchor joins their scans, and a plan of every layer cuts each floor 1.0 to 1.6 m
@@ -430,8 +430,4 @@ them are compatible with the AGPL.
 
 ## Coming next
 
-Finished, but not in a numbered release yet:
-
-- Help window
-  - The text is larger, and section names and page titles are bold and underlined.
-  - Release notes, Licences, and Terms and conditions use the same larger text.
+Nothing is waiting for a release right now.

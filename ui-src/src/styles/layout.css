@@ -7,22 +7,23 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:var(--text-base);overflow:hidden}
 canvas{display:block;cursor:default}
-h2{font-family:var(--font-heading);font-size:11px;font-weight:400;text-transform:uppercase;letter-spacing:.09em;
+h2{font-family:var(--font-heading);font-size:var(--text-small);font-weight:400;text-transform:uppercase;letter-spacing:.09em;
    color:var(--dim);margin:0;padding:10px 12px 6px}
 /* The Messages box (#out) stays hidden until the first status message: the page script sets display:block. */
 #out{display:none}
 
 /* ---- the workspace grid ---------------------------------------------------------------------------------------
-   Columns: scan list, point view, right sidebar. Rows: top bar, dock, view, bottom tabs, status bar. 210/250/150 px are
+   Columns: scan list, point view, right sidebar. Rows: top bar, dock, view, bottom tabs, status bar. 240/280/180 px are
    first-visit sizes only: the page script applies the sizes you drag to, remembered per project. */
-#app{display:none;grid-template-columns:210px 1fr 250px;grid-template-rows:minmax(var(--topbar-height),auto) auto 1fr 150px auto;
+#app{display:none;grid-template-columns:240px 1fr 280px;grid-template-rows:minmax(var(--topbar-height),auto) auto 1fr 180px auto;
      height:100vh;column-gap:var(--gap);row-gap:var(--gap);padding:0 var(--gap)}
 #app.open{display:grid}
 
 /* ---- top bar: title and menus (left), view and tool buttons (middle), Run, Save, Undo, Redo (right) ----------- */
 /* One row on a wide window; below that the view and tool buttons get a second row of their own. Narrower still, the
    right-hand buttons drop their words (icons stay, hover text names them), the title shrinks and the two longest tool
-   names shorten, so the bar never needs a third row and nothing overlaps. The breakpoints are the measured widths. */
+   names shorten, so the bar never needs a third row and nothing overlaps. How far it goes is measured, not guessed:
+   the page script (fitTopbar) sets data-fit on #topbar to the steps needed for everything to fit, at any text size. */
 #topbar{grid-column:1/4;grid-row:1;margin:0 calc(-1 * var(--gap));background:var(--panel);border-bottom:1px solid var(--line);
         display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"menu tools right";align-items:center;
         column-gap:10px;row-gap:2px;padding:3px 10px;position:relative;min-height:var(--topbar-height)}
@@ -32,11 +33,12 @@ h2{font-family:var(--font-heading);font-size:11px;font-weight:400;text-transform
 /* The app name only, on one line; the project name is in the browser tab title. */
 .topbar-title{font-family:var(--font-title);font-size:26px;line-height:1;color:var(--ink);margin-right:14px;
               white-space:nowrap;flex:0 0 auto;letter-spacing:0.02em}
-@media (max-width:1700px){#topbar{grid-template-columns:auto 1fr;grid-template-areas:"menu right" "tools tools"}}
-@media (max-width:1040px){.tb-word{display:none}}
-@media (max-width:900px){.topbar-title{font-size:18px;margin-right:8px}}
-@media (max-width:760px){.tb-more{display:none}}
-@media (max-width:600px){.topbar-title{display:none}}
+#topbar[data-fit~="rows"]{grid-template-columns:auto 1fr;grid-template-areas:"menu right" "tools tools"}
+#topbar[data-fit~="title"] .topbar-title{font-size:18px;margin-right:8px}
+#topbar[data-fit~="icons"] .tb-word{display:none}
+#topbar[data-fit~="icons"] .topbar-right .mantine-Button-section{margin-inline:0}
+#topbar[data-fit~="short"] .tb-more{display:none}
+#topbar[data-fit~="notitle"] .topbar-title{display:none}
 
 /* ---- the panels: scan list (left), point view (middle), right sidebar, bottom tabs, status bar ----------------
    Each panel is a card: border and corner radius on the first rule. */
@@ -45,7 +47,6 @@ h2{font-family:var(--font-heading);font-size:11px;font-weight:400;text-transform
 #stage{grid-column:2;grid-row:3;position:relative;background:var(--canvas)}
 #right{grid-column:3;grid-row:2/5;background:var(--panel);position:relative;display:flex;flex-direction:column}
 #bottom{grid-column:2;grid-row:4;background:var(--panel);overflow:auto}
-/* A shut panel's column is 0 px wide: hide its border too. */
 /* A shut panel's column is 0 px wide: hide its border, and its contents so Tab cannot reach them. */
 #left:where([data-shut]),#right:where([data-shut]),#bottom:where([data-shut]){border:0;visibility:hidden}
 /* Panels docked above the view (the review panel, the notice bars): the view shrinks rather than being covered. */
@@ -58,8 +59,8 @@ h2{font-family:var(--font-heading);font-size:11px;font-weight:400;text-transform
 #cv,#cvgl{position:absolute;top:0;left:0}
 
 /* ---- right sidebar: two zones, each resizable and each hideable ----------------------------------------------
-   Zone A (Selected) takes the height the page script gives it, zone B (Move step) the rest; a hidden zone shrinks
-   to its title bar. #zoneSplit, the grab bar, lies over the top of Move step's title bar so it never covers
+   Zone A (Selected) takes the height the page script gives it, zone B (Floor height) the rest; a hidden zone shrinks
+   to its title bar. #zoneSplit, the grab bar, lies over the top of Floor height's title bar so it never covers
    Selected's last row. Scrollbars are in the accent colour, and a glow at the top or bottom edge shows there is more
    that way (the cover gradients scroll with the content and hide the glow at either end). */
 #rc-right-root{display:flex;flex-direction:column;flex:1;min-height:0}
@@ -93,12 +94,14 @@ h2{font-family:var(--font-heading);font-size:11px;font-weight:400;text-transform
 #bottomResize:hover,#bottomResize.active,#bottomResize:focus-visible{background:var(--accent);opacity:.5;outline:none}
 /* The arrow tabs on the view's left, right and bottom edges (Mantine buttons in StageOverlays.jsx): size and place.
    min-width/min-height undo Mantine's smallest button size, so the 14px tabs stay clear of the slice bars. */
-.collapse-tab{position:absolute;z-index:16;min-width:0;min-height:0;font-size:10px;line-height:1}
+.collapse-tab{position:absolute;z-index:16;min-width:0;min-height:0;font-size:12px;line-height:1}
 #leftCollapseTab{left:0;top:50%;transform:translateY(-50%);width:14px;height:40px;border-radius:0 4px 4px 0}
 #rightCollapseTab{right:0;top:50%;transform:translateY(-50%);width:14px;height:40px;border-radius:4px 0 0 4px}
 #bottomCollapseTab{bottom:6px;left:50%;transform:translateX(-50%);width:40px;height:14px;border-radius:4px 4px 0 0}
 
 /* ---- text size ------------------------------------------------------------------------------------------------
-   Settings > Appearance > Text size scales the panels, not the view, whose maths is in pixels. */
+   Settings > Appearance > Text size scales every bar and panel around the view, once each: a part inside one of these
+   must not zoom again. Not the view, whose maths is in pixels. The menus and
+   the other windows zoom their own contents. */
 :root{--ui-zoom:1}
-#left,#right,#links,.scan,.row{zoom:var(--ui-zoom)}
+#topbar,#left,#right,#bottom,#stageDock,#statusbar,#ctxMenu,.floatingPanelHead,.floatingPanelBody{zoom:var(--ui-zoom)}

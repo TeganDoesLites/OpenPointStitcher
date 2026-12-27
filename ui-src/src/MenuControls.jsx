@@ -13,9 +13,9 @@ export function Item({ id, title, icon: Icon, shortcut, helpAnchor, children, ..
     <Button id={id} title={title} variant="subtle" color="gray" fullWidth size="xs" h={28} px={8} radius={0}
       justify="flex-start" c={rest.disabled ? "var(--dim)" : "var(--ink)"} fw={400}
       leftSection={Icon ? <Icon size={16} stroke={1.6} /> : <span style={{ width: 16 }} />}
-      rightSection={shortcut && <Text component="span" data-shortcut fz={12} ff="var(--mono)" c="var(--dim)" ml={28}>
+      rightSection={shortcut && <Text component="span" data-shortcut fz={12} c="var(--dim)" ml={28}>
         {shortcut}</Text>}
-      styles={{ label: { flex: 1, fontSize: 13 } }} {...rest}>
+      styles={{ label: { flex: 1, fontSize: 14 } }} {...rest}>
       <span data-item-label>{children}</span>
     </Button>
   );
@@ -57,7 +57,7 @@ export function Tg({ id, label, title, defaultChecked = false, indent = false, m
         <Checkbox id={id} size="xs" label={label} defaultChecked={defaultChecked}
           styles={fz ? { label: { fontSize: fz } } : undefined} />
         {helpAnchor && <HelpLink anchor={helpAnchor} onHelp={onHelp} />}
-        {shortcut && <Text component="span" data-shortcut fz={12} ff="var(--mono)" c="var(--dim)" ml="auto" pl={16}>
+        {shortcut && <Text component="span" data-shortcut fz={12} c="var(--dim)" ml="auto" pl={16}>
           {shortcut}</Text>}
       </Group>
     </div>
@@ -69,7 +69,7 @@ export function SliderRow({ label, labId, labInitial, helpAnchor, onHelp, title,
     <div data-setting={helpAnchor || slider.id}>
       <Group justify="space-between" mt={6} mb={2}>
         <Group gap={4}>
-          <Text size="xs" ff="var(--mono)" c="dimmed" title={title}>{label}</Text>
+          <Text size="xs" title={title}>{label}</Text>
           {helpAnchor && <HelpLink anchor={helpAnchor} onHelp={onHelp} />}
         </Group>
         <LiveText id={labId} initial={labInitial} />
