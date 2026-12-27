@@ -59,11 +59,9 @@ def test_a_landmark_named_in_two_scans_links_them_in_a_run(page, project_file):
     _show_bottom_tab(page, "landmarks")
     row = page.locator("#landmarksList").inner_text()
     assert "QA Column (column)" in row and "Links 2 scans" in row, row
-
     _save(page)
     _goto(page)
     assert page.evaluate("() => landmarks.length") == 2, "the landmarks did not survive a reload"
-
     reports = os.path.join(PROJECT_DIR, "reports")
     before = set(os.listdir(reports)) if os.path.isdir(reports) else set()
     _pick_run(page, "align")
