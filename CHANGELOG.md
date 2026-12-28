@@ -11,6 +11,7 @@ means something is broken.
   - Window-size checks wait until the page has finished fitting itself to the new size, however busy the computer is.
   - Every browser check leaves the test project as it found it, so one check can no longer upset the next.
   - The check for a pair of scans that crashes compares two runs that are the same to the last digit.
+  - The browser checks start even while a sync or antivirus program is reading their practice scans.
 
 ## 0.73.0 (2026-12-28)
 

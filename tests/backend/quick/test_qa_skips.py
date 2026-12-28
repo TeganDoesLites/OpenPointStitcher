@@ -9,6 +9,7 @@ import subprocess
 import sys
 from types import SimpleNamespace
 
+import pytest
 import qa
 from folders import ROOT
 
@@ -68,3 +69,23 @@ def test_a_missing_canary_script_makes_qa_partial(monkeypatch, tmp_path):
     assert len(checks) == 1 and checks[0].ok and checks[0].skipped, [vars(c) for c in checks]
     text, _ = qa.verdict([_check("slow")] + checks, dict.fromkeys(qa.qa_layers.LAYERS, True), [], 1)
     assert "QA PARTIAL" in text and "qa_canary.py" in text, text
+
+
+def test_the_browser_scans_are_written_once_and_a_stopped_write_is_done_again(tmp_path, monkeypatch):
+    runs = []
+
+    def write(folder):
+        os.makedirs(folder, exist_ok=True)
+        runs.append(folder)
+        with open(os.path.join(folder, "a.pts"), "w") as fh:
+            fh.write("1")
+        if len(runs) == 1:
+            raise KeyboardInterrupt  # stopped with only some of the scans written
+
+    monkeypatch.setattr(qa, "_apartment", lambda: SimpleNamespace(write_qa_set=write))
+    args = SimpleNamespace(out=str(tmp_path))
+    with pytest.raises(KeyboardInterrupt):
+        qa.browser_scans(args)
+    folder = qa.browser_scans(args)
+    assert qa.browser_scans(args) == folder and os.listdir(folder) == ["a.pts"]
+    assert len(runs) == 2, "a part-written set was kept, or a whole one was written again"
