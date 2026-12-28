@@ -58,13 +58,17 @@ def page(request):
     if request.node.get_closest_marker("isolated") and not os.environ.get("QA_ISOLATED_CHILD"):
         yield None
         return
-    # The server keeps the personal preferences, so each test starts from none and leaves them as it found them.
+    # A test leaves nothing for the next: whatever it moved, layered or drew may have been autosaved into the project's
+    # file, and the server keeps the personal preferences. Both are put back; each test starts with no preferences.
+    placement = ProjectFile() if PROJECT_DIR else None
     kept = call(WORKSPACE_URL, "GET", "/api/preferences")
     call(WORKSPACE_URL, "POST", "/api/preferences", {"reset": True})
     opened = request.getfixturevalue("browser").new_page(viewport={"width": 1400, "height": 900})
     _js_coverage_start(opened)
     yield opened
     _js_coverage_save(opened, request.node.name)
+    if placement and not opened.is_closed():
+        placement.put_back(opened)
     try:
         opened.close()
     except Exception:  # noqa: BLE001 - closing a page must not itself fail the test

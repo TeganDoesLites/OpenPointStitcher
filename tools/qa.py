@@ -250,14 +250,15 @@ def browser_scans(args) -> str:
     """The generated QA scans under <out>, written once and kept: the same seed gives the same files, so later runs
     reuse them and their warm preview cache."""
     folder = os.path.join(args.out, BROWSER_SET, "scans")
-    if not any(f.endswith(".pts") for f in (os.listdir(folder) if os.path.isdir(folder) else [])):
+    # A note beside the folder says the set is whole. The folder is never renamed into place: Windows refuses that
+    # while a sync or antivirus program has one of the new files open.
+    whole = folder + ".whole"
+    if not os.path.isfile(whole):
         apartment = _apartment()
         t0 = time.time()
-        tmp = folder + ".part"
-        shutil.rmtree(tmp, ignore_errors=True)
-        apartment.write_qa_set(tmp)
-        shutil.rmtree(folder, ignore_errors=True)
-        os.replace(tmp, folder)
+        apartment.write_qa_set(folder)
+        with open(whole, "w", encoding="utf-8") as fh:
+            fh.write("every scan was written\n")
         print(
             f"generated the browser QA scans in {time.time() - t0:.1f}s: {', '.join(sorted(os.listdir(folder)))}",
             flush=True,

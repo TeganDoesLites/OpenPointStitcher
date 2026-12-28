@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from helpers import _goto, _menu_item, _select_scan_row
+from helpers import _goto, _menu_item, _select_scan_row, _resize_window
 
 COLOUR_SETS = ("dark", "light", "solarized", "synthwave")
 
@@ -116,7 +116,7 @@ def test_the_text_size_grows_every_bar_once_and_menus_stay_on_screen(page):
     size = page.viewport_size
     before = page.evaluate("() => opsPrefs.get('openpoint_text_size')")
     try:
-        page.set_viewport_size({"width": 1590, "height": 900})
+        _resize_window(page, 1590, 900)
         page.evaluate("() => { applyTextSize(1); applySidebarWidths(); }")
         normal = page.evaluate(look, parts)
         page.evaluate("() => { applyTextSize(3); applySidebarWidths(); }")
@@ -133,7 +133,7 @@ def test_the_text_size_grows_every_bar_once_and_menus_stay_on_screen(page):
             assert box["x"] + box["width"] <= 1590 and box["y"] + box["height"] <= 900, f"{name} runs off: {box}"
             page.keyboard.press("Escape")
     finally:
-        page.set_viewport_size(size)
+        _resize_window(page, size["width"], size["height"])
         page.evaluate(
             "(t) => t === null ? opsPrefs.remove('openpoint_text_size') : opsPrefs.set('openpoint_text_size', t)",
             before,

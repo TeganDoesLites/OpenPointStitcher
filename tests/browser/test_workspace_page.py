@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import contextlib
 import os
 import re
 
 import pytest
 
 from helpers import (
+    _resize_window,
     SEEDED_LAST_RUN,
     WORKSPACE_URL,
     _canvas_rect,
@@ -139,8 +139,7 @@ def test_no_readout_or_notice_floats_over_the_view(page, project_file):
         "rc-clip-z-root",
     ]
     for width, height in ((900, 700), (1920, 1080)):
-        page.set_viewport_size({"width": width, "height": height})
-        page.wait_for_timeout(100)
+        _resize_window(page, width, height)
         r = page.evaluate(
             """(controls) => ({
             extra: [...$('stage').children].map(e => e.id).filter(id => !controls.includes(id)),
@@ -184,8 +183,7 @@ def test_no_text_or_controls_overlap_at_common_window_sizes(page):
     _goto(page)
     problems, checked = [], 0
     for width, height in OVERLAP_SIZES:
-        page.set_viewport_size({"width": width, "height": height})
-        page.wait_for_timeout(300)
+        _resize_window(page, width, height)
         states = (
             ("default", lambda: None, lambda: None),
             (
@@ -273,8 +271,7 @@ def test_the_workspace_fits_any_window_size(page):
     problems, seen = [], []
     try:
         for width, height in RESPONSIVE_SIZES:
-            page.set_viewport_size({"width": width, "height": height})
-            page.wait_for_timeout(400)
+            _resize_window(page, width, height)
             r = page.evaluate(_LAYOUT_JS)
             at = f"{width}x{height}"
             seen.append(
@@ -294,9 +291,7 @@ def test_the_workspace_fits_any_window_size(page):
                 problems.append(f"{at}: the view is {r['stageH']:.0f} px tall of {r['rows']:.0f}")
             problems += [f"{at}: {line}" for line in _overlap_findings(page)[1]]
         # The smallest window shut the right panel for now: its tab opens it, and the saved state is untouched.
-        page.set_viewport_size({"width": 800, "height": 600})
-        with contextlib.suppress(Exception):  # the resize can land late; the check below reports it
-            page.wait_for_function("() => autoShut.right", timeout=5000)
+        _resize_window(page, 800, 600)
         if page.evaluate("() => autoShut.right"):
             page.locator("#rightCollapseTab").click()
             page.wait_for_timeout(200)
@@ -307,8 +302,7 @@ def test_the_workspace_fits_any_window_size(page):
         else:
             problems.append("800x600: expected the right panel to be shut for now")
     finally:
-        page.set_viewport_size(before)
-        page.wait_for_timeout(300)
+        _resize_window(page, before["width"], before["height"])
     assert not problems, "the layout does not fit:\n  " + "\n  ".join(problems[:20])
     print("    " + "\n    ".join(seen))
 

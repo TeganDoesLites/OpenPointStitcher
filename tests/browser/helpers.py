@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import math
 import os
@@ -84,6 +85,34 @@ def _reload(page):
     """Reload the page, the way a person presses F5, and wait for every scan's preview."""
     page.reload(wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
     _wait_previews(page)
+
+
+def _resize_window(page, width, height):
+    """Give the window a new size and wait until the page has fitted itself to it: its own resize handlers have run and
+    nothing in the workspace has moved for five frames. A busy machine can take longer than any fixed wait."""
+    page.evaluate(
+        """([w, h]) => {
+        const there = () => innerWidth === w && innerHeight === h;
+        window._qaResized = there() ? Promise.resolve() : new Promise(done => {
+          const seen = () => { if (there()) { removeEventListener('resize', seen); done(); } };
+          addEventListener('resize', seen); }); }""",
+        [width, height],
+    )
+    page.set_viewport_size({"width": width, "height": height})
+    settled = page.evaluate(
+        """async () => {
+        const late = new Promise(r => setTimeout(r, 20000, 'its resize handlers never ran'));
+        const still = async () => {
+          await window._qaResized;
+          const places = () => [...document.querySelectorAll('#app [id]')].map(e => { const r = e.getBoundingClientRect();
+            return [e.id, r.left, r.top, r.width, r.height].join(); }).join(';');
+          for (let last = places(), same = 0; same < 5;) {
+            await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+            const now = places(); same = now === last ? same + 1 : 0; last = now; }
+          return ''; };
+        return await Promise.race([still(), late]); }"""
+    )
+    assert not settled, f"the page did not settle at {width}x{height}: {settled}"
 
 
 # Opt-in (JS_COVERAGE_DIR set): Chrome's call count for every function of the page, one file per test. Off in normal
@@ -384,6 +413,8 @@ class ProjectFile:
         return data
 
     def put_back(self, page) -> None:
+        with contextlib.suppress(Exception):  # a save on its way lands first; other pages have none
+            page.wait_for_function("() => typeof autosaveInFlight === 'undefined' || !autosaveInFlight", timeout=5000)
         page.goto("about:blank")  # off the page first, so it cannot autosave over the restore
         with open(self.path, "wb") as fh:
             fh.write(self.original)

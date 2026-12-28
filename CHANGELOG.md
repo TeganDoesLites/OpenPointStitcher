@@ -2,6 +2,17 @@
 
 All notable changes, newest first.
 
+## 0.73.1 (2026-12-28)
+
+Nothing changes on screen. The checks that guard each release now give the same answer on every run, so a failure always
+means something is broken.
+
+- Checks
+  - Window-size checks wait until the page has finished fitting itself to the new size, however busy the computer is.
+  - Every browser check leaves the test project as it found it, so one check can no longer upset the next.
+  - The check for a pair of scans that crashes compares two runs that are the same to the last digit.
+  - The browser checks start even while a sync or antivirus program is reading their practice scans.
+
 ## 0.73.0 (2026-12-28)
 
 The workspace now remembers how you like it. Point size, colours, view choices and window sizes stay the way you left
