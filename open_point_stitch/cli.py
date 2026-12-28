@@ -211,7 +211,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def _run_accuracy(project: str, as_json: bool) -> int:
     from .measurement_accuracy import ACCURACY_TARGET_M, accuracy_report
-    from .server import project_layout
+    from .server_measurements import project_layout
 
     layout, missing = project_layout(project)
     if missing:

@@ -13,6 +13,9 @@ versions below, with a new README to start from.
   - The long lists moved to their own pages in `docs/`: every feature, how it works, install and commands, and developing.
 - Version numbers
   - From here on they follow one rule, explained in the README under [Versions](README.md#versions).
+- Command line
+  - `stitch.ps1 accuracy` and `stitch.sh accuracy`, which check a project against its tape measurements, start again.
+    They stopped with an error in recent versions.
 
 ## 0.73.1 (2026-12-28)
 
