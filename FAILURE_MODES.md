@@ -152,7 +152,7 @@ Docker Desktop is not running. Start it, wait until it says it is running, and t
 
 ### Runs stop or the machine crawls on big venues
 
-Docker Desktop's Linux VM gets half your RAM by default. Raise it in `%UserProfile%\.wslconfig` (see the README),
+Docker Desktop's Linux VM gets half your RAM by default. Raise it in `%UserProfile%\.wslconfig` (see `docs/install-and-commands.md`),
 then `wsl --shutdown` and start Docker Desktop again. Lower `THREADS` in `.env` to leave cores for other programs.
 
 ### "could not select device driver" or the GPU is not used
