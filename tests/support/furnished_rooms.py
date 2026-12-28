@@ -859,8 +859,14 @@ def television(rng) -> Piece:
 
 def stage(rng, w, d) -> Piece:
     """A riser with its front skirt. Labelled as the older made-up venues label theirs."""
-    return Piece().box(
-        -w / 2, w / 2, -d / 2, d / 2, 0, rng.uniform(0.3, 1.1), _any(rng, BLACK, _wood(rng)), "furniture"
+    h, colour = rng.uniform(0.3, 1.1), _any(rng, BLACK, _wood(rng))
+    if rng.random() < 0.6:
+        return Piece().box(-w / 2, w / 2, -d / 2, d / 2, 0, h, colour, "furniture")
+    x = np.linspace(-w / 2, w / 2, 25)  # its front (-y) bowed out
+    front = d / 2 - d * np.sqrt(1 - np.linspace(-1, 1, 25) ** 4)
+    rows = [(d / 2, h), (front, h), (front, 0.0)]
+    return Piece().sheet(
+        [np.column_stack([x, np.full(25, 1.0) * y, np.full(25, z)]) for y, z in rows], colour, "furniture"
     )
 
 
@@ -868,6 +874,287 @@ def lectern(rng) -> Piece:
     c = _wood(rng)
     p = Piece().box(-0.2, 0.2, -0.15, 0.15, 0, 1.0, c, "furniture")
     return p.sheet([[(x, 0.25, 1.05), (x, -0.22, 1.22)] for x in (-0.3, 0.3)], c, "furniture")
+
+
+def booth(rng) -> Piece:
+    """A diner booth, end on to the wall behind it (+y): two high-backed benches and the table between them."""
+    deep, long, back, colour = rng.uniform(0.52, 0.65), rng.uniform(1.1, 1.4), rng.uniform(0.95, 1.4), _cloth(rng)
+    gap, p = rng.uniform(0.62, 0.8), Piece()
+    for s in (-1, 1):
+        x = s * (gap / 2 + deep / 2)
+        p.box(x - deep / 2, x + deep / 2, -long / 2, long / 2, 0, 0.32, _any(rng, BLACK, _wood(rng)), "sofa")
+        p.cushion(x - deep / 2, x + deep / 2, -long / 2, long / 2, 0.30, 0.47, colour, "sofa", 0.15)
+        far = x + s * (deep / 2 - 0.06)
+        p.cushion(far - 0.08, far + 0.08, -long / 2, long / 2, 0.3, back, colour, "sofa", 0.12)
+    top = table(rng, w=long, d=gap, h=0.75, round_=False, cloth=False, laid=_any(rng, "meal", "bits", None))
+    return p.put(top, (0, 0), 90)
+
+
+def round_booth(rng) -> Piece:
+    """An upholstered bench round an arc, backing on to +y, with a round table inside it."""
+    r, half, back = rng.uniform(1.05, 1.4), rng.uniform(1.2, 2.3), rng.uniform(0.85, 1.35)
+    a = np.linspace(math.pi / 2 - half, math.pi / 2 + half, int(half / 0.07))
+    ring = np.column_stack([np.cos(a), np.sin(a)])
+    profile = [(r - 0.5, 0.0), (r - 0.5, 0.45), (r - 0.12, 0.47), (r - 0.05, back), (r + 0.06, back), (r + 0.06, 0.0)]
+    p = Piece().sheet([np.column_stack([ring * q, np.full(len(a), z)]) for q, z in profile], _cloth(rng), "sofa")
+    return p.put(table(rng, w=(r - 0.42) * 2, round_=True, laid=_any(rng, "meal", "bits"), cloth=False))
+
+
+def wall_bench(rng, w: float) -> Piece:
+    """A bench along a wall with small tables in front and chairs across from it."""
+    colour, back, p = _cloth(rng), rng.uniform(0.85, 1.4), Piece()
+    p.cushion(-w / 2, w / 2, 0.35, 0.85, 0.05, 0.47, colour, "sofa", 0.12)
+    p.cushion(-w / 2, w / 2, 0.74, 0.9, 0.4, back, colour, "sofa", 0.12)
+    seat = dining_chair(rng)
+    for x in np.arange(-w / 2 + 0.5, w / 2 - 0.3, rng.uniform(0.95, 1.4)):
+        round_ = rng.random() < 0.3
+        p.put(
+            table(rng, w=0.7, d=0.65, h=0.75, round_=round_, cloth=False, laid=_any(rng, "bits", None)), (x, 0.05), 90
+        )
+        p.put(seat, (x + rng.normal(0, 0.05), -0.62), 180 + rng.normal(0, 8))
+    return p
+
+
+def _bar_edge(kind: str, w: float, d: float) -> np.ndarray:
+    """The guests' edge of a walk-round bar, from above: a loop, or for "u" open at the back (+y)."""
+    x, y, c = w / 2, d / 2, min(w, d) * 0.29
+    if kind == "u":
+        a = np.linspace(math.pi, 2 * math.pi, 13)
+        bend = np.column_stack([np.cos(a) * x, np.sin(a) * x - y + x])
+        return np.concatenate([[[-x, y]], bend, [[x, y]]])
+    if kind == "round":
+        a = np.linspace(0, 2 * math.pi, 25)
+        return np.column_stack([np.cos(a) * x, np.sin(a) * y])
+    loop = [(-x + c, -y), (x - c, -y), (x, -y + c), (x, y - c), (x - c, y), (-x + c, y), (-x, y - c), (-x, -y + c)]
+    if kind == "square":
+        loop = [(-x, -y), (x, -y), (x, y), (-x, y)]
+    return np.array([*loop, loop[0]])
+
+
+def island_bar(rng) -> Piece:
+    """A bar guests sit round, with stools outside it and a rack of bottles in the middle."""
+    kind = _any(rng, "eight", "square", "round", "u")
+    w, d = rng.uniform(2.6, 4.2), rng.uniform(2.6, 5.0)
+    d = max(d, w) if kind == "u" else d
+    edge, p = _bar_edge(kind, w, d), Piece()
+
+    def inset(by):
+        q = edge * [1 - 2 * by / w, 1 - 2 * by / d]
+        if kind == "u":  # its two ends stay flush
+            q[[0, -1], 1] = d / 2
+        return q
+
+    def ring(q, z):
+        return np.column_stack([q, np.full(len(q), z)])
+
+    face, inner = inset(0.12), inset(0.55)
+    front, top = _any(rng, _wood(rng), BLACK, _cloth(rng)), _any(rng, _wood(rng), BLACK, WHITE)
+    for q in (face, inner):
+        p.sheet([ring(q, 0), ring(q, 1.04)], front, "cabinet")
+    p.sheet([ring(edge, 1.04), ring(edge, 1.09), ring(inner, 1.09), ring(inner, 1.04)], top, "counter top")
+    seat, step = stool(rng, 0.76), np.diff(edge, axis=0)
+    along = np.concatenate([[0], np.cumsum(np.linalg.norm(step, axis=1))])
+    for s in np.arange(0.35, along[-1] - 0.2, 0.62):
+        i = int(np.searchsorted(along, s)) - 1
+        run = step[i] / np.linalg.norm(step[i])
+        at = edge[i] + run * (s - along[i])
+        if rng.random() < 0.9:
+            p.put(seat, at + np.array([run[1], -run[0]]) * rng.uniform(0.12, 0.35), rng.uniform(0, 360))
+        if rng.random() < 0.2:
+            p.put(odds_and_ends(rng), at - np.array([run[1], -run[0]]) * 0.28, 0, 1.091)
+    hw, hd = rng.uniform(0.3, w / 2 - 0.95), 0.2
+    for z in (0.45, 0.85, 1.25):
+        p.box(-hw, hw, -hd, hd, z - 0.03, z, _wood(rng), "bookshelf")
+        for x in np.arange(-hw + 0.06, hw - 0.05, 0.11):
+            p.cylinder(x, _any(rng, -0.1, 0.1), z, z + rng.uniform(0.2, 0.3), 0.035, _cloth(rng), "clutter", sides=6)
+    for x in (-hw, hw):
+        p.box(x - 0.02, x + 0.02, -hd, hd, 0, 1.6, BLACK, "bookshelf")
+    return p
+
+
+def pool_table(rng) -> Piece:
+    w, rail = _any(rng, 2.0, 2.3, 2.6), _wood(rng)
+    felt = _any(rng, (0.05, 0.42, 0.2), (0.1, 0.25, 0.5), (0.5, 0.08, 0.1))
+    x, y = w / 2, w * 0.28
+    p = Piece().box(-x + 0.12, x - 0.12, -y + 0.12, y - 0.12, 0.7, 0.77, felt, "table")
+    for s in (-1, 1):
+        p.box(-x, x, s * (y - 0.065) - 0.065, s * (y - 0.065) + 0.065, 0.55, 0.81, rail, "table")
+        p.box(s * (x - 0.065) - 0.065, s * (x - 0.065) + 0.065, -y, y, 0.55, 0.81, rail, "table")
+    p.legs(2 * x - 0.25, 2 * y - 0.2, 0.7, rail, "table", 0.13)
+    for _ in range(int(rng.integers(0, 12))):  # balls
+        u, v = rng.uniform(-0.75, 0.75) * x, rng.uniform(-0.7, 0.7) * y
+        p.cushion(u - 0.028, u + 0.028, v - 0.028, v + 0.028, 0.77, 0.826, _cloth(rng), "clutter", 1.0)
+    return p
+
+
+def piano(rng) -> Piece:
+    colour, p = _any(rng, BLACK, BLACK, _wood(rng)), Piece()
+    if rng.random() < 0.5:  # upright
+        p.box(-0.75, 0.75, 0.0, 0.35, 0, rng.uniform(1.1, 1.3), colour, "furniture")
+        p.box(-0.75, 0.75, -0.25, 0.0, 0.6, 0.75, colour, "furniture")
+    else:  # a grand, its lid up or down
+        plan = np.array(
+            [
+                (-0.75, -0.8),
+                (0.75, -0.8),
+                (0.75, 0.0),
+                (0.45, 0.45),
+                (0.1, 0.9),
+                (-0.45, 1.0),
+                (-0.75, 0.8),
+                (-0.75, -0.8),
+            ]
+        )
+        rows = [np.column_stack([plan * k, np.full(8, z)]) for k, z in ((0.01, 1.0), (1, 1.0), (1, 0.65), (0.01, 0.65))]
+        p.sheet(rows, colour, "furniture")
+        for x, y in ((-0.6, -0.6), (0.6, -0.6), (-0.2, 0.7)):
+            p.cylinder(x, y, 0, 0.65, 0.05, colour, "furniture", sides=8)
+        if rng.random() < 0.5:
+            lid = [[(-0.75, -0.3, 1.0), (-0.75, 0.8, 1.0)], [(0.35, -0.3, 1.7), (0.1, 0.7, 1.7)]]
+            p.sheet([np.array(r) for r in lid], colour, "furniture")
+    p.box(-0.35, 0.35, -1.25, -0.92, 0.42, 0.5, BLACK, "chair")
+    for x in (-0.3, 0.3):
+        p.box(x - 0.025, x + 0.025, -1.2, -0.97, 0, 0.42, BLACK, "chair")
+    return p
+
+
+def altar(rng) -> Piece:
+    w, d, cloth = rng.uniform(1.6, 2.6), rng.uniform(0.7, 1.0), rng.random() < 0.7
+    p = table(rng, w=w, d=d, h=1.0, round_=False, cloth=cloth, laid=None)
+    for x in (-0.6, 0.6):
+        p.cylinder(x, 0, 1.0, rng.uniform(1.3, 1.6), 0.025, WHITE, "clutter", sides=8)
+    return p
+
+
+def barrel(rng) -> Piece:
+    colour = _wood(rng)
+    p = Piece().cylinder(0, 0, 0, 0.45, 0.24, colour, "clutter", r_top=0.31)
+    return p.cylinder(0, 0, 0.45, 0.9, 0.31, colour, "clutter", r_top=0.24)
+
+
+def coat_rack(rng) -> Piece:
+    w, p = rng.uniform(0.9, 1.8), Piece()
+    for x in (-w / 2, w / 2):
+        p.tube((x, 0, 0), (x, 0, 1.6), 0.015, STEEL, "furniture")
+        p.tube((x, -0.25, 0.03), (x, 0.25, 0.03), 0.015, STEEL, "furniture")
+    p.tube((-w / 2, 0, 1.6), (w / 2, 0, 1.6), 0.015, STEEL, "furniture")
+    for x in np.arange(-w / 2 + 0.08, w / 2 - 0.05, rng.uniform(0.07, 0.2)):
+        p.cushion(x - 0.03, x + 0.03, -0.24, 0.24, rng.uniform(0.5, 0.9), 1.56, _cloth(rng), "clutter", 0.4)
+    return p
+
+
+def stalls(rng, n: int) -> Piece:
+    """Toilet cubicles along a wall: partitions held off the floor, and a door each, some ajar."""
+    p, colour, wide = Piece(), _any(rng, WHITE, STEEL, _cloth(rng)), rng.uniform(0.86, 1.0)
+    for i in range(n + 1):
+        x = (i - n / 2) * wide
+        p.box(x - 0.015, x + 0.015, -0.75, 0.75, 0.25, 2.0, colour, "wall")
+        p.box(x - 0.1, x + 0.1, -0.77, -0.74, 0.0, 2.05, colour, "wall")
+    for i in range(n):
+        x = (i + 0.5 - n / 2) * wide
+        p.put(toilet(rng), (x, 0.4))
+        leaf = Piece().box(0, wide - 0.22, -0.012, 0.012, 0.25, 2.0, colour, "door")
+        p.put(leaf, (x - wide / 2 + 0.11, -0.755), _any(rng, 0.0, 0.0, rng.uniform(10, 90)))
+    return p
+
+
+def steel_bench(rng) -> Piece:
+    """A commercial kitchen's work table, a shelf under it, with pans and boxes on both."""
+    w, d = rng.uniform(1.2, 2.4), rng.uniform(0.6, 0.8)
+    p = Piece().box(-w / 2, w / 2, -d / 2, d / 2, 0.86, 0.9, STEEL, "counter top")
+    p.box(-w / 2, w / 2, -d / 2 + 0.05, d / 2 - 0.02, 0.25, 0.28, STEEL, "counter top")
+    p.legs(w, d, 0.86, STEEL, "counter top", 0.04)
+    for z in (0.281, 0.901):
+        for _ in range(int(rng.integers(0, 5))):
+            p.put(odds_and_ends(rng), (rng.uniform(-0.42, 0.42) * w, rng.uniform(-0.1, 0.1)), rng.uniform(0, 90), z)
+    return p
+
+
+def cook_line(rng) -> Piece:
+    """Ranges side by side under a hood."""
+    n, p = int(rng.integers(2, 4)), Piece()
+    for i in range(n):
+        p.put(oven(rng), ((i + 0.5 - n / 2) * 0.78, 0.0))
+    w = n * 0.39 + 0.15
+    p.box(-w, w, -0.5, 0.33, 1.95, 2.0, STEEL, "hanging")
+    return p.box(-w, w, -0.5, -0.47, 1.95, 2.3, STEEL, "hanging")
+
+
+def fireplace(rng) -> Piece:
+    """A chimney breast, which is wall, with its opening and a mantel shelf."""
+    w, h, colour = rng.uniform(1.3, 1.9), rng.uniform(1.35, 2.2), _any(rng, WHITE, (0.5, 0.3, 0.24), _cloth(rng))
+    p = Piece().box(-w / 2, -0.42, -0.2, 0.2, 0, h, colour, "wall").box(0.42, w / 2, -0.2, 0.2, 0, h, colour, "wall")
+    p.box(-0.42, 0.42, -0.2, 0.2, 0.75, h, colour, "wall").box(-0.42, 0.42, 0.15, 0.2, 0, 0.75, BLACK, "wall")
+    return p.box(-w / 2 - 0.05, w / 2 + 0.05, -0.32, 0.2, 1.2, 1.26, _any(rng, _wood(rng), WHITE), "furniture")
+
+
+def railing(rng, w: float) -> Piece:
+    colour = _any(rng, BLACK, STEEL, _wood(rng))
+    p = Piece().box(-w / 2, w / 2, -0.025, 0.025, 0.95, 1.0, colour, "half wall")
+    for x in np.arange(-w / 2 + 0.02, w / 2, rng.uniform(0.11, 0.3)):
+        p.box(x - 0.01, x + 0.01, -0.01, 0.01, 0, 0.95, colour, "half wall")
+    return p
+
+
+def stairs(rng) -> Piece:
+    """A flight along a wall climbing towards +x, a rail on its open side. Its treads are floor."""
+    n, wide, colour, p = int(rng.integers(5, 11)), rng.uniform(0.9, 1.2), _any(rng, _wood(rng), _cloth(rng)), Piece()
+    for i in range(n):
+        x, z = (i - n / 2) * 0.27, (i + 1) * 0.18
+        p.box(x, x + 0.27, -wide / 2, wide / 2, 0, z, colour, "floor")
+        p.tube((x + 0.135, -wide / 2, z), (x + 0.135, -wide / 2, z + 0.95), 0.012, BLACK, "half wall")
+    x = n * 0.135
+    return p.tube((-x, -wide / 2, 1.04), (x, -wide / 2, 1.04 + n * 0.18), 0.025, BLACK, "half wall")
+
+
+# ---- overhead ----
+
+
+def chandelier(rng, ceiling: float) -> Piece:
+    """Rings of lamps, one to three tiers, hung from the ceiling."""
+    colour, p = _any(rng, BLACK, (0.6, 0.47, 0.2), STEEL), Piece()
+    z = max(2.1, ceiling - rng.uniform(0.7, 2.0))
+    p.tube((0, 0, z), (0, 0, ceiling), 0.012, colour, "hanging")
+    for i in range(int(rng.integers(1, 4))):
+        r, up = rng.uniform(0.2, 0.6), z + 0.25 * i
+        if up > ceiling - 0.1:
+            break
+        ring = o3d.geometry.TriangleMesh.create_torus(r, 0.02, 20, 6)
+        p.add(np.asarray(ring.vertices) + (0, 0, up), np.asarray(ring.triangles), colour, "hanging")
+        for a in np.linspace(0, 2 * np.pi, int(rng.integers(6, 14)))[1:]:
+            x, y = r * math.cos(a), r * math.sin(a)
+            p.cylinder(x, y, up - 0.15, up, 0.03, (0.95, 0.88, 0.6), "hanging", sides=6)
+            p.tube((x, y, up), (0, 0, min(up + 0.25, ceiling)), 0.006, colour, "hanging")
+    return p
+
+
+def truss(rng, w: float, d: float, ceiling: float) -> Piece:
+    """Lighting truss across a room, lamps under it."""
+    z, colour, p = ceiling - rng.uniform(0.4, 1.0), _any(rng, BLACK, STEEL), Piece()
+    for y in np.linspace(-d / 2 + 1, d / 2 - 1, max(1, int(d / 3.5))):
+        for u, v in ((-0.15, 0), (0.15, 0), (-0.15, 0.3), (0.15, 0.3)):
+            p.tube((-w * 0.4, y + u, z + v), (w * 0.4, y + u, z + v), 0.025, colour, "hanging")
+        for x in np.arange(-w * 0.38, w * 0.38, 0.3):
+            p.tube((x, y - 0.15, z), (x + 0.3, y - 0.15, z + 0.3), 0.01, colour, "hanging")
+            if rng.random() < 0.35:
+                p.cylinder(x, y, z - 0.4, z - 0.08, 0.1, BLACK, "hanging", sides=10)
+    return p
+
+
+def beams(rng, w: float, d: float, ceiling: float) -> Piece:
+    """Beams across a room, one way or both, against the ceiling or a little under it."""
+    colour, half, deep = (
+        _any(rng, _wood(rng), _wood(rng), WHITE, BLACK),
+        rng.uniform(0.05, 0.12),
+        rng.uniform(0.12, 0.35),
+    )
+    z, p = ceiling - _any(rng, 0.0, 0.0, rng.uniform(0.1, 0.4)), Piece()
+    for y in np.arange(-d / 2 + 0.7, d / 2 - 0.3, rng.uniform(0.8, 2.2)):
+        p.box(-w / 2, w / 2, y - half, y + half, z - deep, z, colour, "hanging")
+    if rng.random() < 0.5:
+        for x in np.arange(-w / 2 + 0.7, w / 2 - 0.3, rng.uniform(0.8, 2.2)):
+            p.box(x - half, x + half, -d / 2, d / 2, z - deep, z, colour, "hanging")
+    return p
 
 
 # ---- real products ----
@@ -1152,7 +1439,8 @@ def _rows(f, rng, seat, pitch, wide, deep, rise=0.0):
         return
     span = n * pitch + 1.1
     radius = _any(rng, None, rng.uniform(1.0, 2.5) * depth)  # of the front row's curve
-    front, step = f.y[0] + f.front + 1.6, 0
+    fan = math.radians(rng.uniform(12, 32)) if radius and rng.random() < 0.5 else 0.0  # straight rows, blocks turned
+    front, step = f.y[0] + f.front + 1.6 + n * pitch / 2 * math.sin(fan), 0
     for y in np.arange(front, f.y[1] - 0.9, deep):
         if y > f.y[0] + 0.9 * depth:
             break
@@ -1168,6 +1456,13 @@ def _rows(f, rng, seat, pitch, wide, deep, rise=0.0):
             u = (b - (blocks - 1) / 2) * span
             if radius is None:
                 f.drop(seat(n), centre + u, y, 0.0, pad=0.0, walk_round=False, z=z)
+                continue
+            if fan:
+                a = fan * (b - (blocks - 1) / 2) / ((blocks - 1) / 2)
+                at = (centre + u + math.sin(a) * (y - front), front + math.cos(a) * (y - front))
+                hw, hd = n * pitch / 2 * math.cos(a) + 0.4, n * pitch / 2 * abs(math.sin(a)) + 0.5
+                if f.x[0] + hw < at[0] < f.x[1] - hw and at[1] < f.y[1] - hd:
+                    f.drop(seat(n), *at, -math.degrees(a), force=True, walk_round=False, z=z)
                 continue
             for k in range(n):  # one by one round the curve, whose middle is out past the front
                 r = radius + y - front
@@ -1193,10 +1488,24 @@ def _theatre(f, rng):
 
 def _chapel(f, rng):
     """Seats facing one end, as for a service, a ceremony or a talk: pews, or loose chairs."""
-    f.drop(lectern(rng), (f.x[0] + f.x[1]) / 2 + rng.uniform(-1, 1), f.y[0] + 0.7, 180.0)
+    mid, wide, z = (f.x[0] + f.x[1]) / 2, f.x[1] - f.x[0], 0.0
+    if rng.random() < 0.5:  # the front raised, with a step up to it
+        f.front, z, w = rng.uniform(1.8, 2.8), rng.uniform(0.18, 0.6), wide * rng.uniform(0.6, 0.97)
+        f.out.put(Piece().box(-w / 2, w / 2, 0.08, f.front, 0, z, f.floor, "floor"), (mid, f.y[0]))
+        f.out.put(Piece().box(-w / 3, w / 3, f.front, f.front + 0.3, 0, z / 2, f.floor, "floor"), (mid, f.y[0]))
+        f.steps.append((mid - w / 2, mid + w / 2, f.y[0], f.y[0] + f.front, z))
+    f.drop(lectern(rng), mid - rng.uniform(1.3, 1.8), f.y[0] + 0.8, 180.0, z=z)
     if rng.random() < 0.6:
-        wide = rng.uniform(2.0, 4.5)
-        _rows(f, rng, lambda n: pew(rng, n * 0.5), 0.5, wide, rng.uniform(0.85, 1.0))
+        f.drop(altar(rng), mid + rng.uniform(0.4, 0.8), f.y[0] + 0.8, 180.0, z=z)
+    if rng.random() < 0.4 and (f.front or wide > 9):
+        f.drop(piano(rng), mid + wide * 0.3 - 0.8, f.y[0] + 1.4, 90.0, z=z)
+    if wide > 9 and rng.random() < 0.5:  # columns down both sides
+        colour, thick = _any(rng, WHITE, _cloth(rng)), rng.uniform(0.15, 0.35)
+        for y in np.arange(f.y[0] + 3, f.y[1] - 1, rng.uniform(2.5, 4.0)):
+            for s in (-1, 1):
+                f.drop(Piece().cylinder(0, 0, 0, f.height, thick, colour, "wall"), mid + s * (wide / 2 - 0.9), y)
+    if rng.random() < 0.6:
+        _rows(f, rng, lambda n: pew(rng, n * 0.5), 0.5, rng.uniform(2.0, 4.5), rng.uniform(0.85, 1.0))
         return
     same = f.make(_any(rng, folding_chair, folding_chair, dining_chair))
 
@@ -1208,6 +1517,92 @@ def _chapel(f, rng):
         return p if p.n else p.put(same)
 
     _rows(f, rng, row, 0.52, 5.0, rng.uniform(0.85, 1.05))
+
+
+def _platform(f, rng):
+    """The far end raised, with a step up, a rail along its edge and tables on it."""
+    deep, h = rng.uniform(2.0, 3.0), rng.uniform(0.18, 0.5)
+    if f.y[1] - f.y[0] < 7:
+        return
+    edge, wide, mid = f.y[1] - deep, f.x[1] - f.x[0], (f.x[0] + f.x[1]) / 2
+    f.out.put(Piece().box(-wide / 2 + 0.08, wide / 2 - 0.08, 0, deep - 0.08, 0, h, f.floor, "floor"), (mid, edge))
+    f.out.put(Piece().box(-0.7, 0.7, -0.3, 0, 0, h / 2, f.floor, "floor"), (mid, edge))
+    f.steps.append((f.x[0], f.x[1], edge, f.y[1], h))
+    run = wide / 2 - 0.9
+    for s in (-1, 1):
+        f.out.put(railing(rng, run), (mid + s * (run / 2 + 0.75), edge + 0.06), 0, h)
+    for x in np.arange(f.x[0] + 1.2, f.x[1] - 1.0, 2.1):
+        if f.drop(table(rng, w=0.8, d=0.8, laid="bits"), x, edge + deep / 2, 0.0, force=True, z=h):
+            same = dining_chair(rng)
+            for s in (-1, 1):
+                f.drop(same, x + s * 0.62, edge + deep / 2, -90.0 * s, force=True, z=h, walk_round=False)
+    f.taken.append((f.x[0], f.x[1], edge - 0.4, f.y[1]))
+
+
+def _lounge(f, rng):
+    for _ in range(int(rng.integers(1, 5))):
+        k = rng.random()
+        if k < 0.45:
+            for _ in range(int(rng.integers(1, 4))):
+                f.against_wall(booth(rng), gap=0.02)
+        elif k < 0.65:
+            f.against_wall(round_booth(rng), gap=0.05)
+        elif k < 0.85:
+            f.against_wall(wall_bench(rng, rng.uniform(2.0, 4.5)), gap=0.0)
+        else:
+            f.against_wall(f.make(sofa))
+
+
+def _bar(f, rng):
+    """A bar or a club: the bar itself, then pool tables, booths, high tops, perhaps a small stage or a platform."""
+    if rng.random() < 0.4:
+        _platform(f, rng)
+    if rng.random() < 0.5:
+        f.anywhere(island_bar(rng), tries=60, turn=_any(rng, 0.0, 90.0), pad=0.6)
+    else:
+        got = f.against_wall(bar(rng), tries=50, gap=rng.uniform(0.9, 1.2))
+        if got:
+            a, same = math.radians(got[2]), stool(rng, 0.76)
+            for u in np.arange(-1.2, 1.3, 0.6):
+                at = (got[0] + math.cos(a) * u + math.sin(a) * 0.6, got[1] + math.sin(a) * u - math.cos(a) * 0.6)
+                f.drop(same, *at, rng.uniform(0, 360), force=True)
+    if rng.random() < 0.35:
+        f.against_wall(stage(rng, rng.uniform(2.4, 4.0), rng.uniform(1.5, 2.5)), gap=0.05)
+    for maker, chance in ((pool_table, 0.35), (pool_table, 0.3), (dj_table, 0.3), (barrel, 0.3)):
+        if rng.random() < chance:
+            f.anywhere(maker(rng), turn=_any(rng, 0.0, 90.0), pad=0.6)
+    _lounge(f, rng)
+    for _ in range(int(rng.integers(1, 7))):
+        got = f.anywhere(high_top(rng), pad=0.5)
+        if got:
+            f.seat_round(*got, 0.75, 0.75, True, int(rng.integers(2, 5)), lambda r: stool(r, 0.76), 0.2)
+
+
+def _diner(f, rng):
+    f.against_wall(wall_bench(rng, rng.uniform(2.5, 5.0)), tries=40, gap=0.0)
+    for _ in range(int(rng.integers(2, 7))):
+        f.against_wall(booth(rng), tries=30, gap=0.02)
+    if rng.random() < 0.5:
+        f.against_wall(bar(rng), gap=rng.uniform(0.9, 1.2))
+    for _ in range(int(rng.integers(1, 8))):  # small tables, often set cornerwise
+        w, round_ = rng.uniform(0.7, 1.05), rng.random() < 0.4
+        top = table(rng, w=w, d=w, round_=round_, laid=_any(rng, "meal", "bits"))
+        got = f.anywhere(top, turn=_any(rng, 0.0, 45.0), pad=0.55)
+        if got:
+            f.seat_round(*got, w, w, True, 4, dining_chair, 0.1)
+
+
+def _restroom(f, rng):
+    f.against_wall(stalls(rng, int(rng.integers(1, 4))), tries=60, gap=0.0, over_windows=True)
+    for _ in range(2):
+        f.against_wall(vanity(rng), gap=0.0)
+
+
+def _works_kitchen(f, rng):
+    f.against_wall(cook_line(rng), tries=60, gap=0.0, over_windows=True)
+    for maker in (steel_bench, steel_bench, fridge, fridge, shelves):
+        f.against_wall(maker(rng), gap=0.02)
+    f.anywhere(steel_bench(rng), turn=_any(rng, 0.0, 90.0), pad=0.6)
 
 
 def _store(f, rng):
@@ -1223,6 +1618,8 @@ USES = {
     "kitchen": (_kitchen, (2.6, 5.5), 3), "bathroom": (_bathroom, (2.1, 3.4), 2), "laundry": (_laundry, (2.0, 3.6), 1),
     "office": (_office, (2.8, 8.0), 2), "meeting": (_meeting, (3.6, 7.0), 1), "banquet": (_banquet, (6.0, 13.0), 2),
     "theatre": (_theatre, (6.0, 13.0), 1.5), "chapel": (_chapel, (6.0, 13.0), 1.5), "store": (_store, (2.4, 5.0), 1),
+    "bar": (_bar, (6.5, 13.0), 3), "diner": (_diner, (5.0, 11.0), 2.5), "restroom": (_restroom, (2.8, 5.0), 1),
+    "works kitchen": (_works_kitchen, (3.2, 6.5), 1),
 }  # fmt: skip
 
 
@@ -1240,7 +1637,10 @@ def furnish(rng, use: str | None = None, catalogue: Catalogue | None = None) -> 
     if lo < 5 and rng.random() < 0.5:
         kinds.append(any_use())
     big = lo >= 5
-    height = rng.uniform(2.8, 5.0) if big else rng.uniform(2.3, 3.0)
+    if kinds[0] in ("theatre", "chapel") and rng.random() < 0.4:
+        height = rng.uniform(5.0, 9.0)
+    else:
+        height = rng.uniform(2.8, 5.0) if big else rng.uniform(2.3, 3.0)
     rooms, x = [], 0.0
     for i, k in enumerate(kinds):
         x1 = x + (w if i == 0 else rng.uniform(2.4, 4.5))
@@ -1304,6 +1704,8 @@ def furnish(rng, use: str | None = None, catalogue: Catalogue | None = None) -> 
         x = (r["x"][0], r["x"][1])
         near = [q for q in windows if x[0] - 0.1 <= q[0] <= x[1] + 0.1]
         floor = _Floor(x, (0.0, depth), doors, near, furniture, boxes, rng, catalogue, height, r["floor"])
+        if rng.random() < 0.3:
+            _cut_corners(floor, rng, r["wall"], [*doors, *near])
         USES[k][0](floor, rng)
         steps += floor.steps
         for _ in range(int(rng.integers(0, 4))):
@@ -1311,12 +1713,36 @@ def furnish(rng, use: str | None = None, catalogue: Catalogue | None = None) -> 
             floor.against_wall(piece) if rng.random() < 0.6 else floor.anywhere(piece)
         if rng.random() < 0.12:
             floor.against_wall(half_wall(rng, rng.uniform(0.8, 1.8)))
+        for maker, chance in ((fireplace, 0.06), (coat_rack, 0.05), (stairs, 0.06)):
+            if rng.random() < chance:
+                floor.against_wall(maker(rng), gap=0.0)
+        middle, wide = ((x[0] + x[1]) / 2, depth / 2), x[1] - x[0]
+        if rng.random() < (0.35 if big else 0.1):
+            overhead = truss if height > 3.4 and rng.random() < 0.4 else beams
+            furniture.put(overhead(rng, wide - 0.16, depth - 0.16, height), middle)
+        if height > 2.7 and rng.random() < 0.3:
+            for y in np.linspace(0, depth, int(rng.integers(1, 4)) + 2)[1:-1]:
+                furniture.put(chandelier(rng, height), (middle[0], y))
         if big and rng.random() < 0.5:  # ducts and pipes under the ceiling
             for y in rng.uniform(0.8, depth - 0.8, int(rng.integers(1, 4))):
                 rad = rng.uniform(0.04, 0.2)
                 furniture.tube((x[0] + 0.2, y, height - 0.35), (x[1] - 0.2, y, height - 0.35), rad, STEEL, "hanging")
     layout = {"rooms": rooms, "walls": walls, "wall_thickness": 0.15}
     return Room(layout, furniture, boxes, kinds, steps)
+
+
+def _cut_corners(f, rng, colour, openings):
+    """Rooms that are not square: corners cut off at an angle, or rounded, from floor to ceiling."""
+    size = rng.uniform(0.15, 0.3) * min(f.x[1] - f.x[0], f.y[1] - f.y[0])
+    a = np.linspace(0, np.pi / 2, 9 if rng.random() < 0.35 else 2)
+    for sx, x in ((1, f.x[0]), (-1, f.x[1])):
+        for sy, y in ((1, f.y[0]), (-1, f.y[1])):
+            near = any(abs(q[0] - x) < size + 1.3 and abs(q[1] - y) < size + 1.3 for q in openings)
+            if near or rng.random() < 0.35:
+                continue
+            plan = np.column_stack([x + sx * size * (1 - np.sin(a)), y + sy * size * (1 - np.cos(a))])
+            f.out.sheet([np.column_stack([plan, np.full(len(a), z)]) for z in (0.0, f.height)], colour, "wall")
+            f.taken.append((min(x, x + sx * size), max(x, x + sx * size), min(y, y + sy * size), max(y, y + sy * size)))
 
 
 def _dress(out: Piece, rng, mid, turn, span, z0, z1, height):

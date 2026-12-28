@@ -20,6 +20,8 @@ MAKERS = [
     fr.coffee_table, fr.desk, fr.dining_chair, fr.folding_chair, fr.office_chair, fr.stool, fr.armchair, fr.sofa,
     fr.pew, fr.bed, fr.drawers, fr.shelves, fr.cupboard, fr.fridge, fr.oven, fr.washer, fr.island, fr.vanity,
     fr.toilet, fr.tub, fr.floor_clutter, fr.bar, fr.dj_table, fr.television, fr.lectern,
+    fr.booth, fr.round_booth, fr.island_bar, fr.pool_table, fr.piano, fr.altar, fr.barrel, fr.coat_rack, fr.steel_bench,
+    fr.cook_line, fr.fireplace, fr.stairs,
 ]  # fmt: skip
 
 
@@ -78,7 +80,7 @@ def test_every_use_of_a_room_scans(use):
     assert len(scan["raw"]) == len(scan["label"]) == len(scan["colours"]) > 2000
     assert len(np.unique(scan["label"])) >= 4
     floor = scan["raw"][scan["label"] == fr.LABELS.index("floor"), 2] - scan["floor_z"]
-    if use != "theatre":  # its rows may climb
+    if use not in ("theatre", "chapel", "bar"):  # their floors may have rows, a front or an end raised
         assert abs(np.median(floor)) < 0.08
 
 
