@@ -3,7 +3,7 @@ and each project remembers its sizes."""
 
 from __future__ import annotations
 
-from helpers import _goto, _open_tilt_and_details, _pose, _reload, _select_scan_row, _type_x
+from helpers import _goto, _open_tilt_and_details, _pose, _reload, _select_scan_row, _type_x, _resize_window
 
 KEYS = ("left_width", "right_width", "links_height", "left_shut", "right_shut", "bottom_shut")
 
@@ -84,16 +84,10 @@ def test_a_panel_may_take_forty_percent_of_the_window_and_a_smaller_window_pulls
         _drag(page, "#leftResize", dx=width)
         wide = _size(page, "#left")
         assert abs(wide - width * 0.4) <= 4, f"the widest scan list is {wide} px of {width}"
-        page.set_viewport_size({"width": 900, "height": page.viewport_size["height"]})
-        try:
-            page.wait_for_function(
-                "() => document.getElementById('left').getBoundingClientRect().width <= 362", timeout=5000
-            )
-        except Exception:
-            pass  # the assert below reports the width
+        _resize_window(page, 900, page.viewport_size["height"])
         narrow = _size(page, "#left")
         assert narrow <= 900 * 0.4 + 2, f"after the window shrank the scan list is still {narrow} px"
-        page.set_viewport_size({"width": width, "height": page.viewport_size["height"]})
+        _resize_window(page, width, page.viewport_size["height"])
     finally:
         _forget(page)
 
@@ -131,15 +125,6 @@ _ZONE_STATE = """() => {
 }"""
 
 
-def _settle(page, keep=None):
-    """Until the page has re-fitted the zones to the new window (its resize event can come a frame or two late)."""
-    fitted = "z => z.bSpare <= 2" if keep is None else f"z => Math.abs(z.aH - {keep}) <= 2"
-    try:
-        page.wait_for_function(f"() => ({fitted})(({_ZONE_STATE})())", timeout=5000)
-    except Exception:  # noqa: BLE001 - the asserts after it say what is wrong
-        pass
-
-
 def _in_view(page, selector):
     """Scroll selector into view inside Selected and say whether all of it then shows there."""
     return page.evaluate(
@@ -162,8 +147,7 @@ def test_selected_scrolls_and_floor_height_keeps_its_room_in_any_window(page):
     size = page.viewport_size
     try:
         for w, h in ((911, 480), (990, 700), (1280, 800), (1920, 1080)):
-            page.set_viewport_size({"width": w, "height": h})
-            _settle(page)
+            _resize_window(page, w, h)
             st = page.evaluate(_ZONE_STATE)
             assert st["bHidden"] <= 1 or (st["bShare"] > 0.38 and st["bOverflow"] == "auto"), (
                 f"{w}x{h}: Floor height hides {st['bHidden']} px of its levels with only {st['bShare']:.0%} of the panel"
@@ -177,29 +161,26 @@ def test_selected_scrolls_and_floor_height_keeps_its_room_in_any_window(page):
                 f"    {w}x{h}: Selected {st['aH']:.0f} px, scrolls {st['aScroll']} px; Floor height {st['bShare']:.0%} of the panel"
             )
 
-        page.set_viewport_size({"width": 1280, "height": 800})
-        _settle(page)
+        _resize_window(page, 1280, 800)
         page.locator("#zoneSplit").focus()
         page.keyboard.press("Shift+ArrowUp")
         page.keyboard.press("Shift+ArrowUp")
         chosen = page.evaluate(_ZONE_STATE)["aH"]
         _reload(page)
         assert abs(page.evaluate(_ZONE_STATE)["aH"] - chosen) <= 2, "a Selected height that fits was not kept"
-        page.set_viewport_size({"width": 911, "height": 480})
-        _settle(page)
+        _resize_window(page, 911, 480)
         small = page.evaluate(_ZONE_STATE)
         assert small["aH"] < chosen and small["bShare"] > 0.38, (
             "a small window did not shrink Selected for Floor height"
         )
-        page.set_viewport_size({"width": 1280, "height": 800})
-        _settle(page, keep=chosen)
+        _resize_window(page, 1280, 800)
         assert abs(page.evaluate(_ZONE_STATE)["aH"] - chosen) <= 2, "the chosen height did not come back"
         page.locator("#zoneSplit").dblclick()
         st = page.evaluate(_ZONE_STATE)
         assert st["aH"] > chosen and st["bSpare"] <= 2, "double-click did not give Selected the room back"
     finally:
         page.evaluate("(keys) => { for (const k of keys) opsPrefs.remove(panelKey(k)); }", list(ZONE_KEYS))
-        page.set_viewport_size(size)
+        _resize_window(page, size["width"], size["height"])
 
 
 def test_revert_to_as_imported(page):

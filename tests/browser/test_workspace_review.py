@@ -8,6 +8,7 @@ import os
 import pytest
 
 from helpers import (
+    _resize_window,
     PROJECT_DIR,
     WORKSPACE_URL,
     _canvas_rect,
@@ -131,8 +132,7 @@ def test_review_panel_sits_above_the_view_and_shows_only_the_picked_tools_contro
     }
     try:
         for width, height in ((911, 480), (990, 700), (1280, 800), (1920, 1080)):
-            page.set_viewport_size({"width": width, "height": height})
-            page.wait_for_timeout(300)
+            _resize_window(page, width, height)
             finish = None
             for tool, (sel, wall) in shown.items():
                 page.locator(f'#reviewBar [data-rvtool="{tool}"]').click()
@@ -168,12 +168,11 @@ def test_review_panel_sits_above_the_view_and_shows_only_the_picked_tools_contro
                 lines = [ln for ln in _overlap_lines(page) if "reviewBar" in ln or "rv" in ln]
                 assert not lines, f"{at}: " + "; ".join(lines[:5])
         page.locator("#rvDone").click()
-        page.set_viewport_size(before)
-        page.wait_for_timeout(300)
+        _resize_window(page, before["width"], before["height"])
         after = page.evaluate("() => $('stage').getBoundingClientRect().height")
         assert abs(after - view_h) <= 2, f"after Done the view is {after:.0f} px tall, was {view_h:.0f}"
     finally:
-        page.set_viewport_size(before)
+        _resize_window(page, before["width"], before["height"])
         page.evaluate("() => { if (review) exitReview(); }")
     print(
         f"    docked above the view at 911x480 to 1920x1080; sections per tool as expected; slice bars clear and 80 px or "
