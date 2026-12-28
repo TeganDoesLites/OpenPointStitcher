@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button, Collapse, Group, NumberInput, Slider, Stack, Text } from "@mantine/core";
-import { useWorkspaceChanges, workspaceReady } from "./bridge.js";
+import { prefs, useWorkspaceChanges, workspaceReady } from "./bridge.js";
 
 // The right sidebar's "Selected" panel. Reads S/sel/selection/AXES; every edit goes through the page's functions
 // (applyAxisDelta, nudgeSelected, ...) so the multi-select and lock guards live in one place.
@@ -123,12 +123,12 @@ export function AxisRows({ keys }) {
 const MORE_KEY = "openpoint_selected_more";
 export function SelectedMore() {
   useWorkspaceChanges();
-  const [open, setOpen] = useState(() => localStorage.getItem(MORE_KEY) === "1");
+  const [open, setOpen] = useState(() => prefs.get(MORE_KEY) === "1");
   const s = chosen();
   if (!s) return null;
   const dis = fixed(s);
   const movedByAlign = s.alignMovedM > 0.001 && !viewAsImported;
-  const flip = () => { localStorage.setItem(MORE_KEY, open ? "0" : "1"); setOpen(!open); };
+  const flip = () => { prefs.set(MORE_KEY, open ? "0" : "1"); setOpen(!open); };
   return (
     <Stack gap={6} mt={10}>
       <Button

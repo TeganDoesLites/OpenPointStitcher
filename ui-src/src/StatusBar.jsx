@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { useQuietState, useWorkspaceChanges, workspaceReady } from "./bridge.js";
+import { prefs, useQuietState, useWorkspaceChanges, workspaceReady } from "./bridge.js";
 import { HelpLink, openHelpAt } from "./MenuControls.jsx";
 
 // One line under everything: the active tool and its hint, what the placement is, the running job, the GPU, how the
@@ -10,9 +10,7 @@ const TICK_MS = 250;
 const GOOD_M = 0.00635; // a quarter inch, the accuracy target
 const FAIR_M = 0.015;
 
-const inches = () => {
-  try { return ["ft", "in"].includes(localStorage.getItem("openpoint_measure_unit") || "ft"); } catch (e) { return true; }
-};
+const inches = () => ["ft", "in"].includes(prefs.get("openpoint_measure_unit") || "ft");
 const len = (m, inch) => (inch ? `${(m / 0.0254).toFixed(2)}"` : `${(m * 1000).toFixed(1)} mm`);
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 

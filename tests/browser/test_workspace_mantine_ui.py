@@ -12,7 +12,7 @@ ZONE_KEYS = ("zone_a_height", "zone_a_shut", "zone_b_shut")
 
 def _forget_zones(page):
     page.evaluate(
-        "(keys) => { for (const k of keys) { try { localStorage.removeItem(panelKey(k)); } catch (e) {} } }",
+        "(keys) => { for (const k of keys) { opsPrefs.remove(panelKey(k)); } }",
         list(ZONE_KEYS),
     )
 
@@ -77,16 +77,15 @@ def test_new_menu_items_do_what_they_say(page):
         assert active.get_attribute("id").endswith(f"-tab-{tab}"), f"{item} opened Settings on the wrong tab"
         page.keyboard.press("Escape")
 
-    keep = page.evaluate("() => localStorage.getItem('openpoint_measure_unit')")
+    keep = page.evaluate("() => opsPrefs.get('openpoint_measure_unit')")
     try:
         _menu_item(page, "mUnits")
         page.select_option("#unitSelect", "ft")
-        assert page.evaluate("() => localStorage.getItem('openpoint_measure_unit')") == "ft", "the unit was not kept"
+        assert page.evaluate("() => opsPrefs.get('openpoint_measure_unit')") == "ft", "the unit was not kept"
         page.keyboard.press("Escape")
     finally:
         page.evaluate(
-            "(u) => u === null ? localStorage.removeItem('openpoint_measure_unit') "
-            ": localStorage.setItem('openpoint_measure_unit', u)",
+            "(u) => u === null ? opsPrefs.remove('openpoint_measure_unit') : opsPrefs.set('openpoint_measure_unit', u)",
             keep,
         )
 
@@ -227,9 +226,7 @@ def test_contrast_and_colour_blind_switches_change_the_look_not_the_data(page):
             "a display switch changed the scans"
         )
     finally:
-        page.evaluate(
-            "() => { localStorage.removeItem('openpoint_contrast'); localStorage.removeItem('openpoint_colour_blind'); }"
-        )
+        page.evaluate("() => { opsPrefs.remove('openpoint_contrast'); opsPrefs.remove('openpoint_colour_blind'); }")
         _reload(page)
     assert page.evaluate("() => document.documentElement.dataset.cvd") is None
     print(

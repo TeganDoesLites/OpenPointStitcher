@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { ActionIcon, CloseButton, Group, Paper, Text } from "@mantine/core";
+import { prefs } from "./bridge.js";
 
 // A window over the workspace: drag it by its title bar, resize it from its bottom-right corner (CSS resize). Where
 // the user put it and the size they gave it are remembered per name; a window smaller than that is fitted to it for
@@ -10,13 +11,13 @@ const key = (name) => `floatingPanel:${name}`;
 const centred = (w, h) => ({ left: (innerWidth - w) / 2, top: (innerHeight - h) / 2 });
 
 export function load(name) {
-  try { return JSON.parse(localStorage.getItem(key(name))) || {}; } catch (e) { return {}; }
+  try { return JSON.parse(prefs.get(key(name))) || {}; } catch (e) { return {}; }
 }
 export function forget(name) {
-  try { localStorage.removeItem(key(name)); } catch (e) { /* private mode */ }
+  prefs.remove(key(name));
 }
 export function save(name, patch) {
-  try { localStorage.setItem(key(name), JSON.stringify({ ...load(name), ...patch })); } catch (e) { /* private mode */ }
+  prefs.set(key(name), JSON.stringify({ ...load(name), ...patch }));
 }
 
 export default function FloatingPanel({ name, id, title, titleId, onClose, closeTitle, start = centred, width = 420, height,

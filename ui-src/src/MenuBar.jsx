@@ -7,7 +7,7 @@ import {
   IconLinkOff, IconListDetails, IconLock, IconNews, IconPalette, IconPlayerPlay, IconPlayerStop, IconRefresh, IconRestore, IconRocket,
   IconRuler, IconRuler2, IconRulerMeasure, IconSelectAll, IconTarget, IconTrash, IconVectorTriangle, IconZoomScan,
 } from "@tabler/icons-react";
-import { Item, Tg, Heading, Pad, openHelpAt } from "./MenuControls.jsx";
+import { Item, Tg, Heading, Pad, SliderRow, openHelpAt } from "./MenuControls.jsx";
 import { workspaceReady } from "./bridge.js";
 import { UNLINK_ALL_TIP, UNLINK_SELECTED_TIP } from "./Panels.jsx";
 import SettingsModal from "./SettingsModal.jsx";
@@ -200,6 +200,8 @@ function ViewMenu({ openSettings }) {
         <Pad>
           <MenuTg id="cbGrid" label="Show grid (1 m, on the floor)" defaultChecked
             title="Lines one metre apart on the floor plane, for judging distances by eye." />
+          <SliderRow label="Point size" labId="mPtSizeLab" labInitial="1.4 px" id="mPointSize" mirrors="pointSize" min={5} max={50}
+            defaultValue={14} title="How big each point draws on screen; the selected scan draws a little bigger. Display only. The same slider as under Display on the view." />
         </Pad>
         <Heading>Scans</Heading>
         <Pad>

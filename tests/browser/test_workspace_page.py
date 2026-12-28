@@ -300,7 +300,7 @@ def test_the_workspace_fits_any_window_size(page):
         if page.evaluate("() => autoShut.right"):
             page.locator("#rightCollapseTab").click()
             page.wait_for_timeout(200)
-            opened = page.evaluate("() => [!panelShut('right'), localStorage.getItem(panelKey('right_shut'))]")
+            opened = page.evaluate("() => [!panelShut('right'), opsPrefs.get(panelKey('right_shut'))]")
             assert opened[0], "the right panel's tab did not open it on a small window"
             assert opened[1] != "1", "opening a panel shut for now saved it as shut"
             page.evaluate("() => { keepSide = 'left'; applySidebarWidths(); }")  # the room back to the scan list
@@ -444,7 +444,7 @@ def test_help_shows_each_title_once_opens_centred_moves_resizes_and_scrolls_in_t
     it, remembered when it opens again; the topic list and the text scroll on their own; a double-click on the title
     bar puts it back."""
     _goto(page)
-    page.evaluate("() => localStorage.removeItem('floatingPanel:modal:menuHelp')")
+    page.evaluate("() => opsPrefs.remove('floatingPanel:modal:menuHelp')")
     box = "() => { const r = document.querySelector('[data-menu-modal=menuHelp]').closest('.mantine-Modal-content').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }"
     vw, vh = page.viewport_size["width"], page.viewport_size["height"]
     try:
@@ -482,7 +482,7 @@ def test_help_shows_each_title_once_opens_centred_moves_resizes_and_scrolls_in_t
         assert abs(w3 - w) <= 2 and abs(x3 + w3 / 2 - vw / 2) <= 2, "a double-click did not put it back"
         page.keyboard.press("Escape")
     finally:
-        page.evaluate("() => localStorage.removeItem('floatingPanel:modal:menuHelp')")
+        page.evaluate("() => opsPrefs.remove('floatingPanel:modal:menuHelp')")
     print(f"    centred, title once ({title!r}), moved, resized, remembered, reset")
 
 

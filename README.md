@@ -1,6 +1,6 @@
 # OpenPointStitcher
 
-**Version 0.72.0** · [what changed](CHANGELOG.md) · [coming next](#coming-next)
+**Version 0.73.0** · [what changed](CHANGELOG.md) · [coming next](#coming-next)
 
 Stitch a set of indoor LiDAR scans into one accurately placed model of a building, and turn it into drawings.
 
@@ -62,7 +62,11 @@ It was built for lighting designers who survey venues, but works for any room-sc
 - Messages tab at the bottom, beside Links from runs; between jobs the status bar shows the newest message
 - Colours and adjustments (Settings > Appearance): Synthwave, Dark, Light or Solarized dark, Higher contrast, and a
   Colour-blind mode (Okabe-Ito colours in the panels and on the view, with line styles on match lines and walls; scan
-  colours and exports never change). Text size too. All remembered in the browser
+  colours and exports never change). Text size too
+- Preferences that stay: colours, text size, units, the View menu's switches, the Display sliders (point size, opacity),
+  step sizes, and panel and window sizes are kept in `.openpointstitcher/preferences.json` beside the projects, so a
+  page refresh, a restart, an update or another browser keeps them. Settings has Use these settings for new projects
+  and Reset to defaults
 - Status bar along the bottom: the tool in use and its hint, what the placement is (Mixed, unsaved changes), the
   running job and how long it has run (amber if it looks stuck), the graphics card and whether a job is using it, how
   the layout reads against your site measurements (updated as you move scans), how many scans are selected and locked,

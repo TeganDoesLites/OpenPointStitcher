@@ -341,7 +341,7 @@ def test_review_count_next_scan_and_the_prompt_before_a_first_run(page, project_
         s.pop("reviewed", None)
     project_file.write(data)
     _goto(page)
-    page.evaluate("() => { try { localStorage.removeItem(nudgeOffKey()); } catch (e) {} }")
+    page.evaluate("() => { opsPrefs.remove(nudgeOffKey()); }")
     n = page.evaluate("() => S.filter(s => !s.deleted).length")
     assert page.locator("#reviewNudgeText").inner_text() == f"Reviewed 0 of {n} scans."
 

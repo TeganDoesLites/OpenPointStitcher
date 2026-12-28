@@ -1,6 +1,6 @@
 import { Fragment, createContext, useContext, useEffect, useState } from "react";
 import { ActionIcon, Box, Button, Checkbox, ColorSwatch, Group, Stack, Table, Tabs, Text, Textarea } from "@mantine/core";
-import { useWorkspaceChanges, workspaceReady } from "./bridge.js";
+import { prefs, useWorkspaceChanges, workspaceReady } from "./bridge.js";
 import { AxisRows, SelectedMore, SelectedName } from "./PropsPanel.jsx";
 import SettingSlider from "./SettingSlider.jsx";
 import { FloorBands, ExclusionsList, LandmarksList, LabelsList, MeasurementsList } from "./SmallLists.jsx";
@@ -10,20 +10,18 @@ import { FloorBands, ExclusionsList, LandmarksList, LabelsList, MeasurementsList
 // script writes into (labels, the status textarea) has no React-managed children.
 
 // ---- collapsible "?" explanations ------------------------------------------
-// One open/closed state per group, saved in localStorage. Every note in a group is always rendered (just hidden):
+// One open/closed state per group, one of the personal preferences. Every note in a group is always rendered (just hidden):
 // the tests read .note[data-notegroup] nodes whether or not they show.
 const NoteCtx = createContext({ group: null, open: false });
 
 // One of the right sidebar's two zones: a title bar with the zone's "?" and its hide button, and the scrolling part.
 function Zone({ id, title, group, children }) {
   const key = `openpoint_note_open_${group}`;
-  const [open, setOpen] = useState(() => {
-    try { return localStorage.getItem(key) === "1"; } catch (e) { return false; }
-  });
+  const [open, setOpen] = useState(() => prefs.get(key) === "1");
   const toggle = () => {
     const next = !open;
     setOpen(next);
-    try { localStorage.setItem(key, next ? "1" : "0"); } catch (e) { /* private window: just do not persist */ }
+    prefs.set(key, next ? "1" : "0");
   };
   return (
     <NoteCtx.Provider value={{ group, open }}>
@@ -164,13 +162,13 @@ function UnlinkButtons({ ready, showAll, setShowAll }) {
   const toggle = (e) => {
     const on = e.currentTarget.checked;
     setShowAll(on);
-    try { localStorage.setItem(SHOW_ALL_KEY, on ? "1" : "0"); } catch (err) { /* private window: just do not persist */ }
+    prefs.set(SHOW_ALL_KEY, on ? "1" : "0");
   };
   return (
     <Group gap={6} px="sm" pt={6} pb={4} wrap="nowrap">
       <Checkbox id="cbLinksShowAll" size="xs" checked={showAll} onChange={toggle} mr={6}
         label={`Show all pairs (${nHidden} ${showAll ? "not in use" : "hidden"})`}
-        title="Off: only the links runs are using (matched, kept placement, fine-tuned, or stale and waiting for a rerun). On: also the pairs a run rejected, unlinked pairs and pairs no run has tried. Remembered in this browser" />
+        title="Off: only the links runs are using (matched, kept placement, fine-tuned, or stale and waiting for a rerun). On: also the pairs a run rejected, unlinked pairs and pairs no run has tried. Remembered for every project" />
       <Button id="bUnlinkSelected" variant="default" size="compact-xs" disabled={!nSel} title={UNLINK_SELECTED_TIP}
         onClick={() => unlinkSelected()}>Unlink selected{nSel ? ` (${nSel})` : ""}</Button>
       <Button id="bUnlinkAll" variant="default" size="compact-xs" disabled={!nAll} title={UNLINK_ALL_TIP}
@@ -184,9 +182,7 @@ export function BottomPanel() {
   useWorkspaceChanges();
   const ready = workspaceReady();
   const [tab, setTab] = useState("links");
-  const [showAll, setShowAll] = useState(() => {
-    try { return localStorage.getItem(SHOW_ALL_KEY) === "1"; } catch (e) { return false; }
-  });
+  const [showAll, setShowAll] = useState(() => prefs.get(SHOW_ALL_KEY) === "1");
   const building = ready && !!pendingAnchor;
   useEffect(() => { if (building) setTab("anchors"); }, [building]);
   const measuring = ready && tool === "measure";

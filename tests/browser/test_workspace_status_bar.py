@@ -72,7 +72,7 @@ def test_progress_log_keeps_each_message_on_one_line(page):
         out.value = Array(60).fill(line).join('\\n'); }"""
     shown = "line => document.getElementById('progressLog')?.textContent.endsWith(line)"
     before = page.evaluate(
-        "() => { localStorage.removeItem('floatingPanel:progress'); return document.getElementById('out').value; }"
+        "() => { opsPrefs.remove('floatingPanel:progress'); return document.getElementById('out').value; }"
     )
     try:
         page.evaluate("() => { window._qaJob = pollJob('fakelog', () => {}, true); }")
@@ -118,7 +118,7 @@ def test_status_bar_shows_the_accuracy_live_and_opens_the_measurements_tab(page)
     _goto(page)
     page.evaluate("() => { bottomCollapsed || $('bottomCollapseTab').click(); }")
     got = page.evaluate("""async () => {
-      const keep = {m: measurements, unit: localStorage.getItem('openpoint_measure_unit')};
+      const keep = {m: measurements, unit: opsPrefs.get('openpoint_measure_unit')};
       const wait = () => new Promise(res => setTimeout(res, 700));
       const read = () => { const el = document.querySelector('[data-status-accuracy]');
                            return el && {text: el.textContent, color: el.style.color, r: accuracyReport()}; };
@@ -137,9 +137,9 @@ def test_status_bar_shows_the_accuracy_live_and_opens_the_measurements_tab(page)
         }
         if (!found.length) return {none: walls.length};
         measurements = found;
-        localStorage.setItem('openpoint_measure_unit', 'mm'); notifyUI(); await wait();
+        opsPrefs.set('openpoint_measure_unit', 'mm'); notifyUI(); await wait();
         const mm = read();
-        localStorage.setItem('openpoint_measure_unit', 'ft'); notifyUI(); await wait();
+        opsPrefs.set('openpoint_measure_unit', 'ft'); notifyUI(); await wait();
         const inch = read();
         const ref = S[drawOrder[0]].name;
         const s = S.find(q => !q.lock && q.name !== ref && found.some(m => m.a.scan === q.name || m.b.scan === q.name));
@@ -151,7 +151,7 @@ def test_status_bar_shows_the_accuracy_live_and_opens_the_measurements_tab(page)
       } finally {
         if (moved) moved[0].x = moved[1];
         measurements = keep.m; _vwCache = null; notifyUI();
-        keep.unit === null ? localStorage.removeItem('openpoint_measure_unit') : localStorage.setItem('openpoint_measure_unit', keep.unit);
+        keep.unit === null ? opsPrefs.remove('openpoint_measure_unit') : opsPrefs.set('openpoint_measure_unit', keep.unit);
       }
     }""")
     if "none" in got:
@@ -178,7 +178,7 @@ def test_progress_window_opens_centred_moves_resizes_and_is_remembered_and_messa
     survive closing and reopening; a smaller browser keeps it fully on screen; reset puts it back in the middle. Between
     jobs the newest message is on the status bar and opens the Messages tab, which a new message never opens itself."""
     _goto(page)
-    page.evaluate("() => localStorage.removeItem('floatingPanel:progress')")
+    page.evaluate("() => opsPrefs.remove('floatingPanel:progress')")
     job = {"id": "fakewin", "state": "running", "progress": {"phase": "pairs", "detail": "1 of 4"}, "stalled": None}
     page.route("**/api/jobs/fakewin", lambda route: route.fulfill(json=job))
     win = page.locator("#progressWindow")
@@ -224,7 +224,7 @@ def test_progress_window_opens_centred_moves_resizes_and_is_remembered_and_messa
     finally:
         page.unroute("**/api/jobs/fakewin")
         page.set_viewport_size({"width": 1400, "height": 900})
-        page.evaluate("() => localStorage.removeItem('floatingPanel:progress')")
+        page.evaluate("() => opsPrefs.remove('floatingPanel:progress')")
 
     tab = "() => document.querySelector('#bottomTabs [role=tab][aria-selected=true]')?.textContent"
     page.locator("#bottomTabs [role=tab]", has_text="Links from runs").click()

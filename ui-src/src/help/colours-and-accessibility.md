@@ -1,6 +1,6 @@
 # Colours and accessibility
 
-The workspace's look can be adjusted to suit your eyes and your screen. These options are in Settings, on the Appearance tab, and are remembered in this browser.
+The workspace's look can be adjusted to suit your eyes and your screen. These options are in Settings, on the Appearance tab, and are kept for every project and every browser on this computer.
 
 ## What you can change
 

@@ -72,13 +72,15 @@ _DEFAULT_PROJECT_FILE = {
 }
 
 
-def create_project(projects_root: str, name: str) -> str:
-    """Make `<projects_root>/<name>/scans-raw/` and an empty project file; FileExistsError if the name is taken."""
+def create_project(projects_root: str, name: str, settings: dict | None = None) -> str:
+    """Make `<projects_root>/<name>/scans-raw/` and an empty project file; FileExistsError if the name is taken.
+    settings: run and export settings to start with instead of the built-in ones."""
     pdir = project_dir(projects_root, name)
     if os.path.exists(pdir):
         raise FileExistsError(f"a project named {sanitize_project_name(name)!r} already exists")
     os.makedirs(scans_raw_dir(pdir))
-    write_json_atomic(project_file_path(pdir), _DEFAULT_PROJECT_FILE, indent=2)
+    content = {**_DEFAULT_PROJECT_FILE, "settings": settings} if settings else _DEFAULT_PROJECT_FILE
+    write_json_atomic(project_file_path(pdir), content, indent=2)
     return pdir
 
 

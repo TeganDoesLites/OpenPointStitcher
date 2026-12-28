@@ -4,13 +4,16 @@ import { useEveryFrame, useQuietState } from "./bridge.js";
 
 // Mantine face for a hidden native <input type=range> that stays the source of truth; drags fire a real input event.
 // The page script writes the label into an empty span rendered here: do not give it children.
-export default function SettingSlider({ id, min, max, step = 1, defaultValue, title }) {
+// mirrors: the id of another SettingSlider's input, for a second slider on the same setting.
+export default function SettingSlider({ id, mirrors, min, max, step = 1, defaultValue, title }) {
   const inputRef = useRef(null);
   const [v, setV] = useQuietState(defaultValue);
   const [disabled, setDisabled] = useQuietState(false);
 
+  const input = () => (mirrors ? document.getElementById(mirrors) : inputRef.current);
+
   useEveryFrame(() => {
-    const el = inputRef.current;
+    const el = input();
     if (el) {
       const n = Number(el.value);
       setV(n);
@@ -20,7 +23,7 @@ export default function SettingSlider({ id, min, max, step = 1, defaultValue, ti
 
   return (
     <>
-      <input ref={inputRef} type="range" id={id} min={min} max={max} step={step} defaultValue={defaultValue} hidden />
+      {!mirrors && <input ref={inputRef} type="range" id={id} min={min} max={max} step={step} defaultValue={defaultValue} hidden />}
       <Slider
         min={min}
         max={max}
@@ -30,8 +33,9 @@ export default function SettingSlider({ id, min, max, step = 1, defaultValue, ti
         label={null}
         disabled={disabled}
         title={title}
+        id={mirrors && id}
         onChange={(n) => {
-          const el = inputRef.current;
+          const el = input();
           el.value = String(n);
           el.dispatchEvent(new Event("input", { bubbles: true }));
           setV(n);

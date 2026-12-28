@@ -11,7 +11,7 @@ export const HELP = {
  },
  "How this tool works": {
   "attrs": "",
-  "html": "Nomad scans are already levelled by the phone, so placing one is really just three numbers: slide it in X, slide it in Y, spin it (yaw). You place every scan roughly where it belongs by eye in Plan, Iso and Side views, then either draw anchors (the same feature boxed in two or more scans) and align from those, or let Automatic align solve the whole arrangement from geometry alone. \"Run from my alignment\" does the same geometry search but only lets it refine near your placement, never overrule it outright. \"Run from my alignment, using my anchors too\" does that, then runs a second pass that applies your anchors on top, so a scan an anchor names can be corrected or rescued even if the geometry search alone left it alone. Align only ever moves poses; nothing is merged into one file until you Export, which is the only step that touches the full-resolution points.<p>The start screen has a Title style list at the bottom of its panel: it changes the colours of the neon title and is remembered in this browser.</p>"
+  "html": "Nomad scans are already levelled by the phone, so placing one is really just three numbers: slide it in X, slide it in Y, spin it (yaw). You place every scan roughly where it belongs by eye in Plan, Iso and Side views, then either draw anchors (the same feature boxed in two or more scans) and align from those, or let Automatic align solve the whole arrangement from geometry alone. \"Run from my alignment\" does the same geometry search but only lets it refine near your placement, never overrule it outright. \"Run from my alignment, using my anchors too\" does that, then runs a second pass that applies your anchors on top, so a scan an anchor names can be corrected or rescued even if the geometry search alone left it alone. Align only ever moves poses; nothing is merged into one file until you Export, which is the only step that touches the full-resolution points.<p>The start screen has a Title style list at the bottom of its panel: it changes the colours of the neon title and is remembered on this computer.</p>"
  },
  "Layers (floors)": {
   "attrs": "",
@@ -266,7 +266,7 @@ export const SETTINGS_HELP = [
  {
   anchor: "themeSelect",
   heading: "Colours (theme)",
-  html: "Changes the colours of the panels and menus around the point cloud - the point view itself stays dark in every theme so points read the same regardless. Remembered in this browser (not saved into the project), so switching projects or machines does not carry it along."
+  html: "Changes the colours of the panels and menus around the point cloud - the point view itself stays dark in every theme so points read the same regardless. Kept for every project and every browser on this computer."
  },
  {
   anchor: "textSize",
@@ -276,11 +276,11 @@ export const SETTINGS_HELP = [
  {
   anchor: "cbContrast",
   heading: "Higher contrast",
-  html: "Makes borders and dividing lines stronger and small grey text brighter, in whichever colour theme you use. Remembered in this browser, like the theme. Changes nothing about the scans or exports."
+  html: "Makes borders and dividing lines stronger and small grey text brighter, in whichever colour theme you use. Kept for every project, like the theme. Changes nothing about the scans or exports."
  },
  {
   anchor: "cbColourBlind",
   heading: "Colour-blind mode",
-  html: "Swaps the good, warning and problem colours for ones that stay apart for red-green and blue-yellow colour blindness (the Okabe-Ito palette): in the panels, the status bar and on the view. Match lines between scans also get a line style each (solid good, long dashes weak, short dashes bad), moved walls in review are dotted, and the deviation heatmap and live fit run blue, yellow, orange-red. Scan colours, true colour and every export stay exactly as they are. Remembered in this browser."
+  html: "Swaps the good, warning and problem colours for ones that stay apart for red-green and blue-yellow colour blindness (the Okabe-Ito palette): in the panels, the status bar and on the view. Match lines between scans also get a line style each (solid good, long dashes weak, short dashes bad), moved walls in review are dotted, and the deviation heatmap and live fit run blue, yellow, orange-red. Scan colours, true colour and every export stay exactly as they are. Kept for every project."
  },
 ];

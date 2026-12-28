@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { Button, NativeSelect, Tabs, Text } from "@mantine/core";
+import { Button, Group, NativeSelect, Tabs, Text } from "@mantine/core";
 import { Tg, SliderRow, Heading, Pad, Choice, MenuModal, LiveText } from "./MenuControls.jsx";
 import { LOOKS } from "./theme.js";
+import { prefs } from "./bridge.js";
 
 // One tabbed modal. Every control keeps its old id and hidden tabs stay in the DOM (keepMounted), because the page
 // script binds to those ids once at load.
@@ -10,19 +11,19 @@ import { LOOKS } from "./theme.js";
 // remembered value as the unit list in the Measure tool's box (#msUnit).
 const UNIT_KEY = "openpoint_measure_unit";
 function UnitsChoice({ opened }) {
-  const read = () => { try { return localStorage.getItem(UNIT_KEY) || "ft"; } catch (e) { return "ft"; } };
+  const read = () => prefs.get(UNIT_KEY) || "ft";
   const [unit, setUnit] = useState(read);
   useEffect(() => { if (opened) setUnit(read()); }, [opened]);
   const pick = (u) => {
     setUnit(u);
-    try { localStorage.setItem(UNIT_KEY, u); } catch (e) { /* not remembered, still used now */ }
+    prefs.set(UNIT_KEY, u);
     const ms = document.getElementById("msUnit");
     if (ms) ms.value = u;
     window.dispatchEvent(new Event("workspace:changed"));
   };
   return (
     <NativeSelect id="unitSelect" size="xs" label="Distances" value={unit} onChange={(e) => pick(e.currentTarget.value)}
-      title="The unit a plain number typed in the Measure tool means, and whether the status bar shows inches or millimetres. Remembered in this browser."
+      title="The unit a plain number typed in the Measure tool means, and whether the status bar shows inches or millimetres. Remembered for every project."
       data={[{ value: "ft", label: "Feet and inches" }, { value: "in", label: "Inches" }, { value: "m", label: "Metres" },
         { value: "mm", label: "Millimetres" }]} />
   );
@@ -229,6 +230,14 @@ export default function SettingsModal({ opened, onClose, onHelp, tab = "resource
           </Pad>
         </Tabs.Panel>
       </Tabs>
+      <Group id="settingsFooter" justify="space-between" gap="xs" px={12} py={10} style={{ borderTop: "1px solid var(--line)" }}>
+        <Button id="btnNewProjectSettings" variant="default" size="xs"
+          title="Every project you create from now on starts with this project's settings for resources, preparing scans, aligning, exporting, saved versions and slicing. Projects you already have keep their own.">
+          Use these settings for new projects</Button>
+        <Button id="btnResetPreferences" variant="default" size="xs"
+          title="Puts the colours, text size, units, view choices, step sizes, and panel and window sizes back to how they first were, for every project, and new projects back to the built-in settings. Asks first. This project's own run and export settings do not change.">
+          Reset to defaults&hellip;</Button>
+      </Group>
     </MenuModal>
   );
 }

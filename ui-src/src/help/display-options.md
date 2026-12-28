@@ -1,6 +1,8 @@
 # Display options
 
-Everything here changes only what you see. Nothing about the scans or the exports changes. The switches are in the View menu, where a letter after an item is its keyboard shortcut. The sliders are under **Display**, at the top left of the view.
+Everything here changes only what you see. Nothing about the scans or the exports changes. The switches are in the View menu, where a letter after an item is its keyboard shortcut. The sliders are under **Display**, at the top left of the view; **Point size** is in the View menu too.
+
+Your choices are kept for every project, also after a page refresh or a restart. Compare, Show as imported and the heatmap always start switched off. To go back to how everything first was, use [Reset to defaults](help:settings-appearance).
 
 ## Scans
 
