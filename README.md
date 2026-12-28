@@ -103,4 +103,4 @@ breaking change, or when the middle would pass 10. The last number stops at 100.
 
 ## Coming next
 
-Nothing is waiting for a release right now.
+- Developers can run only the tests for the parts they changed: `stitch.ps1 qa pick doors layers`, or `qa pick` for a menu.

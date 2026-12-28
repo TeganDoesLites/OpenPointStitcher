@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import ast
+import fnmatch
 import json
 import os
 import subprocess
@@ -31,11 +32,25 @@ def collect() -> tuple[list[dict], str]:
     return rows, "" if proc.returncode == 0 else (proc.stdout + proc.stderr)
 
 
+def suites_toml() -> dict:
+    with open(os.path.join(ROOT, "tests", "suites.toml"), "rb") as fh:
+        return tomllib.load(fh)
+
+
 def folders() -> dict[str, str]:
     """Each layer's folder, as tests/suites.toml names it: a test is in a layer by where its file lives."""
-    with open(os.path.join(ROOT, "tests", "suites.toml"), "rb") as fh:
-        steps = tomllib.load(fh)["step"].values()
-    return {s["layer"]: s["folder"] for s in steps}
+    return {s["layer"]: s["folder"] for s in suites_toml()["step"].values()}
+
+
+def in_areas(files: dict[str, list[dict]], picked: list[str], areas: dict[str, dict]) -> dict[str, list[dict]]:
+    """The test files in the picked areas of tests/suites.toml. A file that no area names is in "other"."""
+
+    def homes(path: str) -> set[str]:
+        stem = os.path.splitext(os.path.basename(path))[0]
+        named = {a for a, spec in areas.items() if any(fnmatch.fnmatch(stem, p) for p in spec["files"])}
+        return named or {"other"}
+
+    return {f: tests for f, tests in files.items() if homes(f) & set(picked)}
 
 
 def layer_files(rows: list[dict], layer: str) -> dict[str, list[dict]]:
