@@ -1,6 +1,6 @@
 # OpenPointStitcher
 
-**Version 0.73.1** · [what changed](CHANGELOG.md) · [coming next](#coming-next)
+**Version 0.73.2** · [what changed](CHANGELOG.md) · [coming next](#coming-next)
 
 **Turn a pile of room-by-room LiDAR scans into one accurate model of a building, and into drawings.**
 

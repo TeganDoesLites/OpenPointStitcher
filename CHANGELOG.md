@@ -2,6 +2,14 @@
 
 All notable changes, newest first.
 
+## 0.73.2 (2026-12-28)
+
+The README is short and easy to scan, with a flow chart and pictures near the top. Nothing changes in the tool itself.
+
+- README
+  - A simple flow chart, pictures of the workspace and drawings, and the few commands needed to get started.
+  - The long lists moved to their own pages in `docs/`: every feature, how it works, install and commands, and developing.
+
 ## 0.73.1 (2026-12-28)
 
 Nothing changes on screen. The checks that guard each release now give the same answer on every run, so a failure always
