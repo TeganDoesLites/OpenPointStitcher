@@ -245,3 +245,12 @@ def test_tape_lines_run_between_the_two_walls_and_say_tape_and_layout():
     x1, y1, x2, y2, label = lines[0]
     assert abs(np.hypot(x2 - x1, y2 - y1) - (ROOM + 0.02)) < 1e-6, "the line is as long as the layout reads"
     assert label == "tape 4000 mm, layout 4020 mm", label
+
+
+def test_the_accuracy_command_prints_each_tape_and_the_median(monkeypatch, capsys):
+    from open_point_stitch import cli, server_measurements
+
+    monkeypatch.setattr(server_measurements, "project_layout", lambda out_dir: (_room(0.02), []))
+    assert cli.main(["accuracy", "project"]) == 0
+    out = capsys.readouterr().out
+    assert "left out of the settle: median" in out and out.count(f"{ROOM:8.4f}") == 3, out

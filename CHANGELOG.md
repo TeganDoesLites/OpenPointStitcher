@@ -1,6 +1,21 @@
 # Changelog
 
-All notable changes, newest first.
+All notable changes, newest first. What the numbers mean: [Versions](README.md#versions).
+
+## 1.0.0 (2026-12-28)
+
+The first full release. You can bring in room-by-room scans, clean them up, place them roughly by hand, let the tool find
+the exact fit, check it against a tape measure, and export the points and drawings. It gathers everything from the 0.7x
+versions below, with a new README to start from.
+
+- README
+  - Short and easy to scan: a simple flow chart, and the few commands needed to get started.
+  - The long lists moved to their own pages in `docs/`: every feature, how it works, install and commands, and developing.
+- Version numbers
+  - From here on they follow one rule, explained in the README under [Versions](README.md#versions).
+- Command line
+  - `stitch.ps1 accuracy` and `stitch.sh accuracy`, which check a project against its tape measurements, start again.
+    They stopped with an error in recent versions.
 
 ## 0.73.1 (2026-12-28)
 
