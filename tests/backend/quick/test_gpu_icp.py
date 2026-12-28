@@ -148,7 +148,15 @@ def _run(a, b, cfg, init):
     return register_pair(a, b, cfg, init=init, seeded_from="manual", local_only=True)
 
 
-def test_the_cards_answer_is_final_unless_the_cpu_is_asked_to_check_it():
+@pytest.fixture
+def roomy_card(monkeypatch):
+    """These pairs are tiny, so they use the card however little of it other programs have left free."""
+    from open_point_stitch import limits
+
+    monkeypatch.setattr(limits, "card_too_full", lambda needs_gb: "")
+
+
+def test_the_cards_answer_is_final_unless_the_cpu_is_asked_to_check_it(roomy_card):
     if _no_card():
         return
     a, b, cfg = _pair()
@@ -162,7 +170,7 @@ def test_the_cards_answer_is_final_unless_the_cpu_is_asked_to_check_it():
     print(f"    card's answer {apart:.3f} cm from the CPU's, no CPU repeat")
 
 
-def test_the_screen_and_confirm_path_returns_the_cpus_answer_for_its_winner():
+def test_the_screen_and_confirm_path_returns_the_cpus_answer_for_its_winner(roomy_card):
     if _no_card():
         return
     a, b, cfg = _pair()

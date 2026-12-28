@@ -387,6 +387,25 @@ class _Scene:
         self.holed = [i for i, s in enumerate(surfaces) if s.holes]
         self.glass = np.array([bool(getattr(s, "glass", False)) for s in surfaces])
         self.tri = np.array([bool(getattr(s, "tri", False)) for s in surfaces])
+        self.label = np.array([LABELS.index(getattr(s, "label", "") or "none") for s in surfaces], np.int8)
+        self.lum = np.array([np.mean(s.colour) for s in surfaces])
+
+    def bow(self, si, ab, true, phone):
+        """Bends each wall's points in true (changed in place) the same way in every scan (phone_scanner)."""
+        import phone_scanner
+
+        for g in np.unique(si[si >= 0]):
+            sel = si == g
+            true[sel] = phone_scanner.bow(self.surfaces[g], ab[sel], true[sel], phone)
+
+    def paint(self, si, true):
+        """The colour (n x 3) of points true on surfaces si; black where si is -1."""
+        colours = np.zeros_like(true)
+        for g in np.unique(si[si >= 0]):
+            sel = si == g
+            s = self.surfaces[g]
+            colours[sel] = s.pattern(true[sel]) if s.pattern is not None else np.asarray(s.colour)
+        return colours
 
     def near(self, c, reach):
         gap = np.linalg.norm(np.maximum(0, np.maximum(self.lo - c, c - self.hi)), axis=1)
@@ -479,9 +498,9 @@ def _rays(yaw, pitch, roll, hh: Handheld, ax=None, au=None):
 def capture(surfaces, motion: Motion, hh: Handheld, rng, err=None, phone=None, exposure=1.0, labels=None):
     """Every kept depth pixel of every frame along the motion, as the phone records it. Returns a dict: points (where
     the phone put them), true (where the depth camera measured them, before any pose error: depth noise and edge
-    mixing included), colours (0..1), frame, label (index into LABELS)."""
-    scene = _Scene(surfaces)
-    lab_of = np.array([LABELS.index(getattr(s, "label", "") or "none") for s in surfaces], np.int8)
+    mixing included), colours (0..1), frame, label (index into LABELS). surfaces: a list of _Surface, or a scene that
+    answers as _Scene does (furnished_rooms.MeshScene)."""
+    scene = surfaces if isinstance(surfaces, _Scene) else _Scene(surfaces)
     if err is None:
         err = np.zeros((len(motion.t), 6))
     n = len(motion.t)
@@ -493,7 +512,7 @@ def capture(surfaces, motion: Motion, hh: Handheld, rng, err=None, phone=None, e
     gx, gu = np.meshgrid(np.linspace(-1, 1, nx) * math.tan(fx), np.linspace(1, -1, nu) * math.tan(fu))
     gx, gu = gx.T.ravel(), gu.T.ravel()
     pix = 2 * math.tan(fu) / 192  # one pixel of the 256 x 192 depth map, along its long side
-    lum = np.array([np.mean(s.colour) for s in surfaces])
+    lum = scene.lum
     out_p, out_f, out_s, out_ab, out_r, out_stray = [], [], [], [], [], []
     for i in range(n):
         c = motion.pos[i]
@@ -564,20 +583,12 @@ def capture(surfaces, motion: Motion, hh: Handheld, rng, err=None, phone=None, e
     stray = np.concatenate(out_stray)
     true = p.copy()
     if phone is not None:  # walls bow the same way in every scan (phone_scanner)
-        import phone_scanner
-
-        for g in np.unique(si[si >= 0]):
-            sel = si == g
-            true[sel] = phone_scanner.bow(surfaces[g], ab[sel], true[sel], phone)
-    colours = np.zeros_like(p)
-    for g in np.unique(si[si >= 0]):
-        sel = si == g
-        s = surfaces[g]
-        colours[sel] = s.pattern(true[sel]) if s.pattern is not None else np.asarray(s.colour)
+        scene.bow(si, ab, true, phone)
+    colours = scene.paint(si, true)
     colours[stray] = rng.random((stray.sum(), 3)) * 0.5
     light = 0.8 + 0.2 * np.cos(true[:, 0] * 0.9) * np.cos(true[:, 1] * 0.7)
     colours = np.clip(colours * (expo[frame] * light)[:, None] + rng.normal(0.0, hh.texture, p.shape), 0.0, 1.0)
-    label = np.where(stray, LABELS.index("stray"), lab_of[np.maximum(si, 0)]).astype(np.int8)
+    label = np.where(stray, LABELS.index("stray"), scene.label[np.maximum(si, 0)]).astype(np.int8)
     return {
         "points": place(true, frame, motion, err),
         "true": true,

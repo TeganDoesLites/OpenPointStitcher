@@ -2,6 +2,19 @@
 
 All notable changes, newest first. What the numbers mean: [Versions](README.md#versions).
 
+## 1.0.1 (2026-12-28)
+
+Nothing changes on screen. New developer tools make up furnished rooms, scan them the way a phone would, and use them to
+teach the point classifier.
+
+- Made-up rooms
+  - Homes, offices, banquet halls, theatres, churches, bars, diners, restrooms and commercial kitchens, with every point
+    labelled from what was put there.
+  - Furniture is simple shapes, or real product models if you download them.
+- Training
+  - One command compares your own labels, the made-up rooms, and both together, on real scans that were held back.
+  - The classifier that comes with the tool is the same as before.
+
 ## 1.0.0 (2026-12-28)
 
 The first full release. You can bring in room-by-room scans, clean them up, place them roughly by hand, let the tool find

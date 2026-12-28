@@ -56,6 +56,9 @@ workspace's review view, run with numpy. Nothing is ever downloaded.
   the classical geometric path (plane fits, RANSAC and ICP), which always works.
 - `tools/train_point_labels.py` retrains the point classifier from your own review labels and reports how it does
   on scans it was not trained on.
+- `tools/train_on_made_up_rooms.py` makes furnished rooms, scans them the way a phone would with every point labelled,
+  and compares training on your labels, on those rooms, and on both. `tools/fetch_furniture_models.py` can first download
+  real furniture shapes for them from Amazon Berkeley Objects (CC BY 4.0, credit required).
 - Self-training (`open_point_stitch/ml/self_train.py`) adds scans nobody labelled: a point is used only where the
   classifier is sure and a geometric test agrees, and a new model is kept only if it does at least as well on your
   hand-drawn labels.
