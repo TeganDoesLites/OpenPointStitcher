@@ -95,7 +95,7 @@ def convert(blob: bytes):
     return v.astype(np.float32), f.astype(np.int32), np.clip(colour, 0, 255).astype(np.uint8)
 
 
-def main() -> int:
+def fetch_models() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("folder")
     ap.add_argument("--per-kind", type=int, default=40)
@@ -124,4 +124,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(fetch_models())

@@ -40,7 +40,7 @@ _CATALOGUE = None
 def _start(folder):
     global _CATALOGUE
     if folder:
-        from furnished_rooms import Catalogue
+        from room_fillers import Catalogue
 
         _CATALOGUE = Catalogue(folder)
 
@@ -48,6 +48,7 @@ def _start(folder):
 def make_one(job) -> str:
     """Furnish, scan and sample one room into folder/room-<seed>.npz: x (features), y (index into names)."""
     import furnished_rooms as fr
+    from room_shapes import LABELS
 
     folder, seed = job
     path = os.path.join(folder, f"room-{seed:06d}.npz")
@@ -59,14 +60,14 @@ def make_one(job) -> str:
     keep, _ = pl.thin(scan["raw"])
     raw, label = scan["raw"][keep], scan["label"][keep]
     x = pl.features(raw - [0.0, 0.0, scan["floor_z"]], scan["colours"][keep], raw)
-    wanted = [i for i, n in enumerate(fr.LABELS) if n not in NOT_LEARNED]
+    wanted = [i for i, n in enumerate(LABELS) if n not in NOT_LEARNED]
     pick = []
     for i in wanted:
         idx = np.flatnonzero(label == i)
         pick.append(rng.choice(idx, min(len(idx), PER_CLASS_PER_ROOM), replace=False))
     pick = np.concatenate(pick)
     part = path + ".part.npz"
-    np.savez_compressed(part, x=x[pick].astype(np.float32), y=label[pick], names=np.array(fr.LABELS),
+    np.savez_compressed(part, x=x[pick].astype(np.float32), y=label[pick], names=np.array(LABELS),
                         kinds=np.array(room.kinds))  # fmt: skip
     os.replace(part, path)
     return path
@@ -130,7 +131,7 @@ def as_judged(classes: list[str]) -> np.ndarray:
     return np.array([f if c in pl.FURNITURE_KINDS else i for i, c in enumerate(classes)])
 
 
-def judge(got, want, classes) -> dict:
+def score_answers(got, want, classes) -> dict:
     """Shares of points right, overall and per class, over the classes the hand labels have."""
     present = np.unique(want)
     rows = {}
@@ -174,7 +175,7 @@ def train(args) -> int:
     t0 = time.time()
     made_up = fit(x[pick], y[pick])
     print(f"trained on made-up rooms alone in {time.time() - t0:.0f}s ({len(pick):,} points)")
-    on_unseen = judge(tpl._predict(made_up, x[held], len(classes)), y[held], classes)
+    on_unseen = score_answers(tpl._predict(made_up, x[held], len(classes)), y[held], classes)
     print("made-up rooms it had not seen, every kind told apart:")
     show({"made-up": on_unseen})
 
@@ -205,7 +206,7 @@ def train(args) -> int:
                 for k, net in nets.items():
                     got[k].append(judged[tpl._predict(net, t["x"][lab], len(classes))])
         want = np.concatenate(want)
-        return {k: judge(np.concatenate(v), want, classes) for k, v in got.items()}
+        return {k: score_answers(np.concatenate(v), want, classes) for k, v in got.items()}
 
     results = {"made_up_unseen": on_unseen}
     places = sorted({t["project"] for t in tables})
@@ -241,7 +242,7 @@ def train(args) -> int:
     return 0
 
 
-def main() -> int:
+def make_or_train() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(required=True)
     m = sub.add_parser("make", help="furnish and scan the rooms")
@@ -266,4 +267,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(make_or_train())

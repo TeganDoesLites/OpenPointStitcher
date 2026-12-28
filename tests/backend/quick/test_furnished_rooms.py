@@ -11,17 +11,21 @@ import pytest
 
 import furnished_rooms as fr
 import handheld
+import home_furniture
+import room_fillers
+import room_shapes
+import venue_furniture
 import layout_scan
 import train_on_made_up_rooms as tm
 import train_point_labels as tpl
 
 MAKERS = [
-    fr.place_setting, fr.centrepiece, fr.paperwork, fr.computer, fr.odds_and_ends, fr.table, fr.high_top,
-    fr.coffee_table, fr.desk, fr.dining_chair, fr.folding_chair, fr.office_chair, fr.stool, fr.armchair, fr.sofa,
-    fr.pew, fr.bed, fr.drawers, fr.shelves, fr.cupboard, fr.fridge, fr.oven, fr.washer, fr.island, fr.vanity,
-    fr.toilet, fr.tub, fr.floor_clutter, fr.bar, fr.dj_table, fr.television, fr.lectern,
-    fr.booth, fr.round_booth, fr.island_bar, fr.pool_table, fr.piano, fr.altar, fr.barrel, fr.coat_rack, fr.steel_bench,
-    fr.cook_line, fr.fireplace, fr.stairs,
+    home_furniture.place_setting, home_furniture.centrepiece, home_furniture.paperwork, home_furniture.computer, home_furniture.odds_and_ends, home_furniture.table, home_furniture.high_top,
+    home_furniture.coffee_table, home_furniture.desk, home_furniture.dining_chair, home_furniture.folding_chair, home_furniture.office_chair, home_furniture.stool, home_furniture.armchair, home_furniture.sofa,
+    home_furniture.pew, home_furniture.bed, home_furniture.drawers, home_furniture.shelves, home_furniture.cupboard, home_furniture.fridge, home_furniture.oven, home_furniture.washer, home_furniture.island, home_furniture.vanity,
+    home_furniture.toilet, home_furniture.tub, venue_furniture.floor_clutter, venue_furniture.bar, venue_furniture.dj_table, venue_furniture.television, venue_furniture.lectern,
+    venue_furniture.booth, venue_furniture.round_booth, venue_furniture.island_bar, venue_furniture.pool_table, venue_furniture.piano, venue_furniture.altar, venue_furniture.barrel, venue_furniture.coat_rack, venue_furniture.steel_bench,
+    venue_furniture.cook_line, venue_furniture.fireplace, venue_furniture.stairs,
 ]  # fmt: skip
 
 
@@ -43,7 +47,7 @@ def test_the_mesh_answers_like_the_plain_ray_caster():
                   {"from": [4, 0], "to": [4, 3]}, {"from": [4, 3], "to": [0, 3]}, {"from": [0, 3], "to": [0, 0]}],
     }  # fmt: skip
     surfaces = layout_scan.build(layout)["surfaces"]
-    far = fr.Piece().box(50, 51, 50, 51, 0, 1, (0.5, 0.5, 0.5), "bed")
+    far = room_shapes.Piece().box(50, 51, 50, 51, 0, 1, (0.5, 0.5, 0.5), "bed")
     mesh, plain = fr.MeshScene(surfaces, far), handheld._Scene(surfaces)
     d = np.random.default_rng(0).normal(size=(4000, 3))
     d /= np.linalg.norm(d, axis=1, keepdims=True)
@@ -57,29 +61,29 @@ def test_the_mesh_answers_like_the_plain_ray_caster():
 
 
 def test_labels_land_on_what_was_put_there():
-    room = fr.Room(
+    room = room_fillers.Room(
         {"rooms": [{"name": "a", "x": [0, 5], "y": [0, 5], "ceiling": 2.5}],
          "walls": [{"from": a, "to": b} for a, b in (([0, 0], [5, 0]), ([5, 0], [5, 5]), ([5, 5], [0, 5]), ([0, 5], [0, 0]))]},
-        fr.Piece().put(fr.Piece().box(-0.5, 0.5, -0.5, 0.5, 0, 0.5, (0.5, 0.5, 0.5), "bed"), (2.5, 4.0)),
+        room_shapes.Piece().put(room_shapes.Piece().box(-0.5, 0.5, -0.5, 0.5, 0, 0.5, (0.5, 0.5, 0.5), "bed"), (2.5, 4.0)),
         [(2.5, 4.0, 0.5, 0.5, 0.0, 0.0, 0.5)],
         ["a"],
     )  # fmt: skip
     motion = handheld.Motion(np.arange(30) / 10, np.tile([2.5, 1.0, 1.4], (30, 1)), np.full(30, np.pi / 2),
                              np.full(30, -0.3), np.zeros(30))  # fmt: skip
     got = handheld.capture(fr.scene_of(room), motion, handheld.Handheld(patchy_share=0.0), np.random.default_rng(0))
-    bed = got["true"][got["label"] == fr.LABELS.index("bed")]
+    bed = got["true"][got["label"] == room_shapes.LABELS.index("bed")]
     assert len(bed) > 300
     near = (np.abs(bed - [2.5, 4.0, 0.25]) < [0.56, 0.56, 0.31]).all(axis=1)
     assert near.mean() > 0.93  # the rest mix with the wall behind at the box's edges, as a real depth camera does
 
 
-@pytest.mark.parametrize("use", list(fr.USES))
+@pytest.mark.parametrize("use", list(room_fillers.USES))
 def test_every_use_of_a_room_scans(use):
     rng = np.random.default_rng(3)
     scan = fr.scan_room(fr.furnish(rng, use), rng, frame_hz=2.0)
     assert len(scan["raw"]) == len(scan["label"]) == len(scan["colours"]) > 2000
     assert len(np.unique(scan["label"])) >= 4
-    floor = scan["raw"][scan["label"] == fr.LABELS.index("floor"), 2] - scan["floor_z"]
+    floor = scan["raw"][scan["label"] == room_shapes.LABELS.index("floor"), 2] - scan["floor_z"]
     if use not in ("theatre", "chapel", "bar"):  # their floors may have rows, a front or an end raised
         assert abs(np.median(floor)) < 0.08
 
@@ -107,7 +111,7 @@ def test_training_compares_and_names_no_scan(tmp_path, monkeypatch, capsys):
     """Classes a network can tell apart by one feature: every way of learning gets them right, and the written model
     says how many scans it learned from but not which."""
     rng = np.random.default_rng(0)
-    names = list(fr.LABELS)
+    names = list(room_shapes.LABELS)
     use = ["wall", "floor", "furniture", "bed"]
 
     def points(labels, n):
@@ -128,7 +132,7 @@ def test_training_compares_and_names_no_scan(tmp_path, monkeypatch, capsys):
     out = tmp_path / "model.json"
     monkeypatch.setattr("sys.argv", ["x", "train", str(tmp_path), "home", "hall", "--out", str(out), "--work",
                                      str(tmp_path / "w"), "--hidden", "24"])  # fmt: skip
-    assert tm.main() == 0
+    assert tm.make_or_train() == 0
     text = out.read_text()
     model = json.loads(text)
     assert not any(w in text for w in ("secret", "home", "hall"))
