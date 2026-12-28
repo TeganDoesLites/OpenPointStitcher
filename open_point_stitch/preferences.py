@@ -24,7 +24,7 @@ def _path(projects_root: str) -> str:
     return os.path.join(user_dir_beside(projects_root), PREFERENCES_FILE)
 
 
-def read(projects_root: str) -> dict | None:
+def read_preferences(projects_root: str) -> dict | None:
     """The saved preferences, or None when none have ever been saved (or the file cannot be read)."""
     try:
         with open(_path(projects_root), encoding="utf-8") as fh:
@@ -39,7 +39,7 @@ def read(projects_root: str) -> dict | None:
     return {k: data[k] if isinstance(data.get(k), dict) else {} for k in ("view", "new_projects")}
 
 
-def update(projects_root: str, body: dict) -> dict:
+def update_preferences(projects_root: str, body: dict) -> dict:
     """Save what body names and return the result: "view" {key: text, or None to forget it} is merged key by key, so
     two open pages do not undo each other; "new_projects" replaces the last one; "reset" true clears everything first.
     ValueError on anything else."""
@@ -50,7 +50,7 @@ def update(projects_root: str, body: dict) -> dict:
         raise ValueError("new_projects must be an object")
     with _lock:
         # An emptied file stays, so a browser's older settings are not carried over again after a reset.
-        data = (None if body.get("reset") else read(projects_root)) or {"view": {}, "new_projects": {}}
+        data = (None if body.get("reset") else read_preferences(projects_root)) or {"view": {}, "new_projects": {}}
         merged = {**data["view"], **view}
         data["view"] = {k: v for k, v in merged.items() if v is not None}
         if new_projects is not None:
@@ -61,12 +61,12 @@ def update(projects_root: str, body: dict) -> dict:
 
 def new_project_settings(projects_root: str) -> dict:
     """The run and export settings a new project starts with; {} for the built-in ones."""
-    return (read(projects_root) or {}).get("new_projects", {})
+    return (read_preferences(projects_root) or {}).get("new_projects", {})
 
 
 def page_script(projects_root: str) -> bytes:
     """The saved view preferences as a script for the page's head, so they are in place before anything draws; null
     when none were ever saved."""
-    saved = read(projects_root)
+    saved = read_preferences(projects_root)
     text = json.dumps(None if saved is None else saved["view"]).replace("<", "\\u003c")
     return f"<script>window.savedPreferences={text};</script>".encode()

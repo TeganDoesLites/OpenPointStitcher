@@ -218,7 +218,7 @@ def test_a_and_s_cycle_scan_list_not_wasd_move(page):
     print(f"    s: {start_i}->{after_s}, a: {after_s}->{after_a} (back to start), w/d confirmed no-ops")
 
 
-def test_a_and_s_skip_hidden_scans_and_hidden_layers(page):
+def test_a_and_s_skip_hidden_scans_and_hidden_layers(page, project_file):  # its layer can be autosaved
     """A/S step only through scans that are showing: a hidden scan and a hidden layer's scans are passed over, both ways
     and round the ends, also when the selected scan is itself hidden. With nothing showing the selection stays put."""
     _focus_first_scan(page)

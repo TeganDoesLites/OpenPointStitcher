@@ -69,18 +69,18 @@ def test_preferences_are_in_the_page_after_a_restart(serve):
 
 def test_changes_merge_and_null_forgets(tmp_path):
     root = str(tmp_path)
-    preferences.update(root, {"view": {"a": "1", "b": "2"}})
-    preferences.update(root, {"view": {"a": None, "c": "3"}})
-    assert preferences.read(root)["view"] == {"b": "2", "c": "3"}
+    preferences.update_preferences(root, {"view": {"a": "1", "b": "2"}})
+    preferences.update_preferences(root, {"view": {"a": None, "c": "3"}})
+    assert preferences.read_preferences(root)["view"] == {"b": "2", "c": "3"}
     assert os.listdir(tmp_path / ".openpointstitcher") == ["preferences.json"]
     assert project.list_projects(root) == [], "the user folder must not show up as a project"
 
 
 def test_reset_clears_everything_but_is_not_a_first_visit(tmp_path):
     root = str(tmp_path)
-    preferences.update(root, {"view": {"a": "1"}, "new_projects": {"threads": 3}})
-    preferences.update(root, {"reset": True})
-    assert preferences.read(root) == {"view": {}, "new_projects": {}}
+    preferences.update_preferences(root, {"view": {"a": "1"}, "new_projects": {"threads": 3}})
+    preferences.update_preferences(root, {"reset": True})
+    assert preferences.read_preferences(root) == {"view": {}, "new_projects": {}}
 
 
 def test_unusable_values_are_refused_and_change_nothing(serve, tmp_path):
@@ -88,14 +88,14 @@ def test_unusable_values_are_refused_and_change_nothing(serve, tmp_path):
     call("/api/preferences", {"view": {"a": "1"}})
     for bad in ({"view": {"a": 2}}, {"view": []}, {"new_projects": "x"}):
         assert call("/api/preferences", bad)[0] == 400, bad
-    assert preferences.read(str(tmp_path))["view"] == {"a": "1"}
+    assert preferences.read_preferences(str(tmp_path))["view"] == {"a": "1"}
 
 
 def test_a_damaged_file_reads_as_none_saved(tmp_path):
     root = str(tmp_path)
-    preferences.update(root, {"view": {"a": "1"}})
+    preferences.update_preferences(root, {"view": {"a": "1"}})
     (tmp_path / ".openpointstitcher" / "preferences.json").write_text("{")
-    assert preferences.read(root) is None
+    assert preferences.read_preferences(root) is None
 
 
 def test_new_projects_start_with_the_chosen_settings(serve, tmp_path):

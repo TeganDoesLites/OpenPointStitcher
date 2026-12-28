@@ -120,7 +120,9 @@ def make_handler(session: Session):
                     )
                     self._reply(200, page, "text/html; charset=utf-8", Cache_Control="no-store")
                 elif path == "/api/preferences":
-                    self._json(200, preferences.read(session.projects_root) or {"view": {}, "new_projects": {}})
+                    self._json(
+                        200, preferences.read_preferences(session.projects_root) or {"view": {}, "new_projects": {}}
+                    )
                 elif path == "/api/projects":
                     # Needs no open project; reports any running job for the switch-project dialog.
                     running = session.app.jobs.running_job() if session.app else None
@@ -329,9 +331,9 @@ def make_handler(session: Session):
                 _split = urllib.parse.urlsplit(self.path)
                 path, query = _split.path, urllib.parse.parse_qs(_split.query)
                 if path == "/api/preferences":
-                    # {"view": {key: text or null}}, {"new_projects": {...}} or {"reset": true}; see preferences.update.
+                    # {"view": {key: text or null}}, {"new_projects": {...}} or {"reset": true}; see update_preferences.
                     try:
-                        self._json(200, preferences.update(session.projects_root, self._body()))
+                        self._json(200, preferences.update_preferences(session.projects_root, self._body()))
                     except ValueError as exc:
                         self._json(400, {"error": str(exc)})
                 elif path == "/api/projects":
