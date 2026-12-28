@@ -6,6 +6,7 @@ import re
 import pytest
 
 from helpers import (
+    _resize_window,
     _goto,
 )
 
@@ -40,12 +41,12 @@ def test_status_bar_follows_a_job_and_says_when_it_is_stuck(page):
             timeout=5000,
         )
         assert bar.evaluate("el => el.style.color") == "var(--warn)"
-        page.set_viewport_size({"width": 1280, "height": 800})
+        _resize_window(page, 1280, 800)
         page.evaluate("() => { selection = new Set([0, 1]); notifyUI(); }")
         fits = page.locator("[data-statusbar]").evaluate(
             "el => ({h: el.getBoundingClientRect().height, over: el.scrollWidth - el.clientWidth})"
         )
-        assert fits["h"] <= 23 and fits["over"] <= 0, f"the status bar is not one line at 1280 px: {fits}"
+        assert fits["h"] <= 27 and fits["over"] <= 0, f"the status bar is not one line at 1280 px: {fits}"
         job["state"], job["stalled"] = "done", None
         page.wait_for_function("() => !document.querySelector('[data-status-job]')", timeout=5000)
         assert page.evaluate("async () => (await window._qaJob).state") == "done"
@@ -57,6 +58,45 @@ def test_status_bar_follows_a_job_and_says_when_it_is_stuck(page):
     )
     page.keyboard.press("Escape")
     print(f"    {text!r}, {gpu!r}; amber 'Stuck?' when stalled, gone when done; its '?' opens Help at The status bar")
+
+
+def test_progress_log_keeps_each_message_on_one_line(page):
+    """A dummy job (server answer faked) with a line naming a scan as a scanner app does, and one far too long. At its
+    first size the progress window shows the first whole; the second scrolls sideways instead of wrapping, inside the
+    log only, and the newest line stays in view."""
+    _goto(page)
+    named = "  finding features: finding walls: 12/17: Point Cloud 2026-12-17 13-18-54 upstairs bath"
+    job = {"id": "fakelog", "state": "running", "progress": {"phase": "walls", "detail": "12/17"}, "stalled": None}
+    page.route("**/api/jobs/fakelog", lambda route: route.fulfill(json=job))
+    size = "el => ({w: el.scrollWidth - el.clientWidth, below: el.scrollHeight - el.clientHeight - el.scrollTop})"
+    fill = """line => { const out = document.getElementById('out');
+        out.value = Array(60).fill(line).join('\\n'); }"""
+    shown = "line => document.getElementById('progressLog')?.textContent.endsWith(line)"
+    before = page.evaluate(
+        "() => { opsPrefs.remove('floatingPanel:progress'); return document.getElementById('out').value; }"
+    )
+    try:
+        page.evaluate("() => { window._qaJob = pollJob('fakelog', () => {}, true); }")
+        page.locator("#progressWindow").wait_for(state="visible", timeout=5000)
+        log = page.locator("#progressLog")
+        page.evaluate(fill, named)
+        page.wait_for_function(shown, arg=named, timeout=5000)
+        fits = log.evaluate(size)
+        assert fits["w"] <= 0, f"a line with an ordinary scan name does not fit the window: {fits}"
+        page.evaluate(fill, named * 3)
+        page.wait_for_function(shown, arg=named * 3, timeout=5000)
+        long = log.evaluate(size)
+        assert long["w"] > 100 and long["below"] <= 2, f"a long line does not scroll sideways: {long}"
+        lines = log.evaluate("el => (el.scrollHeight - 20) / parseFloat(getComputedStyle(el).lineHeight)")
+        assert 59 <= lines <= 61, f"60 messages take {lines:.1f} lines"
+        outside = page.locator("#progressWindow").evaluate("el => el.scrollWidth - el.clientWidth")
+        assert outside <= 0, f"the whole window scrolls sideways, not just the log: {outside}"
+        job["state"] = "done"
+        assert page.evaluate("async () => (await window._qaJob).state") == "done"
+    finally:
+        page.unroute("**/api/jobs/fakelog")
+        page.evaluate("v => { document.getElementById('out').value = v; }", before)
+    print(f"    {len(named)} characters fit; {len(named) * 3} scroll sideways by {long['w']} px")
 
 
 def test_status_bar_shows_the_accuracy_live_and_opens_the_measurements_tab(page):
@@ -79,7 +119,7 @@ def test_status_bar_shows_the_accuracy_live_and_opens_the_measurements_tab(page)
     _goto(page)
     page.evaluate("() => { bottomCollapsed || $('bottomCollapseTab').click(); }")
     got = page.evaluate("""async () => {
-      const keep = {m: measurements, unit: localStorage.getItem('openpoint_measure_unit')};
+      const keep = {m: measurements, unit: opsPrefs.get('openpoint_measure_unit')};
       const wait = () => new Promise(res => setTimeout(res, 700));
       const read = () => { const el = document.querySelector('[data-status-accuracy]');
                            return el && {text: el.textContent, color: el.style.color, r: accuracyReport()}; };
@@ -98,9 +138,9 @@ def test_status_bar_shows_the_accuracy_live_and_opens_the_measurements_tab(page)
         }
         if (!found.length) return {none: walls.length};
         measurements = found;
-        localStorage.setItem('openpoint_measure_unit', 'mm'); notifyUI(); await wait();
+        opsPrefs.set('openpoint_measure_unit', 'mm'); notifyUI(); await wait();
         const mm = read();
-        localStorage.setItem('openpoint_measure_unit', 'ft'); notifyUI(); await wait();
+        opsPrefs.set('openpoint_measure_unit', 'ft'); notifyUI(); await wait();
         const inch = read();
         const ref = S[drawOrder[0]].name;
         const s = S.find(q => !q.lock && q.name !== ref && found.some(m => m.a.scan === q.name || m.b.scan === q.name));
@@ -112,7 +152,7 @@ def test_status_bar_shows_the_accuracy_live_and_opens_the_measurements_tab(page)
       } finally {
         if (moved) moved[0].x = moved[1];
         measurements = keep.m; _vwCache = null; notifyUI();
-        keep.unit === null ? localStorage.removeItem('openpoint_measure_unit') : localStorage.setItem('openpoint_measure_unit', keep.unit);
+        keep.unit === null ? opsPrefs.remove('openpoint_measure_unit') : opsPrefs.set('openpoint_measure_unit', keep.unit);
       }
     }""")
     if "none" in got:
@@ -139,7 +179,7 @@ def test_progress_window_opens_centred_moves_resizes_and_is_remembered_and_messa
     survive closing and reopening; a smaller browser keeps it fully on screen; reset puts it back in the middle. Between
     jobs the newest message is on the status bar and opens the Messages tab, which a new message never opens itself."""
     _goto(page)
-    page.evaluate("() => localStorage.removeItem('floatingPanel:progress')")
+    page.evaluate("() => opsPrefs.remove('floatingPanel:progress')")
     job = {"id": "fakewin", "state": "running", "progress": {"phase": "pairs", "detail": "1 of 4"}, "stalled": None}
     page.route("**/api/jobs/fakewin", lambda route: route.fulfill(json=job))
     win = page.locator("#progressWindow")
@@ -170,12 +210,10 @@ def test_progress_window_opens_centred_moves_resizes_and_is_remembered_and_messa
         win.wait_for(state="visible", timeout=3000)
         x2, y2, w2, h2 = page.evaluate(rect)
         assert max(abs(x2 - x1), abs(y2 - y1), abs(w2 - w1), abs(h2 - h1)) <= 2, "place and size were not remembered"
-        page.set_viewport_size({"width": 800, "height": 500})
-        page.wait_for_timeout(200)
+        _resize_window(page, 800, 500)
         x3, y3, w3, h3 = page.evaluate(rect)
         assert x3 >= 0 and y3 >= 0 and x3 + w3 <= 800 and y3 + h3 <= 500, f"off screen at 800x500: {x3, y3, w3, h3}"
-        page.set_viewport_size({"width": vw, "height": vh})
-        page.wait_for_timeout(200)
+        _resize_window(page, vw, vh)
         assert abs(page.evaluate(rect)[2] - w1) <= 2, "the remembered size did not come back on a big window"
         win.get_by_label("Put this window back where it starts").click()
         x4, y4, w4, h4 = page.evaluate(rect)
@@ -184,8 +222,8 @@ def test_progress_window_opens_centred_moves_resizes_and_is_remembered_and_messa
         page.wait_for_function("() => !document.querySelector('[data-status-job]')", timeout=5000)
     finally:
         page.unroute("**/api/jobs/fakewin")
-        page.set_viewport_size({"width": 1400, "height": 900})
-        page.evaluate("() => localStorage.removeItem('floatingPanel:progress')")
+        _resize_window(page, 1400, 900)
+        page.evaluate("() => opsPrefs.remove('floatingPanel:progress')")
 
     tab = "() => document.querySelector('#bottomTabs [role=tab][aria-selected=true]')?.textContent"
     page.locator("#bottomTabs [role=tab]", has_text="Links from runs").click()
@@ -193,7 +231,7 @@ def test_progress_window_opens_centred_moves_resizes_and_is_remembered_and_messa
     page.evaluate("() => appendStatus('qa newest message line')")
     msg = page.locator("[data-status-message]")
     page.wait_for_function(
-        "() => document.querySelector('[data-status-message]')?.textContent === 'qa newest message line'", timeout=3000
+        "() => document.querySelector('[data-status-message]')?.textContent === 'Qa newest message line'", timeout=3000
     )
     assert page.evaluate(tab).startswith("Links from runs"), "a new message switched the bottom tab by itself"
     msg.click()

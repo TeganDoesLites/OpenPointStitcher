@@ -49,4 +49,4 @@ In a featureless corridor, sliding a scan along the corridor barely changes how 
 - **No floor in the scan:** the tool cannot level the scan from its own points and falls back on the phone's levelling, which is usually fine but loses a check.
 - **A single flat surface:** wall matching needs two walls that are not parallel. Landmarks and anchors can still join it.
 - **One scan of a very large space:** far walls come back with sparse points, which fit poorly. Several smaller scans work better.
-- **Things that moved between scans:** doors, cases and chairs. Alignment tolerates a modest share of the scene changing, but the pair scores lower. Remove moved objects in review if they cause trouble.
+- **Things that moved between scans:** cases and chairs. Doors standing open are found and left out for you (see [Aligning settings](help:settings-aligning)). Alignment tolerates a modest share of the scene changing, but the pair scores lower. Remove moved objects in review if they cause trouble.

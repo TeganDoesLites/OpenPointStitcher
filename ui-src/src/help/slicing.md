@@ -1,11 +1,11 @@
 # Slicing with X, Y and Z
 
-Three slice bars sit on the edges of the view: **X** along the bottom, **Y** on the left and **Z** (height) on the right. Each keeps only the points between its two ends, so you can cut a thin slice and look through the building one slice at a time, like a CT scan.
+Press **Clip** and three slice bars appear on the edges of the view: **X** along the bottom, **Y** on the left and **Z** (height) on the right. Each keeps only the points between its two ends, so you can cut a thin slice and look through the building one slice at a time, like a CT scan.
 
 ## Turning slicing on
 
-- Tick the **X**, **Y** or **Z** box beside a bar to slice along that direction. The keys **X**, **Y** and **Z** do the same.
-- The **Clip** button (or **V**) turns slicing on and off for every direction you have ticked, in any view.
+- The **Clip** button (or **V**) shows the slice bars, and turns slicing on and off for every direction you have ticked, in any view.
+- Tick the **X**, **Y** or **Z** box beside a bar to slice along that direction. The keys **X**, **Y** and **Z** do the same, and turn Clip on if it is off.
 
 ## Moving and sizing the slice
 
@@ -19,7 +19,7 @@ How thin a slice can go (down to 0.5 cm) and how far an arrow key moves it are s
 
 ## Points outside the slice
 
-They are hidden by default. To see them dimly, raise **Brightness outside the clip slice** in the View menu.
+They are hidden by default. To see them dimly, raise **Brightness outside the clip slice** under **Display**, at the top left of the view.
 
 ## Slicing also chooses the plan cut
 

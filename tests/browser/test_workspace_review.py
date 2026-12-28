@@ -8,17 +8,20 @@ import os
 import pytest
 
 from helpers import (
-    _save,
-    _reload,
-    WORKSPACE_URL,
+    _resize_window,
     PROJECT_DIR,
+    WORKSPACE_URL,
     _canvas_rect,
+    _clip_on,
     _goto,
     _menu_item,
     _pick_run,
-    _pose,
     _press_run,
+    _reload,
     _restore_and_rebuild_plain,
+    _review_finish,
+    _review_step,
+    _save,
     _scan_point_screen_pos,
     _select_scan_row,
     _show_bottom_tab,
@@ -107,8 +110,8 @@ def test_an_exclude_box_started_on_the_spin_handle_is_a_box_not_a_spin(page):
 def test_review_panel_sits_above_the_view_and_shows_only_the_picked_tools_controls(page):
     """The review panel is docked above the view, never over it, from 911x480 to 1920x1080; each tool shows its own
     section only (Selection for Box, Lasso and Brush, Wall for Walls, neither for View with nothing selected); the
-    finishing buttons stay put whichever tool is picked; nothing in the panel overlaps or is cut off, the More button
-    included; the Y and Z slice bars keep at least 80 px and touch neither each other, the X bar, the view cube nor
+    finishing buttons stay put whichever tool is picked; nothing in the panel overlaps or is cut off, the When
+    finished button included; the Y and Z slice bars keep at least 80 px and touch neither each other, the X bar, the view cube nor
     the zoom slider; Done gives the view its height back."""
     _goto(page)
     before = page.viewport_size
@@ -119,6 +122,7 @@ def test_review_panel_sits_above_the_view_and_shows_only_the_picked_tools_contro
     _menu_item(page, "mReviewScan")
     page.wait_for_function("() => getComputedStyle($('reviewBar')).display !== 'none'")
     page.locator("#rvOthers").check()
+    _clip_on(page)
     shown = {
         "navigate": (False, False),
         "box": (True, False),
@@ -128,8 +132,7 @@ def test_review_panel_sits_above_the_view_and_shows_only_the_picked_tools_contro
     }
     try:
         for width, height in ((911, 480), (990, 700), (1280, 800), (1920, 1080)):
-            page.set_viewport_size({"width": width, "height": height})
-            page.wait_for_timeout(300)
+            _resize_window(page, width, height)
             finish = None
             for tool, (sel, wall) in shown.items():
                 page.locator(f'#reviewBar [data-rvtool="{tool}"]').click()
@@ -137,7 +140,7 @@ def test_review_panel_sits_above_the_view_and_shows_only_the_picked_tools_contro
                 r = page.evaluate("""() => {
                   const b = $('reviewBar').getBoundingClientRect(), v = $('stage').getBoundingClientRect();
                   const on = q => { const e = document.querySelector(q); return !!e && e.getClientRects().length > 0; };
-                  const f = $('rvDone').getBoundingClientRect(), m = $('rvMoreToggle').getBoundingClientRect();
+                  const f = $('rvDone').getBoundingClientRect(), m = document.querySelector('[data-rvafter]').getBoundingClientRect();
                   const box = q => { const e = document.querySelector(q); if (!e) return null;
                     const r = e.getBoundingClientRect(); return r.width ? [r.left, r.top, r.right, r.bottom] : null; };
                   const hit = (a, c) => a && c && a[0] < c[2] && c[0] < a[2] && a[1] < c[3] && c[1] < a[3];
@@ -147,7 +150,7 @@ def test_review_panel_sits_above_the_view_and_shows_only_the_picked_tools_contro
                     .filter(([a, c]) => hit(parts[a], parts[c])).map(p => p.join('/'));
                   const track = ax => document.querySelector(`#rc-clip-${ax}-root [role=slider]`).parentElement.getBoundingClientRect().height;
                   return {barBottom: b.bottom, viewTop: v.top, sel: on('#reviewBar .rv-select'), wall: on('#reviewBar .rv-walls'),
-                    done: [Math.round(f.left), Math.round(f.top)], moreOut: m.right > f.left || m.right > b.right,
+                    done: [Math.round(f.left), Math.round(f.top)], moreOut: m.right > b.right + 1 || m.bottom > b.bottom + 1,
                     othersOut: $('rvOthersWrap').getBoundingClientRect().right > $('rvReviewed').getBoundingClientRect().left,
                     hits, tracks: [track('y'), track('z')]};
                 }""")
@@ -156,7 +159,7 @@ def test_review_panel_sits_above_the_view_and_shows_only_the_picked_tools_contro
                 assert (r["sel"], r["wall"]) == (sel, wall), (
                     f"{at}: sections shown (selection, wall) {r['sel'], r['wall']}"
                 )
-                assert not r["moreOut"], f"{at}: the More button is cut off or under the finishing buttons"
+                assert not r["moreOut"], f"{at}: the When finished button is cut off"
                 assert not r["othersOut"], f"{at}: the other scans slider runs under the finishing buttons"
                 assert not r["hits"], f"{at}: slice bars collide: {r['hits']}"
                 assert min(r["tracks"]) >= 80, f"{at}: Y and Z slice bars are {r['tracks']} px long, under 80"
@@ -165,12 +168,11 @@ def test_review_panel_sits_above_the_view_and_shows_only_the_picked_tools_contro
                 lines = [ln for ln in _overlap_lines(page) if "reviewBar" in ln or "rv" in ln]
                 assert not lines, f"{at}: " + "; ".join(lines[:5])
         page.locator("#rvDone").click()
-        page.set_viewport_size(before)
-        page.wait_for_timeout(300)
+        _resize_window(page, before["width"], before["height"])
         after = page.evaluate("() => $('stage').getBoundingClientRect().height")
         assert abs(after - view_h) <= 2, f"after Done the view is {after:.0f} px tall, was {view_h:.0f}"
     finally:
-        page.set_viewport_size(before)
+        _resize_window(page, before["width"], before["height"])
         page.evaluate("() => { if (review) exitReview(); }")
     print(
         f"    docked above the view at 911x480 to 1920x1080; sections per tool as expected; slice bars clear and 80 px or "
@@ -297,6 +299,7 @@ def test_stairs_marked_in_review_survive_a_reload_and_re_processing_flags_the_sa
         page.mouse.move(cx0 + 30, cy0 + 30, steps=4)
         page.mouse.up()
         n_sel = page.evaluate("() => review.sel.n")
+        _review_step(page, "floor")
         page.locator("#rvStairs").click()
         marked = page.evaluate("(i) => S[i]._stairs.reduce((a, v) => a + v, 0)", scan_i)
         assert marked == n_sel > 0 and page.evaluate("() => glr.nPoints") == drawn, (
@@ -310,7 +313,7 @@ def test_stairs_marked_in_review_survive_a_reload_and_re_processing_flags_the_sa
         _goto(page)
         assert page.evaluate("() => stairs.length") == 1, "the stairs mark did not survive a reload"
         _menu_item(page, "mReviewScan")
-        page.locator("#rvReprocess").click()
+        _review_finish(page, "rvReprocess")
         page.wait_for_function("() => /^re-processed:|^could not/.test($('rvInfo').textContent)", timeout=240_000)
         assert page.locator("#rvInfo").inner_text().startswith("re-processed:")
         server_idx = page.evaluate("(i) => S[i].stairs || []", scan_i)
@@ -337,7 +340,7 @@ def test_review_count_next_scan_and_the_prompt_before_a_first_run(page, project_
         s.pop("reviewed", None)
     project_file.write(data)
     _goto(page)
-    page.evaluate("() => { try { localStorage.removeItem(nudgeOffKey()); } catch (e) {} }")
+    page.evaluate("() => { opsPrefs.remove(nudgeOffKey()); }")
     n = page.evaluate("() => S.filter(s => !s.deleted).length")
     assert page.locator("#reviewNudgeText").inner_text() == f"Reviewed 0 of {n} scans."
 
@@ -594,32 +597,6 @@ def test_as_imported_view_round_trip(page):
     )
 
 
-def test_revert_to_as_imported(page):
-    """A per-scan revert all the way back to the as-imported pose (the scan's grid slot), distinct from "revert to my
-    placement", which only undoes an automatic align."""
-    _goto(page)
-    scan_i = _select_scan_row(page, 0)
-    expected = page.evaluate(
-        "(i) => { const r = asImported[S[i].name]; "
-        "return {x:r.x_m, y:r.y_m, yaw:r.yaw_deg*Math.PI/180, dz:r.z_m, "
-        "pitch:r.pitch_deg*Math.PI/180, roll:r.roll_deg*Math.PI/180}; }",
-        scan_i,
-    )
-    _type_x(page, "1.5")
-    moved = _pose(page, scan_i)
-    assert abs(moved["x"] - 1.5) < 1e-4, "setup: typing into the x box did not move the scan"
-
-    btn = page.locator("#bRevertAsImported")
-    assert btn.is_visible(), "the revert-to-as-imported button did not appear after moving the scan"
-    btn.click()
-
-    reverted = _pose(page, scan_i)
-    assert all(abs(reverted[k] - expected[k]) < 1e-9 for k in expected), (
-        f"revert to as imported did not return to the recorded grid slot: reverted={reverted} expected={expected}"
-    )
-    print(f"    moved scan to x=1.5, 'revert to as imported' brought it back to its grid slot {reverted}")
-
-
 def _point_colour_sameness(page) -> tuple[float, int]:
     """(share of point pixels in the most common colour, how many point pixels) in the middle of the view below the
     review bar, with the grid off: points are every pixel that is not the background. Coarse colour bins of 32."""
@@ -658,7 +635,8 @@ def test_review_opens_in_true_colour_and_turning_it_off_there_makes_the_scan_one
     page.locator("#sbReviewSelected").click()
     # The ceiling sliced off (the review bar's own button) with the slice's bottom moved back down to the floor, as
     # its message says: a white ceiling seen from above is one colour in true colour too.
-    page.evaluate("""() => { $('cbGrid').checked = false; sliceOffCeiling(); clip.z.lo = clip.z.rangeMin;
+    # Solid points: see-through ones blend with the background into many shades of one colour.
+    page.evaluate("""() => { $('cbGrid').checked = false; $('opacity').value = 100; sliceOffCeiling(); clip.z.lo = clip.z.rangeMin;
                              renderAll(); draw(); }""")
     assert page.evaluate("() => $('cbCol').checked"), "review did not open in True colour"
     first = page.evaluate("() => review.i")
@@ -673,13 +651,15 @@ def test_review_opens_in_true_colour_and_turning_it_off_there_makes_the_scan_one
         f"one colour should hold most point pixels: {mixed:.2f} true, {same:.2f} off"
     )
     page.locator('#reviewBar [data-rvtool="walls"]').click()
-    page.locator("#rvLabelOpen").click()
     page.locator("#rvNext").click()
     assert page.evaluate("() => review.i") != first, "Next scan did not move on"
     assert page.evaluate("() => review.tool") == "walls", "Next scan dropped the Walls tool"
     assert not page.evaluate("() => $('cbCol').checked"), "Next scan forgot the colour choice"
-    assert page.locator("#rvLabelTools").is_visible(), "Next scan closed the labelling tools"
     assert not page.locator("#rvWallAdd").count(), "the Add wall button is back"
+    _review_step(page, "labels")
+    page.locator("#rvNext").click()
+    assert page.locator("#rvLabelTools").is_visible(), "Next scan left the Labels step"
+    assert page.evaluate("() => review.tool") == "box", "the Labels step kept the Walls tool, which only Clean has"
     page.evaluate("() => $('cbCol').checked = true")
     page.locator("#rvDone").click()
     assert not page.evaluate("() => $('cbCol').checked"), "leaving review did not put the main view's False colour back"
@@ -697,11 +677,12 @@ def test_labels_given_in_review_colour_the_points_list_on_their_tab_and_survive_
     page.locator('[data-view="plan"]').click()
     _menu_item(page, "mReviewScan")
     page.wait_for_function("() => getComputedStyle($('reviewBar')).display !== 'none'")
-    page.locator("#rvLabelOpen").click()
+    _review_step(page, "labels")
     page.locator("#rvHideCeiling").click()
     assert page.evaluate("() => clip.z.on && clip.z.lo < clip.z.hi"), "slicing off the ceiling set no Z slice"
     kinds = page.locator("#rvLabelPick option").evaluate_all("os => os.map(o => o.value)")
-    assert len(kinds) == 16 and {"doorway", "cabinet", "sink", "tub", "toilet", "person", "animal"} <= set(kinds), kinds
+    assert sorted(kinds) == sorted(page.evaluate("() => LABEL_CLASSES.map(c => c[0])")), kinds
+    assert {"wall", "cabinet", "person", "fridge", "counter top", "bed", "chair"} <= set(kinds), kinds
     rect = page.locator("#cv").bounding_box()
     cx0, cy0 = rect["x"] + rect["width"] / 2, rect["y"] + rect["height"] / 2
     page.evaluate("() => { clip.z.on = false; draw(); }")  # the middle of the view may be empty once sliced

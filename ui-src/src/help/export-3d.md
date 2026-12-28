@@ -4,7 +4,7 @@ Every floor, ceiling piece (flat, lowered or sloped) and wall of the placed scan
 
 ## Running it
 
-Press **Run** and pick **Export floors, ceilings and walls in 3D (DXF)**. It saves the placement first.
+Press **Export** and pick **Export floors, ceilings and walls in 3D (DXF)**. It saves the placement first.
 
 When it finishes, the messages say how many floors, ceiling pieces (and how many sloped), counter or table tops and walls it found, from how many scans, how closely overlapping scans agree on shared surfaces, and the paths of the drawing and its picture.
 

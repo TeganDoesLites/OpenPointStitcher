@@ -1,11 +1,12 @@
 """The point classifier (open_point_stitch/point_labels.py): its network runs as trained, every point of a scan gets
 an answer, the shipped model tells floor, ceiling, walls and a bed apart in a plain generated room, and the workspace offers
-person and animal labels."""
+every label once."""
 
 from __future__ import annotations
 
 import os
 import re
+import sys
 
 import numpy as np
 
@@ -77,9 +78,34 @@ def test_the_shipped_model_knows_a_plain_room():
         assert share > least, f"{k}: only {share:.0%} of its points called {k}"
 
 
-def test_the_workspace_offers_person_and_animal_labels():
+def test_every_kind_of_furniture_counts_as_furniture_when_asked():
+    classes = ["wall", "fridge", "furniture", "table"]
+    prob = np.array([[0.4, 0.3, 0.1, 0.2], [0.7, 0.1, 0.1, 0.1]])
+    got, names = pl.as_furniture(prob, classes)
+    assert names == ["wall", "furniture"] and np.allclose(got, [[0.4, 0.6], [0.7, 0.3]])
+    got, names = pl.as_furniture(prob[:, :2], ["wall", "fridge"])  # a model that never learned plain furniture
+    assert names == ["wall", "furniture"] and np.allclose(got, prob[:, :2])
+    assert pl.as_furniture(prob, ["wall", "door", "furniture", "sink"])[0] is prob  # nothing to add up
+
+
+def test_a_kind_with_too_few_points_is_learned_as_furniture():
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import train_point_labels as tpl
+
+    many, few = tpl.MIN_CLASS_POINTS, 5
+    y = [0] * many + [1] * few + [2] * many + [3] * few + [-1]
+    table = {"y": y, "classes": ["furniture", "fridge", "bed", "toilet"]}
+    classes, counts, dropped = tpl.settle_classes([table])
+    assert classes == ["furniture", "bed"] and counts["furniture"] == many + few and dropped == {"toilet": few}
+    said = [classes[k] if k >= 0 else None for k in table["y_global"]]
+    assert said == ["furniture"] * (many + few) + ["bed"] * many + [None] * (few + 1)
+
+
+def test_the_workspace_offers_every_label_once():
     with open(os.path.join(ROOT, "workspace.html"), encoding="utf-8") as fh:
         page = fh.read()
-    listed = re.search(r"const LABEL_CLASSES=\[(.*?)\];", page, re.S).group(1)
-    for cls in ("person", "animal"):
-        assert f"['{cls}'," in listed, cls
+    listed = re.findall(r"\['([^']+)','[^']+',\[", re.search(r"const LABEL_CLASSES=\[(.*?)\];", page, re.S).group(1))
+    groups = re.search(r"const LABEL_GROUPS=\[(.*?)\];", page, re.S).group(1)
+    grouped = [k for kinds in re.findall(r"',\[(.*?)\]", groups, re.S) for k in re.findall(r"'([^']+)'", kinds)]
+    assert {"person", "animal", "furniture"} | pl.FURNITURE_KINDS <= set(listed)
+    assert sorted(grouped) == sorted(listed) and len(set(listed)) == len(listed)

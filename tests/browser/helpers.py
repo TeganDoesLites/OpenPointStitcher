@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import math
 import os
@@ -64,7 +65,7 @@ def _goto(page):
     _wait_previews(page)
     PAGE_LOADS.append((t1 - t0, time.time() - t1))  # (page itself, every scan's preview) for the timing line
     # The one-time "review first?" prompt would hold back every run a test starts; only its own test turns it on.
-    page.evaluate("() => { try { localStorage.setItem(nudgeOffKey(), '1'); } catch (e) {} }")
+    page.evaluate("() => { opsPrefs.set(nudgeOffKey(), '1'); }")
     return errors
 
 
@@ -72,10 +73,10 @@ PAGE_LOADS: list = []
 
 
 def _wait_previews(page):
-    """Until every scan in the list has its preview (none still says "building preview")."""
+    """Until every scan in the list has its preview (none still says "Building preview")."""
     page.wait_for_function(
         """() => { const rows = document.querySelectorAll('#scanlist .scan');
-        return rows.length > 0 && [...rows].every(r => !r.textContent.includes('building preview')); }""",
+        return rows.length > 0 && [...rows].every(r => !r.textContent.includes('Building preview')); }""",
         timeout=LOAD_TIMEOUT_MS,
     )
 
@@ -84,6 +85,34 @@ def _reload(page):
     """Reload the page, the way a person presses F5, and wait for every scan's preview."""
     page.reload(wait_until="domcontentloaded", timeout=LOAD_TIMEOUT_MS)
     _wait_previews(page)
+
+
+def _resize_window(page, width, height):
+    """Give the window a new size and wait until the page has fitted itself to it: its own resize handlers have run and
+    nothing in the workspace has moved for five frames. A busy machine can take longer than any fixed wait."""
+    page.evaluate(
+        """([w, h]) => {
+        const there = () => innerWidth === w && innerHeight === h;
+        window._qaResized = there() ? Promise.resolve() : new Promise(done => {
+          const seen = () => { if (there()) { removeEventListener('resize', seen); done(); } };
+          addEventListener('resize', seen); }); }""",
+        [width, height],
+    )
+    page.set_viewport_size({"width": width, "height": height})
+    settled = page.evaluate(
+        """async () => {
+        const late = new Promise(r => setTimeout(r, 20000, 'its resize handlers never ran'));
+        const still = async () => {
+          await window._qaResized;
+          const places = () => [...document.querySelectorAll('#app [id]')].map(e => { const r = e.getBoundingClientRect();
+            return [e.id, r.left, r.top, r.width, r.height].join(); }).join(';');
+          for (let last = places(), same = 0; same < 5;) {
+            await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+            const now = places(); same = now === last ? same + 1 : 0; last = now; }
+          return ''; };
+        return await Promise.race([still(), late]); }"""
+    )
+    assert not settled, f"the page did not settle at {width}x{height}: {settled}"
 
 
 # Opt-in (JS_COVERAGE_DIR set): Chrome's call count for every function of the page, one file per test. Off in normal
@@ -208,11 +237,41 @@ def _pick_run(page, kind):
     page.evaluate("(k) => { $('runKind').value = k; }", kind)
 
 
+EXPORT_KINDS = ("export", "plan_dxf", "surfaces_3d", "surfaces_obj")
+
+
 def _press_run(page):
-    """Open the top bar's Run window and click the chosen kind, the way a person starts a run."""
+    """Open the top bar's Run window (Export window for an export) and click the chosen kind, the way a person does."""
     kind = page.evaluate("() => $('runKind').value")
-    page.locator("#bRunMenu").click()
+    page.locator("#bExportMenu" if kind in EXPORT_KINDS else "#bRunMenu").click()
     page.locator(f'[data-run-kind="{kind}"]').click()
+
+
+def _clip_on(page):
+    """Turn Clip on, which shows the three slice bars, without cutting anything yet."""
+    page.evaluate("() => { clipMasterOn = true; draw(); }")
+    page.wait_for_function(
+        "() => ['x','y','z'].every(a => document.querySelectorAll(`#rc-clip-${a}-root [role=slider]`).length === 2)",
+        timeout=LOAD_TIMEOUT_MS,
+    )
+
+
+def _open_tilt_and_details(page):
+    """Unfold "Tilt and details" in the Selected panel (pitch, roll and the scan's facts), if it is folded."""
+    fold = page.locator("#selectedMore")
+    if fold.get_attribute("aria-expanded") != "true":
+        fold.click()
+
+
+def _review_step(page, step):
+    """Open one of the review panel's three steps: "clean", "floor" or "labels"."""
+    page.locator(f'#reviewBar [data-rvstep="{step}"]').click()
+
+
+def _review_finish(page, item_id):
+    """Click an item of the review panel's When finished menu."""
+    page.locator("[data-rvafter]").click()
+    page.locator(f"#{item_id}").click()
 
 
 def _open_settings(page, tab=None):
@@ -354,6 +413,8 @@ class ProjectFile:
         return data
 
     def put_back(self, page) -> None:
+        with contextlib.suppress(Exception):  # a save on its way lands first; other pages have none
+            page.wait_for_function("() => typeof autosaveInFlight === 'undefined' || !autosaveInFlight", timeout=5000)
         page.goto("about:blank")  # off the page first, so it cannot autosave over the restore
         with open(self.path, "wb") as fh:
             fh.write(self.original)

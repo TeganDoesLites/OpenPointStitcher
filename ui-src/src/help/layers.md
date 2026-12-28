@@ -14,7 +14,7 @@ Scans in no layer of their own sit in the layer called **Main**.
 ## The layer heading
 
 - Click the arrow to open or close the layer in the list.
-- **Click the heading** to select all of the layer's scans, so you can move a whole floor up or down together.
+- **Click the heading** to select all of the layer's scans, so you can move or turn a whole floor as one solid piece. See [Moving and turning scans](help:moving-scans).
 - **Double click the name** to rename it.
 - **The small colour square** picks its colour. With View > **Colour scans by layer** on (and True colour off) each scan draws in its layer's colour.
 - **The eye** hides every scan in the layer, in plan, side and 3D views alike.
@@ -38,7 +38,7 @@ To join two floors at a stairwell or a landing, draw an anchor between a scan on
 
 ## Exporting one floor
 
-**Exports draw**, shown in the Run window once a project has layers, picks every layer or just one for the merged points (.pts), the plan view and the 3D drawing. One layer's merged points are still every point of those scans, in full colour. See [What you can export](help:exporting-overview).
+**Exports draw**, shown in the Export window once a project has layers, picks every layer or just one for the merged points (.pts), the plan view and the 3D drawing. One layer's merged points are still every point of those scans, in full colour. See [What you can export](help:exporting-overview).
 
 ## Lining floors up with each other
 

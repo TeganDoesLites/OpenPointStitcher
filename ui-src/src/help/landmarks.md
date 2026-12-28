@@ -5,11 +5,11 @@ Landmarks are features you name yourself in the review view: a window, a doorway
 ## Naming a landmark
 
 1. Open the scan in review (right-click it, **Review and clean up this scan...**). See [Reviewing and cleaning up a scan](help:review-scan).
-2. Slice the scan with the X, Y and Z bars to get a clean outline of the feature, then select its points with Box, Lasso or Brush.
-3. Press **selected points are a landmark...**.
+2. Press **Clip** and slice the scan with the X, Y and Z bars to get a clean outline of the feature, then select its points with Box, Lasso or Brush.
+3. On the **Labels** step, press **Name selected...** beside Landmark.
 4. Type a name, for example "stage left column". Names you have used before are offered as you type. Use exactly the same name for the same feature in every scan that sees it.
 5. Pick what kind of feature it is: window, doorway, half wall, drop ceiling, column or other.
-6. Press **name it** (or Enter). **cancel** (or Esc) closes the form.
+6. Press **Name it** (or Enter). **Cancel** (or Esc) closes the form.
 
 ## The Landmarks tab
 

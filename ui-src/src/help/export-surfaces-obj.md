@@ -4,7 +4,7 @@ Finds every flat surface the placed scans saw (walls, floors, ceilings and the f
 
 ## Running it
 
-Press **Run** and pick **Export surfaces (OBJ): low / mid**. It saves the placement first. The messages give how many polygons each level has, how many stray points were left out, and the paths.
+Press **Export** and pick **Export surfaces (OBJ): low / mid**. It saves the placement first. The messages give how many polygons each level has, how many stray points were left out, and the paths.
 
 ## What you get
 

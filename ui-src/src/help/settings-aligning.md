@@ -38,6 +38,12 @@ When you have entered site measurements, an automatic run finishes by settling t
 
 A wall or ceiling that reads as one thin, crisp sheet is good evidence of where it is; the same surface reading thick and spread out is weak evidence. With this on, **Run from my alignment** measures how thick each surface reads in each scan. Points further from their match than the pair's typical surface thickness count for less, and a pair matched only on fuzzy surfaces holds its two scans less firmly. Weights only: no point is ever dropped, and the export is untouched. Runs take about a third longer. **On by default.**
 
+## Leave open doors out, use their frames
+
+A door standing open or ajar can get bumped between one scan and the next, and then it pulls the two scans apart. With this on, every aligning run looks in each scan for doors that stand open, leaves them out of the matching, and uses the door frame and the walls around it instead. Nothing is removed: the door stays in your scan and in every export. The messages after a run list each door it left out. **On by default.**
+
+A shut door counts as part of the wall. It can miss a door that is folded flat against the wall, open only a few degrees, narrower than 55 cm, or that has no wall above it. Use an exclude region for those.
+
 ## Movement limits (Run from my alignment)
 
 How far one run may move things:

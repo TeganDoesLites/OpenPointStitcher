@@ -15,7 +15,7 @@ The hint on the status bar and the Messages tab say what to do next at each step
 
 ## Typing the distance
 
-Any of these work: `30' 1 1/4"`, `30ft 1.25in`, `361.25"`, `9.176 m`, `9176 mm`. A plain number uses the unit picked beside the box (ft, in, m or mm), which is remembered in this browser. The optional note is for anything worth remembering, such as "under the bulkhead".
+Any of these work: `30' 1 1/4"`, `30ft 1.25in`, `361.25"`, `9.176 m`, `9176 mm`. A plain number uses the unit picked beside the box (ft, in, m or mm), which is remembered for every project. The optional note is for anything worth remembering, such as "under the bulkhead".
 
 ## How the distance is read
 

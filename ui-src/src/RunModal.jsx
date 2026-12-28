@@ -1,13 +1,15 @@
 import { Button, NativeSelect, Stack, Text } from "@mantine/core";
+import { IconPlayerPlay } from "@tabler/icons-react";
 import { MenuModal } from "./MenuControls.jsx";
 import { useWorkspaceChanges, workspaceReady } from "./bridge.js";
 
-// The top bar's Run opens this to pick the kind of run. Choosing one sets the hidden #runKind and presses the hidden
-// #bRun, so the page script's run code and disabled state are unchanged. keepMounted: the page script binds
+// The top bar's Run and Export open these to pick the kind of run. Choosing one sets the hidden #runKind and presses the
+// hidden #bRun, so the page script's run code and disabled state are unchanged. keepMounted: the page script binds
 // #runKind and #bRun once, at load.
-export const RUN_KINDS = [
+const USUAL =
   ["align_auto_seeded", "Run from my alignment",
-    "Starts from where you put each scan and fine-tunes from there. The usual choice."],
+    "Starts from where you put each scan and fine-tunes from there. The usual choice."];
+const OTHER_WAYS = [
   ["align_auto_seeded_anchors", "Run from my alignment, using my anchors too",
     "The same, and the anchors you drew must line up as well."],
   ["align", "Align from my anchors only",
@@ -16,6 +18,14 @@ export const RUN_KINDS = [
     "Ignores where you put the scans and solves from their own walls, floors and corners. The slowest."],
   ["tilt", "Suggest tilt and height",
     "Matches floors and ceilings between scans and suggests small tilt and height fixes for you to accept or not."],
+];
+const CHECKS = [
+  ["wall_report", "Check wall thickness (inches)",
+    "Measures how thick each wall reads where several scans saw it."],
+  ["revert", "Put everything back where I placed it",
+    "Every scan returns to your own placement, undoing what runs moved."],
+];
+const EXPORTS = [
   ["export", "Export merged points (.pts)",
     "Writes every placed scan into one point file, full resolution and full colour."],
   ["plan_dxf", "Export plan view (DXF)",
@@ -24,11 +34,8 @@ export const RUN_KINDS = [
     "Every floor, ceiling piece (flat, lowered or sloped) and wall as a 3D plane in metres, drawn once where scans overlap."],
   ["surfaces_obj", "Export surfaces (OBJ): low / mid",
     "Every flat surface the scans saw, walls, floors, ceilings and furniture faces, as flat polygons in metres. Low detail keeps the big surfaces with simple outlines; mid detail keeps every surface bigger than about 20 by 20 cm, with finer outlines."],
-  ["wall_report", "Check wall thickness (inches)",
-    "Measures how thick each wall reads where several scans saw it."],
-  ["revert", "Put everything back where I placed it",
-    "Every scan returns to your own placement, undoing what runs moved."],
 ];
+export const RUN_KINDS = [USUAL, ...OTHER_WAYS, ...EXPORTS, ...CHECKS];
 
 // Which layer the exports draw, shown once the project has layers. The Run window and the Export menu each show one;
 // both set window.exportLayerChoice, which the page script's exportLayer() reads.
@@ -45,33 +52,64 @@ export function ExportLayer({ id, ...props }) {
   );
 }
 
-export default function RunModal({ opened, onClose }) {
-  const start = (kind) => {
-    onClose();
-    const sel = document.getElementById("runKind"), run = document.getElementById("bRun");
-    if (!sel || !run || run.disabled) return;
-    sel.value = kind;
-    run.click();
-  };
+function startRun(kind, onClose) {
+  onClose();
+  const sel = document.getElementById("runKind"), run = document.getElementById("bRun");
+  if (!sel || !run || run.disabled) return;
+  sel.value = kind;
+  run.click();
+}
+
+function Kinds({ list, onClose }) {
   return (
-    <MenuModal opened={opened} onClose={onClose} title="What kind of run?" size="md" id="runModal" marker="runModal">
-      <ExportLayer id="exportLayer" mb={8} />
-      <Stack gap={6}>
-        {RUN_KINDS.map(([kind, label, help]) => (
-          <Button key={kind} data-run-kind={kind} variant="default" fullWidth justify="flex-start" h="auto" py={6}
-            title={help} onClick={() => start(kind)}>
-            <div style={{ textAlign: "left", whiteSpace: "normal" }}>
-              <Text size="sm" fw={600}>{label}</Text>
-              <Text size="xs" c="dimmed">{help}</Text>
-            </div>
-          </Button>
-        ))}
+    <Stack gap={6}>
+      {list.map(([kind, label, help]) => (
+        <Button key={kind} data-run-kind={kind} variant="default" fullWidth justify="flex-start" h="auto" py={6}
+          title={help} onClick={() => startRun(kind, onClose)}>
+          <div style={{ textAlign: "left", whiteSpace: "normal" }}>
+            <Text size="sm" fw={600}>{label}</Text>
+            <Text size="xs" c="dimmed">{help}</Text>
+          </div>
+        </Button>
+      ))}
+    </Stack>
+  );
+}
+
+const Under = ({ children }) => <Text component="h2" className="run-heading">{children}</Text>;
+
+export default function RunModal({ opened, onClose }) {
+  const [kind, label, help] = USUAL;
+  return (
+    <MenuModal opened={opened} onClose={onClose} title="Run" size={560} id="runModal" marker="runModal">
+      <Stack>
+        <Button data-run-kind={kind} fullWidth h="auto" py={14} px={18} justify="flex-start" title={help}
+          leftSection={<IconPlayerPlay size={26} stroke={1.8} />} onClick={() => startRun(kind, onClose)}>
+          <div style={{ textAlign: "left", whiteSpace: "normal" }}>
+            <Text size="lg" fw={700}>{label}</Text>
+            <Text size="sm">{help}</Text>
+          </div>
+        </Button>
       </Stack>
+      <Under>Other ways to align</Under>
+      <Kinds list={OTHER_WAYS} onClose={onClose} />
+      <Under>Check or undo</Under>
+      <Kinds list={CHECKS} onClose={onClose} />
       {/* Hidden: the vanilla script reads #runKind and owns #bRun's click and disabled state. */}
       <div style={{ display: "none" }}>
-        <NativeSelect id="runKind" data={RUN_KINDS.map(([value, label]) => ({ value, label }))} />
+        <NativeSelect id="runKind" data={RUN_KINDS.map(([value, text]) => ({ value, label: text }))} />
         <button type="button" id="bRun">Run</button>
       </div>
+    </MenuModal>
+  );
+}
+
+export function ExportModal({ opened, onClose }) {
+  return (
+    <MenuModal opened={opened} onClose={onClose} title="Export" size={560} id="exportModal" marker="exportModal">
+      <Text size="sm" c="dimmed" mb={10}>Files go in this project's exports folder. Your scans are never changed.</Text>
+      <ExportLayer id="exportLayer" mb={10} />
+      <Kinds list={EXPORTS} onClose={onClose} />
     </MenuModal>
   );
 }

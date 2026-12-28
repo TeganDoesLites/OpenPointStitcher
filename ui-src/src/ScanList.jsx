@@ -19,7 +19,8 @@ const IconHidden = () => (
 function ScanRow({ s, pos, renaming, setRenaming, dragPos }) {
   const cls = s.i === sel ? "sel" : selection.has(s.i) ? "multisel" : "";
   const commitRename = (value) => {
-    s.alias = value.trim();
+    const name = value.trim();
+    s.alias = name === s.name ? "" : name;   // left as the file name, or emptied: no name of its own
     setRenaming(null);
     renderAll();
   };
@@ -29,7 +30,7 @@ function ScanRow({ s, pos, renaming, setRenaming, dragPos }) {
       className={`scan ${cls}`}
       data-i={s.i}
       data-pos={pos}
-      draggable="true"
+      draggable={renaming !== s.i}   // while renaming, a drag selects text in the box
       onClick={(ev) => {
         // The whole row is the click target, name included; a double-click to rename selects first.
         selectScan(s.i, ev.shiftKey, ev.ctrlKey || ev.metaKey);
@@ -65,11 +66,11 @@ function ScanRow({ s, pos, renaming, setRenaming, dragPos }) {
           <TextInput
             autoFocus
             size="xs"
-            defaultValue={s.alias}
+            defaultValue={displayName(s)}
             placeholder={s.name}
             classNames={{ input: "num" }}
             onClick={(ev) => ev.stopPropagation()}
-            onFocus={(ev) => ev.currentTarget.select()}
+            onFocus={(ev) => { const el = ev.currentTarget; el.setSelectionRange(el.value.length, el.value.length); }}
             onBlur={(ev) => commitRename(ev.currentTarget.value)}
             onKeyDown={(ev) => {
               if (ev.key === "Enter") { ev.preventDefault(); ev.currentTarget.blur(); }
@@ -95,13 +96,13 @@ function ScanRow({ s, pos, renaming, setRenaming, dragPos }) {
           </span>
         )}
         <div className="mini">
-          {s.points.toLocaleString()} pts{" "}
+          <span className="numeric">{s.points.toLocaleString()}</span> pts{" "}
           {s.buildError ? (
-            <span style={{ color: "var(--bad)" }} title={s.buildError}>preview failed</span>
+            <span style={{ color: "var(--bad)" }} title={s.buildError}>Preview failed</span>
           ) : !s.ready ? (
-            <span style={{ color: "var(--accent)" }}>building preview&hellip;</span>
+            <span style={{ color: "var(--accent)" }}>Building preview&hellip;</span>
           ) : s.tilt > 3 ? (
-            <span style={{ color: "var(--warn)" }}>tilt {s.tilt}&deg;</span>
+            <span style={{ color: "var(--warn)" }}>Tilt <span className="numeric">{s.tilt}&deg;</span></span>
           ) : null}
           {s.reviewed && <span className="reviewed" title="You have reviewed this scan. You can still clean it again at any time">{" "}&#10003;</span>}
         </div>
@@ -150,7 +151,7 @@ function LayerHeader({ name, open, toggleOpen, renaming, setRenaming, dragPos })
       }}
       title={name ? "A layer: scans meant to line up with each other, such as one floor. Click to select its scans, drop scans here to move them in" : "Scans in no layer of their own. Click to select them, drop scans here to take them out of a layer"}
       style={{ display: "flex", alignItems: "center", gap: 6, padding: "5px 8px", borderBottom: "1px solid var(--line)",
-        background: "var(--panel2, rgba(255,255,255,.04))", fontSize: 11, cursor: "pointer" }}>
+        background: "var(--panel2, rgba(255,255,255,.04))", fontSize: 13, cursor: "pointer" }}>
       <ActionIcon variant="subtle" color="gray" size="sm" aria-label={open ? "Close layer" : "Open layer"} data-layer-open={label}
         onClick={(ev) => { ev.stopPropagation(); toggleOpen(); }}>
         <IconChevron open={open} />

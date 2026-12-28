@@ -24,6 +24,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from open_point_stitch import find_panels as fp  # noqa: E402
+from open_point_stitch.point_labels import FURNITURE_KINDS  # noqa: E402
 
 GROUPS = {
     "door": "door",
@@ -36,6 +37,7 @@ GROUPS = {
     "sink": "furniture",
     "tub": "furniture",
     "toilet": "furniture",
+    **dict.fromkeys(FURNITURE_KINDS, "furniture"),
 }
 CLASSES = ["door", "cabinet", "wall", "curtain", "furniture", "other"]
 MAJORITY = 0.4

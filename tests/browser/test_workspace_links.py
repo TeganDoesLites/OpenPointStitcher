@@ -79,7 +79,7 @@ def test_bent_scan_flags_show_in_the_links_panel_and_log_after_reload(page, proj
 def test_links_table_divider_drags_and_keys_and_is_remembered(page):
     """The divider above the links table resizes it by mouse and keyboard, and the height comes back after a reload."""
     _goto(page)
-    page.evaluate("() => { try { localStorage.removeItem(panelKey('links_height')); } catch (e) {} }")
+    page.evaluate("() => { opsPrefs.remove(panelKey('links_height')); }")
     bottom = page.locator("#bottom")
     start = bottom.bounding_box()["height"]
     box = page.locator("#bottomResize").bounding_box()
@@ -101,7 +101,7 @@ def test_links_table_divider_drags_and_keys_and_is_remembered(page):
     _goto(page)
     again = page.locator("#bottom").bounding_box()["height"]
     assert abs(again - keyed) <= 4, f"after reload the table is {again} px, was {keyed}"
-    page.evaluate("() => { try { localStorage.removeItem(panelKey('links_height')); } catch (e) {} }")
+    page.evaluate("() => { opsPrefs.remove(panelKey('links_height')); }")
     print(f"    links table {start:.0f} px, dragged to {dragged:.0f}, arrow down {keyed:.0f}, after reload {again:.0f}")
 
 
@@ -126,8 +126,8 @@ def test_links_table_shows_a_refined_seed_pair_as_moved_not_kept(page):
     html = page.evaluate("() => document.getElementById('links').innerHTML")
     why = page.locator("#links .linkWhy").first.inner_text()
     assert res["on"] is True and res["state"] == "refined", f"a refined_seed pair should read 'refined': {res}"
-    assert "kept, fine-tuned" in html, "the links table does not show the 'kept, fine-tuned' label"
-    assert "kept placement" not in html, "a moved pair is still labelled 'kept placement'"
+    assert "Kept, fine-tuned" in html, "the links table does not show the 'Kept, fine-tuned' label"
+    assert "Kept placement" not in html, "a moved pair is still labelled 'Kept placement'"
     assert "fine-tuned by 33 cm" in why and res["shownA"] in why, (
         f"the explanation is missing or uses file names: {why!r}"
     )
@@ -279,10 +279,10 @@ def test_persisted_links_survive_reload_and_show_declined_and_stale(page):
         f"a pair recorded against an old pose should read 'stale', got {result['staleState']!r}"
     )
     assert result["staleFit"] is None, "a stale row must not show a number that no longer describes the current scans"
-    assert "kept placement" in result["rowHtml"], (
-        "the table must say 'kept placement' in plain language, not a raw state code"
+    assert "Kept placement" in result["rowHtml"], (
+        "the table must say 'Kept placement' in plain language, not a raw state code"
     )
-    assert "stale" in result["rowHtml"]
+    assert "Out of date" in result["rowHtml"]
     print(
         f"    declined pair reads {result['declinedState']!r} with real numbers; "
         f"moved-scan pair reads {result['staleState']!r} with no numbers"
@@ -378,7 +378,7 @@ def test_unlink_and_link_buttons_in_the_links_table(page):
     try:
         button = page.locator(f'[data-link="{k}"]')
         was = page.evaluate("(k) => LINKS[k].on", k)
-        word = {True: "unlink", False: "link"}
+        word = {True: "Unlink", False: "Link"}
         assert button.inner_text().strip() == word[was]
         for on in (not was, was):
             button.click()
@@ -436,7 +436,7 @@ def test_unlink_selected_and_unlink_all_forget_matches_move_nothing_and_undo(pag
     page.locator("#bUnlinkAll").click()
     assert page.evaluate(_ON_PAIRS) == []
     assert page.locator("#bUnlinkAll").is_disabled() and page.locator("#bUnlinkSelected").is_disabled()
-    page.locator('.menubtn[data-menu="menuEdit"]').click()
+    page.locator('.menubtn[data-menu="menuRun"]').click()
     assert page.locator("#mUnlinkAll").is_disabled() and page.locator("#mUnlinkSelected").is_disabled()
     page.evaluate("() => window.dispatchEvent(new Event('workspace:closemenus'))")
     page.keyboard.press("Control+z")

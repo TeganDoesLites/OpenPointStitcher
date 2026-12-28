@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { Button, Checkbox, Group, NativeSelect, Paper, ScrollArea, Stack, Text, TextInput, UnstyledButton } from "@mantine/core";
 import { MenuModal } from "./MenuControls.jsx";
+import { prefs } from "./bridge.js";
 
 // The start screen and its dialogs. The page script owns the logic (fetches, uploads, opening a project) and writes
 // what to show into window.gateUI, then calls bump() to redraw. Buttons with an id are bound by the page script at
@@ -21,8 +22,7 @@ const useGate = () => useSyncExternalStore((l) => { listeners.add(l); return () 
 const TITLE_STYLES = [["1", "Side to side"], ["2", "Top to bottom"], ["3", "Stacked"]];
 const TITLE_KEY = "openpoint_start_title";
 function storedTitleStyle() {
-  let v = null;
-  try { v = localStorage.getItem(TITLE_KEY); } catch (e) { /* storage blocked: use the default */ }
+  const v = prefs.get(TITLE_KEY);
   return TITLE_STYLES.some(([k]) => k === v) ? v : "1";
 }
 
@@ -32,12 +32,12 @@ const click = (id) => () => document.getElementById(id)?.click();
 const when = (iso) => window._fmtWhen(iso);
 // When this copy was built, always in UTC whatever the computer's time zone. A copy built without the launchers has no
 // time recorded, and says so.
-function builtText(stamp) {
+export function builtText(stamp) {
   const m = /^(\d{4}-\d\d-\d\d)T(\d\d:\d\d)(:\d\d)?Z$/.exec(stamp || "");
   return m ? `built ${m[1]} ${m[2]} UTC` : "build time not recorded";
 }
 function projectMeta(p) {
-  const scans = p.n_scans_raw ? `${p.n_scans_raw} scan(s)` : "no scans yet - click to add some";
+  const scans = p.n_scans_raw ? `${p.n_scans_raw} scan(s)` : "No scans yet, click to add some";
   const used = p.last_opened ? `, last opened ${when(p.last_opened)}`
     : p.last_modified ? `, last saved ${when(p.last_modified)}` : ", never opened";
   return <>{scans}{used}{p.error && <> - <span style={{ color: "var(--bad)" }}>{p.error}</span></>}</>;
@@ -47,7 +47,7 @@ function projectMeta(p) {
 function ProjectList({ id, list, withThumb, emptyText }) {
   const opening = gateUI.opening;
   let body;
-  if (list === null) body = <Text className="gateEmpty">{emptyText || "loading…"}</Text>;
+  if (list === null) body = <Text className="gateEmpty">{emptyText || "Loading…"}</Text>;
   else if (!list.length) body = <Text className="gateEmpty">No projects yet - start a new one.</Text>;
   else body = list.map((p) => (
     <UnstyledButton key={p.name} w="100%" className={withThumb ? "modalRow" : "projectRow"} data-open={p.name}
@@ -242,7 +242,7 @@ export default function StartScreen() {
   const [titleStyle, setTitleStyle] = useState(storedTitleStyle);
   const pickTitle = (v) => {
     setTitleStyle(v);
-    try { localStorage.setItem(TITLE_KEY, v); } catch (e) { /* not remembered, still shown */ }
+    prefs.set(TITLE_KEY, v);
   };
   const build = window.BUILD_INFO || { version: "?" };
   const hide = (on) => (on ? undefined : { display: "none" });
@@ -256,15 +256,23 @@ export default function StartScreen() {
         <Text className="startTagline">Line up and merge your venue scans in one workspace.</Text>
         <ErrorLine id="gateError" text={gateUI.error} />
         <div className="startButtons">
-          <Button id="startNewProject" h={36} justify="flex-start">New project</Button>
-          <Button id="startOpenExisting" h={36} justify="flex-start">Open project</Button>
-          <Button id="startContinue" h={36} justify="flex-start"
+          {/* Continue comes first, with the project's own picture; on a first visit there is none, so New project leads. */}
+          <Button id="startContinue" className="startContinue" h="auto" p={0} justify="flex-start"
             style={{ ...hide(gateUI.recent), ...(gateUI.opening ? { opacity: 0.55, cursor: "progress" } : {}) }}
             title={gateUI.recent ? `Open "${gateUI.recent}" again, the project you had open last` : undefined}
             onClick={() => window.gateOpenProject(gateUI.recent)}>
-            {gateUI.opening ? `Opening "${gateUI.opening}"...` : <>Continue last project
-              <Text component="span" size="xs" ml={8} opacity={0.8} truncate>{gateUI.recent}</Text></>}
+            {gateUI.recent && <img key={gateUI.recent} className="startContinueArt" alt=""
+              src={`/api/projects/${encodeURIComponent(gateUI.recent)}/thumbnail.png`}
+              onError={(e) => { e.currentTarget.style.display = "none"; }} />}
+            <span className="startContinueText">
+              <Text component="span" size="md">{gateUI.opening ? `Opening "${gateUI.opening}"...` : "Continue last project"}</Text>
+              <Text component="span" size="xl" fw={700} truncate>{gateUI.recent}</Text>
+            </span>
           </Button>
+          <Group gap={8} grow>
+            <Button id="startNewProject" h={36} variant={gateUI.recent ? "default" : "filled"}>New project</Button>
+            <Button id="startOpenExisting" h={36} variant="default">Open project</Button>
+          </Group>
           <Button id="startImportExisting" {...GHOST} h={36} justify="flex-start" style={hide(gateUI.legacy)}>
             Import existing work</Button>
         </div>
@@ -273,13 +281,13 @@ export default function StartScreen() {
         </div>
         <div className="startSectionTitle">Recent projects</div>
         <ProjectList id="startRecentList" list={gateUI.projects}
-          emptyText={gateUI.unreachable ? "could not reach the server" : undefined} />
+          emptyText={gateUI.unreachable ? "Could not reach the server" : undefined} />
         <div className="startFoot">
           <div title="The version, and the date and time (UTC) this copy was built">
-            <Text id="startVersion" size="xs" ff="monospace" c="dimmed">v{build.version}</Text>
-            <Text id="startBuilt" size="xs" ff="monospace" c="dimmed">{builtText(build.build_time)}</Text>
+            <Text id="startVersion" size="xs" ff="var(--mono)" c="dimmed">v{build.version}</Text>
+            <Text id="startBuilt" size="xs" ff="var(--mono)" c="dimmed">{builtText(build.build_time)}</Text>
           </div>
-          <Group gap={6} title="How the neon title on this screen is coloured. Remembered in this browser.">
+          <Group gap={6} title="How the neon title on this screen is coloured. Remembered on this computer.">
             <Text size="xs" c="dimmed" component="label" htmlFor="startTitleStyle">Title style</Text>
             <NativeSelect id="startTitleStyle" size="xs" value={titleStyle} onChange={(e) => pickTitle(e.currentTarget.value)}
               data={TITLE_STYLES.map(([value, label]) => ({ value, label }))} />

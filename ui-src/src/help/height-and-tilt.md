@@ -5,12 +5,12 @@ Scans of one floor should sit at the same height. Height is easiest to judge in 
 ## Setting height by hand
 
 - **Shift+drag** a scan, in any view.
-- **Ctrl+Up / Ctrl+Down**, by the Keyboard step in the Move step panel.
-- Type it in the **height offset** box in the Selected panel.
+- **Ctrl+Up / Ctrl+Down**, by the **Move step** in the Selected panel.
+- Type it in the **Height offset** box in the Selected panel.
 
 ## Tilt by hand
 
-Every scan is levelled automatically (see [Floor, ceiling and stairs](help:floor-and-ceiling)). If one still leans a little, correct it with **Alt+Up/Down** (pitch) and **Alt+Left/Right** (roll), by the Turn step, or type it in the **pitch** and **roll** boxes. **Reset rotation (0°)** or Alt+R sets yaw, pitch and roll back to 0.
+Every scan is levelled automatically (see [Floor, ceiling and stairs](help:floor-and-ceiling)). If one still leans a little, correct it with **Alt+Up/Down** (pitch) and **Alt+Left/Right** (roll), by the Turn step, or type it in the **Pitch** and **Roll** boxes, under **Tilt and details** in the Selected panel. **Reset rotation (0°)** or Alt+R sets yaw, pitch and roll back to 0.
 
 ## Suggest tilt and height
 

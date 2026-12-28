@@ -336,7 +336,8 @@ def _calls_furniture(monkeypatch, wall, share=1.0, names=("wall", "furniture"), 
 
     rng = np.random.default_rng(11)
 
-    def fake(raw, colors, level_rotation, floor_z, model=None):
+    def fake(raw, colors, level_rotation, floor_z, model=None, furniture_as_one=False):
+        assert furniture_as_one, "a fridge or a sofa must count as furniture here"
         a, b = np.array([wall["x1"], wall["y1"]]), np.array([wall["x2"], wall["y2"]])
         d = (b - a) / np.linalg.norm(b - a)
         t, off = (raw[:, :2] - a) @ d, (raw[:, :2] - a) @ np.array([-d[1], d[0]])

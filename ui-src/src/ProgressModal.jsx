@@ -43,7 +43,7 @@ export default function ProgressModal() {
   if (!open || !job) return null;
   const hide = () => { hiddenFor.current = job.id; setOpen(false); };
   return (
-    <FloatingPanel name="progress" id="progressWindow" title="Progress" width={520} height={420} minHeight={220}
+    <FloatingPanel name="progress" id="progressWindow" title="Progress" width={760} height={420} minHeight={220}
       onClose={hide} closeTitle="Hide this window; the job keeps running" data-progress-window>
       <Text size="sm" mb={6} c={job.stalled ? "var(--warn)" : undefined}>
         {`${job.stalled ? "Stuck? " : ""}${job.phase}${job.detail ? `: ${job.detail}` : ""}`}
@@ -56,7 +56,7 @@ export default function ProgressModal() {
         <Group gap={6}>
           <Button variant="default" size="xs" onClick={hide}
             title="Hide this window; the job keeps running. Click the job in the status bar to see it again">Hide</Button>
-          <Button id="progressCancel" size="xs" color="red" disabled={job.cancelOff}
+          <Button id="progressCancel" size="xs" variant="default" disabled={job.cancelOff}
             title="Stops the running job at once. Nothing from a stopped run is kept, and your placement is not changed."
             onClick={() => document.getElementById("bCancelJob")?.click()}>Cancel run</Button>
         </Group>

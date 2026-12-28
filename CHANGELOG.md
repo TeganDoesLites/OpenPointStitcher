@@ -1,14 +1,101 @@
 # Changelog
 
-All notable changes, newest first. Versions follow `major.minor.patch`: a new minor version for new features, a
-patch for fixes. Each release is a short paragraph of highlights, then bullets with sub-bullets, a sentence or two
-each. A release with one small change is a single sentence or two.
+All notable changes, newest first. What the numbers mean: [Versions](README.md#versions).
 
-## Unreleased
+## 1.0.0 (2026-12-28)
+
+The first full release. You can bring in room-by-room scans, clean them up, place them roughly by hand, let the tool find
+the exact fit, check it against a tape measure, and export the points and drawings. It gathers everything from the 0.7x
+versions below, with a new README to start from.
+
+- README
+  - Short and easy to scan: a simple flow chart, and the few commands needed to get started.
+  - The long lists moved to their own pages in `docs/`: every feature, how it works, install and commands, and developing.
+- Version numbers
+  - From here on they follow one rule, explained in the README under [Versions](README.md#versions).
+- Command line
+  - `stitch.ps1 accuracy` and `stitch.sh accuracy`, which check a project against its tape measurements, start again.
+    They stopped with an error in recent versions.
+
+## 0.73.1 (2026-12-28)
+
+Nothing changes on screen. The checks that guard each release now give the same answer on every run, so a failure always
+means something is broken.
+
+- Checks
+  - Window-size checks wait until the page has finished fitting itself to the new size, however busy the computer is.
+  - Every browser check leaves the test project as it found it, so one check can no longer upset the next.
+  - The check for a pair of scans that crashes compares two runs that are the same to the last digit.
+  - The browser checks start even while a sync or antivirus program is reading their practice scans.
+
+## 0.73.0 (2026-12-28)
+
+The workspace now remembers how you like it. Point size, colours, view choices and window sizes stay the way you left
+them after a page refresh, after stopping and starting the container, and in any browser on the computer.
+
+- Settings that stay
+  - Kept for every project: colours, text size, units, the View menu's switches, everything under **Display** (point
+    size, opacity, brightness), the Move step sizes, and window sizes. Panel sizes are kept for each project.
+  - What your browser already remembered is carried over the first time you open this version.
+  - Compare, Show as imported and the heatmap still start switched off.
+- Point size
+  - The slider is in the **View** menu too, as well as under **Display**.
+- Settings window
+  - **Use these settings for new projects** starts every new project with this project's run and export settings.
+  - **Reset to defaults** puts your preferences back to how they first were.
+
+## 0.72.0 (2026-12-27)
+
+The whole screen is easier to read and calmer to look at. Text is larger, every colour set is readable, and the busiest
+panels show what you need first and keep the rest one click away. The A and S keys now skip scans you have hidden.
+
+- Text and colours
+  - Normal text is larger and nothing is smaller than 12 px. The Help window is larger again, with section names and page
+    titles bold and underlined.
+  - Every button can be read in Dark, Light, Solarized and Synthwave. In Light, some labels could not be seen before.
+  - **Text size** now changes every bar, menu and window by the same amount. Before, it changed the scan list twice and
+    skipped the top bar and the tabs.
+- The view
+  - Scan names have a dark edge, so they read over any colour, and there are twelve scan colours instead of six.
+  - **Glow where scans agree** is off until you turn it on, because many scans in one place washed out to white.
+  - The slice bars show only while **Clip** is on. The zoom slider has minus and plus buttons.
+  - Opacity, point size and grid brightness are under **Display** at the top left of the view.
+- Running and exporting
+  - The Run window has one large button for the usual run, with the other ways to align under it.
+  - Exports have their own **Export** button, and there are new Measure and Run menus.
+- Cleaning up a scan
+  - The review panel has three steps: clean up, floor and ceiling, labels. Each shows only its own buttons.
+  - **Re-process this scan** and **Re-check its links** are under **When finished**.
+- Selected panel and lists
+  - Position, height and turn show first, with the step sizes beside them. Pitch, roll and the scan's facts are under
+    **Tilt and details**.
+  - Empty tabs say what to do next, and "rmse" in the links table is now **Typical gap**.
+- Start screen
+  - **Continue** comes first, with a picture of the project you had open last.
+- Stepping through scans
+  - The A and S keys go through the scans that are showing, and skip hidden scans and hidden layers. They also switch
+    scans while you are cleaning one up in review.
+
+## 0.71.1 (2026-12-26)
+
+You can now label points as clutter in review, and messages in the Progress window stay on one line.
+
+- Clutter label
+  - Use it for bags, boxes, and odds and ends. It sits with the things that can move between scans.
+  - Until there is enough of it to learn by itself, the tool learns it as furniture.
+- Progress window
+  - It opens wider, and longer messages scroll sideways instead of wrapping.
+- README
+  - The version is at the top, and finished work waiting for a release is listed at the end under Coming next.
+
+## 0.71.0 (2026-12-25)
 
 You can now go back and clean any scans you like, at any time, whether or not you have reviewed them before. While you
-clean one, the rest of the aligned scans can show faintly behind it, so you can see where it sits in the building. The
-start screen now says when your copy was built.
+clean one, the rest of the aligned scans can show faintly behind it, so you can see where it sits in the building. You
+can also label ten more things in review, from fridges to chairs, grouped by what is likely to move between scans. Runs
+stop matching on doors standing open, which get bumped between scans. A layer now turns as one solid piece. The start
+screen says when your copy was built, and release notes, licences and terms each have a window of their own. There
+is a Software update window in the Help menu, and a script that uninstalls the tool without touching your files.
 
 - Choosing scans to clean
   - Highlight several scans, right-click and pick **Review and clean up ... scans** to go through them in turn.
@@ -20,9 +107,41 @@ start screen now says when your copy was built.
 - Seeing the other scans
   - **show other scans** in the review panel draws the rest of the placed scans faintly, with a slider for how strongly.
   - They are only for looking at: selecting and removing still touch one scan only.
+- Open doors
+  - Runs that align scans leave out doors standing open or ajar, and use the door frames and walls instead. The door
+    stays in your scan and in every export.
+  - The messages after a run list each door it left out. **Leave open doors out, use their frames** in the Aligning
+    settings turns this off.
+- More things to label
+  - New: fridge, oven, dishwasher, washer, counter top, bed, bookshelf, sofa, table and chair.
+  - The list has three groups: the building, usually stays put, and can move between scans.
+  - "Furniture" now reads "other furniture". Labels already drawn are unchanged.
+- Learning from the labels
+  - A kind with too few labelled points to learn by itself is learned as furniture, so no label is wasted.
+  - "Leave furniture out of the walls" treats every kind as furniture.
+- Turning a layer, or any several selected scans
+  - They turn together about the middle of the group and keep their places relative to each other. Before, each scan
+    spun where it stood.
+  - This holds for the ring, the Rotate tool, the turn and tilt keys, the turn buttons and typed angles. The ring is
+    drawn at the middle of the group.
+  - Dragging any one of the selected scans now moves or turns them all. Before, the press dropped the others from the
+    selection. A click without a drag still picks just that scan.
+  - Reset rotation still sets each scan to 0 on its own, and locked scans still stay put.
+- Renaming a scan
+  - The box opens with the current name in it, even when that is the file name, with the cursor at the end.
+  - Emptying the box goes back to the file name.
+- Help menu
+  - **Release notes**, **Licences** and **Terms and conditions** each open in their own window.
 - Start screen
   - The date and time of the build, in UTC, is under the version number.
   - It is the time the copy was made, not the time you open it. A copy with no recorded time says so.
+- Updating
+  - **Help > Software update** shows your version, opens the list of versions on GitHub, and gives you the one command
+    that updates your copy. The workspace still never goes online by itself.
+  - `stitch.ps1 update` and `stitch.sh update` get the newest version, then rebuild and restart the workspace.
+- Uninstalling
+  - `uninstall.ps1` (Windows) and `uninstall.sh` (Linux) remove the tool's container. Enter means no at every question.
+  - The built images, your project and scan files, and Docker Desktop all stay unless you ask for them to go.
 
 ## 0.70.36
 

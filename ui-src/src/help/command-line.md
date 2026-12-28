@@ -8,6 +8,8 @@ Everything the workspace does is also available without the browser, from PowerS
 | `.\stitch.ps1 workspace` | Starts the workspace at http://localhost:8080 |
 | `.\stitch.ps1 workspace-stop` | Stops it |
 | `.\stitch.ps1 workspace-logs` | Shows its log |
+| `.\stitch.ps1 update` | Gets the newest version from GitHub, then rebuilds and restarts the workspace |
+| `.\uninstall.ps1` | Removes the tool's container; asks before anything else |
 | `.\stitch.ps1 inspect` | Loads every scan in the scans folder and prints its stats; changes nothing |
 | `.\stitch.ps1 stitch` | Aligns and merges the scans folder into the out folder, with a report |
 | `.\stitch.ps1 place-merge` | Merges using a saved placement, no alignment |

@@ -5,9 +5,9 @@ The list on the left holds every scan in the project.
 ## What a row shows
 
 - A colour swatch: the scan's own flat colour, used when True colour is off.
-- Its name. Double click it to give the scan a shorter name of your own; hovering shows the real file name.
+- Its name. Double click it to give the scan a name of your own: the box opens with the current name in it, ready to edit. Empty the box to go back to the file name; hovering shows the real file name.
 - **▲ and a distance** when a run moved the scan away from where you placed it.
-- Under the name: how many points it has, and **building preview...**, **preview failed** (hover for why), or **tilt** in amber when its floor was more than 3 degrees off level. A green **✓** marks a scan you have ticked off in review; you can still clean it again.
+- Under the name: how many points it has, and **Building preview...**, **Preview failed** (hover for why), or **tilt** in amber when its floor was more than 3 degrees off level. A green **✓** marks a scan you have ticked off in review; you can still clean it again.
 - A **lock** button. A locked scan cannot be moved by hand or by a run.
 - An **eye** button to hide or show it.
 
@@ -27,7 +27,7 @@ Dragging rows up and down changes only the drawing order and which scan is the r
 | **Select all** button, or Ctrl+A | Selects every scan in view |
 | **Deselect all** button, or click empty space in the list | Clears the selection |
 | Ctrl+D or Escape | Back to just the one scan in focus |
-| A and S | Step to the previous or next scan in the list |
+| A and S | Step to the previous or next scan that is showing, skipping hidden scans and hidden layers |
 
 Moves, locks, hiding and the Edit menu commands act on every selected scan. The status bar shows how many are selected and how many of those are locked.
 

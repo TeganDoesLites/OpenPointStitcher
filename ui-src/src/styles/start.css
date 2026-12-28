@@ -10,16 +10,22 @@
    Its glow on the right edge is the box-shadow on .startPanel. */
 .startPanel{display:flex;flex-direction:column;gap:14px;min-height:0;overflow-y:auto;padding:28px 32px;background:var(--panel);
             border-right:1px solid var(--line);box-shadow:8px 0 40px color-mix(in srgb,var(--accent) 18%,transparent)}
-.startKicker{font-family:var(--font-heading);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent2)}
+.startKicker{font-family:var(--font-heading);font-size:var(--text-small);letter-spacing:.12em;text-transform:uppercase;color:var(--accent2)}
 /* The neon title picture is light on black: screen blending shows only its light. */
 .startTitle{width:100%;height:auto;mix-blend-mode:screen;display:block}
-.startTagline{color:var(--dim);font-size:13px}
-.startButtons{display:flex;flex-direction:column;gap:8px;max-width:300px}
-.startStatus{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:12px;border-top:1px solid var(--line);padding-top:12px}
+.startTagline{color:var(--dim);font-size:var(--text-base)}
+.startButtons{display:flex;flex-direction:column;gap:8px}
+/* Continue: the project's picture with its name under it, the one large button here */
+.startContinue{overflow:hidden}
+.startContinue .mantine-Button-inner,.startContinue .mantine-Button-label{width:100%;height:auto;display:block;overflow:hidden}
+.startContinueArt{display:block;width:100%;height:150px;object-fit:cover;background:var(--canvas)}
+.startContinueText{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 14px 12px;text-align:left}
+.startContinueText>*{max-width:100%}
+.startStatus{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:13px;border-top:1px solid var(--line);padding-top:12px}
 .startStatus .startDot{width:7px;height:7px;border-radius:50%;background:var(--accent2);box-shadow:0 0 8px var(--accent2)}
 .startStatus[data-state="bad"] .startDot{background:var(--bad);box-shadow:0 0 8px var(--bad)}
-.startSectionTitle{font-family:var(--font-heading);font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--dim)}
-.startFoot{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--dim);font-size:11px}
+.startSectionTitle{font-family:var(--font-heading);font-size:var(--text-small);letter-spacing:.09em;text-transform:uppercase;color:var(--dim)}
+.startFoot{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--dim);font-size:var(--text-small)}
 
 /* ---- right panel: the point-cloud picture, cropped to fill, with a faint grid over it ------------------------- */
 .startArtPane{position:relative;overflow:hidden;background:var(--canvas)}
@@ -37,12 +43,12 @@
   border-radius:var(--radius-small);margin-bottom:6px;background:var(--field);cursor:pointer}
 .projectRow{justify-content:space-between}
 .projectRow:hover,.modalRow:hover{border-color:var(--accent)}
-.pname{font-weight:600;font-size:12.5px}
-.pmeta{font-size:10.5px;color:var(--dim);font-family:var(--mono)}
+.pname{font-weight:600;font-size:var(--text-base)}
+.pmeta{font-size:var(--text-small);color:var(--dim)}
 .modalThumb{width:84px;height:63px;flex:none;border-radius:var(--radius-small);background:var(--canvas);overflow:hidden;
             display:flex;align-items:center;justify-content:center}
 .modalThumb img{width:100%;height:100%;object-fit:cover;display:block}
 .modalRow .pinfo{flex:1;min-width:0}
-.gateEmpty{font-size:11.5px;color:var(--dim);padding:10px 0}
-.importDrop{border:1.5px dashed var(--line);border-radius:6px;padding:16px;text-align:center;font-size:12px;color:var(--dim);margin-bottom:10px}
+.gateEmpty{font-size:13px;color:var(--dim);padding:10px 0}
+.importDrop{border:1.5px dashed var(--line);border-radius:6px;padding:16px;text-align:center;font-size:13px;color:var(--dim);margin-bottom:10px}
 .importDrop.over{border-color:var(--accent);color:var(--ink);background:var(--panel)}

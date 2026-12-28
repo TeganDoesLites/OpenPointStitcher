@@ -38,9 +38,13 @@ DEG_AS_M = 0.05  # one degree of turn counts like 5 cm of travel when judging an
 T_GRID = (0.0, 0.25, 0.5, 0.75, 1.0)
 
 
-def user_dir(pdir: str) -> str:
+def user_dir_beside(projects_root: str) -> str:
     """OPENPOINT_USER_DIR, else a folder beside the project folders (which lists of projects skip)."""
-    return os.environ.get("OPENPOINT_USER_DIR") or os.path.join(os.path.dirname(os.path.abspath(pdir)), USER_DIRNAME)
+    return os.environ.get("OPENPOINT_USER_DIR") or os.path.join(projects_root, USER_DIRNAME)
+
+
+def user_dir(pdir: str) -> str:
+    return user_dir_beside(os.path.dirname(os.path.abspath(pdir)))
 
 
 def _now() -> str:

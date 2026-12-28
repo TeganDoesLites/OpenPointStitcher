@@ -1,4 +1,4 @@
-"""stitch.ps1: every Docker call goes through Invoke-Docker, so a redirected stderr cannot end the script early."""
+"""stitch.ps1 and uninstall.ps1: every Docker call goes through Invoke-Docker, so a redirected stderr cannot end the script early."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import dupscan
 import pytest
 
 
-def bare_docker_calls(text: str) -> list[str]:
+def bare_docker_calls(text: str, script: str = "stitch.ps1") -> list[str]:
     """Lines that run `docker` directly: not in a comment, a quoted string, the header block or the helper itself."""
     found, in_block = [], False
     for n, line in enumerate(text.splitlines(), 1):
@@ -21,16 +21,17 @@ def bare_docker_calls(text: str) -> list[str]:
         code = re.sub(r"\"[^\"]*\"|'[^']*'", "''", line)
         code = re.sub(r"(^|\s)#.*", "", code)
         if re.search(r"(?<![\w-])docker\s+\S", code) and "docker @args" not in code:
-            found.append(f"stitch.ps1:{n}: {line.strip()}")
+            found.append(f"{script}:{n}: {line.strip()}")
     return found
 
 
-def test_every_docker_call_in_the_windows_launcher_goes_through_the_helper():
-    path = os.path.join(dupscan.ROOT, "stitch.ps1")
+@pytest.mark.parametrize("script", ["stitch.ps1", "uninstall.ps1"])
+def test_every_docker_call_in_the_windows_scripts_goes_through_the_helper(script):
+    path = os.path.join(dupscan.ROOT, script)
     if not os.path.exists(path):
-        pytest.skip("stitch.ps1 is not in this image (working-tree QA mounts it)")
+        pytest.skip(f"{script} is not in this image (working-tree QA mounts it)")
     with open(path, encoding="utf-8") as fh:
-        bare = bare_docker_calls(fh.read())
+        bare = bare_docker_calls(fh.read(), script)
     assert not bare, "call Invoke-Docker, not docker (a redirected stderr would end the script):\n" + "\n".join(bare)
 
 

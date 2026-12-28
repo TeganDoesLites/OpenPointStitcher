@@ -6,7 +6,7 @@ Each scan's walls are found when its preview is built. They are the walls you se
 
 1. Open the scan in review. See [Reviewing and cleaning up a scan](help:review-scan).
 2. Switch to the **Plan** view: walls are edited from above.
-3. Pick the **Walls** tool in the review panel.
+3. Pick the **Walls** tool in the review panel, on the **Clean up** step.
 4. Then:
    - **Click a wall** to pick it.
    - **Drag a picked wall** in or out to move it.
@@ -16,13 +16,13 @@ Each scan's walls are found when its preview is built. They are the walls you se
 
 ## What a wall contains
 
-With a wall picked, the bar shows **contains at least one:** with boxes for door, doorway (no door), window, curtain or blind, and mirror or glass. Tick what the wall has in it somewhere along it. These are kept with your corrections and are used to score how well the tool finds such things.
+With a wall picked, the bar shows **Contains:** with boxes for door, doorway (no door), window, curtain or blind, and mirror or glass. Tick what the wall has in it somewhere along it. These are kept with your corrections and are used to score how well the tool finds such things.
 
 ## When walls are found
 
 How hard the tool looks for walls, and whether furniture is left out of them, are set under Preparing scans in Settings. See [Preparing scans settings](help:settings-preparing).
 
-**Re-process this scan** finds the scan's walls again with the points you removed left out.
+**When finished > Re-process this scan** finds the scan's walls again with the points you removed left out.
 
 ## Why it matters
 
