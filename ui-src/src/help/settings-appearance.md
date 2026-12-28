@@ -1,6 +1,6 @@
 # Settings: Appearance
 
-Colours, the two switches below them and text size are remembered in this browser, not saved into the project, so switching projects keeps them and another computer does not. The slicing settings are saved with the project.
+Colours, the two switches below them and text size are the same for every project. The slicing settings are saved with the project.
 
 ## Colours (theme)
 
@@ -25,3 +25,12 @@ How close the two ends of an X, Y or Z slice bar may come: 0.5, 1, 2, **5 cm (de
 ## Arrow keys move the slice by
 
 With a slice bar clicked, each press of an arrow key moves the whole slice, keeping its thickness. By default it moves by **its own thickness**, so a 5 cm slice steps 5 cm at a time and every step shows fresh points with none missed and none repeated. Or pick a fixed 1, 5 or 10 cm. Shift with an arrow always moves 1 cm.
+
+## Where your preferences are kept
+
+Colours, text size, units, the View menu's switches, the Display sliders, the Move step sizes, and the panel and window sizes are kept in one file, **preferences.json**, in the hidden **.openpointstitcher** folder beside your projects. They stay after a page refresh, a restart or an update, and are the same in every browser on this computer. The first time, the settings your browser already held are carried over.
+
+## The two buttons under every tab
+
+- **Use these settings for new projects:** every project you create from now on starts with this project's settings for resources, preparing scans, aligning, exporting, saved versions and slicing. Projects you already have keep their own.
+- **Reset to defaults:** puts everything in the list above back to how it first was, and new projects back to the built-in settings. It asks first. This project's own run and export settings, scans and layout do not change.

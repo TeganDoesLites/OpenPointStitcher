@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { Button, Checkbox, Group, NativeSelect, Paper, ScrollArea, Stack, Text, TextInput, UnstyledButton } from "@mantine/core";
 import { MenuModal } from "./MenuControls.jsx";
+import { prefs } from "./bridge.js";
 
 // The start screen and its dialogs. The page script owns the logic (fetches, uploads, opening a project) and writes
 // what to show into window.gateUI, then calls bump() to redraw. Buttons with an id are bound by the page script at
@@ -21,8 +22,7 @@ const useGate = () => useSyncExternalStore((l) => { listeners.add(l); return () 
 const TITLE_STYLES = [["1", "Side to side"], ["2", "Top to bottom"], ["3", "Stacked"]];
 const TITLE_KEY = "openpoint_start_title";
 function storedTitleStyle() {
-  let v = null;
-  try { v = localStorage.getItem(TITLE_KEY); } catch (e) { /* storage blocked: use the default */ }
+  const v = prefs.get(TITLE_KEY);
   return TITLE_STYLES.some(([k]) => k === v) ? v : "1";
 }
 
@@ -242,7 +242,7 @@ export default function StartScreen() {
   const [titleStyle, setTitleStyle] = useState(storedTitleStyle);
   const pickTitle = (v) => {
     setTitleStyle(v);
-    try { localStorage.setItem(TITLE_KEY, v); } catch (e) { /* not remembered, still shown */ }
+    prefs.set(TITLE_KEY, v);
   };
   const build = window.BUILD_INFO || { version: "?" };
   const hide = (on) => (on ? undefined : { display: "none" });
@@ -287,7 +287,7 @@ export default function StartScreen() {
             <Text id="startVersion" size="xs" ff="var(--mono)" c="dimmed">v{build.version}</Text>
             <Text id="startBuilt" size="xs" ff="var(--mono)" c="dimmed">{builtText(build.build_time)}</Text>
           </div>
-          <Group gap={6} title="How the neon title on this screen is coloured. Remembered in this browser.">
+          <Group gap={6} title="How the neon title on this screen is coloured. Remembered on this computer.">
             <Text size="xs" c="dimmed" component="label" htmlFor="startTitleStyle">Title style</Text>
             <NativeSelect id="startTitleStyle" size="xs" value={titleStyle} onChange={(e) => pickTitle(e.currentTarget.value)}
               data={TITLE_STYLES.map(([value, label]) => ({ value, label }))} />

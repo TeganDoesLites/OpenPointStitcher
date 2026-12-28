@@ -9,9 +9,7 @@ KEYS = ("left_width", "right_width", "links_height", "left_shut", "right_shut", 
 
 
 def _forget(page):
-    page.evaluate(
-        "(keys) => { for (const k of keys) { try { localStorage.removeItem(panelKey(k)); } catch (e) {} } }", list(KEYS)
-    )
+    page.evaluate("(keys) => { for (const k of keys) { opsPrefs.remove(panelKey(k)); } }", list(KEYS))
 
 
 def _size(page, panel):
@@ -109,12 +107,12 @@ def test_shut_panels_stay_shut_after_a_reload_and_each_project_keeps_its_own_siz
         _goto(page)
         assert _size(page, "#left") < 5, "the scan list opened itself after a reload"
         page.locator("#leftCollapseTab").click()
-        other = page.evaluate("() => localStorage.getItem(panelKey('left_width'))")
-        page.evaluate("() => localStorage.setItem('openpoint_left_width:some-other-project', '333')")
+        other = page.evaluate("() => opsPrefs.get(panelKey('left_width'))")
+        page.evaluate("() => opsPrefs.set('openpoint_left_width:some-other-project', '333')")
         assert other is None or other != "333", "one project's size leaked into another's key"
         assert page.evaluate("() => panelKey('left_width')").startswith("openpoint_left_width:")
     finally:
-        page.evaluate("() => localStorage.removeItem('openpoint_left_width:some-other-project')")
+        page.evaluate("() => opsPrefs.remove('openpoint_left_width:some-other-project')")
         _forget(page)
 
 
@@ -156,7 +154,7 @@ def test_selected_scrolls_and_floor_height_keeps_its_room_in_any_window(page):
     """In a small window the Selected zone scrolls to its last control, Floor height shows all of its own or fills its two fifths and scrolls, nothing pokes
     out sideways, and a height dragged for Selected is kept whenever it fits."""
     _goto(page)
-    page.evaluate("(keys) => { for (const k of keys) localStorage.removeItem(panelKey(k)); }", list(ZONE_KEYS))
+    page.evaluate("(keys) => { for (const k of keys) opsPrefs.remove(panelKey(k)); }", list(ZONE_KEYS))
     _reload(page)
     page.evaluate("() => { selectScan(S[0].i, false, false); draw(); }")
     page.wait_for_selector("#bResetRot")
@@ -200,7 +198,7 @@ def test_selected_scrolls_and_floor_height_keeps_its_room_in_any_window(page):
         st = page.evaluate(_ZONE_STATE)
         assert st["aH"] > chosen and st["bSpare"] <= 2, "double-click did not give Selected the room back"
     finally:
-        page.evaluate("(keys) => { for (const k of keys) localStorage.removeItem(panelKey(k)); }", list(ZONE_KEYS))
+        page.evaluate("(keys) => { for (const k of keys) opsPrefs.remove(panelKey(k)); }", list(ZONE_KEYS))
         page.set_viewport_size(size)
 
 

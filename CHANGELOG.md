@@ -2,6 +2,22 @@
 
 All notable changes, newest first.
 
+## 0.73.0 (2026-12-28)
+
+The workspace now remembers how you like it. Point size, colours, view choices and window sizes stay the way you left
+them after a page refresh, after stopping and starting the container, and in any browser on the computer.
+
+- Settings that stay
+  - Kept for every project: colours, text size, units, the View menu's switches, everything under **Display** (point
+    size, opacity, brightness), the Move step sizes, and window sizes. Panel sizes are kept for each project.
+  - What your browser already remembered is carried over the first time you open this version.
+  - Compare, Show as imported and the heatmap still start switched off.
+- Point size
+  - The slider is in the **View** menu too, as well as under **Display**.
+- Settings window
+  - **Use these settings for new projects** starts every new project with this project's run and export settings.
+  - **Reset to defaults** puts your preferences back to how they first were.
+
 ## 0.72.0 (2026-12-27)
 
 The whole screen is easier to read and calmer to look at. Text is larger, every colour set is readable, and the busiest

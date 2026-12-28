@@ -16,7 +16,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import TYPE_CHECKING
 
-from open_point_stitch import learn_choices, limits, project as project_mod
+from open_point_stitch import learn_choices, limits, preferences, project as project_mod
 from open_point_stitch.jobs import run_job_in_process
 from open_point_stitch.placement import SCHEMA as PLACEMENT_SCHEMA, is_placement_schema
 from open_point_stitch.server_align import _run_align, _run_align_auto
@@ -83,8 +83,10 @@ def make_handler(session: Session):
         def _json_bytes(self, status: int, body: bytes) -> None:
             self._reply(status, body, "application/json")
 
-        def _reply(self, status: int, body: bytes, content_type: str) -> None:
+        def _reply(self, status: int, body: bytes, content_type: str, **headers: str) -> None:
             self.send_response(status)
+            for name, value in headers.items():
+                self.send_header(name.replace("_", "-"), value)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
@@ -112,8 +114,13 @@ def make_handler(session: Session):
                 # Route on the path without its query string.
                 path = urllib.parse.urlsplit(self.path).path
                 if path == "/" or path == "/index.html":
-                    page = session.page_html  # one read: dev mode rebuilds this per access
-                    self._reply(200, page, "text/html; charset=utf-8")
+                    # Never cached: it carries the preferences as they are now.
+                    page = session.page_html.replace(
+                        b"<!--PREFERENCES-->", preferences.page_script(session.projects_root), 1
+                    )
+                    self._reply(200, page, "text/html; charset=utf-8", Cache_Control="no-store")
+                elif path == "/api/preferences":
+                    self._json(200, preferences.read(session.projects_root) or {"view": {}, "new_projects": {}})
                 elif path == "/api/projects":
                     # Needs no open project; reports any running job for the switch-project dialog.
                     running = session.app.jobs.running_job() if session.app else None
@@ -321,10 +328,20 @@ def make_handler(session: Session):
                 # Route on the path without its query string, as in do_GET.
                 _split = urllib.parse.urlsplit(self.path)
                 path, query = _split.path, urllib.parse.parse_qs(_split.query)
-                if path == "/api/projects":
+                if path == "/api/preferences":
+                    # {"view": {key: text or null}}, {"new_projects": {...}} or {"reset": true}; see preferences.update.
+                    try:
+                        self._json(200, preferences.update(session.projects_root, self._body()))
+                    except ValueError as exc:
+                        self._json(400, {"error": str(exc)})
+                elif path == "/api/projects":
                     body = self._body()
                     try:
-                        pdir = project_mod.create_project(session.projects_root, body.get("name", ""))
+                        pdir = project_mod.create_project(
+                            session.projects_root,
+                            body.get("name", ""),
+                            preferences.new_project_settings(session.projects_root),
+                        )
                     except project_mod.InvalidProjectName as exc:
                         self._json(400, {"error": str(exc)})
                         return

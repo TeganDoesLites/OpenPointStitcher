@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { ActionIcon, Button, Checkbox, CloseButton, Group, Menu, NativeSelect, Text, TextInput } from "@mantine/core";
 import { IconAdjustmentsHorizontal } from "@tabler/icons-react";
-import { useUI } from "./bridge.js";
+import { prefs, useUI } from "./bridge.js";
 import { SliderRow } from "./MenuControls.jsx";
 import SettingSlider from "./SettingSlider.jsx";
 
@@ -174,7 +174,7 @@ function MeasureForm() {
       <TextInput id="msValue" size="xs" w={150} placeholder={"30' 1 1/4\"  or  9.176 m"} classNames={{ input: "numeric" }}
         title={"What the tape or laser read between the two walls. Feet and inches (30' 1 1/4\", 30ft 1.25in), inches (361.25\"), metres (9.176 m), centimetres or millimetres"} />
       <NativeSelect id="msUnit" size="xs" data={["ft", "in", "m", "mm"]}
-        title="The unit of a plain number typed with no unit. Remembered in this browser" />
+        title="The unit of a plain number typed with no unit. Remembered for every project" />
       <TextInput id="msNote" size="xs" w={130} placeholder="Note (optional)"
         title="Anything worth remembering about this run, e.g. under the bulkhead, laser at chest height" />
       <span id="msEnds" className="rvGroup" style={hidden}>Ends pinned to
@@ -208,8 +208,8 @@ function StageNotices() {
 // because the page script binds the sliders once at load.
 const DISPLAY_KEY = "openpoint_display_open";
 export function DisplayPanel() {
-  const [open, setOpen] = useState(() => localStorage.getItem(DISPLAY_KEY) === "1");
-  const flip = () => { localStorage.setItem(DISPLAY_KEY, open ? "0" : "1"); setOpen(!open); };
+  const [open, setOpen] = useState(() => prefs.get(DISPLAY_KEY) === "1");
+  const flip = () => { prefs.set(DISPLAY_KEY, open ? "0" : "1"); setOpen(!open); };
   return (
     <>
       <B id="displayToggle" aria-expanded={open} onClick={flip} leftSection={<IconAdjustmentsHorizontal size={14} stroke={1.8} />}

@@ -5,7 +5,16 @@ import os
 
 import pytest
 from folders import mark_folder
-from helpers import PAGE_LOADS, env, PROJECT_DIR, ProjectFile, _js_coverage_save, _js_coverage_start
+from helpers import (
+    PAGE_LOADS,
+    PROJECT_DIR,
+    WORKSPACE_URL,
+    ProjectFile,
+    call,
+    env,
+    _js_coverage_save,
+    _js_coverage_start,
+)
 
 
 def pytest_collection_modifyitems(items):
@@ -49,6 +58,9 @@ def page(request):
     if request.node.get_closest_marker("isolated") and not os.environ.get("QA_ISOLATED_CHILD"):
         yield None
         return
+    # The server keeps the personal preferences, so each test starts from none and leaves them as it found them.
+    kept = call(WORKSPACE_URL, "GET", "/api/preferences")
+    call(WORKSPACE_URL, "POST", "/api/preferences", {"reset": True})
     opened = request.getfixturevalue("browser").new_page(viewport={"width": 1400, "height": 900})
     _js_coverage_start(opened)
     yield opened
@@ -57,6 +69,7 @@ def page(request):
         opened.close()
     except Exception:  # noqa: BLE001 - closing a page must not itself fail the test
         pass
+    call(WORKSPACE_URL, "POST", "/api/preferences", {"reset": True, **kept})
 
 
 @pytest.fixture

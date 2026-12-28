@@ -41,6 +41,9 @@ export function useWorkspaceChanges() {
   useSyncExternalStore(subscribe, getVersion);
 }
 
+// The personal preferences the server keeps for every browser: get(key), set(key, text), remove(key).
+export const prefs = window.opsPrefs;
+
 // useState whose setter does nothing when the value is unchanged (arrays and plain objects compare by their items).
 // A per-frame poll that calls a plain setter queues a React update every frame, even when nothing changed.
 const sameValue = (a, b) => {

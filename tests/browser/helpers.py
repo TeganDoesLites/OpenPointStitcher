@@ -64,7 +64,7 @@ def _goto(page):
     _wait_previews(page)
     PAGE_LOADS.append((t1 - t0, time.time() - t1))  # (page itself, every scan's preview) for the timing line
     # The one-time "review first?" prompt would hold back every run a test starts; only its own test turns it on.
-    page.evaluate("() => { try { localStorage.setItem(nudgeOffKey(), '1'); } catch (e) {} }")
+    page.evaluate("() => { opsPrefs.set(nudgeOffKey(), '1'); }")
     return errors
 
 

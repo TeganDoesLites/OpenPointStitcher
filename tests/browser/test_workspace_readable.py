@@ -45,7 +45,7 @@ _FAINT_OR_SMALL_JS = """() => {
 
 
 def _use_colours(page, name):
-    page.evaluate("(t) => { localStorage.setItem('openpoint_theme', t); }", name)
+    page.evaluate("(t) => { opsPrefs.set('openpoint_theme', t); }", name)
 
 
 @pytest.mark.timeout(240)
@@ -53,7 +53,7 @@ def test_every_button_and_label_can_be_read_in_all_four_colour_sets(page):
     """Dark, Light, Solarized and Synthwave: with the workspace, each menu, the Run and Export windows, Preferences and
     the three review steps open, all text is at least 12 px and stands out 4.5 to 1 from what is behind it."""
     _goto(page)
-    before = page.evaluate("() => localStorage.getItem('openpoint_theme')")
+    before = page.evaluate("() => opsPrefs.get('openpoint_theme')")
     problems, pieces, buttons = [], 0, 0
 
     def look(where):
@@ -89,7 +89,7 @@ def test_every_button_and_label_can_be_read_in_all_four_colour_sets(page):
             page.locator("#rvDone").click()
     finally:
         page.evaluate(
-            "(t) => t === null ? localStorage.removeItem('openpoint_theme') : localStorage.setItem('openpoint_theme', t)",
+            "(t) => t === null ? opsPrefs.remove('openpoint_theme') : opsPrefs.set('openpoint_theme', t)",
             before,
         )
     assert buttons > 200, f"only {buttons} button texts were looked at"
@@ -114,7 +114,7 @@ def test_the_text_size_grows_every_bar_once_and_menus_stay_on_screen(page):
     _goto(page)
     _select_scan_row(page, 0)
     size = page.viewport_size
-    before = page.evaluate("() => localStorage.getItem('openpoint_text_size')")
+    before = page.evaluate("() => opsPrefs.get('openpoint_text_size')")
     try:
         page.set_viewport_size({"width": 1590, "height": 900})
         page.evaluate("() => { applyTextSize(1); applySidebarWidths(); }")
@@ -135,7 +135,7 @@ def test_the_text_size_grows_every_bar_once_and_menus_stay_on_screen(page):
     finally:
         page.set_viewport_size(size)
         page.evaluate(
-            "(t) => t === null ? localStorage.removeItem('openpoint_text_size') : localStorage.setItem('openpoint_text_size', t)",
+            "(t) => t === null ? opsPrefs.remove('openpoint_text_size') : opsPrefs.set('openpoint_text_size', t)",
             before,
         )
     print(f"    every bar grew {want} times; every menu fits on a 1590x900 screen")
