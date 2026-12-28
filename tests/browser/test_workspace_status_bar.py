@@ -6,6 +6,7 @@ import re
 import pytest
 
 from helpers import (
+    _resize_window,
     _goto,
 )
 
@@ -40,7 +41,7 @@ def test_status_bar_follows_a_job_and_says_when_it_is_stuck(page):
             timeout=5000,
         )
         assert bar.evaluate("el => el.style.color") == "var(--warn)"
-        page.set_viewport_size({"width": 1280, "height": 800})
+        _resize_window(page, 1280, 800)
         page.evaluate("() => { selection = new Set([0, 1]); notifyUI(); }")
         fits = page.locator("[data-statusbar]").evaluate(
             "el => ({h: el.getBoundingClientRect().height, over: el.scrollWidth - el.clientWidth})"
@@ -209,12 +210,10 @@ def test_progress_window_opens_centred_moves_resizes_and_is_remembered_and_messa
         win.wait_for(state="visible", timeout=3000)
         x2, y2, w2, h2 = page.evaluate(rect)
         assert max(abs(x2 - x1), abs(y2 - y1), abs(w2 - w1), abs(h2 - h1)) <= 2, "place and size were not remembered"
-        page.set_viewport_size({"width": 800, "height": 500})
-        page.wait_for_timeout(200)
+        _resize_window(page, 800, 500)
         x3, y3, w3, h3 = page.evaluate(rect)
         assert x3 >= 0 and y3 >= 0 and x3 + w3 <= 800 and y3 + h3 <= 500, f"off screen at 800x500: {x3, y3, w3, h3}"
-        page.set_viewport_size({"width": vw, "height": vh})
-        page.wait_for_timeout(200)
+        _resize_window(page, vw, vh)
         assert abs(page.evaluate(rect)[2] - w1) <= 2, "the remembered size did not come back on a big window"
         win.get_by_label("Put this window back where it starts").click()
         x4, y4, w4, h4 = page.evaluate(rect)
@@ -223,7 +222,7 @@ def test_progress_window_opens_centred_moves_resizes_and_is_remembered_and_messa
         page.wait_for_function("() => !document.querySelector('[data-status-job]')", timeout=5000)
     finally:
         page.unroute("**/api/jobs/fakewin")
-        page.set_viewport_size({"width": 1400, "height": 900})
+        _resize_window(page, 1400, 900)
         page.evaluate("() => opsPrefs.remove('floatingPanel:progress')")
 
     tab = "() => document.querySelector('#bottomTabs [role=tab][aria-selected=true]')?.textContent"
