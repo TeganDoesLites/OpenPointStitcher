@@ -178,3 +178,58 @@ def test_readme_and_changelog_show_the_current_version():
     assert re.findall(r"^## (.+)$", readme, re.MULTILINE)[-1] == "Coming next", (
         "Coming next is the README's last section"
     )
+
+
+VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)(?:-(?:alpha|beta|rc)[0-9.]*)?")
+MINOR_MAX, PATCH_MAX = 10, 100
+
+
+def version_problem(version, previous=None):
+    """What breaks the README's Versions rule, or None. Versions before 1.0.0 are exempt; a pre-release is not
+    compared with the version before it."""
+    match = VERSION.fullmatch(version)
+    if not match:
+        return f"{version} is not MAJOR.MINOR.PATCH, with -alpha, -beta or -rc at most"
+    major, minor, patch = numbers = tuple(map(int, match.groups()))
+    if major < 1:
+        return None
+    if minor > MINOR_MAX or patch > PATCH_MAX:
+        return f"{version}: MINOR stops at {MINOR_MAX} and PATCH at {PATCH_MAX}; raise the number before it"
+    if previous is None or "-" in version:
+        return None
+    a, b, c = map(int, VERSION.fullmatch(previous).groups())
+    if numbers == (a, b, c) and "-" in previous:
+        return None
+    steps = [(a, b, c + 1), (a, b + 1, 0), (a + 1, 0, 0)]
+    return None if numbers in steps else f"{version} skips ahead of or falls behind {previous}"
+
+
+def test_versions_follow_the_rule_in_the_readme():
+    """Each release from 1.0.0 on is the next step from the one listed under it. The changelog is read, not the git
+    tags, because dev raises the version several times between tags."""
+    with open(os.path.join(dupscan.ROOT, "CHANGELOG.md"), encoding="utf-8") as f:
+        releases = re.findall(r"^## (\S+)", f.read(), re.MULTILINE)
+    problems = [version_problem(new, old) for new, old in zip(releases, releases[1:] + [None], strict=True)]
+    assert not any(problems), "\n".join(filter(None, problems))
+
+
+@pytest.mark.parametrize(
+    ("version", "previous", "allowed"),
+    [
+        ("1.0.0", "0.73.1", True),
+        ("1.0.1", "1.0.0", True),
+        ("1.4.0", "1.3.100", True),
+        ("2.0.0", "1.10.7", True),
+        ("1.2.0", "1.0.5", False),
+        ("1.0.5", "1.0.5", False),
+        ("1.1.3", "1.0.2", False),
+        ("1.11.0", "1.10.7", False),
+        ("1.3.101", "1.3.100", False),
+        ("1.2.0-beta", "1.0.0", True),
+        ("1.2.0", "1.2.0-rc", True),
+        ("1.2.0-Beta", "1.1.0", False),
+        ("1.2", "1.1.0", False),
+    ],
+)
+def test_the_version_rule_allows_only_the_next_step(version, previous, allowed):
+    assert (version_problem(version, previous) is None) == allowed
