@@ -343,7 +343,7 @@ class Trainer:
         if start:
             net.load_state_dict(start)
         if save and os.path.exists(save):
-            state = t.load(save, map_location=self.dev)
+            state = t.load(save, map_location=self.dev, weights_only=False)
             net.load_state_dict(state["net"])
             opt.load_state_dict(state["opt"])
             done, n = state["done"], state["n"]
