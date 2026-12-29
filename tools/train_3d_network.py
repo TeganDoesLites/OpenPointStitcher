@@ -21,6 +21,10 @@ import numpy as np
 
 BLOCK_M = 0.05
 GRID = (128, 128, 64)
+# Before scanned rooms, the same things outright: (blocks, average spacing of the points from and to, share seen only
+# from where a person might stand, share of blocks to get right before going on).
+STAGES = ((0.025, 0.005, 0.015, 0.0, 0.95), (0.025, 0.015, 0.025, 0.5, 0.95),
+          (0.05, 0.025, 0.04, 0.7, 0.95), (0.05, 0.04, 0.10, 0.8, 0.75))  # fmt: skip
 BELOW_M = 0.2  # a crop starts this far under the floor
 FURNITURE = {
     "fridge",
@@ -55,6 +59,21 @@ def use_plain_points():
     return rooms, pl
 
 
+def whole_room(job):
+    """One made-up room outright, before any scanning: every triangle in it with its colour and label."""
+    folder, seed = job
+    path = os.path.join(folder, f"whole-{seed:06d}.npz")
+    if os.path.exists(path):
+        return
+    rooms = use_plain_points()[0]
+    import furnished_rooms as fr
+
+    scene = fr.scene_of(fr.furnish(np.random.default_rng(seed), catalogue=rooms._CATALOGUE))
+    np.savez_compressed(path + ".part.npz", t=np.rint(scene.v[scene.f] * 1000).astype(np.int16), y=scene.label,
+                        c=np.rint(np.clip(scene.colour, 0, 1) * 255).astype(np.uint8), names=np.array(fr.LABELS))  # fmt: skip
+    os.replace(path + ".part.npz", path)
+
+
 def plain_room(job):
     use_plain_points()[0].make_one(job)
 
@@ -75,6 +94,9 @@ def prepare(args) -> int:
     print(f"{n} labelled scans", flush=True)
     t0 = time.time()
     with ProcessPoolExecutor(args.workers, initializer=rooms._start, initargs=(args.catalogue,)) as pool:
+        for _ in pool.map(whole_room, [(folder, 10**5 + k) for k in range(args.whole)], chunksize=4):
+            pass
+        print(f"{args.whole} whole rooms, {time.time() - t0:.0f}s", flush=True)
         for i, _ in enumerate(pool.map(plain_room, [(folder, k) for k in range(args.rooms)], chunksize=4), 1):
             if i % 200 == 0 or i == args.rooms:
                 print(f"{i} of {args.rooms} rooms, {time.time() - t0:.0f}s", flush=True)
@@ -120,9 +142,9 @@ def network(n_classes: int, width: int):
     return UNet()
 
 
-def blocks(torch, p, c, corner):
+def blocks(torch, p, c, corner, block=BLOCK_M):
     """(index of each point's block or -1, the crop as a (5, *GRID) picture: filled, colour, height)."""
-    k = torch.floor((p - corner) / BLOCK_M).long()
+    k = torch.floor((p - corner) / block).long()
     size = torch.tensor(GRID, device=p.device)
     inside = ((k >= 0) & (k < size)).all(1)
     flat = torch.where(inside, (k[:, 0] * GRID[1] + k[:, 1]) * GRID[2] + k[:, 2], -1)
@@ -144,12 +166,13 @@ class Trainer:
         torch.manual_seed(args.seed)
         files = sorted(f for f in glob.glob(os.path.join(args.out, "rooms", "room-*.npz")) if ".part" not in f)
         names = np.load(files[0])["names"].tolist()
-        self.classes = [n for n in names if n not in ("none", "stray", "window", "doorway", "opening")]
+        self.classes = [n for n in names if n not in ("none", "stray", "window", "doorway", "opening")] + ["window"]
         self.rooms = [self.read(f, names) for f in files]
         self.real = []
         for f in sorted(glob.glob(os.path.join(args.out, "real-*.npz"))):
             with np.load(f) as z:
-                self.real.append({**self.read(f, z["names"].tolist()), "place": str(z["place"])})
+                mine = [n if n != "window" else "" for n in z["names"].tolist()]  # not judged, as in the other tools
+                self.real.append({**self.read(f, mine), "place": str(z["place"])})
         count = np.sum([np.bincount(r["y"][r["y"] >= 0], minlength=len(self.classes)) for r in self.rooms], 0)
         weight = 1 / np.sqrt(np.maximum(count, 1000))
         self.weight = torch.tensor(weight / weight.mean(), dtype=torch.float32, device=self.dev)
@@ -163,20 +186,113 @@ class Trainer:
     def read(self, f, names):
         to = np.array([self.classes.index(n) if n in self.classes else -1 for n in names] + [-1])
         with np.load(f) as z:
-            return {"p": z["x"][:, :3], "c": z["x"][:, 3:].astype(np.float16), "y": to[z["y"].astype(int)]}
+            x = z["x"]  # whole millimetres and 0 to 255: thousands of rooms fit in memory
+            return {
+                "p": np.rint(x[:, :3] * 1000).astype(np.int16),
+                "c": np.rint(x[:, 3:] * 255).astype(np.uint8),
+                "y": to[z["y"].astype(int)].astype(np.int8),
+            }
 
     def tensors(self, s):
         t = self.torch
-        return [t.as_tensor(np.asarray(a, d), device=self.dev) for a, d in
-                ((s["p"], np.float32), (s["c"], np.float32), (s["y"], np.int64))]  # fmt: skip
+        p, c, y = (t.as_tensor(s[k], device=self.dev) for k in "pcy")
+        return p.float() / 1000, c.float() / 255, y.long()
+
+    def turn(self):
+        """A random turn, mirrored half the time, stretched a little."""
+        a, f = self.rng.uniform(0, 2 * np.pi), self.rng.uniform(0.9, 1.1, 2) * [self.rng.choice([-1, 1]), 1]
+        m = [[np.cos(a) * f[0], np.sin(a) * f[0], 0], [-np.sin(a) * f[1], np.cos(a) * f[1], 0], [0, 0, 1]]
+        return self.torch.tensor(m, dtype=self.torch.float32, device=self.dev)
+
+    def crop_whole(self, w, stage):
+        """A random crop of a room outright, its surfaces covered with points at random, so far apart on average."""
+        t, rng = self.torch, self.rng
+        block, near, far, hide, _ = stage
+        v = t.as_tensor(w["t"], device=self.dev).float() / 1000 @ self.turn()
+        y, c = t.as_tensor(w["y"], device=self.dev).long(), t.as_tensor(w["c"], device=self.dev).float() / 255
+        area = t.linalg.cross(v[:, 1] - v[:, 0], v[:, 2] - v[:, 0]).norm(dim=1) / 2
+
+        def scatter(which, n):
+            """n points spread evenly over the triangles which: (places, triangle of each)."""
+            up = area[which].double().cumsum(0)
+            k = which[t.searchsorted(up, t.rand(n, device=self.dev).double() * up[-1]).clamp(max=len(which) - 1)]
+            a, b = t.rand(n, 1, device=self.dev).sqrt(), t.rand(n, 1, device=self.dev)
+            return v[k, 0] * (1 - a) + v[k, 1] * a * (1 - b) + v[k, 2] * a * b, k
+
+        kinds = np.unique(w["y"][w["y"] >= 0])
+        at = scatter(t.nonzero(y == int(rng.choice(kinds)))[:, 0], 1)[0][0]
+        size = t.tensor(GRID, device=self.dev) * block
+        corner = at - size * t.as_tensor(rng.uniform(0.3, 0.7, 3), dtype=t.float32, device=self.dev)
+        corner[2] = -BELOW_M if at[2] < size[2] * 0.85 - BELOW_M else at[2] - size[2] * 0.6
+        here = t.nonzero(((v.amax(1) > corner) & (v.amin(1) < corner + size)).all(1) & (area > 0))[:, 0]
+        gap = rng.uniform(near, far)
+        p, k = scatter(here, int(min(float(area[here].sum()) / gap**2, 1_500_000)) + 1)
+        floor = t.nonzero(y == self.classes.index("floor"))[:, 0]
+        if rng.random() < hide and len(floor):  # keep what is in sight from one to three spots on the floor
+            spots, _ = scatter(floor, 12)
+            spots = spots[(spots - at)[:, :2].norm(dim=1).argsort()[2 : 3 + int(rng.integers(3))]]
+            step, seen = max(1.5 * gap / 2.5, 0.02), t.zeros(len(p), dtype=t.bool, device=self.dev)
+            for eye in spots:
+                d = p - eye - t.tensor([0.0, 0.0, 1.5], device=self.dev)
+                far_off, wide = d.norm(dim=1), int(np.pi / step) + 2
+                cell = (t.acos((d[:, 2] / far_off).clamp(-1, 1)) / step).long() * 2 * wide
+                cell = cell + ((t.atan2(d[:, 1], d[:, 0]) + np.pi) / step).long()
+                first = t.full((2 * wide * wide,), 1e9, device=self.dev).scatter_reduce_(0, cell, far_off, "amin")
+                seen |= far_off < first[cell] + 0.08
+            p, k = p[seen], k[seen]
+        p = p + t.randn_like(p) * rng.uniform(0, min(gap / 3, 0.008))
+        c = c[k] * rng.uniform(0.7, 1.3) + t.as_tensor(rng.normal(0, 0.06, 3), dtype=t.float32, device=self.dev)
+        c = (c + t.randn_like(c) * 0.03).clamp(0, 1) if rng.random() > 0.15 else c * 0 + 0.5
+        flat, pic = blocks(t, p, c, corner, block)
+        want = t.full((GRID[0] * GRID[1] * GRID[2],), -1, device=self.dev)
+        ok = (flat >= 0) & (y[k] >= 0)
+        want[flat[ok]] = y[k][ok]
+        return pic, want
+
+    def exam(self, state, files, stage, title):
+        """How a stage went: one crop from each of the rooms in files, which it has never learned from."""
+        t, kept = self.torch, self.rng
+        net = network(len(self.classes), self.args.width).to(self.dev)
+        net.load_state_dict(state)
+        net.eval()
+        self.rng, n = np.random.default_rng(7), len(self.classes)
+        table = t.zeros(n * n, device=self.dev)
+        with t.no_grad():
+            for f in files:
+                pic, want = self.crop_whole(self.read_whole(f), stage)
+                with t.autocast(self.dev, dtype=t.bfloat16):
+                    got = net(pic[None])[0].reshape(n, -1).argmax(0)
+                on = want >= 0
+                table += t.bincount(want[on] * n + got[on], minlength=n * n)
+        self.rng, m = kept, table.reshape(n, n).cpu().numpy()
+        hit, both = np.diag(m), m.sum(0) + m.sum(1) - np.diag(m)
+        iou = {c: float(hit[i] / both[i]) for i, c in enumerate(self.classes) if m[i].sum()}
+        res = {"right": float(hit.sum() / m.sum()), "mean_iou": float(np.mean(list(iou.values()))), "iou": iou}
+        print(
+            f"\n{title}: {res['right']:.1%} right in {len(files)} rooms it had not seen, mean IoU {res['mean_iou']:.3f}"
+        )
+        print("  " + ", ".join(f"{k} {v:.2f}" for k, v in sorted(iou.items(), key=lambda q: -q[1])), flush=True)
+        self.results[title] = res
+        return res
+
+    def read_whole(self, f):
+        with np.load(f) as z:
+            names = z["names"].tolist()
+            to = np.array([self.classes.index(n) if n in self.classes else -1 for n in names] + [-1])
+            return {"t": z["t"], "c": z["c"], "y": to[z["y"].astype(int)].astype(np.int8)}
+
+    def learn_from(self, res):
+        """What it got wrong most counts for more in the next round."""
+        missed = [1.3 - res["iou"].get(c, 0.5) for c in self.classes]
+        w = self.even * self.torch.tensor(missed, dtype=self.torch.float32, device=self.dev)
+        self.weight = w / w.mean()
 
     def crop(self, s):
         """A random turned, stretched, recoloured and thinned crop, with parts missing: (picture, label of each block)."""
         t, rng = self.torch, self.rng
         p, c, y = self.tensors(s)
-        a, f = rng.uniform(0, 2 * np.pi), rng.uniform(0.9, 1.1, 2) * [rng.choice([-1, 1]), 1]
-        turn = np.array([[np.cos(a) * f[0], -np.sin(a) * f[1], 0], [np.sin(a) * f[0], np.cos(a) * f[1], 0], [0, 0, 1]])
-        p = p @ t.as_tensor(turn, dtype=t.float32, device=self.dev).T
+        turn = self.turn()
+        p = p @ turn
         p = p + t.randn_like(p) * rng.uniform(0, 0.012)
         keep = t.rand(len(p), device=self.dev) < rng.uniform(0.25, 1.0)
         for _ in range(int(rng.integers(0, 4))):  # what the phone never saw
@@ -188,6 +304,8 @@ class Trainer:
         if rng.random() < 0.15:
             c = c * 0 + 0.5
         labelled = np.flatnonzero(s["y"] >= 0)
+        if rng.random() < 0.5:  # as often round the rare things as round the walls
+            labelled = np.flatnonzero(s["y"] == rng.choice(np.unique(s["y"][labelled])))
         at = p[int(rng.choice(labelled))]
         size = t.tensor(GRID, device=self.dev) * BLOCK_M
         corner = at - size * t.as_tensor(rng.uniform(0.25, 0.75, 3), dtype=t.float32, device=self.dev)
@@ -215,8 +333,9 @@ class Trainer:
             total, share = total - (right * self.weight[w]).sum(), share + self.weight[w].sum()
         return total / share if share else out.sum() * 0
 
-    def fit(self, hours, rooms, real=(), start=None, lr=2e-3, save=None):
-        """Train for so long. With real scans, half of each batch comes from them."""
+    def fit(self, hours, rooms, real=(), start=None, lr=2e-3, save=None, whole=(), stages=(), share=0.0):
+        """Train for so long. With real scans, half of each batch comes from them. share
+        of the made-up crops come from whole rooms, at any of stages."""
         t = self.torch
         net = network(len(self.classes), self.args.width).to(self.dev)
         opt = t.optim.AdamW(net.parameters(), lr=lr, weight_decay=0.02)
@@ -234,9 +353,14 @@ class Trainer:
             for g in opt.param_groups:
                 g["lr"] = lr * min(1, n / 300 + 0.01) * (0.5 + 0.5 * np.cos(np.pi * part)) + 1e-6
             is_real = [bool(real) and i % 2 == 0 for i in range(batch)]
-            got = [
-                self.crop((real if r else rooms)[int(self.rng.integers(len(real if r else rooms)))]) for r in is_real
-            ]
+            got = []
+            for r in is_real:
+                if not r and self.rng.random() < share:
+                    stage = stages[int(self.rng.integers(len(stages)))]
+                    got.append(self.crop_whole(whole[int(self.rng.integers(len(whole)))], stage))
+                else:
+                    from_ = real if r else rooms
+                    got.append(self.crop(from_[int(self.rng.integers(len(from_)))]))
             try:
                 with t.autocast(self.dev, dtype=t.bfloat16):
                     out = net(t.stack([g[0] for g in got]))
@@ -266,7 +390,7 @@ class Trainer:
         return {k: v.detach().clone() for k, v in net.state_dict().items()}
 
     def answers(self, state, scans):
-        """The class of every point of each scan, from overlapping crops."""
+        """(class, how sure) of every point of each scan, from overlapping crops, looked at from four sides."""
         t = self.torch
         net = network(len(self.classes), self.args.width).to(self.dev)
         net.load_state_dict(state)
@@ -276,24 +400,31 @@ class Trainer:
             for s in scans:
                 p, c, _ = self.tensors(s)
                 total = t.zeros(len(p), len(self.classes), device=self.dev)
-                lo, hi = s["p"].min(0), s["p"].max(0)
-                starts = [np.arange(lo[i] - 0.3, max(hi[i] - size[i] / 2, lo[i]) + 0.01, size[i] / 2) for i in (0, 1)]
-                starts.append(np.arange(-BELOW_M, max(np.percentile(s["p"][:, 2], 99.5) - size[2] / 2, 0), size[2] / 2))
-                for corner in np.stack(np.meshgrid(*starts), -1).reshape(-1, 3):
-                    flat, pic = blocks(t, p, c, t.as_tensor(corner, dtype=t.float32, device=self.dev))
-                    on = flat >= 0
-                    if int(on.sum()) < 50:
-                        continue
-                    with t.autocast(self.dev, dtype=t.bfloat16):
-                        o = net(pic[None])[0]
-                    total[on] += o.reshape(len(self.classes), -1).T[flat[on]].float().softmax(1)
-                out.append(total.argmax(1).cpu().numpy())
+                for _ in range(4):
+                    p = t.stack([-p[:, 1], p[:, 0], p[:, 2]], 1)
+                    lo, hi = p.min(0)[0].tolist(), p.max(0)[0].tolist()
+                    starts = [
+                        np.arange(lo[i] - 0.3, max(hi[i] - size[i] / 2, lo[i]) + 0.01, size[i] / 2) for i in (0, 1)
+                    ]
+                    top = np.percentile(s["p"][:, 2], 99.5) / 1000
+                    starts.append(np.arange(-BELOW_M, max(top - size[2] / 2, 0), size[2] / 2))
+                    for corner in np.stack(np.meshgrid(*starts), -1).reshape(-1, 3):
+                        flat, pic = blocks(t, p, c, t.as_tensor(corner, dtype=t.float32, device=self.dev))
+                        on = flat >= 0
+                        if int(on.sum()) < 50:
+                            continue
+                        with t.autocast(self.dev, dtype=t.bfloat16):
+                            o = net(pic[None])[0]
+                        total[on] += o.reshape(len(self.classes), -1).T[flat[on]].float().softmax(1)
+                sure, kind = (total / total.sum(1, keepdim=True).clamp(min=1e-9)).max(1)
+                out.append(np.column_stack([kind.cpu().numpy(), sure.cpu().numpy()]))
         return out
 
     def score(self, got, scans, title, merge=True):
         """Print and return the shares of labelled points right and the IoU per class."""
         want, got = np.concatenate([s["y"] for s in scans]), np.concatenate(got)
-        got, want = got[want >= 0], want[want >= 0]
+        got, want = got[want >= 0], want[want >= 0].astype(int)
+        got, sure = got[:, 0].astype(int), got[:, 1]
         if merge:  # the hand labels call every kind of furniture furniture
             to = np.array([self.plain if c in FURNITURE else i for i, c in enumerate(self.classes)])
             got, want = to[got], to[want]
@@ -303,36 +434,73 @@ class Trainer:
                "iou": iou}  # fmt: skip
         print(f"\n{title}: {res['right']:.1%} right, mean IoU {res['mean_iou']:.3f} ({len(want):,} points)")
         print("  " + ", ".join(f"{k} {v:.2f}" for k, v in sorted(iou.items(), key=lambda q: -q[1])), flush=True)
+        res["by_sureness"] = {}
+        for low, high in ((0, 0.5), (0.5, 0.7), (0.7, 0.9), (0.9, 1.01)):
+            band = (sure >= low) & (sure < high)
+            if band.any():
+                res["by_sureness"][f"{low:.0%} up"] = [float(band.mean()), float((got == want)[band].mean())]
+        said = ", ".join(f"{k} sure: {n:.0%} of points, {ok:.0%} right" for k, (n, ok) in res["by_sureness"].items())
+        print(f"  {said}", flush=True)
         self.results[title] = res
-        with open(os.path.join(self.args.out, "results.json"), "w") as fh:
+        with open(os.path.join(self.args.results, "results.json"), "w") as fh:
             json.dump(self.results, fh, indent=1)
+        return res
 
 
 def train(args) -> int:
+    """Rounds of learning on made-up rooms. After each, the answers for rooms it never saw are compared with their
+    labels, and what it gets wrong most counts for more in the next. Then hand labels, judged on scans left out."""
+    args.results = args.results or args.out
+    os.makedirs(args.results, exist_ok=True)
     tr = Trainer(args)
     tr.results = {}
     cut = max(1, len(tr.rooms) // 20)
     held, rooms = tr.rooms[-cut:], tr.rooms[:-cut]
-    kept = os.path.join(args.out, "made-up.pt")
-    base = tr.fit(args.hours, rooms, save=kept)
-    tr.torch.save(base, os.path.join(args.out, "made-up-final.pt"))
-    tr.score(tr.answers(base, held), held, "made-up rooms it had not seen, every kind told apart", merge=False)
+    state, best = None, (-1.0, None)
+    if args.start:
+        state = tr.torch.load(args.start, map_location=tr.dev)
+        for k in ("last.weight", "last.bias"):  # a kind it did not know yet starts from nothing
+            more = len(tr.classes) - len(state[k])
+            state[k] = tr.torch.cat([state[k], tr.torch.zeros(more, *state[k].shape[1:], device=tr.dev)])
+    if state:
+        tr.score(tr.answers(state, tr.real), tr.real, "all real scans, the network it starts from")
+    tr.even = tr.weight.clone()
+    files = sorted(glob.glob(os.path.join(args.out, "rooms", "whole-??????.npz")))
+    unseen, whole = files[: args.exam], [tr.read_whole(f) for f in files[args.exam :]]
+    for n, stage in enumerate(STAGES if whole else (), 1):
+        for k in range(1, args.stage_rounds + 1):
+            # Mostly this stage; one crop in four from any before it, so they are not forgotten.
+            mix = [stage] * (3 * (n - 1) or 1) + list(STAGES[: n - 1])
+            state = tr.fit(args.stage_hours, rooms, start=state, lr=1e-3 * 0.8 ** (k - 1), whole=whole, stages=mix,
+                           share=1.0, save=os.path.join(args.results, f"stage-{n}-{k}.pt"))  # fmt: skip
+            title = f"stage {n} round {k}, points {stage[1] * 1000:.0f} to {stage[2] * 1000:.0f} mm apart"
+            res = tr.exam(state, unseen, stage, title)
+            tr.learn_from(res)
+            if res["right"] >= stage[4]:
+                break
+        print(f"stage {n} {'passed' if res['right'] >= stage[4] else 'NOT passed'}: needed {stage[4]:.0%}", flush=True)
+    for k in range(1, args.rounds + 1):
+        state = tr.fit(args.hours, rooms, start=state, lr=(1e-3 if state else 2e-3) * 0.75 ** (k - 1), whole=whole,
+                       stages=STAGES[2:], share=0.2 if whole else 0.0,
+                       save=os.path.join(args.results, f"round-{k}.pt"))  # fmt: skip
+        res = tr.score(tr.answers(state, held), held, f"round {k}: scanned made-up rooms it had not seen", merge=False)
+        if res["mean_iou"] > best[0]:
+            best = (res["mean_iou"], state)
+        tr.learn_from(res)
+    base = best[1]
+    tr.torch.save(base, os.path.join(args.results, "made-up-final.pt"))
     tr.score(tr.answers(base, tr.real), tr.real, "all real scans, made-up rooms only")
-    places = sorted({s["place"] for s in tr.real})
-    splits = {f"place {i + 1} never seen": [[s for s in tr.real if s["place"] == p]] for i, p in enumerate(places)}
-    for title, test in splits.items():
-        tr.score(tr.answers(base, test[0]), test[0], f"{title}, made-up rooms only")
     order = np.random.default_rng(2).permutation(len(tr.real))
-    splits["scans left out six ways"] = [[tr.real[i] for i in order[k::6]] for k in range(6) if len(order[k::6])]
-    for title, groups in splits.items():
-        got = []
-        for test in groups:
-            mine = {id(s) for s in test}
-            others = [s for s in tr.real if id(s) not in mine and (s["y"] >= 0).any()]
-            got += tr.answers(tr.fit(args.tune_hours, rooms, others, base, lr=5e-4), test)
-        tr.score(got, [s for g in groups for s in g], f"{title}, made-up rooms then hand labels")
+    groups, got = [[tr.real[i] for i in order[k::6]] for k in range(6) if len(order[k::6])], []
+    for test in groups:
+        mine = {id(s) for s in test}
+        others = [s for s in tr.real if id(s) not in mine and (s["y"] >= 0).any()]
+        got += tr.answers(tr.fit(args.tune_hours, rooms, others, base, lr=5e-4), test)
+    tr.score(got, [s for g in groups for s in g], "scans left out six ways, made-up rooms then hand labels")
     final = tr.fit(args.tune_hours, tr.rooms, [s for s in tr.real if (s["y"] >= 0).any()], base, lr=5e-4)
-    tr.torch.save({"net": final, "classes": tr.classes, "width": args.width}, os.path.join(args.out, "network-3d.pt"))
+    tr.torch.save(
+        {"net": final, "classes": tr.classes, "width": args.width}, os.path.join(args.results, "network-3d.pt")
+    )
     print("ALL DONE", flush=True)
     return 0
 
@@ -344,13 +512,20 @@ if __name__ == "__main__":
     a.add_argument("out")
     a.add_argument("projects", nargs="+")
     a.add_argument("--rooms", type=int, default=2000)
+    a.add_argument("--whole", type=int, default=0, help="rooms kept outright, for the stages before scanned ones")
     a.add_argument("--catalogue", help="real furniture models from tools/fetch_furniture_models.py")
     a.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) // 2))
     a.add_argument("--skip", action="append", default=[], help="a label id to leave out (repeat for more)")
     a.set_defaults(run=prepare)
     b = sub.add_parser("train")
     b.add_argument("out")
-    b.add_argument("--hours", type=float, default=4.0, help="training on made-up rooms")
+    b.add_argument("--hours", type=float, default=4.0, help="each round on made-up rooms")
+    b.add_argument("--rounds", type=int, default=1)
+    b.add_argument("--stage-hours", type=float, default=0.4, help="each round on whole rooms")
+    b.add_argument("--stage-rounds", type=int, default=3, help="most rounds a stage may take")
+    b.add_argument("--exam", type=int, default=1000, help="whole rooms kept back to test on")
+    b.add_argument("--start", help="made-up-final.pt of an earlier run, to go on from")
+    b.add_argument("--results", help="folder for the results, if not OUT")
     b.add_argument("--tune-hours", type=float, default=0.25, help="then on hand labels, for each comparison")
     b.add_argument("--batch", type=int, default=4)
     b.add_argument("--width", type=int, default=24)

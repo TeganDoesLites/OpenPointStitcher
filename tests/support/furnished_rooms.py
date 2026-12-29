@@ -211,7 +211,7 @@ class MeshScene(handheld._Scene):
         nrm = np.cross(b - a, c - a)
         size = np.linalg.norm(nrm, axis=1, keepdims=True)
         self.n = np.where(size > 1e-12, nrm / np.maximum(size, 1e-12), [0.0, 0.0, 1.0])
-        self.v = v
+        self.v, self.f = v, f
         self.rays = o3d.t.geometry.RaycastingScene()
         self.rays.add_triangles(o3d.core.Tensor(v.astype(np.float32)), o3d.core.Tensor(f.astype(np.uint32)))
 
