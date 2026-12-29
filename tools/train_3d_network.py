@@ -140,8 +140,8 @@ class Trainer:
         self.torch, self.args = torch, args
         self.dev = "cuda" if torch.cuda.is_available() else "cpu"
         torch.backends.cudnn.benchmark = True
-        self.rng = np.random.default_rng(1)
-        torch.manual_seed(1)
+        self.rng = np.random.default_rng(args.seed)
+        torch.manual_seed(args.seed)
         files = sorted(f for f in glob.glob(os.path.join(args.out, "rooms", "room-*.npz")) if ".part" not in f)
         names = np.load(files[0])["names"].tolist()
         self.classes = [n for n in names if n not in ("none", "stray", "window", "doorway", "opening")]
@@ -354,6 +354,7 @@ if __name__ == "__main__":
     b.add_argument("--tune-hours", type=float, default=0.25, help="then on hand labels, for each comparison")
     b.add_argument("--batch", type=int, default=4)
     b.add_argument("--width", type=int, default=24)
+    b.add_argument("--seed", type=int, default=1)
     b.set_defaults(run=train)
     args = ap.parse_args()
     sys.exit(args.run(args))
