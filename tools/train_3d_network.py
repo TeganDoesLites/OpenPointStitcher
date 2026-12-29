@@ -348,6 +348,9 @@ class Trainer:
             opt.load_state_dict(state["opt"])
             done, n = state["done"], state["n"]
         t0, said, seen, batch = time.time() - done, time.time(), [], self.args.batch
+        stored = time.time()
+        name = os.path.basename(save)[:-3].replace("-", " ") if save else "hand labels"
+        print(f"{name}: starting, {hours:.2f} h", flush=True)
         while (spent := time.time() - t0) < hours * 3600:
             part = spent / (hours * 3600)
             for g in opt.param_groups:
@@ -380,12 +383,15 @@ class Trainer:
                 continue
             n += 1
             seen.append(loss.detach())
-            if time.time() - said > 600:
-                print(f"  {spent / 3600:.2f} h, step {n}, loss {float(t.stack(seen).mean()):.3f}", flush=True)
+            if time.time() - said > 60:
+                clock, loss = time.strftime("%a %H:%M"), float(t.stack(seen).mean())
+                print(f"  {clock}  {name}: {part:.0%} done, {spent / 3600:.2f} of {hours:.2f} h, step {n}, "
+                      f"error {loss:.3f} (lower is better)", flush=True)  # fmt: skip
                 said, seen = time.time(), []
-                if save:
-                    t.save({"net": net.state_dict(), "opt": opt.state_dict(), "done": spent, "n": n}, save + ".part")
-                    os.replace(save + ".part", save)
+            if save and time.time() - stored > 600:
+                stored = time.time()
+                t.save({"net": net.state_dict(), "opt": opt.state_dict(), "done": spent, "n": n}, save + ".part")
+                os.replace(save + ".part", save)
         print(f"  {n} steps in {hours:.2f} h", flush=True)
         return {k: v.detach().clone() for k, v in net.state_dict().items()}
 
@@ -480,7 +486,12 @@ def train(args) -> int:
                 break
         print(f"stage {n} {'passed' if res['right'] >= stage[4] else 'NOT passed'}: needed {stage[4]:.0%}", flush=True)
     for k in range(1, args.rounds + 1):
-        state = tr.fit(args.hours, rooms, start=state, lr=(1e-3 if state else 2e-3) * 0.75 ** (k - 1), whole=whole,
+        hours = args.hours
+        if args.until:  # share out what is left, keeping time for the hand labels and the tests
+            left = (args.until - time.time()) / 3600 - 7 * args.tune_hours - 0.12 * (args.rounds - k) - 0.7
+            hours = max(left / (args.rounds - k + 1), min(0.1, args.hours))
+            print(f"round {k} gets {hours:.1f} h", flush=True)
+        state = tr.fit(hours, rooms, start=state, lr=(1e-3 if state else 2e-3) * 0.75 ** (k - 1), whole=whole,
                        stages=STAGES[2:], share=0.2 if whole else 0.0,
                        save=os.path.join(args.results, f"round-{k}.pt"))  # fmt: skip
         res = tr.score(tr.answers(state, held), held, f"round {k}: scanned made-up rooms it had not seen", merge=False)
@@ -520,6 +531,7 @@ if __name__ == "__main__":
     b = sub.add_parser("train")
     b.add_argument("out")
     b.add_argument("--hours", type=float, default=4.0, help="each round on made-up rooms")
+    b.add_argument("--until", type=float, help="when to be done, in seconds since 1970: sets --hours by itself")
     b.add_argument("--rounds", type=int, default=1)
     b.add_argument("--stage-hours", type=float, default=0.4, help="each round on whole rooms")
     b.add_argument("--stage-rounds", type=int, default=3, help="most rounds a stage may take")
