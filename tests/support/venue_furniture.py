@@ -78,9 +78,9 @@ def floor_clutter(rng) -> Piece:
     return p
 
 
-def bar(rng) -> Piece:
+def bar(rng, w=None) -> Piece:
     """A bar the guests stand at from -y: front, overhanging top, foot rail, and what is left on it."""
-    w, front = rng.uniform(1.8, 4.5), any_of(rng, wood_colour(rng), wood_colour(rng), BLACK, WHITE)
+    w, front = w or rng.uniform(1.8, 4.5), any_of(rng, wood_colour(rng), wood_colour(rng), BLACK, WHITE)
     p = Piece().box(-w / 2, w / 2, -0.2, 0.25, 0, 1.03, front, "cabinet")
     p.box(
         -w / 2 - 0.05,

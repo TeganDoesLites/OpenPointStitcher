@@ -95,8 +95,10 @@ def detail(layout: dict, ceiling, rng) -> list[_Surface]:
             cuts = [(s0 - cw, s1 + cw) for s0, s1, _ in doors]
             for s0, s1 in _spans(length, cuts):
                 out += _slab(face, along, nrm, s0, s1, 0.0, rng.choice([0.08, 0.10, 0.14]), 0.015, trim, "wall")
-                if h < 3.4 and rng.random() < 0.6:
+                if h < 3.4 and rng.random() < 0.6 and not layout.get("muted"):
                     out += _slab(face, along, nrm, s0, s1, h - 0.09, h, 0.035, trim, "wall", sides=False)
+            if layout.get("muted") and h < 2.9 and sum(rooms[0]["wall"]) * 97 % 1 < 0.4:  # crown moulding runs on over the doors
+                out += _slab(face, along, nrm, 0.0, length, h - 0.09, h, 0.035, trim, "wall", sides=False)
             for s0, s1, top in doors:
                 out += _slab(face, along, nrm, s0 - cw, s0, 0.0, top + cw, 0.018, trim, "wall")
                 out += _slab(face, along, nrm, s1, s1 + cw, 0.0, top + cw, 0.018, trim, "wall")
@@ -120,13 +122,17 @@ def detail(layout: dict, ceiling, rng) -> list[_Surface]:
                 if not any(lo - 0.1 < s < hi + 0.1 for lo, hi in busy):
                     out += _slab(face, along, nrm, s, s + 0.07, 0.30, 0.415, 0.006, (0.95, 0.94, 0.9), "wall")
                 s += rng.uniform(2.0, 3.6)
-            for _ in range(int(rng.integers(0, 3))):  # pictures, panels, a noticeboard
+            for _ in range(
+                int(rng.integers(0, 3)) if length > 1.8 or not layout.get("muted") else 0
+            ):  # pictures, panels, a noticeboard
                 w, hh_ = rng.uniform(0.35, 1.1), rng.uniform(0.3, 0.8)
                 s = rng.uniform(0.3, max(0.31, length - w - 0.3))
                 zc = rng.uniform(1.3, 1.7)
                 if any(lo - 0.1 < s + w and s < hi + 0.1 for lo, hi in busy) or zc + hh_ / 2 > h - 0.2:
                     continue
                 colour = tuple(rng.uniform(0.1, 0.9, 3))
+                if layout.get("muted"):  # believable pictures: most of the strong colour taken out
+                    colour = tuple(0.3 * np.array(colour) + 0.7 * np.mean(colour) * np.array([1.06, 1.0, 0.92]))
                 out += _slab(face, along, nrm, s, s + w, zc - hh_ / 2, zc + hh_ / 2, rng.uniform(0.015, 0.04), colour,
                              "wall")  # fmt: skip
                 busy.append((s, s + w))

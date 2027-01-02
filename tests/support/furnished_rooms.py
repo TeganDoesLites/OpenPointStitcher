@@ -1,4 +1,4 @@
-"""Made-up furnished rooms scanned by the handheld capture, every point labelled with what was put there: training
+"""Made-up furnished rooms (floor_plans, room_fillers) scanned by the handheld capture, every point labelled with what was put there: training
 data for the point classifier (tools/train_on_made_up_rooms.py), so nobody has to draw those labels by hand.
 
 A room is layout_scan's shell (walls, trim, windows, doorways, lights) plus furniture. Furniture is either built here
@@ -19,165 +19,10 @@ import layout_scan
 import numpy as np
 import open3d as o3d
 import phone_scanner
-from home_furniture import curtain
-from room_fillers import USES, Catalogue, Floor, Room
-from room_shapes import BLACK, LABELS, STEEL, WHITE, Piece, any_of, cloth_colour, wood_colour
-from venue_furniture import (
-    beams,
-    blind,
-    chandelier,
-    coat_rack,
-    door_leaf,
-    fireplace,
-    floor_clutter,
-    half_wall,
-    stairs,
-    truss,
-)
-
-
-def furnish(rng, use: str | None = None, catalogue: Catalogue | None = None) -> Room:
-    """A made-up room, sometimes with a second one through a doorway, walls painted, windows dressed, furniture in."""
-    share = np.array([u[2] for u in USES.values()], float)
-    names = list(USES)
-
-    def any_use():
-        return str(rng.choice(names, p=share / share.sum()))
-
-    kinds = [use or any_use()]
-    lo, hi = USES[kinds[0]][1]
-    w, depth = rng.uniform(lo, hi), rng.uniform(lo, hi)
-    if lo < 5 and rng.random() < 0.5:
-        kinds.append(any_use())
-    big = lo >= 5
-    if kinds[0] in ("theatre", "chapel") and rng.random() < 0.4:
-        height = rng.uniform(5.0, 9.0)
-    else:
-        height = rng.uniform(2.8, 5.0) if big else rng.uniform(2.3, 3.0)
-    rooms, x = [], 0.0
-    for i, k in enumerate(kinds):
-        x1 = x + (w if i == 0 else rng.uniform(2.4, 4.5))
-        rooms.append({
-            "name": f"{k} {i + 1}", "x": [x, x1], "y": [0.0, depth], "ceiling": height,
-            "wall": tuple(np.clip(rng.uniform(0.55, 0.95) + rng.normal(0, 0.05, 3), 0, 1)),
-            "floor": any_of(rng, wood_colour(rng), wood_colour(rng), cloth_colour(rng)),
-            "floor_finish": any_of(rng, "planks", "planks", "tiles", "carpet", "concrete", "plain"),
-            "ceiling_colour": BLACK if big and rng.random() < 0.4 else WHITE,
-        })  # fmt: skip
-        x = x1
-    x1 = x
-    # Walls run anticlockwise, so each room is on the left of its walls; openings go in spans along them.
-    walls = [{"from": a, "to": b, "openings": []} for a, b in
-             (([0, 0], [x1, 0]), ([x1, 0], [x1, depth]), ([x1, depth], [0, depth]), ([0, depth], [0, 0]))]  # fmt: skip
-    furniture, boxes, doors, windows, steps = Piece(), [], [], [], []
-    if len(rooms) == 2:
-        walls.append({"from": [rooms[0]["x"][1], 0], "to": [rooms[0]["x"][1], depth], "openings": []})
-    for i, wall in enumerate(walls):
-        a, b = np.array(wall["from"], float), np.array(wall["to"], float)
-        length = float(np.linalg.norm(b - a))
-        d = (b - a) / length
-        turn = math.degrees(math.atan2(d[1], d[0]))
-        s = rng.uniform(0.4, 1.0)
-        if i == 4:
-            s, wants = rng.uniform(0.3, max(0.31, length - 1.4)), ["door"]
-        else:
-            wants = [any_of(rng, "window", "window", "door", "none", "none") for _ in range(3)]
-        for want in wants:
-            pair = want == "door" and i != 4 and (big or rng.random() < 0.1)  # double doors
-            span = rng.uniform(0.76, 0.95) * (2 if pair else 1) if want == "door" else rng.uniform(0.6, 2.2)
-            split = rooms[0]["x"][1] if len(rooms) == 2 and i in (0, 2) else None
-            at0, at1 = (a + d * s)[0], (a + d * (s + span))[0]
-            blocked = split is not None and min(at0, at1) - 0.3 < split < max(at0, at1) + 0.3
-            if s + span > length - 0.4:
-                break
-            mid = a + d * (s + span / 2)
-            if want == "none" or blocked:
-                s += span + 0.3
-                continue
-            if want == "door":
-                top = rng.uniform(2.0, 2.1)
-                wall["openings"].append({"at": [s, s + span], "z": [0.0, top]})
-                doors.append(tuple(mid))
-                hinge, inward = a + d * (s + 0.01), 0.0
-                if rng.random() < 0.45 or (i == 4 and rng.random() < 0.6):  # ajar or wide open, or no door at all
-                    inward = rng.uniform(20, 110)
-                if i != 4 or rng.random() < 0.7:
-                    wide = span / 2 - 0.015 if pair else span - 0.02
-                    furniture.put(door_leaf(rng, wide, top - 0.01), hinge, turn + inward)
-                    if pair:
-                        furniture.put(door_leaf(rng, wide, top - 0.01), a + d * (s + span - 0.01), turn + 180 - inward)
-            else:
-                z0 = any_of(rng, rng.uniform(0.5, 1.1), 0.12)
-                z1 = min(height - 0.25, rng.uniform(1.9, 2.4))
-                wall["openings"].append({"at": [s, s + span], "z": [z0, z1]})
-                windows.append(tuple(mid))
-                _dress(furniture, rng, mid, turn, span, z0, z1, height)
-            s += span + rng.uniform(0.35, 1.5)
-    for r, k in zip(rooms, kinds):
-        x = (r["x"][0], r["x"][1])
-        near = [q for q in windows if x[0] - 0.1 <= q[0] <= x[1] + 0.1]
-        floor = Floor(x, (0.0, depth), doors, near, furniture, boxes, rng, catalogue, height, r["floor"])
-        if rng.random() < 0.3:
-            _cut_corners(floor, rng, r["wall"], [*doors, *near])
-        USES[k][0](floor, rng)
-        steps += floor.steps
-        for _ in range(int(rng.integers(0, 4))):
-            piece = floor.make(floor_clutter)
-            floor.against_wall(piece) if rng.random() < 0.6 else floor.anywhere(piece)
-        if rng.random() < 0.12:
-            floor.against_wall(half_wall(rng, rng.uniform(0.8, 1.8)))
-        for maker, chance in ((fireplace, 0.06), (coat_rack, 0.05), (stairs, 0.06)):
-            if rng.random() < chance:
-                floor.against_wall(maker(rng), gap=0.0)
-        middle, wide = ((x[0] + x[1]) / 2, depth / 2), x[1] - x[0]
-        if rng.random() < (0.35 if big else 0.1):
-            overhead = truss if height > 3.4 and rng.random() < 0.4 else beams
-            furniture.put(overhead(rng, wide - 0.16, depth - 0.16, height), middle)
-        if height > 2.7 and rng.random() < 0.3:
-            for y in np.linspace(0, depth, int(rng.integers(1, 4)) + 2)[1:-1]:
-                furniture.put(chandelier(rng, height), (middle[0], y))
-        if big and rng.random() < 0.5:  # ducts and pipes under the ceiling
-            for y in rng.uniform(0.8, depth - 0.8, int(rng.integers(1, 4))):
-                rad = rng.uniform(0.04, 0.2)
-                furniture.tube((x[0] + 0.2, y, height - 0.35), (x[1] - 0.2, y, height - 0.35), rad, STEEL, "hanging")
-    layout = {"rooms": rooms, "walls": walls, "wall_thickness": 0.15}
-    return Room(layout, furniture, boxes, kinds, steps)
-
-
-def _cut_corners(f, rng, colour, openings):
-    """Rooms that are not square: corners cut off at an angle, or rounded, from floor to ceiling."""
-    size = rng.uniform(0.15, 0.3) * min(f.x[1] - f.x[0], f.y[1] - f.y[0])
-    a = np.linspace(0, np.pi / 2, 9 if rng.random() < 0.35 else 2)
-    for sx, x in ((1, f.x[0]), (-1, f.x[1])):
-        for sy, y in ((1, f.y[0]), (-1, f.y[1])):
-            near = any(abs(q[0] - x) < size + 1.3 and abs(q[1] - y) < size + 1.3 for q in openings)
-            if near or rng.random() < 0.35:
-                continue
-            plan = np.column_stack([x + sx * size * (1 - np.sin(a)), y + sy * size * (1 - np.cos(a))])
-            f.out.sheet([np.column_stack([plan, np.full(len(a), z)]) for z in (0.0, f.height)], colour, "wall")
-            f.taken.append((min(x, x + sx * size), max(x, x + sx * size), min(y, y + sy * size), max(y, y + sy * size)))
-
-
-def _dress(out: Piece, rng, mid, turn, span, z0, z1, height):
-    """Curtains, vertical or level blinds, or nothing, on the room's side of a window."""
-    k = any_of(rng, "curtains", "curtains", "upright", "level", "level", "none")
-    n = np.array([-math.sin(math.radians(turn)), math.cos(math.radians(turn))])  # into the room
-    along = np.array([n[1], -n[0]])
-    at = np.asarray(mid) + n * rng.uniform(0.13, 0.18)
-    if k == "curtains":
-        top = min(z1 + rng.uniform(0.08, 0.3), height - 0.05)
-        low = 0.02 if rng.random() < 0.6 else z0 - 0.1
-        if rng.random() < 0.3:  # drawn across
-            out.put(curtain(rng, span + 0.3, low, top), at, turn)
-        else:
-            for s in (-1, 1):
-                w = rng.uniform(0.2, 0.45)
-                out.put(curtain(rng, w, low, top), at + along * s * (span / 2 + 0.1 - w / 4), turn)
-        a, b = at - along * (span / 2 + 0.3), at + along * (span / 2 + 0.3)
-        out.tube((*a, top + 0.02), (*b, top + 0.02), 0.013, any_of(rng, BLACK, STEEL, WHITE), "curtain")
-    elif k != "none":
-        out.put(blind(rng, span + 0.05, z0 - 0.02, z1 + 0.04, k == "upright"), at, turn)
-
+import surface_finish
+from floor_plans import furnish  # noqa: F401  (part of this module's face)
+from room_fillers import Room
+from room_shapes import LABELS, Piece, any_of
 
 # ---- scanning ----
 
@@ -186,7 +31,9 @@ class MeshScene(handheld._Scene):
     """A room for handheld.capture as one triangle mesh, cast with Open3D: thousands of triangles cost no more than a
     few. Surface numbers are triangle numbers; the shell's triangles come first and remember their _Surface."""
 
-    def __init__(self, surfaces, furniture: Piece):
+    def __init__(self, surfaces, furniture: Piece, finishes=None, lamps=None):
+        """finishes: {(label, colour): name} for the shell, as surface_finish.FINISHES; None leaves every surface
+        plain and evenly lit. lamps: where the light comes from (n x 3)."""
         v, f, parent, lab = [], [], [], []
         n = 0
         for g, s in enumerate(surfaces):
@@ -211,7 +58,10 @@ class MeshScene(handheld._Scene):
         nrm = np.cross(b - a, c - a)
         size = np.linalg.norm(nrm, axis=1, keepdims=True)
         self.n = np.where(size > 1e-12, nrm / np.maximum(size, 1e-12), [0.0, 0.0, 1.0])
-        self.v, self.f = v, f
+        self.v, self.f, self.lamps = v, f, lamps
+        self.finish = self.seed = None
+        if finishes is not None:
+            self.finish, self.seed = _finishes(self.label, self.colour, finishes)
         self.rays = o3d.t.geometry.RaycastingScene()
         self.rays.add_triangles(o3d.core.Tensor(v.astype(np.float32)), o3d.core.Tensor(f.astype(np.uint32)))
 
@@ -246,7 +96,25 @@ class MeshScene(handheld._Scene):
             if self.surfaces[k].pattern is not None:
                 sel = g == k
                 out[sel] = self.surfaces[k].pattern(true[sel])
+        if self.finish is not None:
+            k = np.maximum(si, 0)
+            out *= surface_finish.shade(np, true, self.n[k], self.finish[k], self.seed[k])
+            out *= surface_finish.light(np, true, self.n[k], self.lamps)
         return out
+
+
+def _finishes(label, colour, known):
+    """(finish, seed) of each triangle: what is known of the shell's surfaces, else what such a thing is made of."""
+    both = np.column_stack([label, np.rint(colour * 255)]).astype(np.int64)
+    kinds, of = np.unique(both, axis=0, return_inverse=True)
+    known = {(k, *np.rint(np.asarray(c, float) * 255).astype(int).tolist()): v for (k, c), v in known.items()}
+    finish, seed = [], []
+    for k, *c in kinds.tolist():
+        chance, number = surface_finish.hashed(np.array(c) / 255)
+        name = known.get((LABELS[k], *c)) or surface_finish.finish_of(LABELS[k], np.array(c) / 255, chance)
+        finish.append(surface_finish.FINISHES.index(name))
+        seed.append(number)
+    return np.array(finish, np.uint8)[of.ravel()], np.array(seed, np.int16)[of.ravel()]
 
 
 def _solid_parts(holes):
@@ -267,7 +135,18 @@ def _solid_parts(holes):
 
 
 def scene_of(room: Room, seed: int = 0) -> MeshScene:
-    return MeshScene(layout_scan.build(room.layout, detail=True, detail_seed=seed)["surfaces"], room.furniture)
+    finishes = {}
+    for r in room.layout["rooms"]:
+        finishes["floor", tuple(r.get("floor", ()))] = r.get("finish", "plain")
+        finishes["wall", tuple(r.get("wall", ()))] = r.get("wall_finish", "plain")
+    shell = layout_scan.build(room.layout, detail=True, detail_seed=seed)["surfaces"]
+    if not len(room.lamps):
+        return MeshScene(shell, room.furniture)
+    return MeshScene(shell, room.furniture, finishes, room.lamps)
+
+
+DRIFT = ("angle_walk_deg_per_sqrt_s", "gyro_scale_sd", "tilt_sd_deg", "scale_sd", "position_walk_m_per_sqrt_s",
+         "height_walk_m_per_sqrt_s", "jump_per_s", "gyro_bias_deg_s")  # fmt: skip
 
 
 def scan_room(room: Room, rng, which: int = 0, **settings) -> dict:
@@ -276,9 +155,14 @@ def scan_room(room: Room, rng, which: int = 0, **settings) -> dict:
     The phone and the person holding it differ from scan to scan; settings pin any handheld.Handheld field."""
     preset = dict(any_of(rng, {}, {}, *handheld.PRESETS.values()))
     varied = {
-        "frame_hz": rng.uniform(6.0, 12.0), "patchy_share": rng.uniform(0.1, 0.5), "texture": rng.uniform(0.02, 0.09),
+        "frame_hz": rng.uniform(6.0, 12.0), "patchy_share": rng.uniform(0.1, 0.5), "texture": rng.uniform(0.01, 0.035),
         "eye_height_m": (rng.uniform(1.0, 1.25), rng.uniform(1.4, 1.65)), "flat_keep": rng.uniform(0.25, 0.6),
     }  # fmt: skip
+    # Real phone scans of rooms drift far less than handheld's defaults: with these, walls, floors and ceilings are as
+    # fuzzy as in 18 real scans (11, 9 and 7 mm off the local plane in the middle case).
+    steady = math.exp(rng.uniform(math.log(0.08), math.log(0.4)))
+    for name in DRIFT:
+        varied[name] = steady * preset.pop(name, getattr(handheld.Handheld, name))
     hh = handheld.Handheld(**{**varied, **preset, **settings})
     rooms = room.layout["rooms"]
     r = rooms[which]
@@ -313,7 +197,7 @@ def scan_room(room: Room, rng, which: int = 0, **settings) -> dict:
     u, _, vt = np.linalg.svd(tilt)
     return {
         "raw": (got["points"] - start) @ (u @ vt @ turn).T,
-        "colours": got["colours"],
+        "colours": np.clip(got["colours"] * surface_finish.warm(rng), 0, 1),
         "label": got["label"],
         "level_rotation": np.eye(3),
         "floor_z": float(-start[2] + rng.normal(0, 0.01)),

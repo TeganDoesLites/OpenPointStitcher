@@ -131,11 +131,42 @@ def wood_colour(rng):
     return tuple(np.clip(np.array(any_of(rng, *WOODS)) * rng.uniform(0.8, 1.25), 0, 1))
 
 
+def _near(rng, colours, spread=0.03):
+    return tuple(
+        np.clip(np.array(any_of(rng, *colours)) * rng.uniform(0.9, 1.1) + rng.normal(0, spread / 2, 3), 0.03, 0.97)
+    )
+
+
+# What people buy and paint with: mostly greys, beiges, browns and blues, now and then something strong.
+CLOTHS = ((0.55, 0.55, 0.56), (0.35, 0.36, 0.38), (0.74, 0.70, 0.63), (0.62, 0.55, 0.46), (0.16, 0.16, 0.18), (0.20, 0.26, 0.38),
+          (0.36, 0.25, 0.18), (0.86, 0.84, 0.80), (0.38, 0.42, 0.36), (0.45, 0.50, 0.56))  # fmt: skip
+STRONG = (
+    (0.62, 0.20, 0.18),
+    (0.72, 0.52, 0.20),
+    (0.15, 0.42, 0.45),
+    (0.30, 0.42, 0.24),
+    (0.58, 0.33, 0.20),
+    (0.40, 0.28, 0.42),
+)
+PAINTS = ((0.92, 0.91, 0.88), (0.90, 0.89, 0.87), (0.86, 0.83, 0.77), (0.80, 0.78, 0.74), (0.78, 0.79, 0.80), (0.84, 0.80, 0.70),
+          (0.70, 0.74, 0.70), (0.68, 0.74, 0.79))  # fmt: skip
+DEEP_PAINTS = ((0.24, 0.30, 0.38), (0.45, 0.24, 0.22), (0.33, 0.38, 0.33), (0.30, 0.29, 0.29))
+
+
 def cloth_colour(rng):
-    """A fabric colour: mostly muted, now and then strong."""
-    grey = rng.uniform(0.08, 0.9)
-    strength = rng.uniform(0.0, 0.15) if rng.random() < 0.7 else rng.uniform(0.2, 0.5)
-    return tuple(np.clip(grey + rng.uniform(-1, 1, 3) * strength, 0.03, 0.97))
+    return _near(rng, STRONG if rng.random() < 0.15 else CLOTHS)
+
+
+def wall_colour(rng):
+    return _near(rng, DEEP_PAINTS if rng.random() < 0.08 else PAINTS, 0.015)
+
+
+def floor_colour(rng, finish=None):
+    """(finish, colour) of a floor."""
+    finish = finish or any_of(rng, "planks", "planks", "planks", "tile", "carpet")
+    if finish == "planks":
+        return finish, wood_colour(rng)
+    return finish, _near(rng, PAINTS[2:] + CLOTHS[:4] if finish == "tile" else CLOTHS[:7])
 
 
 def body_colour(rng):

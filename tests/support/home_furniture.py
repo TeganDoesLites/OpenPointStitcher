@@ -475,26 +475,26 @@ def washer(rng) -> Piece:
     return p
 
 
-def kitchen_run(rng, length: float) -> Piece:
+def kitchen_run(rng, length: float, plain: bool = False) -> Piece:
     """Along one wall: base cabinets under a counter with a sink, dishwasher and stove let in, cupboards above, a
-    fridge at one end, things left on the counter."""
+    fridge at one end, things left on the counter. plain: no sink, stove or fridge."""
     p, front, top = (
         Piece(),
         any_of(rng, wood_colour(rng), WHITE, cloth_colour(rng)),
         any_of(rng, cloth_colour(rng), BLACK, wood_colour(rng)),
     )
     x, end = -length / 2, length / 2
-    if length > 2.4 and rng.random() < 0.85:
+    if not plain and length > 2.4 and rng.random() < 0.85:
         f = fridge(rng)
         hw = f.size()[0]
         p.put(f, (x + hw, 0.32 - f.size()[1]))
         x += 2 * hw + 0.02
-    want = [k for k in ("oven", "sink", "dishwasher") if rng.random() < 0.85]
+    want = [k for k in ("oven", "sink", "dishwasher") if not plain and (k == "sink" or rng.random() < 0.85)]
     rng.shuffle(want)
     width = {"oven": 0.78, "sink": 0.85, "dishwasher": 0.61}
     spare = end - x - sum(width[k] for k in want)
     while want and spare < 0:
-        spare += width[want.pop()]
+        spare += width[want.pop(0 if want[-1] == "sink" else -1)]  # the sink goes last
     gaps = rng.dirichlet(np.ones(len(want) + 1)) * spare
 
     def counter(a, b, hole=None):
@@ -559,9 +559,9 @@ def _tap(p, x, y, z):
     p.tube((x, y, z + 0.22), (x, y - 0.16, z + 0.2), 0.012, STEEL, "sink")
 
 
-def island(rng) -> Piece:
-    w, d = rng.uniform(1.2, 2.4), rng.uniform(0.7, 1.05)
-    front = any_of(rng, wood_colour(rng), WHITE, cloth_colour(rng))
+def island(rng, w=None) -> Piece:
+    front = any_of(rng, wood_colour(rng), WHITE, cloth_colour(rng))  # first, as in kitchen_run, to match it
+    w, d = w or rng.uniform(1.2, 2.4), rng.uniform(0.7, 1.05)
     p = Piece().box(-w / 2 + 0.03, w / 2 - 0.03, -d / 2 + 0.05, d / 2 - 0.2, 0, 0.88, front, "cabinet")
     _doors(p, -w / 2 + 0.03, w / 2 - 0.03, -d / 2 + 0.05, 0.1, 0.86, front)
     p.box(-w / 2, w / 2, -d / 2, d / 2, 0.88, 0.92, any_of(rng, cloth_colour(rng), BLACK, WHITE), "counter top")

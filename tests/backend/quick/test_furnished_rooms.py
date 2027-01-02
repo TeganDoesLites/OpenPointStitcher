@@ -9,6 +9,7 @@ import json
 import numpy as np
 import pytest
 
+import floor_plans
 import furnished_rooms as fr
 import handheld
 import home_furniture
@@ -84,8 +85,43 @@ def test_every_use_of_a_room_scans(use):
     assert len(scan["raw"]) == len(scan["label"]) == len(scan["colours"]) > 2000
     assert len(np.unique(scan["label"])) >= 4
     floor = scan["raw"][scan["label"] == room_shapes.LABELS.index("floor"), 2] - scan["floor_z"]
-    if use not in ("theatre", "chapel", "bar"):  # their floors may have rows, a front or an end raised
+    if use not in ("theatre", "chapel", "bar", "stairs"):  # rows, a front or an end raised, or steps
         assert abs(np.median(floor)) < 0.08
+
+
+@pytest.mark.parametrize("plan", list(floor_plans.PLANS))
+def test_a_plan_is_a_real_building(plan):
+    """Its rooms never overlap and its main furniture is there."""
+    must = {"living": "sofa", "bedroom": "bed", "kitchen": "sink", "bathroom": "toilet", "dining": "table", "bar": "counter top",
+            "island bar": "counter top", "banquet": "table", "theatre": "chair"}  # fmt: skip
+    seen = {k: [] for k in must}
+    for seed in range(8):
+        room = fr.furnish(np.random.default_rng(seed), plan=plan)
+        rooms = room.layout["rooms"]
+        v, f, _, label = room.furniture.arrays()
+        mid = v[f].mean(axis=1)
+        for i, (r, kind) in enumerate(zip(rooms, room.kinds)):
+            for q in rooms[:i]:
+                over = [min(r[k][1], q[k][1]) - max(r[k][0], q[k][0]) for k in "xy"]
+                assert min(over) < 1e-6, (r["name"], q["name"])
+            if kind in must:
+                here = (
+                    (mid[:, 0] > r["x"][0])
+                    & (mid[:, 0] < r["x"][1])
+                    & (mid[:, 1] > r["y"][0])
+                    & (mid[:, 1] < r["y"][1])
+                )
+                seen[kind].append((label[here] == room_shapes.LABELS.index(must[kind])).any())
+    assert all(np.mean(got) > 0.8 for got in seen.values() if got), {k: np.mean(g) for k, g in seen.items() if g}
+
+
+def test_half_walls_and_open_doorways_are_common():
+    low, gaps = 0, 0
+    for seed in range(40):
+        room = fr.furnish(np.random.default_rng(seed))
+        low += (room.furniture.arrays()[3] == room_shapes.LABELS.index("half wall")).any()
+        gaps += any(j in ("gap", "wide", "arch") for j in room.joins.values())
+    assert low > 10 and gaps > 20
 
 
 def test_the_same_number_is_the_same_room(tmp_path):

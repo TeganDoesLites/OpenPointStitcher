@@ -70,7 +70,8 @@ def whole_room(job):
 
     scene = fr.scene_of(fr.furnish(np.random.default_rng(seed), catalogue=rooms._CATALOGUE))
     np.savez_compressed(path + ".part.npz", t=np.rint(scene.v[scene.f] * 1000).astype(np.int16), y=scene.label,
-                        c=np.rint(np.clip(scene.colour, 0, 1) * 255).astype(np.uint8), names=np.array(fr.LABELS))  # fmt: skip
+                        c=np.rint(np.clip(scene.colour, 0, 1) * 255).astype(np.uint8), names=np.array(fr.LABELS),
+                        finish=scene.finish, seed=scene.seed, lamps=scene.lamps.astype(np.float32))  # fmt: skip
     os.replace(path + ".part.npz", path)
 
 
@@ -208,7 +209,8 @@ class Trainer:
         """A random crop of a room outright, its surfaces covered with points at random, so far apart on average."""
         t, rng = self.torch, self.rng
         block, near, far, hide, _ = stage
-        v = t.as_tensor(w["t"], device=self.dev).float() / 1000 @ self.turn()
+        turn = self.turn()
+        v = t.as_tensor(w["t"], device=self.dev).float() / 1000 @ turn
         y, c = t.as_tensor(w["y"], device=self.dev).long(), t.as_tensor(w["c"], device=self.dev).float() / 255
         area = t.linalg.cross(v[:, 1] - v[:, 0], v[:, 2] - v[:, 0]).norm(dim=1) / 2
 
@@ -240,14 +242,27 @@ class Trainer:
                 first = t.full((2 * wide * wide,), 1e9, device=self.dev).scatter_reduce_(0, cell, far_off, "amin")
                 seen |= far_off < first[cell] + 0.08
             p, k = p[seen], k[seen]
+        c = c[k] * self.close_up(w, p @ t.linalg.inv(turn), k)
         p = p + t.randn_like(p) * rng.uniform(0, min(gap / 3, 0.008))
-        c = c[k] * rng.uniform(0.7, 1.3) + t.as_tensor(rng.normal(0, 0.06, 3), dtype=t.float32, device=self.dev)
+        c = c * rng.uniform(0.7, 1.3) + t.as_tensor(rng.normal(0, 0.06, 3), dtype=t.float32, device=self.dev)
         c = (c + t.randn_like(c) * 0.03).clamp(0, 1) if rng.random() > 0.15 else c * 0 + 0.5
         flat, pic = blocks(t, p, c, corner, block)
         want = t.full((GRID[0] * GRID[1] * GRID[2],), -1, device=self.dev)
         ok = (flat >= 0) & (y[k] >= 0)
         want[flat[ok]] = y[k][ok]
         return pic, want
+
+    def close_up(self, w, p, k):
+        """The wood, tile, cloth and lamplight at places p on triangles k, as a scan of the same room shows them."""
+        import surface_finish as sf
+
+        t, dev = self.torch, self.dev
+        corner = t.as_tensor(w["t"], device=dev).float()[k]
+        n = t.linalg.cross(corner[:, 1] - corner[:, 0], corner[:, 2] - corner[:, 0])
+        n = n / n.norm(dim=1, keepdim=True).clamp(min=1e-9)
+        finish, seed = (t.as_tensor(w[name], device=dev).long()[k] for name in ("finish", "seed"))
+        cast = t.as_tensor(sf.warm(self.rng), dtype=t.float32, device=dev)
+        return sf.shade(t, p, n, finish, seed) * sf.light(t, p, n, t.as_tensor(w["lamps"], device=dev)) * cast
 
     def exam(self, state, files, stage, title):
         """How a stage went: one crop from each of the rooms in files, which it has never learned from."""
@@ -279,7 +294,8 @@ class Trainer:
         with np.load(f) as z:
             names = z["names"].tolist()
             to = np.array([self.classes.index(n) if n in self.classes else -1 for n in names] + [-1])
-            return {"t": z["t"], "c": z["c"], "y": to[z["y"].astype(int)].astype(np.int8)}
+            return {"t": z["t"], "c": z["c"], "y": to[z["y"].astype(int)].astype(np.int8),
+                    **{k: z[k] for k in ("finish", "seed", "lamps")}}  # fmt: skip
 
     def learn_from(self, res):
         """What it got wrong most counts for more in the next round."""
