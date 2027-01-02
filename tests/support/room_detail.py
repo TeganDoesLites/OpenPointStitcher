@@ -97,7 +97,9 @@ def detail(layout: dict, ceiling, rng) -> list[_Surface]:
                 out += _slab(face, along, nrm, s0, s1, 0.0, rng.choice([0.08, 0.10, 0.14]), 0.015, trim, "wall")
                 if h < 3.4 and rng.random() < 0.6 and not layout.get("muted"):
                     out += _slab(face, along, nrm, s0, s1, h - 0.09, h, 0.035, trim, "wall", sides=False)
-            if layout.get("muted") and h < 2.9 and sum(rooms[0]["wall"]) * 97 % 1 < 0.4:  # crown moulding runs on over the doors
+            if (
+                layout.get("muted") and h < 2.9 and sum(rooms[0]["wall"]) * 97 % 1 < 0.4
+            ):  # crown moulding runs on over the doors
                 out += _slab(face, along, nrm, 0.0, length, h - 0.09, h, 0.035, trim, "wall", sides=False)
             for s0, s1, top in doors:
                 out += _slab(face, along, nrm, s0 - cw, s0, 0.0, top + cw, 0.018, trim, "wall")
